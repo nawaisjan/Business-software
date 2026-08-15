@@ -1,0 +1,17 @@
+{
+  "chooseLanguage": "اپنی زبان منتخب کریں",
+  "businessNameQuestion": "آپ کے کاروبار کا نام کیا ہے؟",
+  "businessNameLabel": "کاروبار کا نام",
+  "businessNamePlaceholder": "مثلاً: الکرم کراکری",
+  "businessTypeQuestion": "یہ کس قسم کا کاروبار ہے؟",
+  "allSet": "{{businessName}}، سب کچھ تیار ہے!",
+  "whatFirst": "آپ سب سے پہلے کیا کرنا چاہیں گے؟",
+  "addFirstCustomer": "اپنا پہلا گاہک شامل کریں",
+  "makeFirstSale": "اپنی پہلی فروخت کریں",
+  "businessType": {
+    "retail": "خوردہ فروشی",
+    "wholesale": "تھوک فروشی",
+    "service": "سروس",
+    "other": "دیگر"
+  }
+}

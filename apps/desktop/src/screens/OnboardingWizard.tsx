@@ -1,11 +1,13 @@
 import * as React from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { Users, Receipt } from "lucide-react";
 import { Button, Input, cn } from "@business-suite/ui";
 import type { CompleteOnboardingInput } from "@business-suite/core";
 import type { Language, BusinessType } from "@business-suite/types";
 import { LANGUAGE_OPTIONS, BUSINESS_TYPE_OPTIONS } from "../lib/options";
+import { applyDocumentDirection } from "../lib/i18n";
 
 function StepShell({
   title,
@@ -13,7 +15,7 @@ function StepShell({
   onNext,
   onBack,
   nextDisabled,
-  nextLabel = "Next",
+  nextLabel,
 }: {
   title: string;
   children: React.ReactNode;
@@ -22,6 +24,7 @@ function StepShell({
   nextDisabled?: boolean;
   nextLabel?: string;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="flex w-full max-w-md flex-col gap-6">
       <h1 className="text-display text-neutral-900">{title}</h1>
@@ -29,14 +32,14 @@ function StepShell({
       <div className="flex justify-between">
         {onBack ? (
           <Button variant="outline" onClick={onBack}>
-            Back
+            {t("back")}
           </Button>
         ) : (
           <span />
         )}
         {onNext && (
           <Button onClick={onNext} disabled={nextDisabled}>
-            {nextLabel}
+            {nextLabel ?? t("next")}
           </Button>
         )}
       </div>
@@ -45,6 +48,7 @@ function StepShell({
 }
 
 export function OnboardingWizard() {
+  const { t, i18n } = useTranslation("onboarding");
   const [step, setStep] = React.useState(0);
   const [language, setLanguage] = React.useState<Language | null>(null);
   const [businessName, setBusinessName] = React.useState("");
@@ -52,6 +56,15 @@ export function OnboardingWizard() {
 
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+
+  // The wizard's own remaining steps switch language immediately, not just the
+  // eventually-saved business record — a non-tech first-run user should never see
+  // English again once they've picked their language on step 0.
+  function selectLanguage(value: Language) {
+    setLanguage(value);
+    i18n.changeLanguage(value);
+    applyDocumentDirection(value);
+  }
 
   const mutation = useMutation({
     mutationFn: (input: CompleteOnboardingInput) => window.api.completeOnboarding(input),
@@ -71,13 +84,13 @@ export function OnboardingWizard() {
   return (
     <div className="flex h-screen w-screen items-center justify-center bg-neutral-50 p-6">
       {step === 0 && (
-        <StepShell title="Choose your language" onNext={() => setStep(1)} nextDisabled={!language}>
+        <StepShell title={t("chooseLanguage")} onNext={() => setStep(1)} nextDisabled={!language}>
           <div className="flex flex-col gap-2">
             {LANGUAGE_OPTIONS.map((opt) => (
               <button
                 key={opt.value}
                 type="button"
-                onClick={() => setLanguage(opt.value)}
+                onClick={() => selectLanguage(opt.value)}
                 className={cn(
                   "rounded border px-4 py-3 text-start text-body",
                   language === opt.value
@@ -94,25 +107,25 @@ export function OnboardingWizard() {
 
       {step === 1 && (
         <StepShell
-          title="What's your business called?"
+          title={t("businessNameQuestion")}
           onBack={() => setStep(0)}
           onNext={() => setStep(2)}
           nextDisabled={!businessName.trim()}
         >
           <Input
-            label="Business Name"
+            label={t("businessNameLabel")}
             required
             autoFocus
             value={businessName}
             onChange={(e) => setBusinessName(e.target.value)}
-            placeholder="e.g. Al-Karam Crockery"
+            placeholder={t("businessNamePlaceholder")}
           />
         </StepShell>
       )}
 
       {step === 2 && (
         <StepShell
-          title="What kind of business is it?"
+          title={t("businessTypeQuestion")}
           onBack={() => setStep(1)}
           onNext={() => setStep(3)}
           nextDisabled={!businessType}
@@ -131,7 +144,7 @@ export function OnboardingWizard() {
                 )}
               >
                 <opt.icon className="h-8 w-8" aria-hidden="true" />
-                <span className="text-body">{opt.label}</span>
+                <span className="text-body">{t(`businessType.${opt.value}`)}</span>
               </button>
             ))}
           </div>
@@ -139,16 +152,16 @@ export function OnboardingWizard() {
       )}
 
       {step === 3 && (
-        <StepShell title={`You're all set, ${businessName}!`} onBack={() => setStep(2)}>
-          <p className="text-body text-neutral-500">What would you like to do first?</p>
+        <StepShell title={t("allSet", { businessName })} onBack={() => setStep(2)}>
+          <p className="text-body text-neutral-500">{t("whatFirst")}</p>
           <div className="flex flex-col gap-3">
             <Button size="lg" onClick={() => finish("/parties")} isLoading={mutation.isPending}>
               <Users className="h-5 w-5" aria-hidden="true" />
-              Add my first customer
+              {t("addFirstCustomer")}
             </Button>
             <Button size="lg" variant="outline" onClick={() => finish("/sales")} isLoading={mutation.isPending}>
               <Receipt className="h-5 w-5" aria-hidden="true" />
-              Make my first sale
+              {t("makeFirstSale")}
             </Button>
           </div>
         </StepShell>

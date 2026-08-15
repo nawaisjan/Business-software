@@ -1,0 +1,17 @@
+{
+  "chooseLanguage": "Apni zabaan muntakhib karein",
+  "businessNameQuestion": "Aap ke karobar ka naam kya hai?",
+  "businessNameLabel": "Karobar ka Naam",
+  "businessNamePlaceholder": "Misal ke tor par: Al-Karam Crockery",
+  "businessTypeQuestion": "Yeh kis qisam ka karobar hai?",
+  "allSet": "{{businessName}}, sab kuch tayyar hai!",
+  "whatFirst": "Aap sab se pehle kya karna chahenge?",
+  "addFirstCustomer": "Apna pehla gahak shamil karein",
+  "makeFirstSale": "Apni pehli farokht karein",
+  "businessType": {
+    "retail": "Khurda Farokht",
+    "wholesale": "Thok Farokht",
+    "service": "Service",
+    "other": "Deegar"
+  }
+}

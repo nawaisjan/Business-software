@@ -1,11 +1,13 @@
 import * as React from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { UserRound } from "lucide-react";
 import { Button, Input } from "@business-suite/ui";
 import type { SafeUser } from "@business-suite/core";
 import { useSessionStore } from "../lib/session-store";
 
 export function LoginScreen() {
+  const { t } = useTranslation(["auth", "common"]);
   const login = useSessionStore((s) => s.login);
   const [selected, setSelected] = React.useState<SafeUser | null>(null);
   const [pin, setPin] = React.useState("");
@@ -22,7 +24,7 @@ export function LoginScreen() {
       if (user) {
         login(user);
       } else {
-        setError("Wrong PIN. Try again.");
+        setError(t("auth:login.wrongPin"));
         setPin("");
       }
     },
@@ -37,7 +39,7 @@ export function LoginScreen() {
   return (
     <div className="flex h-screen w-screen items-center justify-center bg-neutral-50 p-6">
       <div className="flex w-full max-w-sm flex-col gap-6">
-        <h1 className="text-center text-display text-neutral-900">Who's using the app?</h1>
+        <h1 className="text-center text-display text-neutral-900">{t("auth:login.whoIsUsing")}</h1>
 
         {!selected ? (
           <div className="grid grid-cols-2 gap-3">
@@ -60,10 +62,10 @@ export function LoginScreen() {
         ) : (
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <p className="text-center text-body text-neutral-700">
-              Enter PIN for <span className="font-medium">{selected.name}</span>
+              {t("auth:login.enterPinFor", { name: selected.name })}
             </p>
             <Input
-              label="PIN"
+              label={t("auth:setupPin.pin")}
               type="password"
               inputMode="numeric"
               autoFocus
@@ -82,10 +84,10 @@ export function LoginScreen() {
                   setError(null);
                 }}
               >
-                Back
+                {t("common:back")}
               </Button>
               <Button type="submit" className="flex-1" isLoading={mutation.isPending} disabled={pin.length < 4}>
-                Log In
+                {t("auth:login.logIn")}
               </Button>
             </div>
           </form>

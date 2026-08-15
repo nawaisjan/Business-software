@@ -1,5 +1,6 @@
 import * as React from "react";
 import { NavLink } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import {
   LayoutDashboard,
   Users,
@@ -17,20 +18,21 @@ import { cn } from "@business-suite/ui";
 import { useSessionStore } from "../lib/session-store";
 
 const NAV_ITEMS = [
-  { to: "/", label: "Home", icon: LayoutDashboard, end: true, ownerOnly: false },
-  { to: "/parties", label: "Khata", icon: Users, ownerOnly: false },
-  { to: "/items", label: "Items", icon: Package, ownerOnly: false },
-  { to: "/sales", label: "Sale", icon: Receipt, ownerOnly: false },
-  { to: "/pos", label: "POS", icon: ScanLine, ownerOnly: false },
-  { to: "/purchases", label: "Purchase", icon: ShoppingCart, ownerOnly: false },
-  { to: "/cash-bank", label: "Cash & Bank", icon: Wallet, ownerOnly: false },
+  { to: "/", labelKey: "home", icon: LayoutDashboard, end: true, ownerOnly: false },
+  { to: "/parties", labelKey: "khata", icon: Users, ownerOnly: false },
+  { to: "/items", labelKey: "items", icon: Package, ownerOnly: false },
+  { to: "/sales", labelKey: "sale", icon: Receipt, ownerOnly: false },
+  { to: "/pos", labelKey: "pos", icon: ScanLine, ownerOnly: false },
+  { to: "/purchases", labelKey: "purchase", icon: ShoppingCart, ownerOnly: false },
+  { to: "/cash-bank", labelKey: "cashBank", icon: Wallet, ownerOnly: false },
   // Reports and Settings are where staff management, backups, and business-wide
   // figures live — a cashier's nav stays Simple-mode-only (brief §6).
-  { to: "/reports", label: "Reports", icon: BarChart3, ownerOnly: true },
-  { to: "/settings", label: "Settings", icon: Settings, ownerOnly: true },
+  { to: "/reports", labelKey: "reports", icon: BarChart3, ownerOnly: true },
+  { to: "/settings", labelKey: "settings", icon: Settings, ownerOnly: true },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const { t } = useTranslation(["nav", "common"]);
   const user = useSessionStore((s) => s.user);
   const logout = useSessionStore((s) => s.logout);
   const isOwnerOrAdmin = user?.role === "owner" || user?.role === "admin";
@@ -39,7 +41,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex h-screen w-screen overflow-hidden">
       <nav className="flex w-56 shrink-0 flex-col border-e border-neutral-200 bg-white py-4 print:hidden">
-        <div className="mb-4 px-4 text-headline text-neutral-900">Business Suite</div>
+        <div className="mb-4 px-4 text-headline text-neutral-900">{t("common:appName")}</div>
         <div className="flex flex-1 flex-col gap-1 px-2">
           {visibleNavItems.map((item) => (
             <NavLink
@@ -54,7 +56,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               }
             >
               <item.icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-              {item.label}
+              {t(`nav:${item.labelKey}`)}
             </NavLink>
           ))}
         </div>
@@ -68,7 +70,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={logout}
-              aria-label="Log out"
+              aria-label={t("common:logOut")}
               className="rounded p-1.5 text-neutral-500 hover:bg-neutral-100"
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />

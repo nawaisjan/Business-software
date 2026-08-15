@@ -1,5 +1,8 @@
+import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { Routes, Route } from "react-router-dom";
+import { applyDocumentDirection } from "./lib/i18n";
 import { AppShell } from "./components/AppShell";
 import { OnboardingWizard } from "./screens/OnboardingWizard";
 import { SetupOwnerPinScreen } from "./screens/SetupOwnerPinScreen";
@@ -24,10 +27,21 @@ import { BulkImportScreen } from "./screens/BulkImportScreen";
 import { BulkEditScreen } from "./screens/BulkEditScreen";
 
 export function App() {
+  const { i18n } = useTranslation();
+
   const { data: onboardingStatus, isLoading: onboardingLoading } = useQuery({
     queryKey: ["onboarding-status"],
     queryFn: () => window.api.getOnboardingStatus(),
   });
+
+  // Keeps the app's own UI language in sync with the business's stored preference —
+  // matters most right after onboarding completes and on every subsequent launch.
+  React.useEffect(() => {
+    if (!onboardingStatus) return;
+    const language = onboardingStatus.business.language;
+    i18n.changeLanguage(language);
+    applyDocumentDirection(language);
+  }, [onboardingStatus, i18n]);
 
   const { data: users, isLoading: usersLoading } = useQuery({
     queryKey: ["users"],

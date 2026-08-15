@@ -1,0 +1,17 @@
+{
+  "chooseLanguage": "Choose your language",
+  "businessNameQuestion": "What's your business called?",
+  "businessNameLabel": "Business Name",
+  "businessNamePlaceholder": "e.g. Al-Karam Crockery",
+  "businessTypeQuestion": "What kind of business is it?",
+  "allSet": "You're all set, {{businessName}}!",
+  "whatFirst": "What would you like to do first?",
+  "addFirstCustomer": "Add my first customer",
+  "makeFirstSale": "Make my first sale",
+  "businessType": {
+    "retail": "Retail",
+    "wholesale": "Wholesale",
+    "service": "Service",
+    "other": "Other"
+  }
+}

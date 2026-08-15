@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { KeyRound } from "lucide-react";
 import { Button, Input } from "@business-suite/ui";
 import { useSessionStore } from "../lib/session-store";
@@ -10,6 +11,7 @@ import { useSessionStore } from "../lib/session-store";
  * can function yet.
  */
 export function SetupOwnerPinScreen() {
+  const { t } = useTranslation(["auth", "common"]);
   const queryClient = useQueryClient();
   const login = useSessionStore((s) => s.login);
   const [name, setName] = React.useState("");
@@ -23,18 +25,18 @@ export function SetupOwnerPinScreen() {
       queryClient.invalidateQueries({ queryKey: ["users"] });
       login(user);
     },
-    onError: () => setError("Something went wrong — please try again."),
+    onError: () => setError(t("auth:setupPin.genericError")),
   });
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     if (!/^\d{4,6}$/.test(pin)) {
-      setError("PIN must be 4-6 digits.");
+      setError(t("auth:setupPin.pinTooShort"));
       return;
     }
     if (pin !== confirmPin) {
-      setError("PINs don't match.");
+      setError(t("auth:setupPin.pinMismatch"));
       return;
     }
     mutation.mutate();
@@ -47,23 +49,27 @@ export function SetupOwnerPinScreen() {
           <div className="flex h-14 w-14 items-center justify-center rounded-full bg-accent-50">
             <KeyRound className="h-7 w-7 text-accent-600" aria-hidden="true" />
           </div>
-          <h1 className="text-display text-neutral-900">Set up your PIN</h1>
-          <p className="text-body text-neutral-500">
-            You'll use this PIN to open the app from now on. If you add staff later, they'll get their own.
-          </p>
+          <h1 className="text-display text-neutral-900">{t("auth:setupPin.title")}</h1>
+          <p className="text-body text-neutral-500">{t("auth:setupPin.subtitle")}</p>
         </div>
-        <Input label="Your Name" required autoFocus value={name} onChange={(e) => setName(e.target.value)} />
         <Input
-          label="PIN"
+          label={t("auth:setupPin.yourName")}
+          required
+          autoFocus
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <Input
+          label={t("auth:setupPin.pin")}
           type="password"
           inputMode="numeric"
           required
           value={pin}
           onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
-          hint="4-6 digits"
+          hint={t("auth:setupPin.pinHint")}
         />
         <Input
-          label="Confirm PIN"
+          label={t("auth:setupPin.confirmPin")}
           type="password"
           inputMode="numeric"
           required
@@ -72,7 +78,7 @@ export function SetupOwnerPinScreen() {
           error={error ?? undefined}
         />
         <Button type="submit" size="lg" isLoading={mutation.isPending} disabled={!name.trim()}>
-          Continue
+          {t("common:continue")}
         </Button>
       </form>
     </div>

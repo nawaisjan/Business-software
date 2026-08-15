@@ -1,0 +1,17 @@
+{
+  "chooseLanguage": "خپله ژبه غوره کړئ",
+  "businessNameQuestion": "ستاسو د سوداګرۍ نوم څه دی؟",
+  "businessNameLabel": "د سوداګرۍ نوم",
+  "businessNamePlaceholder": "لکه: الکرم کراکري",
+  "businessTypeQuestion": "دا د کوم ډول سوداګرۍ ده؟",
+  "allSet": "{{businessName}}، هرڅه چمتو دي!",
+  "whatFirst": "تاسو غواړئ لومړی څه وکړئ؟",
+  "addFirstCustomer": "خپل لومړی مشتری زیات کړئ",
+  "makeFirstSale": "خپل لومړی پلور وکړئ",
+  "businessType": {
+    "retail": "پرچون پلورنځی",
+    "wholesale": "پیرودونکی پلورنځی",
+    "service": "خدمت",
+    "other": "نور"
+  }
+}

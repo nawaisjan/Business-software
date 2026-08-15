@@ -46,6 +46,7 @@ const api = {
   listItems: (search?: string): Promise<ItemWithStock[]> => ipcRenderer.invoke(IPC_CHANNELS.itemsList, search),
   createItem: (input: CreateItemInput): Promise<Item> => ipcRenderer.invoke(IPC_CHANNELS.itemsCreate, input),
   getItemBySku: (sku: string): Promise<Item | null> => ipcRenderer.invoke(IPC_CHANNELS.itemsGetBySku, sku),
+  assignItemSku: (itemId: string): Promise<Item> => ipcRenderer.invoke(IPC_CHANNELS.itemsAssignSku, itemId),
   createSale: (input: CreateSaleInput & { amountReceived?: number }): Promise<Sale> =>
     ipcRenderer.invoke(IPC_CHANNELS.salesCreate, input),
   createPurchase: (input: CreatePurchaseInput & { amountPaid?: number }): Promise<Purchase> =>

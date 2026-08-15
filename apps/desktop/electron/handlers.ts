@@ -8,6 +8,7 @@ import {
   createParty,
   listItemsWithStock,
   getItemBySku,
+  assignItemSku,
   createItem,
   createSale,
   createPurchase,
@@ -83,6 +84,10 @@ export async function registerIpcHandlers(db: DbClient) {
 
   ipcMain.handle(IPC_CHANNELS.itemsGetBySku, async (_event, sku: string) => {
     return getItemBySku(db, { businessId: requireContext(ctx).business.id, sku });
+  });
+
+  ipcMain.handle(IPC_CHANNELS.itemsAssignSku, async (_event, itemId: string) => {
+    return assignItemSku(db, { businessId: requireContext(ctx).business.id, itemId });
   });
 
   ipcMain.handle(IPC_CHANNELS.itemsCreate, async (_event, input: CreateItemInput) => {

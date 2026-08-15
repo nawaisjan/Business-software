@@ -7,6 +7,7 @@ import { toRupees } from "@business-suite/types";
 export interface PickedItem {
   id: string;
   name: string;
+  sku: string | null;
   salePrice: number; // rupees
   purchasePrice: number; // rupees
 }
@@ -59,6 +60,7 @@ export function ItemPicker({
                   onSelect({
                     id: item.id,
                     name: item.name,
+                    sku: item.sku,
                     salePrice: toRupees(item.salePrice),
                     purchasePrice: toRupees(item.purchasePrice ?? 0),
                   });

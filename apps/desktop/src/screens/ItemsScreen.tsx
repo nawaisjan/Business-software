@@ -2,7 +2,8 @@ import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Package, Plus, Search } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Package, Plus, Search, Barcode } from "lucide-react";
 import { Button, Input, Modal, EmptyState, DataTable } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
 import { createItemSchema, type CreateItemInput } from "@business-suite/core/client";
@@ -47,10 +48,18 @@ export function ItemsScreen() {
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <h1 className="text-display text-neutral-900">Items</h1>
-        <Button onClick={() => setModalOpen(true)}>
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Add Item
-        </Button>
+        <div className="flex gap-2">
+          <Button asChild variant="outline">
+            <Link to="/items/barcode">
+              <Barcode className="h-4 w-4" aria-hidden="true" />
+              Barcode Labels
+            </Link>
+          </Button>
+          <Button onClick={() => setModalOpen(true)}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Add Item
+          </Button>
+        </div>
       </div>
 
       <div className="max-w-sm">

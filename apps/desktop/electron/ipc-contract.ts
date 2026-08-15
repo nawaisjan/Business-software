@@ -12,6 +12,7 @@ export const IPC_CHANNELS = {
   itemsList: "items:list",
   itemsCreate: "items:create",
   itemsGetBySku: "items:get-by-sku",
+  itemsAssignSku: "items:assign-sku",
   salesCreate: "sales:create",
   purchasesCreate: "purchases:create",
   accountsList: "accounts:list",

@@ -19,6 +19,7 @@ import { DayBookScreen } from "./screens/reports/DayBookScreen";
 import { CashFlowScreen } from "./screens/reports/CashFlowScreen";
 import { PartyStatementScreen } from "./screens/reports/PartyStatementScreen";
 import { StockSummaryScreen } from "./screens/reports/StockSummaryScreen";
+import { BarcodeGeneratorScreen } from "./screens/BarcodeGeneratorScreen";
 
 export function App() {
   const { data: onboardingStatus, isLoading: onboardingLoading } = useQuery({
@@ -55,6 +56,7 @@ export function App() {
         <Route path="/" element={<HomeScreen />} />
         <Route path="/parties" element={<PartiesScreen />} />
         <Route path="/items" element={<ItemsScreen />} />
+        <Route path="/items/barcode" element={<BarcodeGeneratorScreen />} />
         <Route path="/sales" element={<SaleScreen />} />
         <Route path="/pos" element={<PosScreen />} />
         <Route path="/purchases" element={<PurchaseScreen />} />

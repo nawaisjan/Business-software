@@ -4,6 +4,8 @@
  * direct ipcRenderer access, so it can't invoke an arbitrary channel string.
  */
 export const IPC_CHANNELS = {
+  onboardingGetStatus: "onboarding:get-status",
+  onboardingComplete: "onboarding:complete",
   dashboardSummary: "dashboard:summary",
   partiesList: "parties:list",
   partiesCreate: "parties:create",

@@ -1,6 +1,8 @@
 import { ipcMain, shell } from "electron";
 import type { DbClient } from "@business-suite/db";
 import {
+  getOnboardingStatus,
+  completeOnboarding,
   getDashboardSummary,
   listPartiesWithBalance,
   createParty,
@@ -10,6 +12,8 @@ import {
   listAccountsWithBalance,
   createAccount,
   recordAccountTransaction,
+  type AppContext,
+  type CompleteOnboardingInput,
   type CreatePartyInput,
   type CreateItemInput,
   type CreateSaleInput,
@@ -17,42 +21,66 @@ import {
   type RecordAccountTransactionInput,
 } from "@business-suite/core";
 import { IPC_CHANNELS } from "./ipc-contract";
-import type { AppContext } from "./bootstrap";
 
-export function registerIpcHandlers(db: DbClient, ctx: AppContext) {
+function requireContext(ctx: AppContext | null): AppContext {
+  if (!ctx) {
+    throw new Error("Onboarding hasn't been completed yet — the renderer should never call this before then.");
+  }
+  return ctx;
+}
+
+/**
+ * `ctx` starts out possibly null (first run, before onboarding) and is reassigned
+ * once by the onboarding:complete handler. Every other handler reads the live
+ * variable at call-time — via the same closure — so nothing here needs to be
+ * re-registered when onboarding finishes.
+ */
+export async function registerIpcHandlers(db: DbClient) {
+  let ctx: AppContext | null = await getOnboardingStatus(db);
+
+  ipcMain.handle(IPC_CHANNELS.onboardingGetStatus, async () => ctx);
+
+  ipcMain.handle(IPC_CHANNELS.onboardingComplete, async (_event, input: CompleteOnboardingInput) => {
+    ctx = await completeOnboarding(db, input);
+    return ctx;
+  });
+
   ipcMain.handle(IPC_CHANNELS.dashboardSummary, async () => {
+    const activeCtx = requireContext(ctx);
     const now = new Date();
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
     const todayEnd = todayStart + 24 * 60 * 60 * 1000;
-    return getDashboardSummary(db, { businessId: ctx.business.id, todayStart, todayEnd });
+    return getDashboardSummary(db, { businessId: activeCtx.business.id, todayStart, todayEnd });
   });
 
   ipcMain.handle(IPC_CHANNELS.partiesList, async (_event, search?: string) => {
-    return listPartiesWithBalance(db, { businessId: ctx.business.id, search });
+    return listPartiesWithBalance(db, { businessId: requireContext(ctx).business.id, search });
   });
 
   ipcMain.handle(IPC_CHANNELS.partiesCreate, async (_event, input: CreatePartyInput) => {
-    return createParty(db, { businessId: ctx.business.id }, input);
+    return createParty(db, { businessId: requireContext(ctx).business.id }, input);
   });
 
   ipcMain.handle(IPC_CHANNELS.itemsList, async (_event, search?: string) => {
-    return listItemsWithStock(db, { businessId: ctx.business.id, search });
+    return listItemsWithStock(db, { businessId: requireContext(ctx).business.id, search });
   });
 
   ipcMain.handle(IPC_CHANNELS.itemsCreate, async (_event, input: CreateItemInput) => {
-    return createItem(db, { businessId: ctx.business.id, warehouseId: ctx.warehouseId }, input);
+    const activeCtx = requireContext(ctx);
+    return createItem(db, { businessId: activeCtx.business.id, warehouseId: activeCtx.warehouseId }, input);
   });
 
   ipcMain.handle(
     IPC_CHANNELS.salesCreate,
     async (_event, input: CreateSaleInput & { amountReceived?: number }) => {
+      const activeCtx = requireContext(ctx);
       const invoiceNumber = String(Date.now());
       return createSale(
         db,
         {
-          businessId: ctx.business.id,
-          branchId: ctx.branchId,
-          warehouseId: ctx.warehouseId,
+          businessId: activeCtx.business.id,
+          branchId: activeCtx.branchId,
+          warehouseId: activeCtx.warehouseId,
           invoiceNumber,
           amountReceived: input.amountReceived,
         },
@@ -62,17 +90,18 @@ export function registerIpcHandlers(db: DbClient, ctx: AppContext) {
   );
 
   ipcMain.handle(IPC_CHANNELS.accountsList, async () => {
-    return listAccountsWithBalance(db, { businessId: ctx.business.id });
+    return listAccountsWithBalance(db, { businessId: requireContext(ctx).business.id });
   });
 
   ipcMain.handle(IPC_CHANNELS.accountsCreate, async (_event, input: CreateAccountInput) => {
-    return createAccount(db, { businessId: ctx.business.id, branchId: ctx.branchId }, input);
+    const activeCtx = requireContext(ctx);
+    return createAccount(db, { businessId: activeCtx.business.id, branchId: activeCtx.branchId }, input);
   });
 
   ipcMain.handle(
     IPC_CHANNELS.accountsRecordTransaction,
     async (_event, input: RecordAccountTransactionInput) => {
-      return recordAccountTransaction(db, { businessId: ctx.business.id }, input);
+      return recordAccountTransaction(db, { businessId: requireContext(ctx).business.id }, input);
     },
   );
 

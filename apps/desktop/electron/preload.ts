@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import type { Party, Item, Sale, Account, AccountLedgerEntry } from "@business-suite/db";
 import type {
+  AppContext,
   DashboardSummary,
   PartyWithBalance,
   ItemWithStock,
@@ -10,6 +11,7 @@ import type {
   CreateSaleInput,
   CreateAccountInput,
   RecordAccountTransactionInput,
+  CompleteOnboardingInput,
 } from "@business-suite/core";
 import { IPC_CHANNELS } from "./ipc-contract";
 
@@ -23,6 +25,9 @@ const { contextBridge, ipcRenderer } = require("electron") as typeof import("ele
  * shape mismatch between a handler and a screen is a compile error, not a runtime one.
  */
 const api = {
+  getOnboardingStatus: (): Promise<AppContext | null> => ipcRenderer.invoke(IPC_CHANNELS.onboardingGetStatus),
+  completeOnboarding: (input: CompleteOnboardingInput): Promise<AppContext> =>
+    ipcRenderer.invoke(IPC_CHANNELS.onboardingComplete, input),
   getDashboardSummary: (): Promise<DashboardSummary> => ipcRenderer.invoke(IPC_CHANNELS.dashboardSummary),
   listParties: (search?: string): Promise<PartyWithBalance[]> =>
     ipcRenderer.invoke(IPC_CHANNELS.partiesList, search),

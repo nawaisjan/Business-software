@@ -1,5 +1,7 @@
+import { useQuery } from "@tanstack/react-query";
 import { Routes, Route } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
+import { OnboardingWizard } from "./screens/OnboardingWizard";
 import { HomeScreen } from "./screens/HomeScreen";
 import { PartiesScreen } from "./screens/PartiesScreen";
 import { ItemsScreen } from "./screens/ItemsScreen";
@@ -7,6 +9,18 @@ import { SaleScreen } from "./screens/SaleScreen";
 import { CashBankScreen } from "./screens/CashBankScreen";
 
 export function App() {
+  const { data: onboardingStatus, isLoading } = useQuery({
+    queryKey: ["onboarding-status"],
+    queryFn: () => window.api.getOnboardingStatus(),
+  });
+
+  // Never flash the empty-dashboard/wizard while we don't yet know which one is correct.
+  if (isLoading) return null;
+
+  if (!onboardingStatus) {
+    return <OnboardingWizard />;
+  }
+
   return (
     <AppShell>
       <Routes>

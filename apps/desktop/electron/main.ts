@@ -2,7 +2,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { initDb } from "./db";
-import { getOrCreateAppContext } from "./bootstrap";
 import { registerIpcHandlers } from "./handlers";
 
 // A plain `import ... from "electron"` goes through the bundler's ESM/CJS interop
@@ -18,8 +17,7 @@ const VITE_DEV_SERVER_URL = process.env["VITE_DEV_SERVER_URL"];
 
 async function createWindow() {
   const db = initDb();
-  const ctx = await getOrCreateAppContext(db);
-  registerIpcHandlers(db, ctx);
+  await registerIpcHandlers(db);
 
   const win = new BrowserWindow({
     width: 1280,

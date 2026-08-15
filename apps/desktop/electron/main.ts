@@ -35,6 +35,9 @@ async function createWindow() {
   if (VITE_DEV_SERVER_URL) {
     win.loadURL(VITE_DEV_SERVER_URL);
     win.webContents.openDevTools();
+    win.webContents.on("console-message", (_event, _level, message, line, sourceId) => {
+      console.log(`[renderer] ${message} (${sourceId}:${line})`);
+    });
   } else {
     win.loadFile(path.join(dirname, "..", "dist", "index.html"));
   }

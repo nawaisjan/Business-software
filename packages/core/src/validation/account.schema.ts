@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ACCOUNT_TYPES } from "@business-suite/db";
+import { ACCOUNT_TYPES } from "@business-suite/db/schema";
 
 export const createAccountSchema = z.object({
   name: z.string().trim().min(1, "Account name is required"),

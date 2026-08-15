@@ -25,5 +25,7 @@
   "phone": "Phone",
   "address": "Pata",
   "notes": "Notes",
-  "logOut": "Log Out"
+  "logOut": "Log Out",
+  "collapseSidebar": "Sidebar Sikoray",
+  "expandSidebar": "Sidebar Phailayein"
 }

@@ -25,5 +25,7 @@
   "phone": "تلیفون",
   "address": "پته",
   "notes": "یادښتونه",
-  "logOut": "وتل"
+  "logOut": "وتل",
+  "collapseSidebar": "څنګپټه راټولول",
+  "expandSidebar": "څنګپټه غزول"
 }

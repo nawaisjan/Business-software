@@ -1,4 +1,4 @@
-import { createRequire } from "node:module";
+import { contextBridge, ipcRenderer } from "electron";
 import type { Party, Item, Sale, Purchase, Account, AccountLedgerEntry, Business } from "@business-suite/db";
 import type {
   AppContext,
@@ -27,9 +27,6 @@ import type {
 } from "@business-suite/core";
 import { IPC_CHANNELS } from "./ipc-contract";
 import type { backupNow, restoreFromBackup } from "./settings";
-
-const require = createRequire(import.meta.url);
-const { contextBridge, ipcRenderer } = require("electron") as typeof import("electron");
 
 /**
  * The only bridge between the renderer (untrusted-ish web content) and the main

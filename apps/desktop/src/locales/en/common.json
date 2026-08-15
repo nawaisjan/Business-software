@@ -25,5 +25,7 @@
   "phone": "Phone",
   "address": "Address",
   "notes": "Notes",
-  "logOut": "Log out"
+  "logOut": "Log out",
+  "collapseSidebar": "Collapse sidebar",
+  "expandSidebar": "Expand sidebar"
 }

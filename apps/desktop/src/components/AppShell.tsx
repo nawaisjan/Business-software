@@ -38,7 +38,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex h-screen w-screen overflow-hidden">
-      <nav className="flex w-56 shrink-0 flex-col border-e border-neutral-200 bg-white py-4">
+      <nav className="flex w-56 shrink-0 flex-col border-e border-neutral-200 bg-white py-4 print:hidden">
         <div className="mb-4 px-4 text-headline text-neutral-900">Business Suite</div>
         <div className="flex flex-1 flex-col gap-1 px-2">
           {visibleNavItems.map((item) => (

@@ -5,6 +5,8 @@ import { Button, Input } from "@business-suite/ui";
 import { formatMoney, toRupees } from "@business-suite/types";
 import { calculateInvoiceTotals, type CreateSaleInput } from "@business-suite/core/client";
 import { PartyPicker, type PickedParty } from "../components/PartyPicker";
+import { ReceiptScreen } from "../components/ReceiptScreen";
+import type { ReceiptViewProps } from "../components/ReceiptView";
 
 interface PosLine {
   rowId: string;
@@ -30,6 +32,12 @@ export function PosScreen() {
   const [party, setParty] = React.useState<PickedParty | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [amountReceived, setAmountReceived] = React.useState<number | undefined>(undefined);
+  const [receipt, setReceipt] = React.useState<ReceiptViewProps | null>(null);
+
+  const { data: onboardingStatus } = useQuery({
+    queryKey: ["onboarding-status"],
+    queryFn: () => window.api.getOnboardingStatus(),
+  });
 
   const { data: results = [] } = useQuery({
     queryKey: ["items", "pos-search", search],
@@ -42,16 +50,29 @@ export function PosScreen() {
 
   const saveMutation = useMutation({
     mutationFn: (input: CreateSaleInput & { amountReceived?: number }) => window.api.createSale(input),
-    onSuccess: () => {
+    onSuccess: (sale) => {
       queryClient.invalidateQueries({ queryKey: ["items"] });
       queryClient.invalidateQueries({ queryKey: ["parties"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard-summary"] });
-      setLines([]);
-      setParty(null);
-      setAmountReceived(undefined);
-      searchRef.current?.focus();
+      setReceipt({
+        businessName: onboardingStatus?.business.name ?? "",
+        invoiceNumber: sale.invoiceNumber,
+        date: sale.date,
+        partyName: party?.name,
+        lines: lines.map((l) => ({ name: l.name, qty: l.qty, unitPrice: l.unitPrice })),
+        total: sale.total,
+        printerType: onboardingStatus?.business.printerPreference ?? "a4",
+      });
     },
   });
+
+  function finishSale() {
+    setReceipt(null);
+    setLines([]);
+    setParty(null);
+    setAmountReceived(undefined);
+    searchRef.current?.focus();
+  }
 
   function addOrIncrement(item: { id: string; name: string; sku: string | null; salePrice: number }) {
     setError(null);
@@ -97,6 +118,20 @@ export function PosScreen() {
       paymentMode: "cash",
       amountReceived: received,
     });
+  }
+
+  // "Save & Print Bill" means print without an extra click — the manual Print
+  // button in ReceiptScreen stays available too, e.g. if this first dialog gets
+  // dismissed by mistake.
+  React.useEffect(() => {
+    if (receipt) {
+      const t = setTimeout(() => window.print(), 300);
+      return () => clearTimeout(t);
+    }
+  }, [receipt]);
+
+  if (receipt) {
+    return <ReceiptScreen receipt={receipt} onDone={finishSale} />;
   }
 
   return (

@@ -41,6 +41,7 @@ import {
 } from "@business-suite/core";
 import { IPC_CHANNELS } from "./ipc-contract";
 import { backupNow, restoreFromBackup } from "./settings";
+import { printToPdfAndSave } from "./pdf";
 
 function requireContext(ctx: AppContext | null): AppContext {
   if (!ctx) {
@@ -216,6 +217,10 @@ export async function registerIpcHandlers(db: DbClient) {
   ipcMain.handle(IPC_CHANNELS.usersVerifyPin, async (_event, input: VerifyUserPinInput) => {
     requireContext(ctx);
     return verifyUserPin(db, input);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.invoiceSavePdf, async (event, defaultFileName: string) => {
+    return printToPdfAndSave(event.sender, defaultFileName);
   });
 
   ipcMain.handle(IPC_CHANNELS.shellOpenExternal, async (_event, url: string) => {

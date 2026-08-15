@@ -1,11 +1,13 @@
 import * as React from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Trash2, ChevronDown, ChevronUp, MessageCircle } from "lucide-react";
 import { Button, Input, Card } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
 import { calculateInvoiceTotals, type CreateSaleInput } from "@business-suite/core/client";
 import { ItemPicker, type PickedItem } from "../components/ItemPicker";
 import { PartyPicker, type PickedParty } from "../components/PartyPicker";
+import { InvoiceScreen } from "../components/InvoiceScreen";
+import type { InvoiceViewProps } from "../components/InvoiceView";
 import { useHotkey } from "../lib/use-hotkey";
 
 interface LineItem {
@@ -28,6 +30,12 @@ export function SaleScreen() {
   const [taxPercent, setTaxPercent] = React.useState<number | undefined>(undefined);
   const [notes, setNotes] = React.useState("");
   const [receivedNow, setReceivedNow] = React.useState(true);
+  const [invoice, setInvoice] = React.useState<InvoiceViewProps | null>(null);
+
+  const { data: onboardingStatus } = useQuery({
+    queryKey: ["onboarding-status"],
+    queryFn: () => window.api.getOnboardingStatus(),
+  });
 
   const totals = calculateInvoiceTotals(
     lines.map((l) => ({ qty: l.qty, unitPrice: l.unitPrice })),
@@ -37,10 +45,24 @@ export function SaleScreen() {
 
   const saveMutation = useMutation({
     mutationFn: (input: CreateSaleInput & { amountReceived?: number }) => window.api.createSale(input),
-    onSuccess: () => {
+    onSuccess: (sale) => {
       queryClient.invalidateQueries({ queryKey: ["items"] });
       queryClient.invalidateQueries({ queryKey: ["parties"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard-summary"] });
+      setInvoice({
+        businessName: onboardingStatus?.business.name ?? "",
+        invoiceNumber: sale.invoiceNumber,
+        date: sale.date,
+        partyName: party?.name,
+        partyPhone: party?.phone,
+        partyAddress: party?.address,
+        lines: lines.map((l) => ({ name: l.name, qty: l.qty, unitPrice: l.unitPrice })),
+        subtotal: sale.subtotal,
+        discountAmount: sale.discount,
+        taxAmount: sale.tax,
+        total: sale.total,
+        notes: notes || undefined,
+      });
       setLines([]);
       setParty(null);
       setDiscountPercent(undefined);
@@ -48,6 +70,10 @@ export function SaleScreen() {
       setNotes("");
     },
   });
+
+  function finishInvoice() {
+    setInvoice(null);
+  }
 
   function addLine(item: PickedItem) {
     setItemsError(null);
@@ -86,8 +112,9 @@ export function SaleScreen() {
     saveMutation.mutate(buildSaleInput());
   }
 
-  useHotkey("F8", () => setMoreOpen((v) => !v));
-  useHotkey("F9", handleSave, { enabled: !saveMutation.isPending });
+  const notShowingInvoice = !invoice;
+  useHotkey("F8", () => setMoreOpen((v) => !v), { enabled: notShowingInvoice });
+  useHotkey("F9", handleSave, { enabled: notShowingInvoice && !saveMutation.isPending });
 
   async function handleWhatsAppShare() {
     if (lines.length === 0) {
@@ -102,6 +129,10 @@ export function SaleScreen() {
     ].join("\n");
     const url = `https://wa.me/?text=${encodeURIComponent(message)}`;
     await window.api.openExternal(url);
+  }
+
+  if (invoice) {
+    return <InvoiceScreen invoice={invoice} onDone={finishInvoice} />;
   }
 
   return (

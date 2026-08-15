@@ -31,6 +31,7 @@ export const IPC_CHANNELS = {
   usersList: "users:list",
   usersCreate: "users:create",
   usersVerifyPin: "users:verify-pin",
+  invoiceSavePdf: "invoice:save-pdf",
   shellOpenExternal: "shell:open-external",
 } as const;
 

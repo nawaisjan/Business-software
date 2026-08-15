@@ -5,6 +5,8 @@ import { Input } from "@business-suite/ui";
 export interface PickedParty {
   id: string;
   name: string;
+  phone?: string | null;
+  address?: string | null;
 }
 
 /** Shared by New Sale and Purchases — the "none selected" option's label is the only thing that differs. */
@@ -63,7 +65,7 @@ export function PartyPicker({
                 className="w-full px-3 py-2 text-start text-body hover:bg-accent-50"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => {
-                  onChange({ id: party.id, name: party.name });
+                  onChange({ id: party.id, name: party.name, phone: party.phone, address: party.address });
                   setOpen(false);
                 }}
               >

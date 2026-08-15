@@ -79,6 +79,8 @@ const api = {
   createUser: (input: CreateUserInput): Promise<SafeUser> => ipcRenderer.invoke(IPC_CHANNELS.usersCreate, input),
   verifyUserPin: (input: VerifyUserPinInput): Promise<SafeUser | null> =>
     ipcRenderer.invoke(IPC_CHANNELS.usersVerifyPin, input),
+  savePdfInvoice: (defaultFileName: string): Promise<string | null> =>
+    ipcRenderer.invoke(IPC_CHANNELS.invoiceSavePdf, defaultFileName),
   openExternal: (url: string): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.shellOpenExternal, url),
 };
 

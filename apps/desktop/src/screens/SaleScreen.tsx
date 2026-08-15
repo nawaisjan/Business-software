@@ -1,9 +1,11 @@
 import * as React from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Search, Trash2, ChevronDown, ChevronUp, MessageCircle } from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Trash2, ChevronDown, ChevronUp, MessageCircle } from "lucide-react";
 import { Button, Input, Card } from "@business-suite/ui";
-import { formatMoney, toRupees } from "@business-suite/types";
+import { formatMoney } from "@business-suite/types";
 import { calculateInvoiceTotals, type CreateSaleInput } from "@business-suite/core";
+import { ItemPicker, type PickedItem } from "../components/ItemPicker";
+import { PartyPicker, type PickedParty } from "../components/PartyPicker";
 
 interface LineItem {
   rowId: string;
@@ -15,125 +17,9 @@ interface LineItem {
 
 const WALKIN_LABEL = "Walk-in Customer";
 
-function ItemPicker({ onSelect }: { onSelect: (item: { id: string; name: string; salePrice: number }) => void }) {
-  const [search, setSearch] = React.useState("");
-  const [open, setOpen] = React.useState(false);
-
-  const { data: results = [] } = useQuery({
-    queryKey: ["items", "sale-picker", search],
-    queryFn: () => window.api.listItems(search || undefined),
-    enabled: open,
-  });
-
-  return (
-    <div className="relative">
-      <div className="relative">
-        <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
-        <Input
-          placeholder="Search an item to add..."
-          className="ps-9"
-          value={search}
-          onFocus={() => setOpen(true)}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setOpen(true);
-          }}
-          onBlur={() => setTimeout(() => setOpen(false), 150)}
-        />
-      </div>
-      {open && results.length > 0 && (
-        <ul className="absolute z-10 mt-1 max-h-64 w-full overflow-y-auto rounded border border-neutral-200 bg-white shadow-lg">
-          {results.map((item) => (
-            <li key={item.id}>
-              <button
-                type="button"
-                className="flex w-full items-center justify-between px-3 py-2 text-start text-body hover:bg-accent-50"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  onSelect({ id: item.id, name: item.name, salePrice: toRupees(item.salePrice) });
-                  setSearch("");
-                  setOpen(false);
-                }}
-              >
-                <span>{item.name}</span>
-                <span className="text-caption text-neutral-500">Stock: {item.currentStock}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-function PartyPicker({
-  value,
-  onChange,
-}: {
-  value: { id: string; name: string } | null;
-  onChange: (party: { id: string; name: string } | null) => void;
-}) {
-  const [search, setSearch] = React.useState("");
-  const [open, setOpen] = React.useState(false);
-
-  const { data: results = [] } = useQuery({
-    queryKey: ["parties", "sale-picker", search],
-    queryFn: () => window.api.listParties(search || undefined),
-    enabled: open,
-  });
-
-  return (
-    <div className="relative max-w-sm">
-      <Input
-        label="Customer"
-        placeholder={WALKIN_LABEL}
-        value={open ? search : (value?.name ?? "")}
-        onFocus={() => {
-          setOpen(true);
-          setSearch("");
-        }}
-        onChange={(e) => setSearch(e.target.value)}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
-      />
-      {open && (
-        <ul className="absolute z-10 mt-1 max-h-64 w-full overflow-y-auto rounded border border-neutral-200 bg-white shadow-lg">
-          <li>
-            <button
-              type="button"
-              className="w-full px-3 py-2 text-start text-body text-neutral-700 hover:bg-accent-50"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                onChange(null);
-                setOpen(false);
-              }}
-            >
-              {WALKIN_LABEL}
-            </button>
-          </li>
-          {results.map((party) => (
-            <li key={party.id}>
-              <button
-                type="button"
-                className="w-full px-3 py-2 text-start text-body hover:bg-accent-50"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  onChange({ id: party.id, name: party.name });
-                  setOpen(false);
-                }}
-              >
-                {party.name}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
 export function SaleScreen() {
   const queryClient = useQueryClient();
-  const [party, setParty] = React.useState<{ id: string; name: string } | null>(null);
+  const [party, setParty] = React.useState<PickedParty | null>(null);
   const [lines, setLines] = React.useState<LineItem[]>([]);
   const [itemsError, setItemsError] = React.useState<string | null>(null);
   const [moreOpen, setMoreOpen] = React.useState(false);
@@ -162,7 +48,7 @@ export function SaleScreen() {
     },
   });
 
-  function addLine(item: { id: string; name: string; salePrice: number }) {
+  function addLine(item: PickedItem) {
     setItemsError(null);
     setLines((prev) => [
       ...prev,
@@ -219,7 +105,7 @@ export function SaleScreen() {
       <h1 className="text-display text-neutral-900">New Sale</h1>
 
       <Card className="flex flex-col gap-4">
-        <PartyPicker value={party} onChange={setParty} />
+        <PartyPicker label="Customer" noneLabel={WALKIN_LABEL} value={party} onChange={setParty} />
 
         <div className="flex flex-col gap-2">
           {lines.map((line) => (

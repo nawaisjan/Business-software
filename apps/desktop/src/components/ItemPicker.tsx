@@ -1,0 +1,78 @@
+import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Search } from "lucide-react";
+import { Input } from "@business-suite/ui";
+import { toRupees } from "@business-suite/types";
+
+export interface PickedItem {
+  id: string;
+  name: string;
+  salePrice: number; // rupees
+  purchasePrice: number; // rupees
+}
+
+/** Shared by New Sale and Purchases — search-to-add, never a pre-filled empty row. */
+export function ItemPicker({
+  onSelect,
+  placeholder = "Search an item to add...",
+}: {
+  onSelect: (item: PickedItem) => void;
+  placeholder?: string;
+}) {
+  const [search, setSearch] = React.useState("");
+  const [open, setOpen] = React.useState(false);
+
+  const { data: results = [] } = useQuery({
+    queryKey: ["items", "picker", search],
+    queryFn: () => window.api.listItems(search || undefined),
+    enabled: open,
+  });
+
+  return (
+    <div className="relative">
+      <div className="relative">
+        <Search
+          className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
+          aria-hidden="true"
+        />
+        <Input
+          placeholder={placeholder}
+          className="ps-9"
+          value={search}
+          onFocus={() => setOpen(true)}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setOpen(true);
+          }}
+          onBlur={() => setTimeout(() => setOpen(false), 150)}
+        />
+      </div>
+      {open && results.length > 0 && (
+        <ul className="absolute z-10 mt-1 max-h-64 w-full overflow-y-auto rounded border border-neutral-200 bg-white shadow-lg">
+          {results.map((item) => (
+            <li key={item.id}>
+              <button
+                type="button"
+                className="flex w-full items-center justify-between px-3 py-2 text-start text-body hover:bg-accent-50"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  onSelect({
+                    id: item.id,
+                    name: item.name,
+                    salePrice: toRupees(item.salePrice),
+                    purchasePrice: toRupees(item.purchasePrice ?? 0),
+                  });
+                  setSearch("");
+                  setOpen(false);
+                }}
+              >
+                <span>{item.name}</span>
+                <span className="text-caption text-neutral-500">Stock: {item.currentStock}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

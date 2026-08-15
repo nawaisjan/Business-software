@@ -6,6 +6,7 @@ import { HomeScreen } from "./screens/HomeScreen";
 import { PartiesScreen } from "./screens/PartiesScreen";
 import { ItemsScreen } from "./screens/ItemsScreen";
 import { SaleScreen } from "./screens/SaleScreen";
+import { PurchaseScreen } from "./screens/PurchaseScreen";
 import { CashBankScreen } from "./screens/CashBankScreen";
 
 export function App() {
@@ -28,6 +29,7 @@ export function App() {
         <Route path="/parties" element={<PartiesScreen />} />
         <Route path="/items" element={<ItemsScreen />} />
         <Route path="/sales" element={<SaleScreen />} />
+        <Route path="/purchases" element={<PurchaseScreen />} />
         <Route path="/cash-bank" element={<CashBankScreen />} />
       </Routes>
     </AppShell>

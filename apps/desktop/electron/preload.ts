@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import type { Party, Item, Sale, Account, AccountLedgerEntry } from "@business-suite/db";
+import type { Party, Item, Sale, Purchase, Account, AccountLedgerEntry } from "@business-suite/db";
 import type {
   AppContext,
   DashboardSummary,
@@ -9,6 +9,7 @@ import type {
   CreatePartyInput,
   CreateItemInput,
   CreateSaleInput,
+  CreatePurchaseInput,
   CreateAccountInput,
   RecordAccountTransactionInput,
   CompleteOnboardingInput,
@@ -36,6 +37,8 @@ const api = {
   createItem: (input: CreateItemInput): Promise<Item> => ipcRenderer.invoke(IPC_CHANNELS.itemsCreate, input),
   createSale: (input: CreateSaleInput & { amountReceived?: number }): Promise<Sale> =>
     ipcRenderer.invoke(IPC_CHANNELS.salesCreate, input),
+  createPurchase: (input: CreatePurchaseInput & { amountPaid?: number }): Promise<Purchase> =>
+    ipcRenderer.invoke(IPC_CHANNELS.purchasesCreate, input),
   listAccounts: (): Promise<AccountWithBalance[]> => ipcRenderer.invoke(IPC_CHANNELS.accountsList),
   createAccount: (input: CreateAccountInput): Promise<Account> =>
     ipcRenderer.invoke(IPC_CHANNELS.accountsCreate, input),

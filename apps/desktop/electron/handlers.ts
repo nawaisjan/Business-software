@@ -9,6 +9,7 @@ import {
   listItemsWithStock,
   createItem,
   createSale,
+  createPurchase,
   listAccountsWithBalance,
   createAccount,
   recordAccountTransaction,
@@ -17,6 +18,7 @@ import {
   type CreatePartyInput,
   type CreateItemInput,
   type CreateSaleInput,
+  type CreatePurchaseInput,
   type CreateAccountInput,
   type RecordAccountTransactionInput,
 } from "@business-suite/core";
@@ -83,6 +85,23 @@ export async function registerIpcHandlers(db: DbClient) {
           warehouseId: activeCtx.warehouseId,
           invoiceNumber,
           amountReceived: input.amountReceived,
+        },
+        input,
+      );
+    },
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.purchasesCreate,
+    async (_event, input: CreatePurchaseInput & { amountPaid?: number }) => {
+      const activeCtx = requireContext(ctx);
+      return createPurchase(
+        db,
+        {
+          businessId: activeCtx.business.id,
+          branchId: activeCtx.branchId,
+          warehouseId: activeCtx.warehouseId,
+          amountPaid: input.amountPaid,
         },
         input,
       );

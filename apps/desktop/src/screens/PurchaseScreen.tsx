@@ -1,0 +1,155 @@
+import * as React from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Trash2 } from "lucide-react";
+import { Button, Input, Card } from "@business-suite/ui";
+import { formatMoney } from "@business-suite/types";
+import { calculateInvoiceTotals, type CreatePurchaseInput } from "@business-suite/core";
+import { ItemPicker, type PickedItem } from "../components/ItemPicker";
+import { PartyPicker, type PickedParty } from "../components/PartyPicker";
+
+interface LineItem {
+  rowId: string;
+  itemId: string;
+  name: string;
+  qty: number;
+  unitCost: number; // rupees
+}
+
+const NO_SUPPLIER_LABEL = "Cash Purchase";
+
+export function PurchaseScreen() {
+  const queryClient = useQueryClient();
+  const [party, setParty] = React.useState<PickedParty | null>(null);
+  const [billNumber, setBillNumber] = React.useState("");
+  const [lines, setLines] = React.useState<LineItem[]>([]);
+  const [itemsError, setItemsError] = React.useState<string | null>(null);
+  const [paidNow, setPaidNow] = React.useState(true);
+
+  const totals = calculateInvoiceTotals(lines.map((l) => ({ qty: l.qty, unitPrice: l.unitCost })));
+
+  const saveMutation = useMutation({
+    mutationFn: (input: CreatePurchaseInput & { amountPaid?: number }) => window.api.createPurchase(input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["items"] });
+      queryClient.invalidateQueries({ queryKey: ["parties"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard-summary"] });
+      setLines([]);
+      setParty(null);
+      setBillNumber("");
+    },
+  });
+
+  function addLine(item: PickedItem) {
+    setItemsError(null);
+    setLines((prev) => [
+      ...prev,
+      { rowId: crypto.randomUUID(), itemId: item.id, name: item.name, qty: 1, unitCost: item.purchasePrice },
+    ]);
+  }
+
+  function updateLine(rowId: string, patch: Partial<LineItem>) {
+    setLines((prev) => prev.map((l) => (l.rowId === rowId ? { ...l, ...patch } : l)));
+  }
+
+  function removeLine(rowId: string) {
+    setLines((prev) => prev.filter((l) => l.rowId !== rowId));
+  }
+
+  function handleSave() {
+    if (lines.length === 0) {
+      setItemsError("Add at least one item before saving.");
+      return;
+    }
+    const input: CreatePurchaseInput & { amountPaid?: number } = {
+      partyId: party?.id ?? null,
+      billNumber: billNumber || undefined,
+      date: Date.now(),
+      items: lines.map((l) => ({ itemId: l.itemId, qty: l.qty, unitCost: l.unitCost })),
+      amountPaid: paidNow ? totals.total : 0,
+    };
+    saveMutation.mutate(input);
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <h1 className="text-display text-neutral-900">New Purchase</h1>
+
+      <Card className="flex flex-col gap-4">
+        <div className="flex flex-wrap gap-4">
+          <PartyPicker label="Supplier" noneLabel={NO_SUPPLIER_LABEL} value={party} onChange={setParty} />
+          <Input
+            label="Bill Number"
+            value={billNumber}
+            onChange={(e) => setBillNumber(e.target.value)}
+            className="max-w-xs"
+          />
+        </div>
+
+        <div className="flex flex-col gap-2">
+          {lines.map((line) => (
+            <div key={line.rowId} className="flex items-center gap-3 rounded border border-neutral-200 p-3">
+              <span className="flex-1 text-body text-neutral-900">{line.name}</span>
+              <Input
+                type="number"
+                min={1}
+                value={line.qty}
+                onChange={(e) => updateLine(line.rowId, { qty: Number(e.target.value) || 1 })}
+                className="w-20"
+                aria-label={`Quantity for ${line.name}`}
+              />
+              <Input
+                type="number"
+                min={0}
+                step="0.01"
+                value={line.unitCost}
+                onChange={(e) => updateLine(line.rowId, { unitCost: Number(e.target.value) || 0 })}
+                className="w-28"
+                aria-label={`Unit cost for ${line.name}`}
+              />
+              <span className="w-28 text-end text-body font-medium text-neutral-900">
+                {formatMoney(line.qty * line.unitCost * 100)}
+              </span>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={`Remove ${line.name}`}
+                onClick={() => removeLine(line.rowId)}
+              >
+                <Trash2 className="h-4 w-4 text-danger-500" aria-hidden="true" />
+              </Button>
+            </div>
+          ))}
+          <ItemPicker onSelect={addLine} placeholder="Search an item to add..." />
+          {itemsError && (
+            <p role="alert" aria-live="polite" className="text-caption text-danger-600">
+              {itemsError}
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-col items-end gap-1 border-t border-neutral-200 pt-4">
+          <div className="flex w-full max-w-xs justify-between text-headline text-neutral-900">
+            <span>Total</span>
+            <span>{formatMoney(totals.total * 100)}</span>
+          </div>
+        </div>
+
+        <label className="flex items-center gap-2 text-body text-neutral-700">
+          <input
+            type="checkbox"
+            checked={paidNow}
+            onChange={(e) => setPaidNow(e.target.checked)}
+            className="h-4 w-4"
+          />
+          Paid the supplier now
+        </label>
+
+        <div className="flex justify-end">
+          <Button onClick={handleSave} isLoading={saveMutation.isPending}>
+            Save Purchase
+          </Button>
+        </div>
+      </Card>
+    </div>
+  );
+}

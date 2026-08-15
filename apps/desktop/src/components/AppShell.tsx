@@ -1,6 +1,6 @@
 import * as React from "react";
 import { NavLink } from "react-router-dom";
-import { LayoutDashboard, Users, Package, Receipt, Wallet } from "lucide-react";
+import { LayoutDashboard, Users, Package, Receipt, ShoppingCart, Wallet } from "lucide-react";
 import { cn } from "@business-suite/ui";
 
 const NAV_ITEMS = [
@@ -8,6 +8,7 @@ const NAV_ITEMS = [
   { to: "/parties", label: "Khata", icon: Users },
   { to: "/items", label: "Items", icon: Package },
   { to: "/sales", label: "Sale", icon: Receipt },
+  { to: "/purchases", label: "Purchase", icon: ShoppingCart },
   { to: "/cash-bank", label: "Cash & Bank", icon: Wallet },
 ];
 

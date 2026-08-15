@@ -7,6 +7,7 @@ import { calculateInvoiceTotals, type CreateSaleInput } from "@business-suite/co
 import { PartyPicker, type PickedParty } from "../components/PartyPicker";
 import { ReceiptScreen } from "../components/ReceiptScreen";
 import type { ReceiptViewProps } from "../components/ReceiptView";
+import { useHotkey } from "../lib/use-hotkey";
 
 interface PosLine {
   rowId: string;
@@ -130,6 +131,23 @@ export function PosScreen() {
     }
   }, [receipt]);
 
+  // Matches the F-key hint pattern from the Vyapar POS screen — only bound to
+  // actions this screen actually has (no fake shortcuts for features we don't build).
+  const notShowingReceipt = !receipt;
+  useHotkey(
+    "F2",
+    () => {
+      const last = lines[lines.length - 1];
+      if (!last) return;
+      const el = document.getElementById(`qty-${last.rowId}`) as HTMLInputElement | null;
+      el?.focus();
+      el?.select();
+    },
+    { enabled: notShowingReceipt },
+  );
+  useHotkey("F4", () => setLines((prev) => prev.slice(0, -1)), { enabled: notShowingReceipt });
+  useHotkey("F9", handleSave, { enabled: notShowingReceipt && !saveMutation.isPending });
+
   if (receipt) {
     return <ReceiptScreen receipt={receipt} onDone={finishSale} />;
   }
@@ -180,7 +198,7 @@ export function PosScreen() {
             <thead className="border-b border-neutral-200 bg-neutral-50 text-caption text-neutral-500">
               <tr>
                 <th className="px-4 py-2 text-start">Item</th>
-                <th className="px-4 py-2 text-end">Qty</th>
+                <th className="px-4 py-2 text-end">Qty [F2] · Remove Last [F4]</th>
                 <th className="px-4 py-2 text-end">Price</th>
                 <th className="px-4 py-2 text-end">Total</th>
                 <th className="w-10" />
@@ -192,6 +210,7 @@ export function PosScreen() {
                   <td className="px-4 py-2 text-neutral-900">{line.name}</td>
                   <td className="px-4 py-2 text-end">
                     <input
+                      id={`qty-${line.rowId}`}
                       type="number"
                       min={1}
                       value={line.qty}
@@ -254,7 +273,7 @@ export function PosScreen() {
         )}
 
         <Button size="lg" onClick={handleSave} isLoading={saveMutation.isPending} className="mt-auto">
-          Save & Print Bill
+          Save & Print Bill <span className="text-caption opacity-75">[F9]</span>
         </Button>
       </div>
     </div>

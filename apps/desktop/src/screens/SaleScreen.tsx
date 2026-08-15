@@ -6,6 +6,7 @@ import { formatMoney } from "@business-suite/types";
 import { calculateInvoiceTotals, type CreateSaleInput } from "@business-suite/core/client";
 import { ItemPicker, type PickedItem } from "../components/ItemPicker";
 import { PartyPicker, type PickedParty } from "../components/PartyPicker";
+import { useHotkey } from "../lib/use-hotkey";
 
 interface LineItem {
   rowId: string;
@@ -85,6 +86,9 @@ export function SaleScreen() {
     saveMutation.mutate(buildSaleInput());
   }
 
+  useHotkey("F8", () => setMoreOpen((v) => !v));
+  useHotkey("F9", handleSave, { enabled: !saveMutation.isPending });
+
   async function handleWhatsAppShare() {
     if (lines.length === 0) {
       setItemsError("Add at least one item before sharing.");
@@ -149,7 +153,7 @@ export function SaleScreen() {
           className="flex items-center gap-1 self-start text-body text-accent-600 hover:text-accent-700"
           onClick={() => setMoreOpen((v) => !v)}
         >
-          More options
+          More options <span className="text-caption opacity-75">[F8]</span>
           {moreOpen ? <ChevronUp className="h-4 w-4" aria-hidden="true" /> : <ChevronDown className="h-4 w-4" aria-hidden="true" />}
         </button>
 
@@ -214,7 +218,7 @@ export function SaleScreen() {
             WhatsApp Share
           </Button>
           <Button onClick={handleSave} isLoading={saveMutation.isPending}>
-            Save Sale
+            Save Sale <span className="text-caption opacity-75">[F9]</span>
           </Button>
         </div>
       </Card>

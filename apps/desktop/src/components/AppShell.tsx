@@ -1,26 +1,45 @@
 import * as React from "react";
 import { NavLink } from "react-router-dom";
-import { LayoutDashboard, Users, Package, Receipt, ShoppingCart, Wallet, BarChart3, Settings } from "lucide-react";
+import {
+  LayoutDashboard,
+  Users,
+  Package,
+  Receipt,
+  ShoppingCart,
+  Wallet,
+  BarChart3,
+  Settings,
+  LogOut,
+  UserRound,
+} from "lucide-react";
 import { cn } from "@business-suite/ui";
+import { useSessionStore } from "../lib/session-store";
 
 const NAV_ITEMS = [
-  { to: "/", label: "Home", icon: LayoutDashboard, end: true },
-  { to: "/parties", label: "Khata", icon: Users },
-  { to: "/items", label: "Items", icon: Package },
-  { to: "/sales", label: "Sale", icon: Receipt },
-  { to: "/purchases", label: "Purchase", icon: ShoppingCart },
-  { to: "/cash-bank", label: "Cash & Bank", icon: Wallet },
-  { to: "/reports", label: "Reports", icon: BarChart3 },
-  { to: "/settings", label: "Settings", icon: Settings },
+  { to: "/", label: "Home", icon: LayoutDashboard, end: true, ownerOnly: false },
+  { to: "/parties", label: "Khata", icon: Users, ownerOnly: false },
+  { to: "/items", label: "Items", icon: Package, ownerOnly: false },
+  { to: "/sales", label: "Sale", icon: Receipt, ownerOnly: false },
+  { to: "/purchases", label: "Purchase", icon: ShoppingCart, ownerOnly: false },
+  { to: "/cash-bank", label: "Cash & Bank", icon: Wallet, ownerOnly: false },
+  // Reports and Settings are where staff management, backups, and business-wide
+  // figures live — a cashier's nav stays Simple-mode-only (brief §6).
+  { to: "/reports", label: "Reports", icon: BarChart3, ownerOnly: true },
+  { to: "/settings", label: "Settings", icon: Settings, ownerOnly: true },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const user = useSessionStore((s) => s.user);
+  const logout = useSessionStore((s) => s.logout);
+  const isOwnerOrAdmin = user?.role === "owner" || user?.role === "admin";
+  const visibleNavItems = NAV_ITEMS.filter((item) => !item.ownerOnly || isOwnerOrAdmin);
+
   return (
     <div className="flex h-screen w-screen overflow-hidden">
       <nav className="flex w-56 shrink-0 flex-col border-e border-neutral-200 bg-white py-4">
         <div className="mb-4 px-4 text-headline text-neutral-900">Business Suite</div>
-        <div className="flex flex-col gap-1 px-2">
-          {NAV_ITEMS.map((item) => (
+        <div className="flex flex-1 flex-col gap-1 px-2">
+          {visibleNavItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -37,6 +56,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </NavLink>
           ))}
         </div>
+        {user && (
+          <div className="flex items-center gap-2 border-t border-neutral-200 px-4 pt-3">
+            <UserRound className="h-5 w-5 shrink-0 text-neutral-400" aria-hidden="true" />
+            <div className="flex-1 overflow-hidden">
+              <div className="truncate text-body text-neutral-900">{user.name}</div>
+              <div className="text-caption capitalize text-neutral-500">{user.role}</div>
+            </div>
+            <button
+              type="button"
+              onClick={logout}
+              aria-label="Log out"
+              className="rounded p-1.5 text-neutral-500 hover:bg-neutral-100"
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        )}
       </nav>
       <main className="flex-1 overflow-y-auto p-6">{children}</main>
     </div>

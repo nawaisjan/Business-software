@@ -2,10 +2,97 @@ import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Save, DownloadCloud, UploadCloud, TriangleAlert } from "lucide-react";
-import { Button, Input, Select, Card, CardHeader, CardTitle, Modal } from "@business-suite/ui";
-import { updateBusinessProfileSchema, type UpdateBusinessProfileInput } from "@business-suite/core";
+import { Save, DownloadCloud, UploadCloud, TriangleAlert, UserPlus, UserRound } from "lucide-react";
+import { Button, Input, Select, Card, CardHeader, CardTitle, Modal, EmptyState } from "@business-suite/ui";
+import { updateBusinessProfileSchema, createUserSchema, type UpdateBusinessProfileInput, type CreateUserInput } from "@business-suite/core";
 import { LANGUAGE_OPTIONS, PRINTER_OPTIONS } from "../lib/options";
+
+function AddStaffModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const [confirmPin, setConfirmPin] = React.useState("");
+  const [confirmError, setConfirmError] = React.useState<string | null>(null);
+  const {
+    register,
+    handleSubmit,
+    watch,
+    setValue,
+    reset,
+    formState: { errors },
+  } = useForm<CreateUserInput>({
+    resolver: zodResolver(createUserSchema),
+    defaultValues: { role: "cashier" },
+  });
+
+  const mutation = useMutation({
+    mutationFn: (input: CreateUserInput) => window.api.createUser(input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["users"] });
+      reset({ role: "cashier" });
+      setConfirmPin("");
+      onClose();
+    },
+  });
+
+  function submit(values: CreateUserInput) {
+    if (values.pin !== confirmPin) {
+      setConfirmError("PINs don't match.");
+      return;
+    }
+    setConfirmError(null);
+    mutation.mutate(values);
+  }
+
+  return (
+    <Modal
+      open={open}
+      onOpenChange={(o) => !o && onClose()}
+      title="Add Staff"
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button onClick={handleSubmit(submit)} isLoading={mutation.isPending}>
+            Save
+          </Button>
+        </>
+      }
+    >
+      <form className="flex flex-col gap-4" onSubmit={handleSubmit(submit)}>
+        <Input label="Name" required {...register("name")} error={errors.name?.message} />
+        <Input label="Phone Number" {...register("phone")} error={errors.phone?.message} />
+        <Select
+          label="Role"
+          required
+          value={watch("role")}
+          onValueChange={(value) => setValue("role", value as CreateUserInput["role"])}
+          options={[
+            { value: "admin", label: "Admin (full access)" },
+            { value: "cashier", label: "Cashier (Simple Mode only)" },
+          ]}
+        />
+        <Input
+          label="PIN"
+          type="password"
+          inputMode="numeric"
+          required
+          {...register("pin")}
+          error={errors.pin?.message}
+          hint="4-6 digits"
+        />
+        <Input
+          label="Confirm PIN"
+          type="password"
+          inputMode="numeric"
+          required
+          value={confirmPin}
+          onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+          error={confirmError ?? undefined}
+        />
+      </form>
+    </Modal>
+  );
+}
 
 export function SettingsScreen() {
   const queryClient = useQueryClient();
@@ -60,6 +147,12 @@ export function SettingsScreen() {
     mutationFn: () => window.api.restoreBackup(),
   });
 
+  const [addStaffOpen, setAddStaffOpen] = React.useState(false);
+  const { data: staff = [] } = useQuery({
+    queryKey: ["users"],
+    queryFn: () => window.api.listUsers(),
+  });
+
   if (!business) return null;
 
   return (
@@ -107,6 +200,33 @@ export function SettingsScreen() {
 
       <Card className="flex flex-col gap-4">
         <CardHeader>
+          <CardTitle>Staff</CardTitle>
+          <Button variant="outline" size="sm" onClick={() => setAddStaffOpen(true)}>
+            <UserPlus className="h-4 w-4" aria-hidden="true" />
+            Add Staff
+          </Button>
+        </CardHeader>
+        {staff.length === 0 ? (
+          <EmptyState icon={UserRound} title="No staff yet" description="Add cashier or admin accounts for your team." />
+        ) : (
+          <div className="flex flex-col divide-y divide-neutral-100">
+            {staff.map((member) => (
+              <div key={member.id} className="flex items-center justify-between py-3">
+                <div>
+                  <div className="text-body font-medium text-neutral-900">{member.name}</div>
+                  <div className="text-caption text-neutral-500">{member.phone ?? "No phone"}</div>
+                </div>
+                <span className="rounded-full bg-neutral-100 px-3 py-1 text-caption capitalize text-neutral-700">
+                  {member.role}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <Card className="flex flex-col gap-4">
+        <CardHeader>
           <CardTitle>Backup & Restore</CardTitle>
         </CardHeader>
         <p className="text-body text-neutral-500">
@@ -149,6 +269,8 @@ export function SettingsScreen() {
           </p>
         </div>
       </Modal>
+
+      <AddStaffModal open={addStaffOpen} onClose={() => setAddStaffOpen(false)} />
     </div>
   );
 }

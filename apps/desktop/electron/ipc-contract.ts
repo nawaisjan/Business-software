@@ -24,6 +24,9 @@ export const IPC_CHANNELS = {
   reportsCashFlow: "reports:cash-flow",
   reportsPartyStatement: "reports:party-statement",
   reportsStockSummary: "reports:stock-summary",
+  usersList: "users:list",
+  usersCreate: "users:create",
+  usersVerifyPin: "users:verify-pin",
   shellOpenExternal: "shell:open-external",
 } as const;
 

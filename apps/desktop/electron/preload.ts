@@ -19,6 +19,9 @@ import type {
   CashFlowReportResult,
   PartyStatementResult,
   StockSummaryResult,
+  SafeUser,
+  CreateUserInput,
+  VerifyUserPinInput,
 } from "@business-suite/core";
 import { IPC_CHANNELS } from "./ipc-contract";
 import type { backupNow, restoreFromBackup } from "./settings";
@@ -64,6 +67,10 @@ const api = {
   getPartyStatement: (partyId: string, dateStart: number, dateEnd: number): Promise<PartyStatementResult> =>
     ipcRenderer.invoke(IPC_CHANNELS.reportsPartyStatement, partyId, dateStart, dateEnd),
   getStockSummary: (): Promise<StockSummaryResult> => ipcRenderer.invoke(IPC_CHANNELS.reportsStockSummary),
+  listUsers: (): Promise<SafeUser[]> => ipcRenderer.invoke(IPC_CHANNELS.usersList),
+  createUser: (input: CreateUserInput): Promise<SafeUser> => ipcRenderer.invoke(IPC_CHANNELS.usersCreate, input),
+  verifyUserPin: (input: VerifyUserPinInput): Promise<SafeUser | null> =>
+    ipcRenderer.invoke(IPC_CHANNELS.usersVerifyPin, input),
   openExternal: (url: string): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.shellOpenExternal, url),
 };
 

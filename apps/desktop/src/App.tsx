@@ -2,6 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Routes, Route } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
 import { OnboardingWizard } from "./screens/OnboardingWizard";
+import { SetupOwnerPinScreen } from "./screens/SetupOwnerPinScreen";
+import { LoginScreen } from "./screens/LoginScreen";
+import { useSessionStore } from "./lib/session-store";
 import { HomeScreen } from "./screens/HomeScreen";
 import { PartiesScreen } from "./screens/PartiesScreen";
 import { ItemsScreen } from "./screens/ItemsScreen";
@@ -17,16 +20,32 @@ import { PartyStatementScreen } from "./screens/reports/PartyStatementScreen";
 import { StockSummaryScreen } from "./screens/reports/StockSummaryScreen";
 
 export function App() {
-  const { data: onboardingStatus, isLoading } = useQuery({
+  const { data: onboardingStatus, isLoading: onboardingLoading } = useQuery({
     queryKey: ["onboarding-status"],
     queryFn: () => window.api.getOnboardingStatus(),
   });
 
-  // Never flash the empty-dashboard/wizard while we don't yet know which one is correct.
-  if (isLoading) return null;
+  const { data: users, isLoading: usersLoading } = useQuery({
+    queryKey: ["users"],
+    queryFn: () => window.api.listUsers(),
+    enabled: !!onboardingStatus,
+  });
+
+  const sessionUser = useSessionStore((s) => s.user);
+
+  // Never flash the wrong screen while we don't yet know which one is correct.
+  if (onboardingLoading || (onboardingStatus && usersLoading)) return null;
 
   if (!onboardingStatus) {
     return <OnboardingWizard />;
+  }
+
+  if (!users || users.length === 0) {
+    return <SetupOwnerPinScreen />;
+  }
+
+  if (!sessionUser) {
+    return <LoginScreen />;
   }
 
   return (

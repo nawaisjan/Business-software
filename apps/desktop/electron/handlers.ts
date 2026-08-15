@@ -19,6 +19,9 @@ import {
   getCashFlowReport,
   getPartyStatement,
   getStockSummary,
+  listUsers,
+  createUser,
+  verifyUserPin,
   type AppContext,
   type CompleteOnboardingInput,
   type CreatePartyInput,
@@ -28,6 +31,8 @@ import {
   type CreateAccountInput,
   type RecordAccountTransactionInput,
   type UpdateBusinessProfileInput,
+  type CreateUserInput,
+  type VerifyUserPinInput,
 } from "@business-suite/core";
 import { IPC_CHANNELS } from "./ipc-contract";
 import { backupNow, restoreFromBackup } from "./settings";
@@ -175,6 +180,19 @@ export async function registerIpcHandlers(db: DbClient) {
 
   ipcMain.handle(IPC_CHANNELS.reportsStockSummary, async () => {
     return getStockSummary(db, requireContext(ctx).business.id);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.usersList, async () => {
+    return listUsers(db, requireContext(ctx).business.id);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.usersCreate, async (_event, input: CreateUserInput) => {
+    return createUser(db, { businessId: requireContext(ctx).business.id }, input);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.usersVerifyPin, async (_event, input: VerifyUserPinInput) => {
+    requireContext(ctx);
+    return verifyUserPin(db, input);
   });
 
   ipcMain.handle(IPC_CHANNELS.shellOpenExternal, async (_event, url: string) => {

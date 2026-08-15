@@ -20,6 +20,7 @@ function resolveMigrationsFolder(): string {
 }
 
 let dbClient: DbClient | undefined;
+let resolvedDbPath: string | undefined;
 
 export function getDb(): DbClient {
   if (!dbClient) {
@@ -28,10 +29,24 @@ export function getDb(): DbClient {
   return dbClient;
 }
 
+/** The live SQLite file's path — needed by Settings' backup/restore flows. */
+export function getDbPath(): string {
+  if (!resolvedDbPath) {
+    throw new Error("Database not initialized — call initDb() before getDbPath()");
+  }
+  return resolvedDbPath;
+}
+
+/** Closes the live connection — required before overwriting the file during a restore. */
+export function closeDb(): void {
+  dbClient?.$client.close();
+}
+
 export function initDb(): DbClient {
   const userDataDir = app.getPath("userData");
   fs.mkdirSync(userDataDir, { recursive: true });
   const dbPath = path.join(userDataDir, "business-suite.db");
+  resolvedDbPath = dbPath;
 
   // Migrations run through a plain drizzle instance (not the schema-aware one) —
   // drizzle's migrator only needs raw SQL execution, and doing it this way keeps

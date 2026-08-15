@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import type { Party, Item, Sale, Purchase, Account, AccountLedgerEntry } from "@business-suite/db";
+import type { Party, Item, Sale, Purchase, Account, AccountLedgerEntry, Business } from "@business-suite/db";
 import type {
   AppContext,
   DashboardSummary,
@@ -13,8 +13,10 @@ import type {
   CreateAccountInput,
   RecordAccountTransactionInput,
   CompleteOnboardingInput,
+  UpdateBusinessProfileInput,
 } from "@business-suite/core";
 import { IPC_CHANNELS } from "./ipc-contract";
+import type { backupNow, restoreFromBackup } from "./settings";
 
 const require = createRequire(import.meta.url);
 const { contextBridge, ipcRenderer } = require("electron") as typeof import("electron");
@@ -44,6 +46,10 @@ const api = {
     ipcRenderer.invoke(IPC_CHANNELS.accountsCreate, input),
   recordAccountTransaction: (input: RecordAccountTransactionInput): Promise<AccountLedgerEntry> =>
     ipcRenderer.invoke(IPC_CHANNELS.accountsRecordTransaction, input),
+  updateBusinessProfile: (input: UpdateBusinessProfileInput): Promise<Business> =>
+    ipcRenderer.invoke(IPC_CHANNELS.settingsUpdateProfile, input),
+  backupNow: (): ReturnType<typeof backupNow> => ipcRenderer.invoke(IPC_CHANNELS.settingsBackupNow),
+  restoreBackup: (): ReturnType<typeof restoreFromBackup> => ipcRenderer.invoke(IPC_CHANNELS.settingsRestoreBackup),
   openExternal: (url: string): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.shellOpenExternal, url),
 };
 

@@ -8,6 +8,13 @@
       "when": 1786743905058,
       "tag": "0000_tearful_korg",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1786767723690,
+      "tag": "0001_big_thunderbolt",
+      "breakpoints": true
     }
   ]
 }

@@ -16,6 +16,9 @@ export const IPC_CHANNELS = {
   accountsList: "accounts:list",
   accountsCreate: "accounts:create",
   accountsRecordTransaction: "accounts:record-transaction",
+  settingsUpdateProfile: "settings:update-profile",
+  settingsBackupNow: "settings:backup-now",
+  settingsRestoreBackup: "settings:restore-backup",
   shellOpenExternal: "shell:open-external",
 } as const;
 

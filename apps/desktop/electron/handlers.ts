@@ -13,6 +13,7 @@ import {
   listAccountsWithBalance,
   createAccount,
   recordAccountTransaction,
+  updateBusinessProfile,
   type AppContext,
   type CompleteOnboardingInput,
   type CreatePartyInput,
@@ -21,8 +22,10 @@ import {
   type CreatePurchaseInput,
   type CreateAccountInput,
   type RecordAccountTransactionInput,
+  type UpdateBusinessProfileInput,
 } from "@business-suite/core";
 import { IPC_CHANNELS } from "./ipc-contract";
+import { backupNow, restoreFromBackup } from "./settings";
 
 function requireContext(ctx: AppContext | null): AppContext {
   if (!ctx) {
@@ -123,6 +126,23 @@ export async function registerIpcHandlers(db: DbClient) {
       return recordAccountTransaction(db, { businessId: requireContext(ctx).business.id }, input);
     },
   );
+
+  ipcMain.handle(IPC_CHANNELS.settingsUpdateProfile, async (_event, input: UpdateBusinessProfileInput) => {
+    const activeCtx = requireContext(ctx);
+    const business = await updateBusinessProfile(db, activeCtx.business.id, input);
+    ctx = { ...activeCtx, business };
+    return business;
+  });
+
+  ipcMain.handle(IPC_CHANNELS.settingsBackupNow, async () => {
+    requireContext(ctx);
+    return backupNow(db);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.settingsRestoreBackup, async () => {
+    requireContext(ctx);
+    return restoreFromBackup();
+  });
 
   ipcMain.handle(IPC_CHANNELS.shellOpenExternal, async (_event, url: string) => {
     if (!/^https:\/\/(wa\.me|api\.whatsapp\.com)\//.test(url)) {

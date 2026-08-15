@@ -1,24 +1,11 @@
 import * as React from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { Store, Warehouse, Wrench, MoreHorizontal, Users, Receipt, type LucideIcon } from "lucide-react";
+import { Users, Receipt } from "lucide-react";
 import { Button, Input, cn } from "@business-suite/ui";
 import type { CompleteOnboardingInput } from "@business-suite/core";
 import type { Language, BusinessType } from "@business-suite/types";
-
-const LANGUAGE_OPTIONS: { value: Language; label: string }[] = [
-  { value: "ur", label: "اردو (Urdu)" },
-  { value: "ur-roman", label: "Roman Urdu" },
-  { value: "en", label: "English" },
-  { value: "ps", label: "پښتو (Pashto)" },
-];
-
-const BUSINESS_TYPE_OPTIONS: { value: BusinessType; label: string; icon: LucideIcon }[] = [
-  { value: "retail", label: "Retail", icon: Store },
-  { value: "wholesale", label: "Wholesale", icon: Warehouse },
-  { value: "service", label: "Service", icon: Wrench },
-  { value: "other", label: "Other", icon: MoreHorizontal },
-];
+import { LANGUAGE_OPTIONS, BUSINESS_TYPE_OPTIONS } from "../lib/options";
 
 function StepShell({
   title,

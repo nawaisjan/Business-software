@@ -1,0 +1,1 @@
+ALTER TABLE `businesses` ADD `printer_preference` text DEFAULT 'a4' NOT NULL;

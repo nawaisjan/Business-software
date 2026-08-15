@@ -36,3 +36,6 @@ export type StockLedgerReason = (typeof STOCK_LEDGER_REASONS)[number];
 
 export const USER_ROLES = ["owner", "admin", "cashier"] as const;
 export type UserRole = (typeof USER_ROLES)[number];
+
+export const PRINTER_TYPES = ["a4", "thermal"] as const;
+export type PrinterType = (typeof PRINTER_TYPES)[number];

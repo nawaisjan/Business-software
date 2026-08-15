@@ -1,0 +1,65 @@
+import fs from "node:fs";
+import { createRequire } from "node:module";
+import type { DbClient } from "@business-suite/db";
+import { getDbPath, closeDb } from "./db";
+
+const require = createRequire(import.meta.url);
+const { app, dialog } = require("electron") as typeof import("electron");
+
+function timestampedFilename(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `business-suite-backup-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}.db`;
+}
+
+/**
+ * Checkpoints WAL data into the main file first so the backup is one self-contained
+ * file a non-technical owner can copy to a USB drive, not three files that only make
+ * sense together.
+ */
+export async function backupNow(db: DbClient): Promise<{ path: string } | { cancelled: true }> {
+  const { canceled, filePath } = await dialog.showSaveDialog({
+    title: "Backup Business Data",
+    defaultPath: timestampedFilename(),
+    filters: [{ name: "Backup file", extensions: ["db"] }],
+  });
+
+  if (canceled || !filePath) {
+    return { cancelled: true };
+  }
+
+  db.$client.pragma("wal_checkpoint(TRUNCATE)");
+  fs.copyFileSync(getDbPath(), filePath);
+  return { path: filePath };
+}
+
+/**
+ * Restoring overwrites the live database file, so the connection must close first —
+ * and since better-sqlite3 can't safely reopen a swapped-out file mid-session, the
+ * app relaunches immediately after, which is the one point in this whole codebase
+ * where main.ts's normal startup (initDb + registerIpcHandlers) runs a second time.
+ */
+export async function restoreFromBackup(): Promise<{ restored: true } | { cancelled: true }> {
+  const { canceled, filePaths } = await dialog.showOpenDialog({
+    title: "Restore Business Data",
+    properties: ["openFile"],
+    filters: [{ name: "Backup file", extensions: ["db"] }],
+  });
+
+  if (canceled || filePaths.length === 0) {
+    return { cancelled: true };
+  }
+
+  const dbPath = getDbPath();
+  closeDb();
+
+  fs.copyFileSync(filePaths[0]!, dbPath);
+  for (const suffix of ["-wal", "-shm"]) {
+    const sidecar = dbPath + suffix;
+    if (fs.existsSync(sidecar)) fs.unlinkSync(sidecar);
+  }
+
+  app.relaunch();
+  app.exit();
+  return { restored: true };
+}

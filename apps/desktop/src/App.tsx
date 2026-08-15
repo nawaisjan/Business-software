@@ -8,6 +8,7 @@ import { ItemsScreen } from "./screens/ItemsScreen";
 import { SaleScreen } from "./screens/SaleScreen";
 import { PurchaseScreen } from "./screens/PurchaseScreen";
 import { CashBankScreen } from "./screens/CashBankScreen";
+import { SettingsScreen } from "./screens/SettingsScreen";
 
 export function App() {
   const { data: onboardingStatus, isLoading } = useQuery({
@@ -31,6 +32,7 @@ export function App() {
         <Route path="/sales" element={<SaleScreen />} />
         <Route path="/purchases" element={<PurchaseScreen />} />
         <Route path="/cash-bank" element={<CashBankScreen />} />
+        <Route path="/settings" element={<SettingsScreen />} />
       </Routes>
     </AppShell>
   );

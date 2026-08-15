@@ -20,6 +20,8 @@ import { CashFlowScreen } from "./screens/reports/CashFlowScreen";
 import { PartyStatementScreen } from "./screens/reports/PartyStatementScreen";
 import { StockSummaryScreen } from "./screens/reports/StockSummaryScreen";
 import { BarcodeGeneratorScreen } from "./screens/BarcodeGeneratorScreen";
+import { BulkImportScreen } from "./screens/BulkImportScreen";
+import { BulkEditScreen } from "./screens/BulkEditScreen";
 
 export function App() {
   const { data: onboardingStatus, isLoading: onboardingLoading } = useQuery({
@@ -57,6 +59,8 @@ export function App() {
         <Route path="/parties" element={<PartiesScreen />} />
         <Route path="/items" element={<ItemsScreen />} />
         <Route path="/items/barcode" element={<BarcodeGeneratorScreen />} />
+        <Route path="/items/bulk-import" element={<BulkImportScreen />} />
+        <Route path="/items/bulk-edit" element={<BulkEditScreen />} />
         <Route path="/sales" element={<SaleScreen />} />
         <Route path="/pos" element={<PosScreen />} />
         <Route path="/purchases" element={<PurchaseScreen />} />

@@ -20,3 +20,4 @@ export * from "./validation/account.schema";
 export * from "./validation/onboarding.schema";
 export * from "./validation/settings.schema";
 export * from "./validation/user.schema";
+export * from "./validation/bulk-import.schema";

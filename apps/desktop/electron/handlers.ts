@@ -10,6 +10,8 @@ import {
   getItemBySku,
   assignItemSku,
   createItem,
+  bulkCreateItems,
+  bulkUpdateItems,
   createSale,
   createPurchase,
   listAccountsWithBalance,
@@ -35,6 +37,7 @@ import {
   type UpdateBusinessProfileInput,
   type CreateUserInput,
   type VerifyUserPinInput,
+  type BulkItemUpdate,
 } from "@business-suite/core";
 import { IPC_CHANNELS } from "./ipc-contract";
 import { backupNow, restoreFromBackup } from "./settings";
@@ -93,6 +96,16 @@ export async function registerIpcHandlers(db: DbClient) {
   ipcMain.handle(IPC_CHANNELS.itemsCreate, async (_event, input: CreateItemInput) => {
     const activeCtx = requireContext(ctx);
     return createItem(db, { businessId: activeCtx.business.id, warehouseId: activeCtx.warehouseId }, input);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.itemsBulkCreate, async (_event, rows: unknown[]) => {
+    const activeCtx = requireContext(ctx);
+    return bulkCreateItems(db, { businessId: activeCtx.business.id, warehouseId: activeCtx.warehouseId }, rows);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.itemsBulkUpdate, async (_event, updates: BulkItemUpdate[]) => {
+    const activeCtx = requireContext(ctx);
+    return bulkUpdateItems(db, { businessId: activeCtx.business.id, warehouseId: activeCtx.warehouseId }, updates);
   });
 
   ipcMain.handle(

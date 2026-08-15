@@ -22,6 +22,8 @@ import type {
   SafeUser,
   CreateUserInput,
   VerifyUserPinInput,
+  BulkCreateItemsResult,
+  BulkItemUpdate,
 } from "@business-suite/core";
 import { IPC_CHANNELS } from "./ipc-contract";
 import type { backupNow, restoreFromBackup } from "./settings";
@@ -47,6 +49,10 @@ const api = {
   createItem: (input: CreateItemInput): Promise<Item> => ipcRenderer.invoke(IPC_CHANNELS.itemsCreate, input),
   getItemBySku: (sku: string): Promise<Item | null> => ipcRenderer.invoke(IPC_CHANNELS.itemsGetBySku, sku),
   assignItemSku: (itemId: string): Promise<Item> => ipcRenderer.invoke(IPC_CHANNELS.itemsAssignSku, itemId),
+  bulkCreateItems: (rows: unknown[]): Promise<BulkCreateItemsResult> =>
+    ipcRenderer.invoke(IPC_CHANNELS.itemsBulkCreate, rows),
+  bulkUpdateItems: (updates: BulkItemUpdate[]): Promise<number> =>
+    ipcRenderer.invoke(IPC_CHANNELS.itemsBulkUpdate, updates),
   createSale: (input: CreateSaleInput & { amountReceived?: number }): Promise<Sale> =>
     ipcRenderer.invoke(IPC_CHANNELS.salesCreate, input),
   createPurchase: (input: CreatePurchaseInput & { amountPaid?: number }): Promise<Purchase> =>

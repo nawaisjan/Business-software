@@ -5,6 +5,7 @@ export * from "./inventory/get-stock-level";
 export * from "./inventory/record-stock-change";
 export * from "./inventory/create-item";
 export * from "./inventory/list-items-with-stock";
+export * from "./inventory/get-item-by-sku";
 export * from "./ledger/get-party-balance";
 export * from "./ledger/record-ledger-event";
 export * from "./ledger/create-party";

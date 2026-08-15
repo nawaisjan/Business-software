@@ -5,7 +5,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Users, Plus, Search } from "lucide-react";
 import { Button, Input, Select, Modal, EmptyState, DataTable } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
-import { createPartySchema, type CreatePartyInput, type PartyWithBalance } from "@business-suite/core";
+import { createPartySchema, type CreatePartyInput } from "@business-suite/core/client";
+import type { PartyWithBalance } from "@business-suite/core";
 
 export function PartiesScreen() {
   const [search, setSearch] = React.useState("");

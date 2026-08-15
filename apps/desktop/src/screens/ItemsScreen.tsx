@@ -5,7 +5,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Package, Plus, Search } from "lucide-react";
 import { Button, Input, Modal, EmptyState, DataTable } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
-import { createItemSchema, type CreateItemInput, type ItemWithStock } from "@business-suite/core";
+import { createItemSchema, type CreateItemInput } from "@business-suite/core/client";
+import type { ItemWithStock } from "@business-suite/core";
 
 const LOW_STOCK_THRESHOLD = 5;
 

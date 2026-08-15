@@ -11,6 +11,7 @@ import {
   Settings,
   LogOut,
   UserRound,
+  ScanLine,
 } from "lucide-react";
 import { cn } from "@business-suite/ui";
 import { useSessionStore } from "../lib/session-store";
@@ -20,6 +21,7 @@ const NAV_ITEMS = [
   { to: "/parties", label: "Khata", icon: Users, ownerOnly: false },
   { to: "/items", label: "Items", icon: Package, ownerOnly: false },
   { to: "/sales", label: "Sale", icon: Receipt, ownerOnly: false },
+  { to: "/pos", label: "POS", icon: ScanLine, ownerOnly: false },
   { to: "/purchases", label: "Purchase", icon: ShoppingCart, ownerOnly: false },
   { to: "/cash-bank", label: "Cash & Bank", icon: Wallet, ownerOnly: false },
   // Reports and Settings are where staff management, backups, and business-wide

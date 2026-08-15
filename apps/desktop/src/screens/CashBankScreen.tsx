@@ -5,11 +5,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Wallet, Landmark, Plus, ArrowDownCircle, ArrowUpCircle } from "lucide-react";
 import { Button, Input, Card, Modal, MetricCard, EmptyState } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
-import {
-  createAccountSchema,
-  type CreateAccountInput,
-  type AccountWithBalance,
-} from "@business-suite/core";
+import { createAccountSchema, type CreateAccountInput } from "@business-suite/core/client";
+import type { AccountWithBalance } from "@business-suite/core";
 
 interface TransactionFormValues {
   direction: "in" | "out";

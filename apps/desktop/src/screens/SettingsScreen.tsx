@@ -4,7 +4,12 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Save, DownloadCloud, UploadCloud, TriangleAlert, UserPlus, UserRound } from "lucide-react";
 import { Button, Input, Select, Card, CardHeader, CardTitle, Modal, EmptyState } from "@business-suite/ui";
-import { updateBusinessProfileSchema, createUserSchema, type UpdateBusinessProfileInput, type CreateUserInput } from "@business-suite/core";
+import {
+  updateBusinessProfileSchema,
+  createUserSchema,
+  type UpdateBusinessProfileInput,
+  type CreateUserInput,
+} from "@business-suite/core/client";
 import { LANGUAGE_OPTIONS, PRINTER_OPTIONS } from "../lib/options";
 
 function AddStaffModal({ open, onClose }: { open: boolean; onClose: () => void }) {

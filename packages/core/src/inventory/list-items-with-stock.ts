@@ -25,7 +25,10 @@ export async function listItemsWithStock(
     .groupBy(items.id);
 
   const filtered = input.search
-    ? rows.filter((r) => r.item.name.toLowerCase().includes(input.search!.toLowerCase()))
+    ? rows.filter((r) => {
+        const needle = input.search!.toLowerCase();
+        return r.item.name.toLowerCase().includes(needle) || (r.item.sku?.toLowerCase().includes(needle) ?? false);
+      })
     : rows;
 
   return filtered.map((r) => ({ ...r.item, currentStock: r.currentStock }));

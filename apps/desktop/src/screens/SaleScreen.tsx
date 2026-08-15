@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Trash2, ChevronDown, ChevronUp, MessageCircle } from "lucide-react";
 import { Button, Input, Card } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
-import { calculateInvoiceTotals, type CreateSaleInput } from "@business-suite/core";
+import { calculateInvoiceTotals, type CreateSaleInput } from "@business-suite/core/client";
 import { ItemPicker, type PickedItem } from "../components/ItemPicker";
 import { PartyPicker, type PickedParty } from "../components/PartyPicker";
 

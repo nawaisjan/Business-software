@@ -1,0 +1,15 @@
+/**
+ * The one place that defines what the renderer is allowed to ask the main process to
+ * do. preload.ts exposes exactly this shape via contextBridge; the renderer never gets
+ * direct ipcRenderer access, so it can't invoke an arbitrary channel string.
+ */
+export const IPC_CHANNELS = {
+  dashboardSummary: "dashboard:summary",
+  partiesList: "parties:list",
+  partiesCreate: "parties:create",
+  itemsList: "items:list",
+  itemsCreate: "items:create",
+  salesCreate: "sales:create",
+} as const;
+
+export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS];

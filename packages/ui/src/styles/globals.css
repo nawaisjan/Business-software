@@ -1,0 +1,22 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: theme("fontFamily.sans");
+  }
+  body {
+    @apply bg-neutral-50 text-neutral-900 text-body;
+  }
+  /*
+    Tap targets stay generous everywhere — most users are on this software for the
+    first time, on a mouse or a budget touchscreen, not a trackpad.
+  */
+  button,
+  [role="button"],
+  input,
+  select {
+    min-height: 2.5rem;
+  }
+}

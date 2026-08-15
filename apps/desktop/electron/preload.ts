@@ -14,6 +14,11 @@ import type {
   RecordAccountTransactionInput,
   CompleteOnboardingInput,
   UpdateBusinessProfileInput,
+  SaleReportResult,
+  DayBookRow,
+  CashFlowReportResult,
+  PartyStatementResult,
+  StockSummaryResult,
 } from "@business-suite/core";
 import { IPC_CHANNELS } from "./ipc-contract";
 import type { backupNow, restoreFromBackup } from "./settings";
@@ -50,6 +55,15 @@ const api = {
     ipcRenderer.invoke(IPC_CHANNELS.settingsUpdateProfile, input),
   backupNow: (): ReturnType<typeof backupNow> => ipcRenderer.invoke(IPC_CHANNELS.settingsBackupNow),
   restoreBackup: (): ReturnType<typeof restoreFromBackup> => ipcRenderer.invoke(IPC_CHANNELS.settingsRestoreBackup),
+  getSaleReport: (dateStart: number, dateEnd: number): Promise<SaleReportResult> =>
+    ipcRenderer.invoke(IPC_CHANNELS.reportsSale, dateStart, dateEnd),
+  getDayBook: (dateStart: number, dateEnd: number): Promise<DayBookRow[]> =>
+    ipcRenderer.invoke(IPC_CHANNELS.reportsDayBook, dateStart, dateEnd),
+  getCashFlowReport: (accountId: string, dateStart: number, dateEnd: number): Promise<CashFlowReportResult> =>
+    ipcRenderer.invoke(IPC_CHANNELS.reportsCashFlow, accountId, dateStart, dateEnd),
+  getPartyStatement: (partyId: string, dateStart: number, dateEnd: number): Promise<PartyStatementResult> =>
+    ipcRenderer.invoke(IPC_CHANNELS.reportsPartyStatement, partyId, dateStart, dateEnd),
+  getStockSummary: (): Promise<StockSummaryResult> => ipcRenderer.invoke(IPC_CHANNELS.reportsStockSummary),
   openExternal: (url: string): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.shellOpenExternal, url),
 };
 

@@ -9,6 +9,12 @@ import { SaleScreen } from "./screens/SaleScreen";
 import { PurchaseScreen } from "./screens/PurchaseScreen";
 import { CashBankScreen } from "./screens/CashBankScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
+import { ReportsLandingScreen } from "./screens/reports/ReportsLandingScreen";
+import { SaleReportScreen } from "./screens/reports/SaleReportScreen";
+import { DayBookScreen } from "./screens/reports/DayBookScreen";
+import { CashFlowScreen } from "./screens/reports/CashFlowScreen";
+import { PartyStatementScreen } from "./screens/reports/PartyStatementScreen";
+import { StockSummaryScreen } from "./screens/reports/StockSummaryScreen";
 
 export function App() {
   const { data: onboardingStatus, isLoading } = useQuery({
@@ -33,6 +39,12 @@ export function App() {
         <Route path="/purchases" element={<PurchaseScreen />} />
         <Route path="/cash-bank" element={<CashBankScreen />} />
         <Route path="/settings" element={<SettingsScreen />} />
+        <Route path="/reports" element={<ReportsLandingScreen />} />
+        <Route path="/reports/sale" element={<SaleReportScreen />} />
+        <Route path="/reports/day-book" element={<DayBookScreen />} />
+        <Route path="/reports/cash-flow" element={<CashFlowScreen />} />
+        <Route path="/reports/party-statement" element={<PartyStatementScreen />} />
+        <Route path="/reports/stock-summary" element={<StockSummaryScreen />} />
       </Routes>
     </AppShell>
   );

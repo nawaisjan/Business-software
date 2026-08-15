@@ -19,6 +19,11 @@ export const IPC_CHANNELS = {
   settingsUpdateProfile: "settings:update-profile",
   settingsBackupNow: "settings:backup-now",
   settingsRestoreBackup: "settings:restore-backup",
+  reportsSale: "reports:sale",
+  reportsDayBook: "reports:day-book",
+  reportsCashFlow: "reports:cash-flow",
+  reportsPartyStatement: "reports:party-statement",
+  reportsStockSummary: "reports:stock-summary",
   shellOpenExternal: "shell:open-external",
 } as const;
 

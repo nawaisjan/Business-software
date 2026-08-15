@@ -14,6 +14,11 @@ import {
   createAccount,
   recordAccountTransaction,
   updateBusinessProfile,
+  getSaleReport,
+  getDayBook,
+  getCashFlowReport,
+  getPartyStatement,
+  getStockSummary,
   type AppContext,
   type CompleteOnboardingInput,
   type CreatePartyInput,
@@ -144,6 +149,32 @@ export async function registerIpcHandlers(db: DbClient) {
   ipcMain.handle(IPC_CHANNELS.settingsRestoreBackup, async () => {
     requireContext(ctx);
     return restoreFromBackup();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.reportsSale, async (_event, dateStart: number, dateEnd: number) => {
+    return getSaleReport(db, { businessId: requireContext(ctx).business.id, dateStart, dateEnd });
+  });
+
+  ipcMain.handle(IPC_CHANNELS.reportsDayBook, async (_event, dateStart: number, dateEnd: number) => {
+    return getDayBook(db, { businessId: requireContext(ctx).business.id, dateStart, dateEnd });
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.reportsCashFlow,
+    async (_event, accountId: string, dateStart: number, dateEnd: number) => {
+      return getCashFlowReport(db, { businessId: requireContext(ctx).business.id, accountId, dateStart, dateEnd });
+    },
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.reportsPartyStatement,
+    async (_event, partyId: string, dateStart: number, dateEnd: number) => {
+      return getPartyStatement(db, { businessId: requireContext(ctx).business.id, partyId, dateStart, dateEnd });
+    },
+  );
+
+  ipcMain.handle(IPC_CHANNELS.reportsStockSummary, async () => {
+    return getStockSummary(db, requireContext(ctx).business.id);
   });
 
   ipcMain.handle(IPC_CHANNELS.shellOpenExternal, async (_event, url: string) => {

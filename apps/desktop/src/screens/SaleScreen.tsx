@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { Trash2, ChevronDown, ChevronUp, MessageCircle } from "lucide-react";
 import { Button, Input, Card } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
@@ -18,9 +19,9 @@ interface LineItem {
   unitPrice: number; // rupees
 }
 
-const WALKIN_LABEL = "Walk-in Customer";
-
 export function SaleScreen() {
+  const { t } = useTranslation(["sales", "common"]);
+  const walkInLabel = t("common:walkInCustomer");
   const queryClient = useQueryClient();
   const [party, setParty] = React.useState<PickedParty | null>(null);
   const [lines, setLines] = React.useState<LineItem[]>([]);
@@ -106,7 +107,7 @@ export function SaleScreen() {
 
   function handleSave() {
     if (lines.length === 0) {
-      setItemsError("Add at least one item before saving.");
+      setItemsError(t("sales:addItemBeforeSaving"));
       return;
     }
     saveMutation.mutate(buildSaleInput());
@@ -118,14 +119,14 @@ export function SaleScreen() {
 
   async function handleWhatsAppShare() {
     if (lines.length === 0) {
-      setItemsError("Add at least one item before sharing.");
+      setItemsError(t("sales:addItemBeforeSharing"));
       return;
     }
     const itemLines = lines.map((l) => `${l.name} x${l.qty} — ${formatMoney(l.qty * l.unitPrice * 100)}`);
     const message = [
-      `Invoice for ${party?.name ?? WALKIN_LABEL}`,
+      t("sales:whatsappInvoiceFor", { name: party?.name ?? walkInLabel }),
       ...itemLines,
-      `Total: ${formatMoney(totals.total * 100)}`,
+      t("sales:whatsappTotal", { amount: formatMoney(totals.total * 100) }),
     ].join("\n");
     const url = `https://wa.me/?text=${encodeURIComponent(message)}`;
     await window.api.openExternal(url);
@@ -137,10 +138,10 @@ export function SaleScreen() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-display text-neutral-900">New Sale</h1>
+      <h1 className="text-display text-neutral-900">{t("sales:title")}</h1>
 
       <Card className="flex flex-col gap-4">
-        <PartyPicker label="Customer" noneLabel={WALKIN_LABEL} value={party} onChange={setParty} />
+        <PartyPicker label={t("sales:customer")} noneLabel={walkInLabel} value={party} onChange={setParty} />
 
         <div className="flex flex-col gap-2">
           {lines.map((line) => (
@@ -152,7 +153,7 @@ export function SaleScreen() {
                 value={line.qty}
                 onChange={(e) => updateLine(line.rowId, { qty: Number(e.target.value) || 1 })}
                 className="w-20"
-                aria-label={`Quantity for ${line.name}`}
+                aria-label={t("sales:quantityFor", { name: line.name })}
               />
               <Input
                 type="number"
@@ -161,12 +162,12 @@ export function SaleScreen() {
                 value={line.unitPrice}
                 onChange={(e) => updateLine(line.rowId, { unitPrice: Number(e.target.value) || 0 })}
                 className="w-28"
-                aria-label={`Unit price for ${line.name}`}
+                aria-label={t("sales:unitPriceFor", { name: line.name })}
               />
               <span className="w-28 text-end text-body font-medium text-neutral-900">
                 {formatMoney(line.qty * line.unitPrice * 100)}
               </span>
-              <Button variant="ghost" size="icon" aria-label={`Remove ${line.name}`} onClick={() => removeLine(line.rowId)}>
+              <Button variant="ghost" size="icon" aria-label={t("sales:removeItem", { name: line.name })} onClick={() => removeLine(line.rowId)}>
                 <Trash2 className="h-4 w-4 text-danger-500" aria-hidden="true" />
               </Button>
             </div>
@@ -184,14 +185,14 @@ export function SaleScreen() {
           className="flex items-center gap-1 self-start text-body text-accent-600 hover:text-accent-700"
           onClick={() => setMoreOpen((v) => !v)}
         >
-          More options <span className="text-caption opacity-75">[F8]</span>
+          {t("sales:moreOptions")} <span className="text-caption opacity-75">[F8]</span>
           {moreOpen ? <ChevronUp className="h-4 w-4" aria-hidden="true" /> : <ChevronDown className="h-4 w-4" aria-hidden="true" />}
         </button>
 
         {moreOpen && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Input
-              label="Discount %"
+              label={t("sales:discountPercent")}
               type="number"
               min={0}
               max={100}
@@ -199,36 +200,36 @@ export function SaleScreen() {
               onChange={(e) => setDiscountPercent(e.target.value === "" ? undefined : Number(e.target.value))}
             />
             <Input
-              label="Tax %"
+              label={t("sales:taxPercent")}
               type="number"
               min={0}
               max={100}
               value={taxPercent ?? ""}
               onChange={(e) => setTaxPercent(e.target.value === "" ? undefined : Number(e.target.value))}
             />
-            <Input label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
+            <Input label={t("common:notes")} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </div>
         )}
 
         <div className="flex flex-col items-end gap-1 border-t border-neutral-200 pt-4">
           <div className="flex w-full max-w-xs justify-between text-body text-neutral-500">
-            <span>Subtotal</span>
+            <span>{t("common:subtotal")}</span>
             <span>{formatMoney(totals.subtotal * 100)}</span>
           </div>
           {totals.discountAmount > 0 && (
             <div className="flex w-full max-w-xs justify-between text-body text-neutral-500">
-              <span>Discount</span>
+              <span>{t("common:discount")}</span>
               <span>-{formatMoney(totals.discountAmount * 100)}</span>
             </div>
           )}
           {totals.taxAmount > 0 && (
             <div className="flex w-full max-w-xs justify-between text-body text-neutral-500">
-              <span>Tax</span>
+              <span>{t("common:tax")}</span>
               <span>{formatMoney(totals.taxAmount * 100)}</span>
             </div>
           )}
           <div className="flex w-full max-w-xs justify-between text-headline text-neutral-900">
-            <span>Total</span>
+            <span>{t("common:total")}</span>
             <span>{formatMoney(totals.total * 100)}</span>
           </div>
         </div>
@@ -240,16 +241,16 @@ export function SaleScreen() {
             onChange={(e) => setReceivedNow(e.target.checked)}
             className="h-4 w-4"
           />
-          Payment received now (cash)
+          {t("sales:paymentReceivedNow")}
         </label>
 
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={handleWhatsAppShare}>
             <MessageCircle className="h-4 w-4" aria-hidden="true" />
-            WhatsApp Share
+            {t("sales:whatsappShare")}
           </Button>
           <Button onClick={handleSave} isLoading={saveMutation.isPending}>
-            Save Sale <span className="text-caption opacity-75">[F9]</span>
+            {t("sales:saveSale")} <span className="text-caption opacity-75">[F9]</span>
           </Button>
         </div>
       </Card>

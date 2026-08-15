@@ -1,0 +1,9 @@
+{
+  "invoiceNumber": "انوائس #{{number}}",
+  "billTo": "بل برائے: {{name}}",
+  "item": "آئٹم",
+  "qty": "مقدار",
+  "amount": "رقم",
+  "thankYou": "آپ کے کاروبار کے لیے شکریہ!",
+  "printReceipt": "رسید پرنٹ کریں"
+}

@@ -1,0 +1,28 @@
+{
+  "title": "Nakdi aur Bank",
+  "cashInHand": "Haath mein Nakdi",
+  "addCashTransaction": "Nakdi Len Den Shamil Karein",
+  "bankAccounts": "Bank Accounts",
+  "addBank": "Bank Shamil Karein",
+  "emptyBankAccounts": {
+    "title": "Abhi tak koi bank account nahi",
+    "description": "Jama aur nikasi ka hisaab rakhne ke liye bank account shamil karein."
+  },
+  "depositWithdraw": "Jama / Nikasi",
+  "transactionModal": {
+    "cashTitle": "Nakdi Len Den",
+    "bankTitle": "{{name}} ka Len Den",
+    "cashIn": "Nakdi Jama",
+    "cashOut": "Nakdi Nikasi",
+    "deposit": "Jama Karein",
+    "withdraw": "Nikalein",
+    "amount": "Raqam",
+    "reason": "Wajah",
+    "reasonPlaceholder": "Misal ke tor par: Dukan ka kiraya"
+  },
+  "addBankAccountModal": {
+    "title": "Bank Account Shamil Karein",
+    "accountName": "Account ka Naam",
+    "openingBalance": "Ibtidai Balance"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "title": "توکي په ډله ییز ډول سم کړئ",
+  "saveChanges": "بدلونونه خوندي کړئ ({{count}})",
+  "updatedCount": "{{count}} توکي تازه شول.",
+  "columns": {
+    "itemName": "د توکي نوم",
+    "currentStock": "اوسنۍ ذخیره",
+    "salePrice": "د پلور بیه",
+    "purchasePrice": "د پیرود بیه",
+    "stockAdjustment": "د ذخیرې سمون (+/-)"
+  }
+}

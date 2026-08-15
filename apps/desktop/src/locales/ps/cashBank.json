@@ -1,0 +1,28 @@
+{
+  "title": "نقدي او بانک",
+  "cashInHand": "په لاس کې نقدي",
+  "addCashTransaction": "نقدي معامله زیاته کړئ",
+  "bankAccounts": "بانکي حسابونه",
+  "addBank": "بانک زیات کړئ",
+  "emptyBankAccounts": {
+    "title": "تر اوسه کوم بانکي حساب نشته",
+    "description": "د زیرمو او وتلو تعقیب پیل کولو لپاره بانکي حساب زیات کړئ."
+  },
+  "depositWithdraw": "زیرمه / وتل",
+  "transactionModal": {
+    "cashTitle": "نقدي معامله",
+    "bankTitle": "د {{name}} معامله",
+    "cashIn": "نقدي زیرمه",
+    "cashOut": "نقدي وتل",
+    "deposit": "زیرمه کړئ",
+    "withdraw": "وباسئ",
+    "amount": "اندازه",
+    "reason": "دلیل",
+    "reasonPlaceholder": "لکه: د دکان کرایه"
+  },
+  "addBankAccountModal": {
+    "title": "بانکي حساب زیات کړئ",
+    "accountName": "د حساب نوم",
+    "openingBalance": "پیل بیلانس"
+  }
+}

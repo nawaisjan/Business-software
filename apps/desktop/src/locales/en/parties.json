@@ -1,0 +1,21 @@
+{
+  "title": "Khata",
+  "addParty": "Add Party",
+  "searchPlaceholder": "Search party name",
+  "emptyTitle": "No parties yet",
+  "emptyDescription": "Add your first customer or supplier to start tracking their khata.",
+  "columns": {
+    "name": "Party Name",
+    "phone": "Phone",
+    "balance": "Balance"
+  },
+  "form": {
+    "name": "Party Name",
+    "phone": "Phone Number",
+    "type": "Type",
+    "customer": "Customer",
+    "supplier": "Supplier",
+    "openingBalance": "Opening Balance",
+    "openingBalanceHint": "Positive if they already owe you money."
+  }
+}

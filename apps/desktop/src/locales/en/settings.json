@@ -1,0 +1,41 @@
+{
+  "title": "Settings",
+  "businessProfile": {
+    "title": "Business Profile",
+    "businessName": "Business Name",
+    "language": "Language",
+    "currency": "Currency",
+    "printerDefault": "Printer Default",
+    "saveChanges": "Save Changes"
+  },
+  "staff": {
+    "title": "Staff",
+    "addStaff": "Add Staff",
+    "emptyTitle": "No staff yet",
+    "emptyDescription": "Add cashier or admin accounts for your team.",
+    "noPhone": "No phone",
+    "phoneNumber": "Phone Number",
+    "role": "Role",
+    "roleAdmin": "Admin (full access)",
+    "roleCashier": "Cashier (Simple Mode only)",
+    "roleLabels": {
+      "owner": "Owner",
+      "admin": "Admin",
+      "cashier": "Cashier"
+    },
+    "pin": "PIN",
+    "pinHint": "4-6 digits",
+    "confirmPin": "Confirm PIN",
+    "pinMismatch": "PINs don't match."
+  },
+  "backup": {
+    "title": "Backup & Restore",
+    "description": "Back up your data to a file you keep somewhere safe (a USB drive works well). Restoring replaces everything currently in the app with what's in the backup file.",
+    "backupNow": "Backup Now",
+    "restoreFromBackup": "Restore from Backup",
+    "savedTo": "Backup saved to {{path}}",
+    "restoreConfirmTitle": "Restore from backup?",
+    "restoreWarning": "This replaces all current sales, parties, items, and stock with whatever is in the backup file you choose next. This can't be undone. The app will restart automatically once it's done.",
+    "restoreAndRestart": "Restore & Restart"
+  }
+}

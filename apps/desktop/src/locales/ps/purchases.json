@@ -1,0 +1,13 @@
+{
+  "title": "نوې پیرودنه",
+  "supplier": "عرضه کوونکی",
+  "cashPurchase": "نغدې پیرودنه",
+  "billNumber": "د بل شمېره",
+  "quantityFor": "د {{name}} مقدار",
+  "unitCostFor": "د {{name}} د یوې واحد لګښت",
+  "removeItem": "{{name}} لرې کړئ",
+  "searchItemPlaceholder": "د زیاتولو لپاره توکی ولټوئ...",
+  "addItemBeforeSaving": "خوندي کولو دمخه لږ تر لږه یو توکی زیات کړئ.",
+  "paidSupplierNow": "عرضه کوونکي ته اوس ورکړل شوي",
+  "savePurchase": "پیرودنه خوندي کړئ"
+}

@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { Save } from "lucide-react";
 import { Button, Input, DataTable } from "@business-suite/ui";
 import { toRupees } from "@business-suite/types";
@@ -14,6 +15,7 @@ interface RowEdits {
 const EMPTY_EDITS: RowEdits = { salePrice: "", purchasePrice: "", stockAdjustment: "" };
 
 export function BulkEditScreen() {
+  const { t } = useTranslation(["bulkEdit"]);
   const queryClient = useQueryClient();
   const [edits, setEdits] = React.useState<Record<string, RowEdits>>({});
   const [savedCount, setSavedCount] = React.useState<number | null>(null);
@@ -50,21 +52,19 @@ export function BulkEditScreen() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-display text-neutral-900">Bulk Edit Items</h1>
+        <h1 className="text-display text-neutral-900">{t("bulkEdit:title")}</h1>
         <Button
           disabled={updates.length === 0}
           isLoading={saveMutation.isPending}
           onClick={() => saveMutation.mutate(updates)}
         >
           <Save className="h-4 w-4" aria-hidden="true" />
-          Save Changes ({updates.length})
+          {t("bulkEdit:saveChanges", { count: updates.length })}
         </Button>
       </div>
 
       {savedCount != null && (
-        <p className="text-body text-success-600">
-          {savedCount} item{savedCount === 1 ? "" : "s"} updated.
-        </p>
+        <p className="text-body text-success-600">{t("bulkEdit:updatedCount", { count: savedCount })}</p>
       )}
 
       {!isLoading && (
@@ -72,11 +72,16 @@ export function BulkEditScreen() {
           rows={items}
           getRowId={(i) => i.id}
           columns={[
-            { key: "name", header: "Item Name", render: (i) => i.name },
-            { key: "stock", header: "Current Stock", align: "end", render: (i) => i.currentStock },
+            { key: "name", header: t("bulkEdit:columns.itemName"), render: (i) => i.name },
+            {
+              key: "stock",
+              header: t("bulkEdit:columns.currentStock"),
+              align: "end",
+              render: (i) => i.currentStock,
+            },
             {
               key: "salePrice",
-              header: "Sale Price",
+              header: t("bulkEdit:columns.salePrice"),
               align: "end",
               render: (i) => (
                 <Input
@@ -91,7 +96,7 @@ export function BulkEditScreen() {
             },
             {
               key: "purchasePrice",
-              header: "Purchase Price",
+              header: t("bulkEdit:columns.purchasePrice"),
               align: "end",
               render: (i) => (
                 <Input
@@ -106,7 +111,7 @@ export function BulkEditScreen() {
             },
             {
               key: "stockAdjustment",
-              header: "Stock Adjustment (+/-)",
+              header: t("bulkEdit:columns.stockAdjustment"),
               align: "end",
               render: (i) => (
                 <Input

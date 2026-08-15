@@ -1,0 +1,15 @@
+{
+  "searchPlaceholder": "بار کوڈ اسکین کریں یا آئٹم کے نام / کوڈ سے تلاش کریں...",
+  "itemHeader": "آئٹم",
+  "qtyRemoveLastHeader": "مقدار [F2] · آخری ہٹائیں [F4]",
+  "priceHeader": "قیمت",
+  "quantityFor": "{{name}} کی مقدار",
+  "removeItem": "{{name}} ہٹائیں",
+  "stockCount": "اسٹاک: {{count}}",
+  "emptyState": "فروخت شروع کرنے کے لیے کوئی آئٹم اسکین یا تلاش کریں۔",
+  "customer": "گاہک",
+  "itemsLabel": "آئٹمز",
+  "amountReceived": "موصول شدہ رقم",
+  "addItemBeforeSaving": "محفوظ کرنے سے پہلے کم از کم ایک آئٹم اسکین یا شامل کریں۔",
+  "savePrintBill": "بل محفوظ کریں اور پرنٹ کریں"
+}

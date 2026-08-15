@@ -1,0 +1,25 @@
+{
+  "title": "Items",
+  "bulkImport": "Bulk Import",
+  "bulkEdit": "Bulk Edit",
+  "barcodeLabels": "Barcode Labels",
+  "addItem": "Add Item",
+  "searchPlaceholder": "Search items",
+  "emptyTitle": "No items yet",
+  "emptyDescription": "Add your first product to start tracking stock and pricing.",
+  "columns": {
+    "name": "Item Name",
+    "stock": "Current Stock",
+    "salePrice": "Sale Price"
+  },
+  "form": {
+    "name": "Item Name",
+    "salePrice": "Sale Price",
+    "purchasePrice": "Purchase Price",
+    "openingStock": "Opening Stock"
+  },
+  "picker": {
+    "placeholder": "Search an item to add...",
+    "stock": "Stock: {{count}}"
+  }
+}

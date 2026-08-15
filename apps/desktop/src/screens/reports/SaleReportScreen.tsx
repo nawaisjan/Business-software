@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { DataTable, MetricCard } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
 import type { SaleReportRow } from "@business-suite/core";
@@ -8,6 +9,7 @@ import { getThisMonthRange, formatDateLabel } from "../../lib/date-range";
 import { exportToCsv } from "../../lib/csv";
 
 export function SaleReportScreen() {
+  const { t } = useTranslation(["reports", "common"]);
   const [range, setRange] = React.useState(getThisMonthRange);
 
   const { data } = useQuery({
@@ -17,20 +19,20 @@ export function SaleReportScreen() {
 
   return (
     <ReportShell
-      title="Sale Report"
+      title={t("reports:sale.title")}
       range={range}
       onRangeChange={setRange}
-      summary={<MetricCard label="Total Sales" value={formatMoney(data?.totalAmount ?? 0)} />}
+      summary={<MetricCard label={t("reports:sale.totalSales")} value={formatMoney(data?.totalAmount ?? 0)} />}
       onExport={() =>
         data &&
         exportToCsv(
           "sale-report.csv",
           [
-            { header: "Date", get: (r: SaleReportRow) => formatDateLabel(r.date) },
-            { header: "Invoice #", get: (r: SaleReportRow) => r.invoiceNumber },
-            { header: "Party", get: (r: SaleReportRow) => r.partyName ?? "Walk-in" },
-            { header: "Total", get: (r: SaleReportRow) => formatMoney(r.total) },
-            { header: "Status", get: (r: SaleReportRow) => r.paymentStatus },
+            { header: t("common:date"), get: (r: SaleReportRow) => formatDateLabel(r.date) },
+            { header: t("reports:sale.invoiceNumber"), get: (r: SaleReportRow) => r.invoiceNumber },
+            { header: t("reports:sale.party"), get: (r: SaleReportRow) => r.partyName ?? t("common:walkInCustomer") },
+            { header: t("common:total"), get: (r: SaleReportRow) => formatMoney(r.total) },
+            { header: t("reports:sale.status"), get: (r: SaleReportRow) => r.paymentStatus },
           ],
           data.rows,
         )
@@ -40,11 +42,11 @@ export function SaleReportScreen() {
         rows={data?.rows ?? []}
         getRowId={(r) => r.id}
         columns={[
-          { key: "date", header: "Date", render: (r) => formatDateLabel(r.date) },
-          { key: "invoice", header: "Invoice #", render: (r) => r.invoiceNumber },
-          { key: "party", header: "Party", render: (r) => r.partyName ?? "Walk-in" },
-          { key: "total", header: "Total", align: "end", render: (r) => formatMoney(r.total) },
-          { key: "status", header: "Status", render: (r) => r.paymentStatus },
+          { key: "date", header: t("common:date"), render: (r) => formatDateLabel(r.date) },
+          { key: "invoice", header: t("reports:sale.invoiceNumber"), render: (r) => r.invoiceNumber },
+          { key: "party", header: t("reports:sale.party"), render: (r) => r.partyName ?? t("common:walkInCustomer") },
+          { key: "total", header: t("common:total"), align: "end", render: (r) => formatMoney(r.total) },
+          { key: "status", header: t("reports:sale.status"), render: (r) => r.paymentStatus },
         ]}
       />
     </ReportShell>

@@ -11,10 +11,15 @@ const require = createRequire(import.meta.url);
 
 /**
  * Resolves to packages/db/migrations regardless of whether @business-suite/db is a
- * pnpm symlink (dev) or a copied folder (production, once electron-builder is told
- * to bundle it as an extra resource — see Milestone 7 in the project build order).
+ * pnpm symlink (dev) or excluded from the packaged app entirely (production — Vite
+ * already bundled its runtime code into dist-electron/main.js, so electron-builder's
+ * "files" config excludes node_modules/@business-suite/** outright; only the raw
+ * .sql migration files still need to exist on disk, copied in via extraResources).
  */
 function resolveMigrationsFolder(): string {
+  if (app.isPackaged) {
+    return path.join(process.resourcesPath, "migrations");
+  }
   const dbPackageJson = require.resolve("@business-suite/db/package.json");
   return path.join(path.dirname(dbPackageJson), "migrations");
 }

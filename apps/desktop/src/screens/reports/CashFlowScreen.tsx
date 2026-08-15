@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { DataTable, MetricCard, Select } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
 import type { CashFlowRow } from "@business-suite/core";
@@ -8,6 +9,7 @@ import { getThisMonthRange, formatDateLabel } from "../../lib/date-range";
 import { exportToCsv } from "../../lib/csv";
 
 export function CashFlowScreen() {
+  const { t } = useTranslation(["reports", "common"]);
   const [range, setRange] = React.useState(getThisMonthRange);
   const [accountId, setAccountId] = React.useState<string | null>(null);
 
@@ -26,14 +28,14 @@ export function CashFlowScreen() {
 
   return (
     <ReportShell
-      title="Cash Flow"
+      title={t("reports:cashFlow.title")}
       range={range}
       onRangeChange={setRange}
       summary={
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <MetricCard label="Opening Balance" value={formatMoney(data?.openingBalance ?? 0)} />
-          <MetricCard label="Total In" value={formatMoney(data?.totalIn ?? 0)} tone="positive" />
-          <MetricCard label="Total Out" value={formatMoney(data?.totalOut ?? 0)} tone="negative" />
+          <MetricCard label={t("reports:cashFlow.openingBalance")} value={formatMoney(data?.openingBalance ?? 0)} />
+          <MetricCard label={t("reports:cashFlow.totalIn")} value={formatMoney(data?.totalIn ?? 0)} tone="positive" />
+          <MetricCard label={t("reports:cashFlow.totalOut")} value={formatMoney(data?.totalOut ?? 0)} tone="negative" />
         </div>
       }
       onExport={() =>
@@ -41,11 +43,11 @@ export function CashFlowScreen() {
         exportToCsv(
           "cash-flow.csv",
           [
-            { header: "Date", get: (r: CashFlowRow) => formatDateLabel(r.date) },
-            { header: "Reason", get: (r: CashFlowRow) => r.reason },
-            { header: "Cash In", get: (r: CashFlowRow) => (r.amountDelta > 0 ? formatMoney(r.amountDelta) : "") },
-            { header: "Cash Out", get: (r: CashFlowRow) => (r.amountDelta < 0 ? formatMoney(-r.amountDelta) : "") },
-            { header: "Balance", get: (r: CashFlowRow) => formatMoney(r.runningBalance) },
+            { header: t("common:date"), get: (r: CashFlowRow) => formatDateLabel(r.date) },
+            { header: t("reports:cashFlow.reason"), get: (r: CashFlowRow) => r.reason },
+            { header: t("reports:cashFlow.cashIn"), get: (r: CashFlowRow) => (r.amountDelta > 0 ? formatMoney(r.amountDelta) : "") },
+            { header: t("reports:cashFlow.cashOut"), get: (r: CashFlowRow) => (r.amountDelta < 0 ? formatMoney(-r.amountDelta) : "") },
+            { header: t("reports:cashFlow.balance"), get: (r: CashFlowRow) => formatMoney(r.runningBalance) },
           ],
           data.rows,
         )
@@ -53,7 +55,7 @@ export function CashFlowScreen() {
     >
       <div className="max-w-xs print:hidden">
         <Select
-          label="Account"
+          label={t("reports:cashFlow.account")}
           value={activeAccountId}
           onValueChange={setAccountId}
           options={accounts.map((a) => ({ value: a.id, label: a.name }))}
@@ -64,21 +66,21 @@ export function CashFlowScreen() {
         rows={data?.rows ?? []}
         getRowId={(r) => r.id}
         columns={[
-          { key: "date", header: "Date", render: (r) => formatDateLabel(r.date) },
-          { key: "reason", header: "Reason", render: (r) => r.reason },
+          { key: "date", header: t("common:date"), render: (r) => formatDateLabel(r.date) },
+          { key: "reason", header: t("reports:cashFlow.reason"), render: (r) => r.reason },
           {
             key: "in",
-            header: "Cash In",
+            header: t("reports:cashFlow.cashIn"),
             align: "end",
             render: (r) => (r.amountDelta > 0 ? formatMoney(r.amountDelta) : "—"),
           },
           {
             key: "out",
-            header: "Cash Out",
+            header: t("reports:cashFlow.cashOut"),
             align: "end",
             render: (r) => (r.amountDelta < 0 ? formatMoney(-r.amountDelta) : "—"),
           },
-          { key: "balance", header: "Balance", align: "end", render: (r) => formatMoney(r.runningBalance) },
+          { key: "balance", header: t("reports:cashFlow.balance"), align: "end", render: (r) => formatMoney(r.runningBalance) },
         ]}
       />
     </ReportShell>

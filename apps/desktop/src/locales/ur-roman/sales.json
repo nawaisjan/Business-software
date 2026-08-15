@@ -1,0 +1,17 @@
+{
+  "title": "Nai Sale",
+  "customer": "Gahak",
+  "quantityFor": "{{name}} ki Miqdar",
+  "unitPriceFor": "{{name}} ki Fi Unit Qeemat",
+  "removeItem": "{{name}} Hataein",
+  "moreOptions": "Mazeed Options",
+  "discountPercent": "Discount %",
+  "taxPercent": "Tax %",
+  "paymentReceivedNow": "Abhi Naqad Adaigi Mil Gayi",
+  "whatsappShare": "WhatsApp Par Bhejein",
+  "saveSale": "Sale Mehfooz Karein",
+  "addItemBeforeSaving": "Mehfooz karne se pehle kam az kam ek item shamil karein.",
+  "addItemBeforeSharing": "Share karne se pehle kam az kam ek item shamil karein.",
+  "whatsappInvoiceFor": "{{name}} ka Invoice",
+  "whatsappTotal": "Kul Raqam: {{amount}}"
+}

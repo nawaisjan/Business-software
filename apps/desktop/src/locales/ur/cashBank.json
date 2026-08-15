@@ -1,0 +1,28 @@
+{
+  "title": "نقدی اور بینک",
+  "cashInHand": "ہاتھ میں نقدی",
+  "addCashTransaction": "نقدی لین دین شامل کریں",
+  "bankAccounts": "بینک اکاؤنٹس",
+  "addBank": "بینک شامل کریں",
+  "emptyBankAccounts": {
+    "title": "ابھی تک کوئی بینک اکاؤنٹ نہیں",
+    "description": "جمع اور نکاسی کا حساب رکھنے کے لیے بینک اکاؤنٹ شامل کریں۔"
+  },
+  "depositWithdraw": "جمع / نکاسی",
+  "transactionModal": {
+    "cashTitle": "نقدی لین دین",
+    "bankTitle": "{{name}} کا لین دین",
+    "cashIn": "نقدی جمع",
+    "cashOut": "نقدی نکاسی",
+    "deposit": "جمع کریں",
+    "withdraw": "نکالیں",
+    "amount": "رقم",
+    "reason": "وجہ",
+    "reasonPlaceholder": "مثلاً: دکان کا کرایہ"
+  },
+  "addBankAccountModal": {
+    "title": "بینک اکاؤنٹ شامل کریں",
+    "accountName": "اکاؤنٹ کا نام",
+    "openingBalance": "ابتدائی بیلنس"
+  }
+}

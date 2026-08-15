@@ -1,0 +1,21 @@
+{
+  "title": "Items Bulk Import Karein",
+  "downloadTemplate": "Template Download Karein",
+  "uploadExcelFile": "Excel File Upload Karein",
+  "importedCount": "{{count}} item(s) import ho gaye",
+  "rowError": "Row {{row}}: {{message}}",
+  "emptyState": {
+    "title": "Abhi tak koi file upload nahi hui",
+    "description": "Template download karein, apne items bharein, phir jaiza aur import ke liye yahan upload karein."
+  },
+  "rowsValid": "{{count}} mein se {{valid}} row(s) durust maloom hoti hain.",
+  "columns": {
+    "row": "Row",
+    "sku": "SKU",
+    "salePrice": "Sale Price",
+    "openingStock": "Opening Stock",
+    "status": "Status"
+  },
+  "valid": "Durust",
+  "importButton": "{{count}} Item(s) Import Karein"
+}

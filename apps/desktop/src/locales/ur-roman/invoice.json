@@ -1,0 +1,11 @@
+{
+  "invoiceHeading": "INVOICE",
+  "billTo": "Bill Baraye",
+  "item": "Item",
+  "qty": "Miqdar",
+  "rate": "Rate",
+  "amount": "Raqam",
+  "thankYou": "Aap ke karobar ke liye shukriya!",
+  "printInvoice": "Invoice Print Karein",
+  "savedTo": "{{path}} mein mehfooz ho gaya"
+}

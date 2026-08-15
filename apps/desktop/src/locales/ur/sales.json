@@ -1,0 +1,17 @@
+{
+  "title": "نئی فروخت",
+  "customer": "گاہک",
+  "quantityFor": "{{name}} کی مقدار",
+  "unitPriceFor": "{{name}} کی فی یونٹ قیمت",
+  "removeItem": "{{name}} ہٹائیں",
+  "moreOptions": "مزید آپشنز",
+  "discountPercent": "رعایت %",
+  "taxPercent": "ٹیکس %",
+  "paymentReceivedNow": "ابھی نقد ادائیگی موصول ہوئی",
+  "whatsappShare": "واٹس ایپ پر بھیجیں",
+  "saveSale": "فروخت محفوظ کریں",
+  "addItemBeforeSaving": "محفوظ کرنے سے پہلے کم از کم ایک آئٹم شامل کریں۔",
+  "addItemBeforeSharing": "شیئر کرنے سے پہلے کم از کم ایک آئٹم شامل کریں۔",
+  "whatsappInvoiceFor": "{{name}} کا انوائس",
+  "whatsappTotal": "کل رقم: {{amount}}"
+}

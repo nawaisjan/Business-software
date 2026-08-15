@@ -1,0 +1,69 @@
+{
+  "landing": {
+    "sale": {
+      "description": "Kisi bhi date range mein hone wali har farokht, totals ke saath."
+    },
+    "dayBook": {
+      "description": "Farokht aur khareedari, roz ba roz saath."
+    },
+    "cashFlow": {
+      "description": "Cash/bank ki harkat, chalti balance ke saath."
+    },
+    "partyStatement": {
+      "description": "Kisi ek gahak ya supplier ka mukammal khata."
+    },
+    "stockSummary": {
+      "description": "Har item ka mojooda stock aur stock ki value."
+    }
+  },
+  "shell": {
+    "from": "Se",
+    "to": "Tak"
+  },
+  "sale": {
+    "title": "Sale Report",
+    "totalSales": "Kul Farokht",
+    "invoiceNumber": "Invoice #",
+    "party": "Party",
+    "status": "Status"
+  },
+  "dayBook": {
+    "title": "Day Book",
+    "totalTransactions": "Kul Transactions",
+    "type": "Qisam",
+    "refNumber": "Ref #",
+    "party": "Party",
+    "status": "Status"
+  },
+  "cashFlow": {
+    "title": "Cash Flow",
+    "openingBalance": "Ibtidai Balance",
+    "totalIn": "Kul Aamad",
+    "totalOut": "Kul Nikaasi",
+    "account": "Account",
+    "reason": "Wajah",
+    "cashIn": "Naqad Aamad",
+    "cashOut": "Naqad Nikaasi",
+    "balance": "Balance"
+  },
+  "partyStatement": {
+    "title": "Party Statement",
+    "openingBalance": "Ibtidai Balance",
+    "closingBalance": "Ikhtitami Balance",
+    "partyLabel": "Party",
+    "selectParty": "Party muntakhib karein...",
+    "emptyTitle": "Party Muntakhib Karein",
+    "emptyDescription": "Statement dekhne ke liye koi gahak ya supplier muntakhib karein.",
+    "type": "Qisam",
+    "amount": "Raqam",
+    "balance": "Balance"
+  },
+  "stockSummary": {
+    "title": "Stock Summary",
+    "totalStockValue": "Kul Stock Value",
+    "item": "Item",
+    "stockQty": "Stock Miqdar",
+    "salePrice": "Farokht Qeemat",
+    "stockValue": "Stock Value"
+  }
+}

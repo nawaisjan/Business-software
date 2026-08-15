@@ -1,0 +1,25 @@
+{
+  "title": "Items",
+  "bulkImport": "Bulk Import",
+  "bulkEdit": "Bulk Edit",
+  "barcodeLabels": "Barcode Labels",
+  "addItem": "Item Shamil Karein",
+  "searchPlaceholder": "Items Talaash Karein",
+  "emptyTitle": "Abhi tak koi item nahi hai",
+  "emptyDescription": "Stock aur qeemat track karna shuru karne ke liye apna pehla product shamil karein.",
+  "columns": {
+    "name": "Item ka Naam",
+    "stock": "Mojooda Stock",
+    "salePrice": "Farokht ki Qeemat"
+  },
+  "form": {
+    "name": "Item ka Naam",
+    "salePrice": "Farokht ki Qeemat",
+    "purchasePrice": "Khareedari ki Qeemat",
+    "openingStock": "Ibtidai Stock"
+  },
+  "picker": {
+    "placeholder": "Shamil karne ke liye item talaash karein...",
+    "stock": "Stock: {{count}}"
+  }
+}

@@ -2,6 +2,7 @@ import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useTranslation } from "react-i18next";
 import { Save, DownloadCloud, UploadCloud, TriangleAlert, UserPlus, UserRound } from "lucide-react";
 import { Button, Input, Select, Card, CardHeader, CardTitle, Modal, EmptyState } from "@business-suite/ui";
 import {
@@ -13,6 +14,7 @@ import {
 import { LANGUAGE_OPTIONS, PRINTER_OPTIONS } from "../lib/options";
 
 function AddStaffModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useTranslation(["settings", "common"]);
   const queryClient = useQueryClient();
   const [confirmPin, setConfirmPin] = React.useState("");
   const [confirmError, setConfirmError] = React.useState<string | null>(null);
@@ -40,7 +42,7 @@ function AddStaffModal({ open, onClose }: { open: boolean; onClose: () => void }
 
   function submit(values: CreateUserInput) {
     if (values.pin !== confirmPin) {
-      setConfirmError("PINs don't match.");
+      setConfirmError(t("settings:staff.pinMismatch"));
       return;
     }
     setConfirmError(null);
@@ -51,42 +53,46 @@ function AddStaffModal({ open, onClose }: { open: boolean; onClose: () => void }
     <Modal
       open={open}
       onOpenChange={(o) => !o && onClose()}
-      title="Add Staff"
+      title={t("settings:staff.addStaff")}
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
-            Cancel
+            {t("common:cancel")}
           </Button>
           <Button onClick={handleSubmit(submit)} isLoading={mutation.isPending}>
-            Save
+            {t("common:save")}
           </Button>
         </>
       }
     >
       <form className="flex flex-col gap-4" onSubmit={handleSubmit(submit)}>
-        <Input label="Name" required {...register("name")} error={errors.name?.message} />
-        <Input label="Phone Number" {...register("phone")} error={errors.phone?.message} />
+        <Input label={t("common:name")} required {...register("name")} error={errors.name?.message} />
+        <Input
+          label={t("settings:staff.phoneNumber")}
+          {...register("phone")}
+          error={errors.phone?.message}
+        />
         <Select
-          label="Role"
+          label={t("settings:staff.role")}
           required
           value={watch("role")}
           onValueChange={(value) => setValue("role", value as CreateUserInput["role"])}
           options={[
-            { value: "admin", label: "Admin (full access)" },
-            { value: "cashier", label: "Cashier (Simple Mode only)" },
+            { value: "admin", label: t("settings:staff.roleAdmin") },
+            { value: "cashier", label: t("settings:staff.roleCashier") },
           ]}
         />
         <Input
-          label="PIN"
+          label={t("settings:staff.pin")}
           type="password"
           inputMode="numeric"
           required
           {...register("pin")}
           error={errors.pin?.message}
-          hint="4-6 digits"
+          hint={t("settings:staff.pinHint")}
         />
         <Input
-          label="Confirm PIN"
+          label={t("settings:staff.confirmPin")}
           type="password"
           inputMode="numeric"
           required
@@ -99,7 +105,14 @@ function AddStaffModal({ open, onClose }: { open: boolean; onClose: () => void }
   );
 }
 
+const STAFF_ROLE_LABEL_KEYS: Record<string, string> = {
+  owner: "settings:staff.roleLabels.owner",
+  admin: "settings:staff.roleLabels.admin",
+  cashier: "settings:staff.roleLabels.cashier",
+};
+
 export function SettingsScreen() {
+  const { t } = useTranslation(["settings", "common"]);
   const queryClient = useQueryClient();
   const { data: onboardingStatus } = useQuery({
     queryKey: ["onboarding-status"],
@@ -143,7 +156,9 @@ export function SettingsScreen() {
   const backupMutation = useMutation({
     mutationFn: () => window.api.backupNow(),
     onSuccess: (result) => {
-      setBackupMessage("cancelled" in result ? null : `Backup saved to ${result.path}`);
+      setBackupMessage(
+        "cancelled" in result ? null : t("settings:backup.savedTo", { path: result.path }),
+      );
     },
   });
 
@@ -162,29 +177,39 @@ export function SettingsScreen() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-display text-neutral-900">Settings</h1>
+      <h1 className="text-display text-neutral-900">{t("settings:title")}</h1>
 
       <Card className="flex flex-col gap-4">
         <CardHeader>
-          <CardTitle>Business Profile</CardTitle>
+          <CardTitle>{t("settings:businessProfile.title")}</CardTitle>
         </CardHeader>
         <form
           className="flex flex-col gap-4"
           onSubmit={handleSubmit((values) => saveMutation.mutate(values))}
         >
-          <Input label="Business Name" required {...register("name")} error={errors.name?.message} />
+          <Input
+            label={t("settings:businessProfile.businessName")}
+            required
+            {...register("name")}
+            error={errors.name?.message}
+          />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Select
-              label="Language"
+              label={t("settings:businessProfile.language")}
               required
               value={watch("language")}
               onValueChange={(value) => setValue("language", value as UpdateBusinessProfileInput["language"], { shouldDirty: true })}
               options={LANGUAGE_OPTIONS}
             />
-            <Input label="Currency" required {...register("currency")} error={errors.currency?.message} />
+            <Input
+              label={t("settings:businessProfile.currency")}
+              required
+              {...register("currency")}
+              error={errors.currency?.message}
+            />
           </div>
           <Select
-            label="Printer Default"
+            label={t("settings:businessProfile.printerDefault")}
             required
             value={watch("printerPreference")}
             onValueChange={(value) =>
@@ -197,7 +222,7 @@ export function SettingsScreen() {
           <div className="flex justify-end">
             <Button type="submit" disabled={!isDirty} isLoading={saveMutation.isPending}>
               <Save className="h-4 w-4" aria-hidden="true" />
-              Save Changes
+              {t("settings:businessProfile.saveChanges")}
             </Button>
           </div>
         </form>
@@ -205,24 +230,30 @@ export function SettingsScreen() {
 
       <Card className="flex flex-col gap-4">
         <CardHeader>
-          <CardTitle>Staff</CardTitle>
+          <CardTitle>{t("settings:staff.title")}</CardTitle>
           <Button variant="outline" size="sm" onClick={() => setAddStaffOpen(true)}>
             <UserPlus className="h-4 w-4" aria-hidden="true" />
-            Add Staff
+            {t("settings:staff.addStaff")}
           </Button>
         </CardHeader>
         {staff.length === 0 ? (
-          <EmptyState icon={UserRound} title="No staff yet" description="Add cashier or admin accounts for your team." />
+          <EmptyState
+            icon={UserRound}
+            title={t("settings:staff.emptyTitle")}
+            description={t("settings:staff.emptyDescription")}
+          />
         ) : (
           <div className="flex flex-col divide-y divide-neutral-100">
             {staff.map((member) => (
               <div key={member.id} className="flex items-center justify-between py-3">
                 <div>
                   <div className="text-body font-medium text-neutral-900">{member.name}</div>
-                  <div className="text-caption text-neutral-500">{member.phone ?? "No phone"}</div>
+                  <div className="text-caption text-neutral-500">
+                    {member.phone ?? t("settings:staff.noPhone")}
+                  </div>
                 </div>
                 <span className="rounded-full bg-neutral-100 px-3 py-1 text-caption capitalize text-neutral-700">
-                  {member.role}
+                  {STAFF_ROLE_LABEL_KEYS[member.role] ? t(STAFF_ROLE_LABEL_KEYS[member.role]!) : member.role}
                 </span>
               </div>
             ))}
@@ -232,20 +263,17 @@ export function SettingsScreen() {
 
       <Card className="flex flex-col gap-4">
         <CardHeader>
-          <CardTitle>Backup & Restore</CardTitle>
+          <CardTitle>{t("settings:backup.title")}</CardTitle>
         </CardHeader>
-        <p className="text-body text-neutral-500">
-          Back up your data to a file you keep somewhere safe (a USB drive works well). Restoring replaces
-          everything currently in the app with what's in the backup file.
-        </p>
+        <p className="text-body text-neutral-500">{t("settings:backup.description")}</p>
         <div className="flex flex-wrap gap-3">
           <Button variant="outline" onClick={() => backupMutation.mutate()} isLoading={backupMutation.isPending}>
             <DownloadCloud className="h-4 w-4" aria-hidden="true" />
-            Backup Now
+            {t("settings:backup.backupNow")}
           </Button>
           <Button variant="outline" onClick={() => setRestoreConfirmOpen(true)}>
             <UploadCloud className="h-4 w-4" aria-hidden="true" />
-            Restore from Backup
+            {t("settings:backup.restoreFromBackup")}
           </Button>
         </div>
         {backupMessage && <p className="text-caption text-success-600">{backupMessage}</p>}
@@ -254,24 +282,21 @@ export function SettingsScreen() {
       <Modal
         open={restoreConfirmOpen}
         onOpenChange={setRestoreConfirmOpen}
-        title="Restore from backup?"
+        title={t("settings:backup.restoreConfirmTitle")}
         footer={
           <>
             <Button variant="outline" onClick={() => setRestoreConfirmOpen(false)}>
-              Cancel
+              {t("common:cancel")}
             </Button>
             <Button variant="destructive" onClick={() => restoreMutation.mutate()} isLoading={restoreMutation.isPending}>
-              Restore & Restart
+              {t("settings:backup.restoreAndRestart")}
             </Button>
           </>
         }
       >
         <div className="flex gap-3">
           <TriangleAlert className="h-5 w-5 shrink-0 text-danger-500" aria-hidden="true" />
-          <p className="text-body text-neutral-700">
-            This replaces all current sales, parties, items, and stock with whatever is in the backup file
-            you choose next. This can't be undone. The app will restart automatically once it's done.
-          </p>
+          <p className="text-body text-neutral-700">{t("settings:backup.restoreWarning")}</p>
         </div>
       </Modal>
 

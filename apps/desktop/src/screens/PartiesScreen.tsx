@@ -2,6 +2,7 @@ import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useTranslation } from "react-i18next";
 import { Users, Plus, Search } from "lucide-react";
 import { Button, Input, Select, Modal, EmptyState, DataTable } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
@@ -9,6 +10,7 @@ import { createPartySchema, type CreatePartyInput } from "@business-suite/core/c
 import type { PartyWithBalance } from "@business-suite/core";
 
 export function PartiesScreen() {
+  const { t } = useTranslation(["parties", "common"]);
   const [search, setSearch] = React.useState("");
   const [modalOpen, setModalOpen] = React.useState(false);
   const queryClient = useQueryClient();
@@ -46,10 +48,10 @@ export function PartiesScreen() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-display text-neutral-900">Khata</h1>
+        <h1 className="text-display text-neutral-900">{t("parties:title")}</h1>
         <Button onClick={() => setModalOpen(true)}>
           <Plus className="h-4 w-4" aria-hidden="true" />
-          Add Party
+          {t("parties:addParty")}
         </Button>
       </div>
 
@@ -57,7 +59,7 @@ export function PartiesScreen() {
         <div className="relative">
           <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
           <Input
-            placeholder="Search party name"
+            placeholder={t("parties:searchPlaceholder")}
             className="ps-9"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -68,20 +70,20 @@ export function PartiesScreen() {
       {!isLoading && parties.length === 0 ? (
         <EmptyState
           icon={Users}
-          title="No parties yet"
-          description="Add your first customer or supplier to start tracking their khata."
-          action={<Button onClick={() => setModalOpen(true)}>Add Party</Button>}
+          title={t("parties:emptyTitle")}
+          description={t("parties:emptyDescription")}
+          action={<Button onClick={() => setModalOpen(true)}>{t("parties:addParty")}</Button>}
         />
       ) : (
         <DataTable<PartyWithBalance>
           rows={parties}
           getRowId={(p) => p.id}
           columns={[
-            { key: "name", header: "Party Name", render: (p) => p.name },
-            { key: "phone", header: "Phone", render: (p) => p.phone ?? "—" },
+            { key: "name", header: t("parties:columns.name"), render: (p) => p.name },
+            { key: "phone", header: t("parties:columns.phone"), render: (p) => p.phone ?? "—" },
             {
               key: "balance",
-              header: "Balance",
+              header: t("parties:columns.balance"),
               align: "end",
               render: (p) => (
                 <span className={p.balance >= 0 ? "text-success-600" : "text-danger-600"}>
@@ -96,41 +98,41 @@ export function PartiesScreen() {
       <Modal
         open={modalOpen}
         onOpenChange={onOpenChange}
-        title="Add Party"
+        title={t("parties:addParty")}
         footer={
           <>
             <Button variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t("common:cancel")}
             </Button>
             <Button
               onClick={handleSubmit((values) => createMutation.mutate(values))}
               isLoading={createMutation.isPending}
             >
-              Save
+              {t("common:save")}
             </Button>
           </>
         }
       >
         <form className="flex flex-col gap-4" onSubmit={handleSubmit((values) => createMutation.mutate(values))}>
-          <Input label="Party Name" required {...register("name")} error={errors.name?.message} />
-          <Input label="Phone Number" {...register("phone")} error={errors.phone?.message} />
+          <Input label={t("parties:form.name")} required {...register("name")} error={errors.name?.message} />
+          <Input label={t("parties:form.phone")} {...register("phone")} error={errors.phone?.message} />
           <Select
-            label="Type"
+            label={t("parties:form.type")}
             required
             value={watch("type")}
             onValueChange={(value) => setValue("type", value as CreatePartyInput["type"])}
             options={[
-              { value: "customer", label: "Customer" },
-              { value: "supplier", label: "Supplier" },
+              { value: "customer", label: t("parties:form.customer") },
+              { value: "supplier", label: t("parties:form.supplier") },
             ]}
           />
           <Input
-            label="Opening Balance"
+            label={t("parties:form.openingBalance")}
             type="number"
             step="0.01"
             {...register("openingBalance", { valueAsNumber: true })}
             error={errors.openingBalance?.message}
-            hint="Positive if they already owe you money."
+            hint={t("parties:form.openingBalanceHint")}
           />
         </form>
       </Modal>

@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { Search } from "lucide-react";
 import { Input } from "@business-suite/ui";
 import { toRupees } from "@business-suite/types";
@@ -15,11 +16,13 @@ export interface PickedItem {
 /** Shared by New Sale and Purchases — search-to-add, never a pre-filled empty row. */
 export function ItemPicker({
   onSelect,
-  placeholder = "Search an item to add...",
+  placeholder,
 }: {
   onSelect: (item: PickedItem) => void;
   placeholder?: string;
 }) {
+  const { t } = useTranslation("items");
+  const effectivePlaceholder = placeholder ?? t("picker.placeholder");
   const [search, setSearch] = React.useState("");
   const [open, setOpen] = React.useState(false);
 
@@ -37,7 +40,7 @@ export function ItemPicker({
           aria-hidden="true"
         />
         <Input
-          placeholder={placeholder}
+          placeholder={effectivePlaceholder}
           className="ps-9"
           value={search}
           onFocus={() => setOpen(true)}
@@ -69,7 +72,9 @@ export function ItemPicker({
                 }}
               >
                 <span>{item.name}</span>
-                <span className="text-caption text-neutral-500">Stock: {item.currentStock}</span>
+                <span className="text-caption text-neutral-500">
+                  {t("picker.stock", { count: item.currentStock })}
+                </span>
               </button>
             </li>
           ))}

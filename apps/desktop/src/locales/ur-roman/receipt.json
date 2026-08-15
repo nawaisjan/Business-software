@@ -1,0 +1,9 @@
+{
+  "invoiceNumber": "Invoice #{{number}}",
+  "billTo": "Bill Baraye: {{name}}",
+  "item": "Item",
+  "qty": "Miqdar",
+  "amount": "Raqam",
+  "thankYou": "Aap ke karobar ke liye shukriya!",
+  "printReceipt": "Receipt Print Karein"
+}

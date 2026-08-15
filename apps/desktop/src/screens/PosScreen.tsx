@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { Search, Trash2 } from "lucide-react";
 import { Button, Input } from "@business-suite/ui";
 import { formatMoney, toRupees } from "@business-suite/types";
@@ -25,6 +26,7 @@ interface PosLine {
  * Enter always tries an exact SKU match first before falling back to name search.
  */
 export function PosScreen() {
+  const { t } = useTranslation(["pos", "common"]);
   const queryClient = useQueryClient();
   const searchRef = React.useRef<HTMLInputElement>(null);
   const [search, setSearch] = React.useState("");
@@ -109,7 +111,7 @@ export function PosScreen() {
 
   function handleSave() {
     if (lines.length === 0) {
-      setError("Scan or add at least one item before saving.");
+      setError(t("pos:addItemBeforeSaving"));
       return;
     }
     saveMutation.mutate({
@@ -126,8 +128,8 @@ export function PosScreen() {
   // dismissed by mistake.
   React.useEffect(() => {
     if (receipt) {
-      const t = setTimeout(() => window.print(), 300);
-      return () => clearTimeout(t);
+      const timeoutId = setTimeout(() => window.print(), 300);
+      return () => clearTimeout(timeoutId);
     }
   }, [receipt]);
 
@@ -167,7 +169,7 @@ export function PosScreen() {
             }}
             onKeyDown={handleSearchKeyDown}
             onBlur={() => setTimeout(() => setSearchOpen(false), 150)}
-            placeholder="Scan barcode or search by item name / code..."
+            placeholder={t("pos:searchPlaceholder")}
             className="h-14 w-full rounded-lg border border-neutral-300 bg-white ps-11 text-headline text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
           />
           {searchOpen && results.length > 0 && (
@@ -185,7 +187,7 @@ export function PosScreen() {
                     <span>
                       {item.name} {item.sku && <span className="text-caption text-neutral-400">({item.sku})</span>}
                     </span>
-                    <span className="text-caption text-neutral-500">Stock: {item.currentStock}</span>
+                    <span className="text-caption text-neutral-500">{t("pos:stockCount", { count: item.currentStock })}</span>
                   </button>
                 </li>
               ))}
@@ -197,10 +199,10 @@ export function PosScreen() {
           <table className="w-full text-body">
             <thead className="border-b border-neutral-200 bg-neutral-50 text-caption text-neutral-500">
               <tr>
-                <th className="px-4 py-2 text-start">Item</th>
-                <th className="px-4 py-2 text-end">Qty [F2] · Remove Last [F4]</th>
-                <th className="px-4 py-2 text-end">Price</th>
-                <th className="px-4 py-2 text-end">Total</th>
+                <th className="px-4 py-2 text-start">{t("pos:itemHeader")}</th>
+                <th className="px-4 py-2 text-end">{t("pos:qtyRemoveLastHeader")}</th>
+                <th className="px-4 py-2 text-end">{t("pos:priceHeader")}</th>
+                <th className="px-4 py-2 text-end">{t("common:total")}</th>
                 <th className="w-10" />
               </tr>
             </thead>
@@ -216,7 +218,7 @@ export function PosScreen() {
                       value={line.qty}
                       onChange={(e) => updateQty(line.rowId, Number(e.target.value) || 1)}
                       className="w-16 rounded border border-neutral-300 px-2 py-1 text-end"
-                      aria-label={`Quantity for ${line.name}`}
+                      aria-label={t("pos:quantityFor", { name: line.name })}
                     />
                   </td>
                   <td className="px-4 py-2 text-end text-neutral-700">{formatMoney(line.unitPrice * 100)}</td>
@@ -226,7 +228,7 @@ export function PosScreen() {
                   <td className="px-2 py-2 text-center">
                     <button
                       type="button"
-                      aria-label={`Remove ${line.name}`}
+                      aria-label={t("pos:removeItem", { name: line.name })}
                       onClick={() => removeLine(line.rowId)}
                       className="rounded p-1 text-danger-500 hover:bg-danger-50"
                     >
@@ -238,27 +240,27 @@ export function PosScreen() {
             </tbody>
           </table>
           {lines.length === 0 && (
-            <p className="p-8 text-center text-body text-neutral-400">Scan or search an item to start a sale.</p>
+            <p className="p-8 text-center text-body text-neutral-400">{t("pos:emptyState")}</p>
           )}
         </div>
       </div>
 
       <div className="flex w-80 shrink-0 flex-col gap-4 rounded-lg border border-neutral-200 bg-white p-5">
-        <PartyPicker label="Customer" noneLabel="Walk-in Customer" value={party} onChange={setParty} />
+        <PartyPicker label={t("pos:customer")} noneLabel={t("common:walkInCustomer")} value={party} onChange={setParty} />
 
         <div className="flex flex-col gap-1 border-t border-neutral-200 pt-4">
           <div className="flex justify-between text-body text-neutral-500">
-            <span>Items</span>
+            <span>{t("pos:itemsLabel")}</span>
             <span>{lines.reduce((sum, l) => sum + l.qty, 0)}</span>
           </div>
           <div className="flex justify-between text-display text-neutral-900">
-            <span>Total</span>
+            <span>{t("common:total")}</span>
             <span>{formatMoney(totals.total * 100)}</span>
           </div>
         </div>
 
         <Input
-          label="Amount Received"
+          label={t("pos:amountReceived")}
           type="number"
           min={0}
           step="0.01"
@@ -273,7 +275,7 @@ export function PosScreen() {
         )}
 
         <Button size="lg" onClick={handleSave} isLoading={saveMutation.isPending} className="mt-auto">
-          Save & Print Bill <span className="text-caption opacity-75">[F9]</span>
+          {t("pos:savePrintBill")} <span className="text-caption opacity-75">[F9]</span>
         </Button>
       </div>
     </div>

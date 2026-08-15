@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { Trash2 } from "lucide-react";
 import { Button, Input, Card } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
@@ -15,9 +16,9 @@ interface LineItem {
   unitCost: number; // rupees
 }
 
-const NO_SUPPLIER_LABEL = "Cash Purchase";
-
 export function PurchaseScreen() {
+  const { t } = useTranslation(["purchases", "common"]);
+  const NO_SUPPLIER_LABEL = t("purchases:cashPurchase");
   const queryClient = useQueryClient();
   const [party, setParty] = React.useState<PickedParty | null>(null);
   const [billNumber, setBillNumber] = React.useState("");
@@ -57,7 +58,7 @@ export function PurchaseScreen() {
 
   function handleSave() {
     if (lines.length === 0) {
-      setItemsError("Add at least one item before saving.");
+      setItemsError(t("purchases:addItemBeforeSaving"));
       return;
     }
     const input: CreatePurchaseInput & { amountPaid?: number } = {
@@ -72,13 +73,13 @@ export function PurchaseScreen() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-display text-neutral-900">New Purchase</h1>
+      <h1 className="text-display text-neutral-900">{t("purchases:title")}</h1>
 
       <Card className="flex flex-col gap-4">
         <div className="flex flex-wrap gap-4">
-          <PartyPicker label="Supplier" noneLabel={NO_SUPPLIER_LABEL} value={party} onChange={setParty} />
+          <PartyPicker label={t("purchases:supplier")} noneLabel={NO_SUPPLIER_LABEL} value={party} onChange={setParty} />
           <Input
-            label="Bill Number"
+            label={t("purchases:billNumber")}
             value={billNumber}
             onChange={(e) => setBillNumber(e.target.value)}
             className="max-w-xs"
@@ -95,7 +96,7 @@ export function PurchaseScreen() {
                 value={line.qty}
                 onChange={(e) => updateLine(line.rowId, { qty: Number(e.target.value) || 1 })}
                 className="w-20"
-                aria-label={`Quantity for ${line.name}`}
+                aria-label={t("purchases:quantityFor", { name: line.name })}
               />
               <Input
                 type="number"
@@ -104,7 +105,7 @@ export function PurchaseScreen() {
                 value={line.unitCost}
                 onChange={(e) => updateLine(line.rowId, { unitCost: Number(e.target.value) || 0 })}
                 className="w-28"
-                aria-label={`Unit cost for ${line.name}`}
+                aria-label={t("purchases:unitCostFor", { name: line.name })}
               />
               <span className="w-28 text-end text-body font-medium text-neutral-900">
                 {formatMoney(line.qty * line.unitCost * 100)}
@@ -112,14 +113,14 @@ export function PurchaseScreen() {
               <Button
                 variant="ghost"
                 size="icon"
-                aria-label={`Remove ${line.name}`}
+                aria-label={t("purchases:removeItem", { name: line.name })}
                 onClick={() => removeLine(line.rowId)}
               >
                 <Trash2 className="h-4 w-4 text-danger-500" aria-hidden="true" />
               </Button>
             </div>
           ))}
-          <ItemPicker onSelect={addLine} placeholder="Search an item to add..." />
+          <ItemPicker onSelect={addLine} placeholder={t("purchases:searchItemPlaceholder")} />
           {itemsError && (
             <p role="alert" aria-live="polite" className="text-caption text-danger-600">
               {itemsError}
@@ -129,7 +130,7 @@ export function PurchaseScreen() {
 
         <div className="flex flex-col items-end gap-1 border-t border-neutral-200 pt-4">
           <div className="flex w-full max-w-xs justify-between text-headline text-neutral-900">
-            <span>Total</span>
+            <span>{t("common:total")}</span>
             <span>{formatMoney(totals.total * 100)}</span>
           </div>
         </div>
@@ -141,12 +142,12 @@ export function PurchaseScreen() {
             onChange={(e) => setPaidNow(e.target.checked)}
             className="h-4 w-4"
           />
-          Paid the supplier now
+          {t("purchases:paidSupplierNow")}
         </label>
 
         <div className="flex justify-end">
           <Button onClick={handleSave} isLoading={saveMutation.isPending}>
-            Save Purchase
+            {t("purchases:savePurchase")}
           </Button>
         </div>
       </Card>

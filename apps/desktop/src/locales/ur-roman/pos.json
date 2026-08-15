@@ -1,0 +1,15 @@
+{
+  "searchPlaceholder": "Barcode scan karein ya item ka naam / code se talaash karein...",
+  "itemHeader": "Item",
+  "qtyRemoveLastHeader": "Miqdar [F2] · Aakhri Hataein [F4]",
+  "priceHeader": "Qeemat",
+  "quantityFor": "{{name}} ki Miqdar",
+  "removeItem": "{{name}} Hataein",
+  "stockCount": "Stock: {{count}}",
+  "emptyState": "Sale shuru karne ke liye koi item scan ya talaash karein.",
+  "customer": "Gahak",
+  "itemsLabel": "Items",
+  "amountReceived": "Mosool Shuda Raqam",
+  "addItemBeforeSaving": "Mehfooz karne se pehle kam az kam ek item scan ya shamil karein.",
+  "savePrintBill": "Bill Mehfooz Karein aur Print Karein"
+}

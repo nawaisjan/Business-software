@@ -1,0 +1,21 @@
+{
+  "title": "Bulk Import Items",
+  "downloadTemplate": "Download Template",
+  "uploadExcelFile": "Upload Excel File",
+  "importedCount": "{{count}} item(s) imported",
+  "rowError": "Row {{row}}: {{message}}",
+  "emptyState": {
+    "title": "No file uploaded yet",
+    "description": "Download the template, fill in your items, then upload it here to preview and import."
+  },
+  "rowsValid": "{{valid}} of {{count}} row(s) look valid.",
+  "columns": {
+    "row": "Row",
+    "sku": "SKU",
+    "salePrice": "Sale Price",
+    "openingStock": "Opening Stock",
+    "status": "Status"
+  },
+  "valid": "Valid",
+  "importButton": "Import {{count}} Item(s)"
+}

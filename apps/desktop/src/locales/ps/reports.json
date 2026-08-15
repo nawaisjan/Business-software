@@ -1,0 +1,69 @@
+{
+  "landing": {
+    "sale": {
+      "description": "د یوې نېټې دورې دننه هره پلورنه، د ټولو اندازو سره."
+    },
+    "dayBook": {
+      "description": "پلورنه او پیرودنه یوځای، هره ورځ."
+    },
+    "cashFlow": {
+      "description": "د نغدو/بانک حرکتونه، د روان بیلانس سره."
+    },
+    "partyStatement": {
+      "description": "د یو پیرودونکي یا عرضه کوونکي بشپړ حساب."
+    },
+    "stockSummary": {
+      "description": "د هر توکي اوسنی ذخیره او د ذخیرې ارزښت."
+    }
+  },
+  "shell": {
+    "from": "له",
+    "to": "تر"
+  },
+  "sale": {
+    "title": "د پلورنې راپور",
+    "totalSales": "ټوله پلورنه",
+    "invoiceNumber": "انوائس نمبر",
+    "party": "پارتي",
+    "status": "حالت"
+  },
+  "dayBook": {
+    "title": "ورځنۍ کتاب",
+    "totalTransactions": "ټول معاملات",
+    "type": "ډول",
+    "refNumber": "د حوالې شمېره",
+    "party": "پارتي",
+    "status": "حالت"
+  },
+  "cashFlow": {
+    "title": "د نغدو جریان",
+    "openingBalance": "پیل شوی بیلانس",
+    "totalIn": "ټوله ننوتنه",
+    "totalOut": "ټوله وتنه",
+    "account": "حساب",
+    "reason": "دلیل",
+    "cashIn": "نغدي ننوتنه",
+    "cashOut": "نغدي وتنه",
+    "balance": "بیلانس"
+  },
+  "partyStatement": {
+    "title": "د پارتي بیان",
+    "openingBalance": "پیل شوی بیلانس",
+    "closingBalance": "وروستی بیلانس",
+    "partyLabel": "پارتي",
+    "selectParty": "پارتي وټاکئ...",
+    "emptyTitle": "پارتي وټاکئ",
+    "emptyDescription": "بیان لیدو لپاره یو پیرودونکی یا عرضه کوونکی وټاکئ.",
+    "type": "ډول",
+    "amount": "اندازه",
+    "balance": "بیلانس"
+  },
+  "stockSummary": {
+    "title": "د ذخیرې لنډیز",
+    "totalStockValue": "د ذخیرې ټول ارزښت",
+    "item": "توکی",
+    "stockQty": "د ذخیرې مقدار",
+    "salePrice": "د پلورنې بیه",
+    "stockValue": "د ذخیرې ارزښت"
+  }
+}

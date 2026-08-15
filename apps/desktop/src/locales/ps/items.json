@@ -1,0 +1,25 @@
+{
+  "title": "توکي",
+  "bulkImport": "ډله ایز وارداتول",
+  "bulkEdit": "ډله ایز سمون",
+  "barcodeLabels": "بارکوډ لیبلونه",
+  "addItem": "توکی زیات کړئ",
+  "searchPlaceholder": "توکي ولټوئ",
+  "emptyTitle": "تر اوسه کوم توکی نشته",
+  "emptyDescription": "د ذخیرې او نرخ تعقیب پیل کولو لپاره خپل لومړی توکی زیات کړئ.",
+  "columns": {
+    "name": "د توکي نوم",
+    "stock": "اوسنۍ ذخیره",
+    "salePrice": "د پلور نرخ"
+  },
+  "form": {
+    "name": "د توکي نوم",
+    "salePrice": "د پلور نرخ",
+    "purchasePrice": "د پیرود نرخ",
+    "openingStock": "پیل شوې ذخیره"
+  },
+  "picker": {
+    "placeholder": "د زیاتولو لپاره توکی ولټوئ...",
+    "stock": "ذخیره: {{count}}"
+  }
+}

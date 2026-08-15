@@ -1,0 +1,15 @@
+{
+  "title": "بارکوډ جوړوونکی",
+  "printLabels": "لیبلونه چاپ کړئ",
+  "searchPlaceholder": "د بارکوډ جوړولو لپاره توکی ولټوئ...",
+  "selected": "ټاکل شوی:",
+  "assignCode": "کوډ وټاکئ",
+  "header": "سرلیک",
+  "headerPlaceholder": "د سوداګرۍ نوم",
+  "line2": "دویمه کرښه",
+  "numberOfLabels": "د لیبلونو شمېر",
+  "emptyState": {
+    "title": "یو توکی وټاکئ",
+    "description": "د بارکوډ لیبلونو جوړولو او چاپولو لپاره یو توکی وټاکئ."
+  }
+}

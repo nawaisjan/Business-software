@@ -1,0 +1,12 @@
+{
+  "title": "Bulk Edit Items",
+  "saveChanges": "Save Changes ({{count}})",
+  "updatedCount": "{{count}} item(s) updated.",
+  "columns": {
+    "itemName": "Item Name",
+    "currentStock": "Current Stock",
+    "salePrice": "Sale Price",
+    "purchasePrice": "Purchase Price",
+    "stockAdjustment": "Stock Adjustment (+/-)"
+  }
+}

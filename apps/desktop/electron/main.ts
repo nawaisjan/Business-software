@@ -10,6 +10,7 @@ import { registerIpcHandlers } from "./handlers";
 // createRequire's real require() sidesteps that entirely.
 const require = createRequire(import.meta.url);
 const { app, BrowserWindow } = require("electron") as typeof import("electron");
+const { autoUpdater } = require("electron-updater") as typeof import("electron-updater");
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -40,6 +41,17 @@ async function createWindow() {
 }
 
 app.whenReady().then(createWindow);
+
+// No publish provider is configured yet (build.publish is null) — this is wired up
+// ready for when one is, and stays a harmless no-op/log until then. Never run in
+// dev: there's no packaged app.asar to update, and electron-updater errors loudly
+// without one.
+app.whenReady().then(() => {
+  if (!app.isPackaged) return;
+  autoUpdater.checkForUpdatesAndNotify().catch((err) => {
+    console.error("Update check failed:", err);
+  });
+});
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") {

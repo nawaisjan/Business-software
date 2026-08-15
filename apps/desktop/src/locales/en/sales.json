@@ -1,0 +1,17 @@
+{
+  "title": "New Sale",
+  "customer": "Customer",
+  "quantityFor": "Quantity for {{name}}",
+  "unitPriceFor": "Unit price for {{name}}",
+  "removeItem": "Remove {{name}}",
+  "moreOptions": "More options",
+  "discountPercent": "Discount %",
+  "taxPercent": "Tax %",
+  "paymentReceivedNow": "Payment received now (cash)",
+  "whatsappShare": "WhatsApp Share",
+  "saveSale": "Save Sale",
+  "addItemBeforeSaving": "Add at least one item before saving.",
+  "addItemBeforeSharing": "Add at least one item before sharing.",
+  "whatsappInvoiceFor": "Invoice for {{name}}",
+  "whatsappTotal": "Total: {{amount}}"
+}

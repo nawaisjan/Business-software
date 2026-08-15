@@ -1,6 +1,7 @@
 import * as React from "react";
 import JsBarcode from "jsbarcode";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { Barcode as BarcodeIcon, Printer } from "lucide-react";
 import { Button, Input, Card, EmptyState } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
@@ -36,6 +37,7 @@ function BarcodeLabel({
 }
 
 export function BarcodeGeneratorScreen() {
+  const { t } = useTranslation(["barcode"]);
   const queryClient = useQueryClient();
   const [item, setItem] = React.useState<PickedItem | null>(null);
   const [header, setHeader] = React.useState("");
@@ -59,22 +61,22 @@ export function BarcodeGeneratorScreen() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between print:hidden">
-        <h1 className="text-display text-neutral-900">Barcode Generator</h1>
+        <h1 className="text-display text-neutral-900">{t("barcode:title")}</h1>
         {item?.sku && (
           <Button onClick={() => window.print()}>
             <Printer className="h-4 w-4" aria-hidden="true" />
-            Print Labels
+            {t("barcode:printLabels")}
           </Button>
         )}
       </div>
 
       <Card className="flex flex-col gap-4 print:hidden">
-        <ItemPicker placeholder="Search an item to generate a barcode for..." onSelect={handleSelectItem} />
+        <ItemPicker placeholder={t("barcode:searchPlaceholder")} onSelect={handleSelectItem} />
 
         {item && (
           <div className="flex flex-col gap-4">
             <p className="text-body text-neutral-700">
-              Selected: <span className="font-medium">{item.name}</span>
+              {t("barcode:selected")} <span className="font-medium">{item.name}</span>
             </p>
             {!item.sku ? (
               <Button
@@ -83,15 +85,20 @@ export function BarcodeGeneratorScreen() {
                 onClick={() => assignMutation.mutate(item.id)}
                 isLoading={assignMutation.isPending}
               >
-                Assign Code
+                {t("barcode:assignCode")}
               </Button>
             ) : (
               <>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <Input label="Header" value={header} onChange={(e) => setHeader(e.target.value)} placeholder="Business name" />
-                  <Input label="Line 2" value={line2} onChange={(e) => setLine2(e.target.value)} />
                   <Input
-                    label="Number of Labels"
+                    label={t("barcode:header")}
+                    value={header}
+                    onChange={(e) => setHeader(e.target.value)}
+                    placeholder={t("barcode:headerPlaceholder")}
+                  />
+                  <Input label={t("barcode:line2")} value={line2} onChange={(e) => setLine2(e.target.value)} />
+                  <Input
+                    label={t("barcode:numberOfLabels")}
                     type="number"
                     min={1}
                     value={copies}
@@ -108,8 +115,8 @@ export function BarcodeGeneratorScreen() {
         <div className="print:hidden">
           <EmptyState
             icon={BarcodeIcon}
-            title="Pick an item"
-            description="Choose an item to generate and print barcode labels for it."
+            title={t("barcode:emptyState.title")}
+            description={t("barcode:emptyState.description")}
           />
         </div>
       ) : item.sku ? (

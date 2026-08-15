@@ -1,0 +1,13 @@
+{
+  "title": "نئی خریداری",
+  "supplier": "سپلائر",
+  "cashPurchase": "نقد خریداری",
+  "billNumber": "بل نمبر",
+  "quantityFor": "{{name}} کی مقدار",
+  "unitCostFor": "{{name}} کی یونٹ لاگت",
+  "removeItem": "{{name}} ہٹائیں",
+  "searchItemPlaceholder": "شامل کرنے کے لیے آئٹم تلاش کریں...",
+  "addItemBeforeSaving": "محفوظ کرنے سے پہلے کم از کم ایک آئٹم شامل کریں۔",
+  "paidSupplierNow": "سپلائر کو ابھی ادائیگی کر دی گئی",
+  "savePurchase": "خریداری محفوظ کریں"
+}

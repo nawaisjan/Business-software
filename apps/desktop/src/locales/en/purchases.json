@@ -1,0 +1,13 @@
+{
+  "title": "New Purchase",
+  "supplier": "Supplier",
+  "cashPurchase": "Cash Purchase",
+  "billNumber": "Bill Number",
+  "quantityFor": "Quantity for {{name}}",
+  "unitCostFor": "Unit cost for {{name}}",
+  "removeItem": "Remove {{name}}",
+  "searchItemPlaceholder": "Search an item to add...",
+  "addItemBeforeSaving": "Add at least one item before saving.",
+  "paidSupplierNow": "Paid the supplier now",
+  "savePurchase": "Save Purchase"
+}

@@ -1,0 +1,12 @@
+{
+  "title": "Items Bulk Edit Karein",
+  "saveChanges": "Tabdeeliyan Mehfooz Karein ({{count}})",
+  "updatedCount": "{{count}} item(s) update ho gaye.",
+  "columns": {
+    "itemName": "Item ka Naam",
+    "currentStock": "Maujooda Stock",
+    "salePrice": "Sale Price",
+    "purchasePrice": "Purchase Price",
+    "stockAdjustment": "Stock Adjustment (+/-)"
+  }
+}

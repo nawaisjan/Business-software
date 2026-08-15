@@ -1,0 +1,69 @@
+{
+  "landing": {
+    "sale": {
+      "description": "دیے گئے وقت میں ہونے والی ہر فروخت، کل رقم کے ساتھ۔"
+    },
+    "dayBook": {
+      "description": "فروخت اور خریداری، روزانہ کی بنیاد پر اکٹھی۔"
+    },
+    "cashFlow": {
+      "description": "نقد/بینک لین دین، جاری بیلنس کے ساتھ۔"
+    },
+    "partyStatement": {
+      "description": "کسی ایک گاہک یا سپلائر کا مکمل کھاتہ۔"
+    },
+    "stockSummary": {
+      "description": "ہر آئٹم کا موجودہ اسٹاک اور اسٹاک کی مالیت۔"
+    }
+  },
+  "shell": {
+    "from": "سے",
+    "to": "تک"
+  },
+  "sale": {
+    "title": "فروخت کی رپورٹ",
+    "totalSales": "کل فروخت",
+    "invoiceNumber": "انوائس نمبر",
+    "party": "پارٹی",
+    "status": "حیثیت"
+  },
+  "dayBook": {
+    "title": "ڈے بک",
+    "totalTransactions": "کل ٹرانزیکشنز",
+    "type": "قسم",
+    "refNumber": "حوالہ نمبر",
+    "party": "پارٹی",
+    "status": "حیثیت"
+  },
+  "cashFlow": {
+    "title": "کیش فلو",
+    "openingBalance": "ابتدائی بیلنس",
+    "totalIn": "کل آمد",
+    "totalOut": "کل نکاسی",
+    "account": "اکاؤنٹ",
+    "reason": "وجہ",
+    "cashIn": "نقد آمد",
+    "cashOut": "نقد نکاسی",
+    "balance": "بیلنس"
+  },
+  "partyStatement": {
+    "title": "پارٹی اسٹیٹمنٹ",
+    "openingBalance": "ابتدائی بیلنس",
+    "closingBalance": "اختتامی بیلنس",
+    "partyLabel": "پارٹی",
+    "selectParty": "پارٹی منتخب کریں...",
+    "emptyTitle": "پارٹی منتخب کریں",
+    "emptyDescription": "اسٹیٹمنٹ دیکھنے کے لیے کوئی گاہک یا سپلائر منتخب کریں۔",
+    "type": "قسم",
+    "amount": "رقم",
+    "balance": "بیلنس"
+  },
+  "stockSummary": {
+    "title": "اسٹاک کا خلاصہ",
+    "totalStockValue": "کل اسٹاک ویلیو",
+    "item": "آئٹم",
+    "stockQty": "اسٹاک مقدار",
+    "salePrice": "فروخت کی قیمت",
+    "stockValue": "اسٹاک ویلیو"
+  }
+}

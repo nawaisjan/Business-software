@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { formatMoney } from "@business-suite/types";
 import type { PrinterType } from "@business-suite/types";
 import { formatDateLabel } from "../lib/date-range";
@@ -25,6 +26,7 @@ export interface ReceiptViewProps {
  * utility classes can express.
  */
 export function ReceiptView({ businessName, invoiceNumber, date, partyName, lines, total, printerType }: ReceiptViewProps) {
+  const { t } = useTranslation(["receipt", "common"]);
   return (
     <div className="receipt-view mx-auto flex flex-col gap-2 bg-white p-4 text-body text-neutral-900">
       <style>
@@ -35,9 +37,9 @@ export function ReceiptView({ businessName, invoiceNumber, date, partyName, line
 
       <div className="text-center">
         <p className="text-headline">{businessName}</p>
-        <p className="text-caption text-neutral-500">Invoice #{invoiceNumber}</p>
+        <p className="text-caption text-neutral-500">{t("receipt:invoiceNumber", { number: invoiceNumber })}</p>
         <p className="text-caption text-neutral-500">{formatDateLabel(date)}</p>
-        {partyName && <p className="text-caption text-neutral-500">Bill To: {partyName}</p>}
+        {partyName && <p className="text-caption text-neutral-500">{t("receipt:billTo", { name: partyName })}</p>}
       </div>
 
       <div className="border-t border-dashed border-neutral-400" />
@@ -45,9 +47,9 @@ export function ReceiptView({ businessName, invoiceNumber, date, partyName, line
       <table className="w-full text-caption">
         <thead>
           <tr className="border-b border-dashed border-neutral-400">
-            <th className="py-1 text-start">Item</th>
-            <th className="py-1 text-end">Qty</th>
-            <th className="py-1 text-end">Amount</th>
+            <th className="py-1 text-start">{t("receipt:item")}</th>
+            <th className="py-1 text-end">{t("receipt:qty")}</th>
+            <th className="py-1 text-end">{t("receipt:amount")}</th>
           </tr>
         </thead>
         <tbody>
@@ -64,11 +66,11 @@ export function ReceiptView({ businessName, invoiceNumber, date, partyName, line
       <div className="border-t border-dashed border-neutral-400" />
 
       <div className="flex justify-between text-headline">
-        <span>Total</span>
+        <span>{t("common:total")}</span>
         <span>{formatMoney(total)}</span>
       </div>
 
-      <p className="text-center text-caption text-neutral-500">Thank you for your business!</p>
+      <p className="text-center text-caption text-neutral-500">{t("receipt:thankYou")}</p>
     </div>
   );
 }

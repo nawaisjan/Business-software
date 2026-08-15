@@ -1,0 +1,21 @@
+{
+  "title": "Khata",
+  "addParty": "Party Shamil Karein",
+  "searchPlaceholder": "Party ka Naam Talaash Karein",
+  "emptyTitle": "Abhi tak koi party nahi hai",
+  "emptyDescription": "Khata track karna shuru karne ke liye apna pehla gahak ya supplier shamil karein.",
+  "columns": {
+    "name": "Party ka Naam",
+    "phone": "Phone",
+    "balance": "Balance"
+  },
+  "form": {
+    "name": "Party ka Naam",
+    "phone": "Phone Number",
+    "type": "Qisam",
+    "customer": "Gahak",
+    "supplier": "Supplier",
+    "openingBalance": "Ibtidai Balance",
+    "openingBalanceHint": "Agar woh pehle se aap ke muqroz hain to positive raqam darj karein."
+  }
+}

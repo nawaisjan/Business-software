@@ -1,0 +1,41 @@
+{
+  "title": "Settings",
+  "businessProfile": {
+    "title": "Karobar ki Profile",
+    "businessName": "Karobar ka Naam",
+    "language": "Zabaan",
+    "currency": "Currency",
+    "printerDefault": "Printer Default",
+    "saveChanges": "Tabdeeliyan Mehfooz Karein"
+  },
+  "staff": {
+    "title": "Staff",
+    "addStaff": "Staff Shamil Karein",
+    "emptyTitle": "Abhi tak koi staff nahi",
+    "emptyDescription": "Apni team ke liye cashier ya admin accounts shamil karein.",
+    "noPhone": "Phone number nahi",
+    "phoneNumber": "Phone Number",
+    "role": "Kirdar",
+    "roleAdmin": "Admin (Mukammal Rasai)",
+    "roleCashier": "Cashier (Sirf Simple Mode)",
+    "roleLabels": {
+      "owner": "Malik",
+      "admin": "Admin",
+      "cashier": "Cashier"
+    },
+    "pin": "PIN",
+    "pinHint": "4 se 6 digits",
+    "confirmPin": "PIN ki Tasdeeq Karein",
+    "pinMismatch": "PIN aapas mein match nahi karte."
+  },
+  "backup": {
+    "title": "Backup aur Bahaali",
+    "description": "Apna data kisi mehfooz jaga (USB drive behtareen rehti hai) par backup karein. Bahaali app mein maujood har cheez ko backup file ke mutabiq tabdeel kar deti hai.",
+    "backupNow": "Abhi Backup Karein",
+    "restoreFromBackup": "Backup se Bahaal Karein",
+    "savedTo": "Backup {{path}} mein mehfooz ho gaya",
+    "restoreConfirmTitle": "Kya backup se bahaal karein?",
+    "restoreWarning": "Yeh tamam maujooda farokht, parties, items aur stock ko us backup file ke mutabiq tabdeel kar dega jo aap agle marhale mein muntakhib karenge. Ise wapas nahi kiya ja sakta. Mukammal hote hi app khud bakhud dobara shuru ho jayegi.",
+    "restoreAndRestart": "Bahaal Karein aur Dobara Shuru Karein"
+  }
+}

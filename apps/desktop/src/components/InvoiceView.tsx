@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { formatMoney } from "@business-suite/types";
 import { formatDateLabel } from "../lib/date-range";
 
@@ -41,6 +42,7 @@ export function InvoiceView({
   total,
   notes,
 }: InvoiceViewProps) {
+  const { t } = useTranslation(["invoice", "common"]);
   return (
     <div className="invoice-view mx-auto flex w-full max-w-2xl flex-col gap-6 bg-white p-10 text-body text-neutral-900">
       <style>{"@page { size: A4; margin: 20mm; }"}</style>
@@ -50,7 +52,7 @@ export function InvoiceView({
           <p className="text-display text-neutral-900">{businessName}</p>
         </div>
         <div className="text-end">
-          <p className="text-headline text-neutral-900">INVOICE</p>
+          <p className="text-headline text-neutral-900">{t("invoice:invoiceHeading")}</p>
           <p className="text-caption text-neutral-500">#{invoiceNumber}</p>
           <p className="text-caption text-neutral-500">{formatDateLabel(date)}</p>
         </div>
@@ -58,7 +60,7 @@ export function InvoiceView({
 
       {partyName && (
         <div>
-          <p className="text-caption font-medium uppercase text-neutral-500">Bill To</p>
+          <p className="text-caption font-medium uppercase text-neutral-500">{t("invoice:billTo")}</p>
           <p className="text-body font-medium text-neutral-900">{partyName}</p>
           {partyPhone && <p className="text-caption text-neutral-600">{partyPhone}</p>}
           {partyAddress && <p className="text-caption text-neutral-600">{partyAddress}</p>}
@@ -68,10 +70,10 @@ export function InvoiceView({
       <table className="w-full text-body">
         <thead>
           <tr className="border-b border-neutral-300 text-caption text-neutral-500">
-            <th className="py-2 text-start">Item</th>
-            <th className="py-2 text-end">Qty</th>
-            <th className="py-2 text-end">Rate</th>
-            <th className="py-2 text-end">Amount</th>
+            <th className="py-2 text-start">{t("invoice:item")}</th>
+            <th className="py-2 text-end">{t("invoice:qty")}</th>
+            <th className="py-2 text-end">{t("invoice:rate")}</th>
+            <th className="py-2 text-end">{t("invoice:amount")}</th>
           </tr>
         </thead>
         <tbody>
@@ -88,35 +90,35 @@ export function InvoiceView({
 
       <div className="flex flex-col items-end gap-1 self-end">
         <div className="flex w-56 justify-between text-body text-neutral-500">
-          <span>Subtotal</span>
+          <span>{t("common:subtotal")}</span>
           <span>{formatMoney(subtotal)}</span>
         </div>
         {discountAmount > 0 && (
           <div className="flex w-56 justify-between text-body text-neutral-500">
-            <span>Discount</span>
+            <span>{t("common:discount")}</span>
             <span>-{formatMoney(discountAmount)}</span>
           </div>
         )}
         {taxAmount > 0 && (
           <div className="flex w-56 justify-between text-body text-neutral-500">
-            <span>Tax</span>
+            <span>{t("common:tax")}</span>
             <span>{formatMoney(taxAmount)}</span>
           </div>
         )}
         <div className="flex w-56 justify-between border-t border-neutral-300 pt-1 text-headline text-neutral-900">
-          <span>Total</span>
+          <span>{t("common:total")}</span>
           <span>{formatMoney(total)}</span>
         </div>
       </div>
 
       {notes && (
         <div className="border-t border-neutral-200 pt-4">
-          <p className="text-caption font-medium uppercase text-neutral-500">Notes</p>
+          <p className="text-caption font-medium uppercase text-neutral-500">{t("common:notes")}</p>
           <p className="text-body text-neutral-700">{notes}</p>
         </div>
       )}
 
-      <p className="text-center text-caption text-neutral-500">Thank you for your business!</p>
+      <p className="text-center text-caption text-neutral-500">{t("invoice:thankYou")}</p>
     </div>
   );
 }

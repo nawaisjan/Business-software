@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { Package, Plus, Search, Barcode, FileSpreadsheet, Pencil } from "lucide-react";
 import { Button, Input, Modal, EmptyState, DataTable } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
@@ -12,6 +13,7 @@ import type { ItemWithStock } from "@business-suite/core";
 const LOW_STOCK_THRESHOLD = 5;
 
 export function ItemsScreen() {
+  const { t } = useTranslation(["items", "common"]);
   const [search, setSearch] = React.useState("");
   const [modalOpen, setModalOpen] = React.useState(false);
   const queryClient = useQueryClient();
@@ -47,29 +49,29 @@ export function ItemsScreen() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-display text-neutral-900">Items</h1>
+        <h1 className="text-display text-neutral-900">{t("items:title")}</h1>
         <div className="flex gap-2">
           <Button asChild variant="outline">
             <Link to="/items/bulk-import">
               <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
-              Bulk Import
+              {t("items:bulkImport")}
             </Link>
           </Button>
           <Button asChild variant="outline">
             <Link to="/items/bulk-edit">
               <Pencil className="h-4 w-4" aria-hidden="true" />
-              Bulk Edit
+              {t("items:bulkEdit")}
             </Link>
           </Button>
           <Button asChild variant="outline">
             <Link to="/items/barcode">
               <Barcode className="h-4 w-4" aria-hidden="true" />
-              Barcode Labels
+              {t("items:barcodeLabels")}
             </Link>
           </Button>
           <Button onClick={() => setModalOpen(true)}>
             <Plus className="h-4 w-4" aria-hidden="true" />
-            Add Item
+            {t("items:addItem")}
           </Button>
         </div>
       </div>
@@ -78,7 +80,7 @@ export function ItemsScreen() {
         <div className="relative">
           <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
           <Input
-            placeholder="Search items"
+            placeholder={t("items:searchPlaceholder")}
             className="ps-9"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -89,19 +91,19 @@ export function ItemsScreen() {
       {!isLoading && items.length === 0 ? (
         <EmptyState
           icon={Package}
-          title="No items yet"
-          description="Add your first product to start tracking stock and pricing."
-          action={<Button onClick={() => setModalOpen(true)}>Add Item</Button>}
+          title={t("items:emptyTitle")}
+          description={t("items:emptyDescription")}
+          action={<Button onClick={() => setModalOpen(true)}>{t("items:addItem")}</Button>}
         />
       ) : (
         <DataTable<ItemWithStock>
           rows={items}
           getRowId={(i) => i.id}
           columns={[
-            { key: "name", header: "Item Name", render: (i) => i.name },
+            { key: "name", header: t("items:columns.name"), render: (i) => i.name },
             {
               key: "stock",
-              header: "Current Stock",
+              header: t("items:columns.stock"),
               align: "end",
               render: (i) => (
                 <span className={i.currentStock <= LOW_STOCK_THRESHOLD ? "text-danger-600" : "text-neutral-900"}>
@@ -111,7 +113,7 @@ export function ItemsScreen() {
             },
             {
               key: "salePrice",
-              header: "Sale Price",
+              header: t("items:columns.salePrice"),
               align: "end",
               render: (i) => formatMoney(i.salePrice),
             },
@@ -122,25 +124,25 @@ export function ItemsScreen() {
       <Modal
         open={modalOpen}
         onOpenChange={onOpenChange}
-        title="Add Item"
+        title={t("items:addItem")}
         footer={
           <>
             <Button variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t("common:cancel")}
             </Button>
             <Button
               onClick={handleSubmit((values) => createMutation.mutate(values))}
               isLoading={createMutation.isPending}
             >
-              Save
+              {t("common:save")}
             </Button>
           </>
         }
       >
         <form className="flex flex-col gap-4" onSubmit={handleSubmit((values) => createMutation.mutate(values))}>
-          <Input label="Item Name" required {...register("name")} error={errors.name?.message} />
+          <Input label={t("items:form.name")} required {...register("name")} error={errors.name?.message} />
           <Input
-            label="Sale Price"
+            label={t("items:form.salePrice")}
             type="number"
             step="0.01"
             required
@@ -148,14 +150,14 @@ export function ItemsScreen() {
             error={errors.salePrice?.message}
           />
           <Input
-            label="Purchase Price"
+            label={t("items:form.purchasePrice")}
             type="number"
             step="0.01"
             {...register("purchasePrice", { valueAsNumber: true })}
             error={errors.purchasePrice?.message}
           />
           <Input
-            label="Opening Stock"
+            label={t("items:form.openingStock")}
             type="number"
             {...register("openingStock", { valueAsNumber: true })}
             error={errors.openingStock?.message}

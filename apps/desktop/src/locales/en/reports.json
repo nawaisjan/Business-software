@@ -1,0 +1,69 @@
+{
+  "landing": {
+    "sale": {
+      "description": "Every sale in a date range, with totals."
+    },
+    "dayBook": {
+      "description": "Sales and purchases together, day by day."
+    },
+    "cashFlow": {
+      "description": "Cash/bank movements with a running balance."
+    },
+    "partyStatement": {
+      "description": "One customer or supplier's full khata."
+    },
+    "stockSummary": {
+      "description": "Current stock and stock value per item."
+    }
+  },
+  "shell": {
+    "from": "From",
+    "to": "To"
+  },
+  "sale": {
+    "title": "Sale Report",
+    "totalSales": "Total Sales",
+    "invoiceNumber": "Invoice #",
+    "party": "Party",
+    "status": "Status"
+  },
+  "dayBook": {
+    "title": "Day Book",
+    "totalTransactions": "Total Transactions",
+    "type": "Type",
+    "refNumber": "Ref #",
+    "party": "Party",
+    "status": "Status"
+  },
+  "cashFlow": {
+    "title": "Cash Flow",
+    "openingBalance": "Opening Balance",
+    "totalIn": "Total In",
+    "totalOut": "Total Out",
+    "account": "Account",
+    "reason": "Reason",
+    "cashIn": "Cash In",
+    "cashOut": "Cash Out",
+    "balance": "Balance"
+  },
+  "partyStatement": {
+    "title": "Party Statement",
+    "openingBalance": "Opening Balance",
+    "closingBalance": "Closing Balance",
+    "partyLabel": "Party",
+    "selectParty": "Select a party...",
+    "emptyTitle": "Pick a party",
+    "emptyDescription": "Choose a customer or supplier to see their statement.",
+    "type": "Type",
+    "amount": "Amount",
+    "balance": "Balance"
+  },
+  "stockSummary": {
+    "title": "Stock Summary",
+    "totalStockValue": "Total Stock Value",
+    "item": "Item",
+    "stockQty": "Stock Qty",
+    "salePrice": "Sale Price",
+    "stockValue": "Stock Value"
+  }
+}

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useTranslation } from "react-i18next";
 import { Download, Printer } from "lucide-react";
 import { Button } from "@business-suite/ui";
 import { dateInputValue, parseDateInputStart, parseDateInputEnd, type DateRange } from "../lib/date-range";
@@ -19,6 +20,8 @@ export interface ReportShellProps {
  * plus its own query + column definitions — no report reimplements this chrome.
  */
 export function ReportShell({ title, range, onRangeChange, summary, onExport, children }: ReportShellProps) {
+  const { t } = useTranslation(["reports", "common"]);
+
   return (
     <div className="flex flex-col gap-6 print:gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -27,12 +30,12 @@ export function ReportShell({ title, range, onRangeChange, summary, onExport, ch
           {onExport && (
             <Button variant="outline" size="sm" onClick={onExport}>
               <Download className="h-4 w-4" aria-hidden="true" />
-              Export
+              {t("common:export")}
             </Button>
           )}
           <Button variant="outline" size="sm" onClick={() => window.print()}>
             <Printer className="h-4 w-4" aria-hidden="true" />
-            Print
+            {t("common:print")}
           </Button>
         </div>
       </div>
@@ -40,7 +43,7 @@ export function ReportShell({ title, range, onRangeChange, summary, onExport, ch
       {range && onRangeChange && (
         <div className="flex items-end gap-3 print:hidden">
           <label className="flex flex-col gap-1.5 text-body text-neutral-800">
-            From
+            {t("reports:shell.from")}
             <input
               type="date"
               value={dateInputValue(range.start)}
@@ -49,7 +52,7 @@ export function ReportShell({ title, range, onRangeChange, summary, onExport, ch
             />
           </label>
           <label className="flex flex-col gap-1.5 text-body text-neutral-800">
-            To
+            {t("reports:shell.to")}
             <input
               type="date"
               value={dateInputValue(range.end - 1)}

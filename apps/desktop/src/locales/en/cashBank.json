@@ -1,0 +1,28 @@
+{
+  "title": "Cash & Bank",
+  "cashInHand": "Cash In Hand",
+  "addCashTransaction": "Add Cash Transaction",
+  "bankAccounts": "Bank Accounts",
+  "addBank": "Add Bank",
+  "emptyBankAccounts": {
+    "title": "No bank accounts yet",
+    "description": "Add a bank account to start tracking deposits and withdrawals."
+  },
+  "depositWithdraw": "Deposit / Withdraw",
+  "transactionModal": {
+    "cashTitle": "Cash Transaction",
+    "bankTitle": "{{name}} Transaction",
+    "cashIn": "Cash In",
+    "cashOut": "Cash Out",
+    "deposit": "Deposit",
+    "withdraw": "Withdraw",
+    "amount": "Amount",
+    "reason": "Reason",
+    "reasonPlaceholder": "e.g. Shop rent"
+  },
+  "addBankAccountModal": {
+    "title": "Add Bank Account",
+    "accountName": "Account Name",
+    "openingBalance": "Opening Balance"
+  }
+}

@@ -1,6 +1,7 @@
 import * as React from "react";
 import * as XLSX from "xlsx";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { Download, Upload, FileSpreadsheet, CheckCircle2 } from "lucide-react";
 import { Button, Card, DataTable, EmptyState } from "@business-suite/ui";
 import { bulkImportItemRowSchema, type BulkImportItemRow } from "@business-suite/core/client";
@@ -57,6 +58,7 @@ function parseWorkbook(buffer: ArrayBuffer): ParsedRow[] {
 }
 
 export function BulkImportScreen() {
+  const { t } = useTranslation(["bulkImport", "common"]);
   const queryClient = useQueryClient();
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [rows, setRows] = React.useState<ParsedRow[]>([]);
@@ -84,15 +86,15 @@ export function BulkImportScreen() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-display text-neutral-900">Bulk Import Items</h1>
+        <h1 className="text-display text-neutral-900">{t("bulkImport:title")}</h1>
         <div className="flex gap-2">
           <Button variant="outline" onClick={downloadTemplate}>
             <Download className="h-4 w-4" aria-hidden="true" />
-            Download Template
+            {t("bulkImport:downloadTemplate")}
           </Button>
           <Button onClick={() => fileInputRef.current?.click()}>
             <Upload className="h-4 w-4" aria-hidden="true" />
-            Upload Excel File
+            {t("bulkImport:uploadExcelFile")}
           </Button>
           <input
             ref={fileInputRef}
@@ -108,14 +110,12 @@ export function BulkImportScreen() {
         <Card className="flex flex-col gap-2 border-success-200 bg-success-50">
           <div className="flex items-center gap-2 text-body font-medium text-success-700">
             <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-            {result.createdCount} item{result.createdCount === 1 ? "" : "s"} imported
+            {t("bulkImport:importedCount", { count: result.createdCount })}
           </div>
           {result.errors.length > 0 && (
             <ul className="text-caption text-danger-600">
               {result.errors.map((e) => (
-                <li key={e.row}>
-                  Row {e.row}: {e.message}
-                </li>
+                <li key={e.row}>{t("bulkImport:rowError", { row: e.row, message: e.message })}</li>
               ))}
             </ul>
           )}
@@ -125,36 +125,41 @@ export function BulkImportScreen() {
       {rows.length === 0 ? (
         <EmptyState
           icon={FileSpreadsheet}
-          title="No file uploaded yet"
-          description="Download the template, fill in your items, then upload it here to preview and import."
+          title={t("bulkImport:emptyState.title")}
+          description={t("bulkImport:emptyState.description")}
         />
       ) : (
         <>
           <p className="text-body text-neutral-600">
-            {validCount} of {rows.length} row{rows.length === 1 ? "" : "s"} look valid.
+            {t("bulkImport:rowsValid", { valid: validCount, count: rows.length })}
           </p>
           <DataTable<ParsedRow & { index: number }>
             rows={rows.map((r, index) => ({ ...r, index }))}
             getRowId={(r) => String(r.index)}
             columns={[
-              { key: "row", header: "Row", render: (r) => r.index + 1 },
-              { key: "name", header: "Name", render: (r) => String(r.raw.name ?? "") },
-              { key: "sku", header: "SKU", render: (r) => String(r.raw.sku ?? "") },
-              { key: "salePrice", header: "Sale Price", align: "end", render: (r) => String(r.raw.salePrice ?? "") },
+              { key: "row", header: t("bulkImport:columns.row"), render: (r) => r.index + 1 },
+              { key: "name", header: t("common:name"), render: (r) => String(r.raw.name ?? "") },
+              { key: "sku", header: t("bulkImport:columns.sku"), render: (r) => String(r.raw.sku ?? "") },
+              {
+                key: "salePrice",
+                header: t("bulkImport:columns.salePrice"),
+                align: "end",
+                render: (r) => String(r.raw.salePrice ?? ""),
+              },
               {
                 key: "openingStock",
-                header: "Opening Stock",
+                header: t("bulkImport:columns.openingStock"),
                 align: "end",
                 render: (r) => String(r.raw.openingStock ?? ""),
               },
               {
                 key: "status",
-                header: "Status",
+                header: t("bulkImport:columns.status"),
                 render: (r) =>
                   r.error ? (
                     <span className="text-danger-600">{r.error}</span>
                   ) : (
-                    <span className="text-success-600">Valid</span>
+                    <span className="text-success-600">{t("bulkImport:valid")}</span>
                   ),
               },
             ]}
@@ -165,7 +170,7 @@ export function BulkImportScreen() {
             isLoading={importMutation.isPending}
             onClick={() => importMutation.mutate(rows.map((r) => r.raw))}
           >
-            Import {validCount} Item{validCount === 1 ? "" : "s"}
+            {t("bulkImport:importButton", { count: validCount })}
           </Button>
         </>
       )}

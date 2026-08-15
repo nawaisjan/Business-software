@@ -1,0 +1,25 @@
+{
+  "title": "اشیاء",
+  "bulkImport": "بلک امپورٹ",
+  "bulkEdit": "بلک ترمیم",
+  "barcodeLabels": "بارکوڈ لیبلز",
+  "addItem": "آئٹم شامل کریں",
+  "searchPlaceholder": "اشیاء تلاش کریں",
+  "emptyTitle": "ابھی تک کوئی آئٹم موجود نہیں",
+  "emptyDescription": "اسٹاک اور قیمت کو ٹریک کرنا شروع کرنے کے لیے اپنی پہلی پروڈکٹ شامل کریں۔",
+  "columns": {
+    "name": "آئٹم کا نام",
+    "stock": "موجودہ اسٹاک",
+    "salePrice": "فروخت کی قیمت"
+  },
+  "form": {
+    "name": "آئٹم کا نام",
+    "salePrice": "فروخت کی قیمت",
+    "purchasePrice": "خریداری کی قیمت",
+    "openingStock": "ابتدائی اسٹاک"
+  },
+  "picker": {
+    "placeholder": "شامل کرنے کے لیے آئٹم تلاش کریں...",
+    "stock": "اسٹاک: {{count}}"
+  }
+}

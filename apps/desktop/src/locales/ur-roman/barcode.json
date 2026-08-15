@@ -1,0 +1,15 @@
+{
+  "title": "Barcode Generator",
+  "printLabels": "Labels Print Karein",
+  "searchPlaceholder": "Barcode banane ke liye koi item talaash karein...",
+  "selected": "Muntakhib:",
+  "assignCode": "Code Tafweez Karein",
+  "header": "Header",
+  "headerPlaceholder": "Karobar ka naam",
+  "line2": "Line 2",
+  "numberOfLabels": "Labels ki Tadaad",
+  "emptyState": {
+    "title": "Koi item muntakhib karein",
+    "description": "Barcode labels banane aur print karne ke liye koi item muntakhib karein."
+  }
+}

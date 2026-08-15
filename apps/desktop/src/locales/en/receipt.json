@@ -1,0 +1,9 @@
+{
+  "invoiceNumber": "Invoice #{{number}}",
+  "billTo": "Bill To: {{name}}",
+  "item": "Item",
+  "qty": "Qty",
+  "amount": "Amount",
+  "thankYou": "Thank you for your business!",
+  "printReceipt": "Print Receipt"
+}

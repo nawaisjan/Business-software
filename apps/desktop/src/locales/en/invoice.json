@@ -1,0 +1,11 @@
+{
+  "invoiceHeading": "INVOICE",
+  "billTo": "Bill To",
+  "item": "Item",
+  "qty": "Qty",
+  "rate": "Rate",
+  "amount": "Amount",
+  "thankYou": "Thank you for your business!",
+  "printInvoice": "Print Invoice",
+  "savedTo": "Saved to {{path}}"
+}

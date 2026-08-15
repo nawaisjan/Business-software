@@ -8,8 +8,9 @@
     "build": "vite build",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.electron.json --noEmit",
     "lint": "echo \"(lint not configured yet)\"",
-    "clean": "rimraf dist dist-electron",
-    "rebuild:electron-sqlite": "node scripts/rebuild-native-for-electron.cjs"
+    "clean": "rimraf dist dist-electron release",
+    "rebuild:electron-sqlite": "node scripts/rebuild-native-for-electron.cjs",
+    "dist": "vite build && electron-builder --win --publish=never"
   },
   "dependencies": {
     "@business-suite/core": "workspace:*",
@@ -20,6 +21,7 @@
     "@tanstack/react-query": "^5.62.11",
     "better-sqlite3": "^11.7.0",
     "drizzle-orm": "^0.38.3",
+    "electron-updater": "^6.3.9",
     "i18next": "^24.2.1",
     "jsbarcode": "^3.11.6",
     "lucide-react": "^0.469.0",
@@ -49,5 +51,40 @@
     "vite": "^6.0.7",
     "vite-plugin-electron": "^0.29.0",
     "vite-plugin-electron-renderer": "^0.14.6"
+  },
+  "build": {
+    "appId": "com.businesssuite.desktop",
+    "productName": "Business Suite",
+    "directories": {
+      "output": "release"
+    },
+    "asar": true,
+    "asarUnpack": [
+      "**/*.node"
+    ],
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "package.json",
+      "node_modules/**/*",
+      "!node_modules/@business-suite/**"
+    ],
+    "extraResources": [
+      {
+        "from": "../../packages/db/migrations",
+        "to": "migrations"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true
+    },
+    "publish": null
   }
 }

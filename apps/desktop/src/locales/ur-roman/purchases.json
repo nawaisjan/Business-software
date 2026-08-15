@@ -1,0 +1,13 @@
+{
+  "title": "Nai Khareedari",
+  "supplier": "Supplier",
+  "cashPurchase": "Naqad Khareedari",
+  "billNumber": "Bill Number",
+  "quantityFor": "{{name}} ki Miqdar",
+  "unitCostFor": "{{name}} ki Unit Lagat",
+  "removeItem": "{{name}} Hataein",
+  "searchItemPlaceholder": "Shamil karne ke liye item talaash karein...",
+  "addItemBeforeSaving": "Mehfooz karne se pehle kam az kam ek item shamil karein.",
+  "paidSupplierNow": "Supplier ko abhi adaigi kar di gayi",
+  "savePurchase": "Khareedari Mehfooz Karein"
+}

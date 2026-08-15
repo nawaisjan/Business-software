@@ -1,0 +1,15 @@
+{
+  "searchPlaceholder": "Scan barcode or search by item name / code...",
+  "itemHeader": "Item",
+  "qtyRemoveLastHeader": "Qty [F2] · Remove Last [F4]",
+  "priceHeader": "Price",
+  "quantityFor": "Quantity for {{name}}",
+  "removeItem": "Remove {{name}}",
+  "stockCount": "Stock: {{count}}",
+  "emptyState": "Scan or search an item to start a sale.",
+  "customer": "Customer",
+  "itemsLabel": "Items",
+  "amountReceived": "Amount Received",
+  "addItemBeforeSaving": "Scan or add at least one item before saving.",
+  "savePrintBill": "Save & Print Bill"
+}

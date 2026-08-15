@@ -1,0 +1,12 @@
+{
+  "title": "اشیاء بلک ترمیم کریں",
+  "saveChanges": "تبدیلیاں محفوظ کریں ({{count}})",
+  "updatedCount": "{{count}} چیز(یں) اپ ڈیٹ ہو گئیں۔",
+  "columns": {
+    "itemName": "چیز کا نام",
+    "currentStock": "موجودہ اسٹاک",
+    "salePrice": "فروخت قیمت",
+    "purchasePrice": "خرید قیمت",
+    "stockAdjustment": "اسٹاک ایڈجسٹمنٹ (+/-)"
+  }
+}

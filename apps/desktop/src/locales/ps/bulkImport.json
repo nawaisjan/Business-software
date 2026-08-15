@@ -1,0 +1,21 @@
+{
+  "title": "توکي په ډله ییز ډول درآمد کړئ",
+  "downloadTemplate": "ټیمپلیټ ډاونلوډ کړئ",
+  "uploadExcelFile": "د ایکسل فایل اپلوډ کړئ",
+  "importedCount": "{{count}} توکي درآمد شول",
+  "rowError": "کرښه {{row}}: {{message}}",
+  "emptyState": {
+    "title": "تر اوسه هیڅ فایل اپلوډ شوی نه دی",
+    "description": "ټیمپلیټ ډاونلوډ کړئ، خپل توکي ډک کړئ، بیا یې د کتنې او درآمد لپاره دلته اپلوډ کړئ."
+  },
+  "rowsValid": "د {{count}} څخه {{valid}} کرښې سمې ښکاري.",
+  "columns": {
+    "row": "کرښه",
+    "sku": "SKU",
+    "salePrice": "د پلور بیه",
+    "openingStock": "پیل ذخیره",
+    "status": "حالت"
+  },
+  "valid": "سم",
+  "importButton": "{{count}} توکي درآمد کړئ"
+}

@@ -1,0 +1,15 @@
+{
+  "title": "Barcode Generator",
+  "printLabels": "Print Labels",
+  "searchPlaceholder": "Search an item to generate a barcode for...",
+  "selected": "Selected:",
+  "assignCode": "Assign Code",
+  "header": "Header",
+  "headerPlaceholder": "Business name",
+  "line2": "Line 2",
+  "numberOfLabels": "Number of Labels",
+  "emptyState": {
+    "title": "Pick an item",
+    "description": "Choose an item to generate and print barcode labels for it."
+  }
+}

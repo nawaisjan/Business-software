@@ -1,0 +1,15 @@
+{
+  "searchPlaceholder": "بارکوډ سکین کړئ یا د توکي په نوم / کوډ لټون وکړئ...",
+  "itemHeader": "توکی",
+  "qtyRemoveLastHeader": "مقدار [F2] · وروستی لرې کړئ [F4]",
+  "priceHeader": "بیه",
+  "quantityFor": "د {{name}} مقدار",
+  "removeItem": "{{name}} لرې کړئ",
+  "stockCount": "زېرمه: {{count}}",
+  "emptyState": "د پلورنې پیل کولو لپاره یو توکی سکین یا لټون کړئ.",
+  "customer": "مشتری",
+  "itemsLabel": "توکي",
+  "amountReceived": "ترلاسه شوې پیسې",
+  "addItemBeforeSaving": "خوندي کولو دمخه لږ تر لږه یو توکی سکین یا زیات کړئ.",
+  "savePrintBill": "بل خوندي او چاپ کړئ"
+}

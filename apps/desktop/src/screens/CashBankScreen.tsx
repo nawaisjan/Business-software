@@ -2,6 +2,7 @@ import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useTranslation } from "react-i18next";
 import { Wallet, Landmark, Plus, ArrowDownCircle, ArrowUpCircle } from "lucide-react";
 import { Button, Input, Card, Modal, MetricCard, EmptyState } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
@@ -21,6 +22,7 @@ function TransactionModal({
   account: AccountWithBalance | null;
   onClose: () => void;
 }) {
+  const { t } = useTranslation(["cashBank", "common"]);
   const queryClient = useQueryClient();
   const {
     register,
@@ -55,14 +57,20 @@ function TransactionModal({
     <Modal
       open={account !== null}
       onOpenChange={(open) => !open && onClose()}
-      title={account ? `${isCash ? "Cash" : account.name} Transaction` : ""}
+      title={
+        account
+          ? isCash
+            ? t("cashBank:transactionModal.cashTitle")
+            : t("cashBank:transactionModal.bankTitle", { name: account.name })
+          : ""
+      }
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
-            Cancel
+            {t("common:cancel")}
           </Button>
           <Button onClick={handleSubmit((v) => mutation.mutate(v))} isLoading={mutation.isPending}>
-            Save
+            {t("common:save")}
           </Button>
         </>
       }
@@ -76,7 +84,7 @@ function TransactionModal({
             className="flex-1"
           >
             <ArrowDownCircle className="h-4 w-4" aria-hidden="true" />
-            {isCash ? "Cash In" : "Deposit"}
+            {isCash ? t("cashBank:transactionModal.cashIn") : t("cashBank:transactionModal.deposit")}
           </Button>
           <Button
             type="button"
@@ -85,11 +93,11 @@ function TransactionModal({
             className="flex-1"
           >
             <ArrowUpCircle className="h-4 w-4" aria-hidden="true" />
-            {isCash ? "Cash Out" : "Withdraw"}
+            {isCash ? t("cashBank:transactionModal.cashOut") : t("cashBank:transactionModal.withdraw")}
           </Button>
         </div>
         <Input
-          label="Amount"
+          label={t("cashBank:transactionModal.amount")}
           type="number"
           min={0.01}
           step="0.01"
@@ -97,13 +105,18 @@ function TransactionModal({
           {...register("amount", { valueAsNumber: true, required: true, min: 0.01 })}
           error={errors.amount?.message}
         />
-        <Input label="Reason" placeholder="e.g. Shop rent" {...register("reason")} />
+        <Input
+          label={t("cashBank:transactionModal.reason")}
+          placeholder={t("cashBank:transactionModal.reasonPlaceholder")}
+          {...register("reason")}
+        />
       </form>
     </Modal>
   );
 }
 
 function AddBankAccountModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useTranslation(["cashBank", "common"]);
   const queryClient = useQueryClient();
   const {
     register,
@@ -128,22 +141,27 @@ function AddBankAccountModal({ open, onClose }: { open: boolean; onClose: () => 
     <Modal
       open={open}
       onOpenChange={(o) => !o && onClose()}
-      title="Add Bank Account"
+      title={t("cashBank:addBankAccountModal.title")}
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
-            Cancel
+            {t("common:cancel")}
           </Button>
           <Button onClick={handleSubmit((v) => mutation.mutate(v))} isLoading={mutation.isPending}>
-            Save
+            {t("common:save")}
           </Button>
         </>
       }
     >
       <form className="flex flex-col gap-4" onSubmit={handleSubmit((v) => mutation.mutate(v))}>
-        <Input label="Account Name" required {...register("name")} error={errors.name?.message} />
         <Input
-          label="Opening Balance"
+          label={t("cashBank:addBankAccountModal.accountName")}
+          required
+          {...register("name")}
+          error={errors.name?.message}
+        />
+        <Input
+          label={t("cashBank:addBankAccountModal.openingBalance")}
           type="number"
           step="0.01"
           {...register("openingBalance", { valueAsNumber: true })}
@@ -155,6 +173,7 @@ function AddBankAccountModal({ open, onClose }: { open: boolean; onClose: () => 
 }
 
 export function CashBankScreen() {
+  const { t } = useTranslation(["cashBank", "common"]);
   const [txnAccount, setTxnAccount] = React.useState<AccountWithBalance | null>(null);
   const [addBankOpen, setAddBankOpen] = React.useState(false);
 
@@ -168,15 +187,19 @@ export function CashBankScreen() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-display text-neutral-900">Cash & Bank</h1>
+      <h1 className="text-display text-neutral-900">{t("cashBank:title")}</h1>
 
       {cashAccount && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <MetricCard label="Cash In Hand" value={isLoading ? "…" : formatMoney(cashAccount.balance)} icon={Wallet} />
+          <MetricCard
+            label={t("cashBank:cashInHand")}
+            value={isLoading ? "…" : formatMoney(cashAccount.balance)}
+            icon={Wallet}
+          />
           <div className="flex items-center">
             <Button onClick={() => setTxnAccount(cashAccount)}>
               <Plus className="h-4 w-4" aria-hidden="true" />
-              Add Cash Transaction
+              {t("cashBank:addCashTransaction")}
             </Button>
           </div>
         </div>
@@ -184,19 +207,19 @@ export function CashBankScreen() {
 
       <div className="flex flex-col gap-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-headline text-neutral-900">Bank Accounts</h2>
+          <h2 className="text-headline text-neutral-900">{t("cashBank:bankAccounts")}</h2>
           <Button variant="outline" onClick={() => setAddBankOpen(true)}>
             <Plus className="h-4 w-4" aria-hidden="true" />
-            Add Bank
+            {t("cashBank:addBank")}
           </Button>
         </div>
 
         {!isLoading && bankAccounts.length === 0 ? (
           <EmptyState
             icon={Landmark}
-            title="No bank accounts yet"
-            description="Add a bank account to start tracking deposits and withdrawals."
-            action={<Button onClick={() => setAddBankOpen(true)}>Add Bank</Button>}
+            title={t("cashBank:emptyBankAccounts.title")}
+            description={t("cashBank:emptyBankAccounts.description")}
+            action={<Button onClick={() => setAddBankOpen(true)}>{t("cashBank:addBank")}</Button>}
           />
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -208,7 +231,7 @@ export function CashBankScreen() {
                 </div>
                 <span className="text-headline text-neutral-900">{formatMoney(account.balance)}</span>
                 <Button variant="outline" size="sm" onClick={() => setTxnAccount(account)}>
-                  Deposit / Withdraw
+                  {t("cashBank:depositWithdraw")}
                 </Button>
               </Card>
             ))}

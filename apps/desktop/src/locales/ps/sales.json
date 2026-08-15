@@ -1,0 +1,17 @@
+{
+  "title": "نوې پلورنه",
+  "customer": "مشتری",
+  "quantityFor": "د {{name}} مقدار",
+  "unitPriceFor": "د {{name}} د یوې واحد بیه",
+  "removeItem": "{{name}} لرې کړئ",
+  "moreOptions": "نور اختیارونه",
+  "discountPercent": "تخفیف %",
+  "taxPercent": "ټیکس %",
+  "paymentReceivedNow": "اوس نغدې ترلاسه شوې",
+  "whatsappShare": "په واټس اپ کې شریک کړئ",
+  "saveSale": "پلورنه خوندي کړئ",
+  "addItemBeforeSaving": "خوندي کولو دمخه لږ تر لږه یو توکی زیات کړئ.",
+  "addItemBeforeSharing": "شریکولو دمخه لږ تر لږه یو توکی زیات کړئ.",
+  "whatsappInvoiceFor": "د {{name}} رسید",
+  "whatsappTotal": "ټول: {{amount}}"
+}

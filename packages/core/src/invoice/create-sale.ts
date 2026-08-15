@@ -1,4 +1,4 @@
-import { sales, saleItems, stockLedger, ledgerEvents, type DbClient } from "@business-suite/db";
+import { sales, saleItems, stockLedger, ledgerEvents, accountLedger, type DbClient } from "@business-suite/db";
 import { toPaisa } from "@business-suite/types";
 import { createSaleSchema, type CreateSaleInput } from "../validation/sale.schema";
 import { calculateInvoiceTotals } from "./calculate-totals";
@@ -11,6 +11,8 @@ export interface CreateSaleContext {
   createdBy?: string;
   /** Rupees already collected at the point of sale, e.g. cash handed over immediately. */
   amountReceived?: number;
+  /** Which account the amountReceived actually landed in — required whenever amountReceived > 0. */
+  receivingAccountId?: string;
 }
 
 /**
@@ -103,6 +105,24 @@ export function createSale(db: DbClient, ctx: CreateSaleContext, rawInput: Creat
           })
           .run();
       }
+    }
+
+    // Cash actually landed in an account regardless of whether a party was on the
+    // invoice — a walk-in cash sale must still show up as cash-in-hand increasing.
+    if (amountReceivedPaisa > 0) {
+      if (!ctx.receivingAccountId) {
+        throw new Error("receivingAccountId is required when amountReceived > 0");
+      }
+      tx.insert(accountLedger)
+        .values({
+          businessId: ctx.businessId,
+          accountId: ctx.receivingAccountId,
+          amountDelta: amountReceivedPaisa,
+          reason: "Sale payment received",
+          refType: "sale",
+          refId: sale.id,
+        })
+        .run();
     }
 
     return sale;

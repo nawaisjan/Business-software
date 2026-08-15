@@ -1,4 +1,4 @@
-import { purchases, purchaseItems, stockLedger, ledgerEvents, type DbClient } from "@business-suite/db";
+import { purchases, purchaseItems, stockLedger, ledgerEvents, accountLedger, type DbClient } from "@business-suite/db";
 import { toPaisa } from "@business-suite/types";
 import { createPurchaseSchema, type CreatePurchaseInput } from "../validation/purchase.schema";
 
@@ -8,6 +8,8 @@ export interface CreatePurchaseContext {
   warehouseId: string;
   /** Rupees already paid to the supplier at the point of purchase. */
   amountPaid?: number;
+  /** Which account the amountPaid actually came out of — required whenever amountPaid > 0. */
+  payingAccountId?: string;
 }
 
 /**
@@ -88,6 +90,23 @@ export function createPurchase(db: DbClient, ctx: CreatePurchaseContext, rawInpu
           })
           .run();
       }
+    }
+
+    // Cash actually left an account regardless of whether a supplier was on the bill.
+    if (amountPaidPaisa > 0) {
+      if (!ctx.payingAccountId) {
+        throw new Error("payingAccountId is required when amountPaid > 0");
+      }
+      tx.insert(accountLedger)
+        .values({
+          businessId: ctx.businessId,
+          accountId: ctx.payingAccountId,
+          amountDelta: -amountPaidPaisa,
+          reason: "Purchase payment made",
+          refType: "purchase",
+          refId: purchase.id,
+        })
+        .run();
     }
 
     return purchase;

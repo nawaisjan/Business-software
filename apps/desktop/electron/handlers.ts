@@ -88,6 +88,7 @@ export async function registerIpcHandlers(db: DbClient) {
           warehouseId: activeCtx.warehouseId,
           invoiceNumber,
           amountReceived: input.amountReceived,
+          receivingAccountId: activeCtx.cashAccountId,
         },
         input,
       );
@@ -105,6 +106,7 @@ export async function registerIpcHandlers(db: DbClient) {
           branchId: activeCtx.branchId,
           warehouseId: activeCtx.warehouseId,
           amountPaid: input.amountPaid,
+          payingAccountId: activeCtx.cashAccountId,
         },
         input,
       );

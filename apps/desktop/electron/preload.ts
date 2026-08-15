@@ -1,4 +1,16 @@
 import { createRequire } from "node:module";
+import type { Party, Item, Sale, Account, AccountLedgerEntry } from "@business-suite/db";
+import type {
+  DashboardSummary,
+  PartyWithBalance,
+  ItemWithStock,
+  AccountWithBalance,
+  CreatePartyInput,
+  CreateItemInput,
+  CreateSaleInput,
+  CreateAccountInput,
+  RecordAccountTransactionInput,
+} from "@business-suite/core";
 import { IPC_CHANNELS } from "./ipc-contract";
 
 const require = createRequire(import.meta.url);
@@ -7,15 +19,24 @@ const { contextBridge, ipcRenderer } = require("electron") as typeof import("ele
 /**
  * The only bridge between the renderer (untrusted-ish web content) and the main
  * process (full Node/filesystem access). The renderer never gets ipcRenderer
- * directly — only these named, single-purpose methods.
+ * directly — only these named, single-purpose methods, each typed end-to-end so a
+ * shape mismatch between a handler and a screen is a compile error, not a runtime one.
  */
 const api = {
-  getDashboardSummary: () => ipcRenderer.invoke(IPC_CHANNELS.dashboardSummary),
-  listParties: (search?: string) => ipcRenderer.invoke(IPC_CHANNELS.partiesList, search),
-  createParty: (input: unknown) => ipcRenderer.invoke(IPC_CHANNELS.partiesCreate, input),
-  listItems: (search?: string) => ipcRenderer.invoke(IPC_CHANNELS.itemsList, search),
-  createItem: (input: unknown) => ipcRenderer.invoke(IPC_CHANNELS.itemsCreate, input),
-  createSale: (input: unknown) => ipcRenderer.invoke(IPC_CHANNELS.salesCreate, input),
+  getDashboardSummary: (): Promise<DashboardSummary> => ipcRenderer.invoke(IPC_CHANNELS.dashboardSummary),
+  listParties: (search?: string): Promise<PartyWithBalance[]> =>
+    ipcRenderer.invoke(IPC_CHANNELS.partiesList, search),
+  createParty: (input: CreatePartyInput): Promise<Party> => ipcRenderer.invoke(IPC_CHANNELS.partiesCreate, input),
+  listItems: (search?: string): Promise<ItemWithStock[]> => ipcRenderer.invoke(IPC_CHANNELS.itemsList, search),
+  createItem: (input: CreateItemInput): Promise<Item> => ipcRenderer.invoke(IPC_CHANNELS.itemsCreate, input),
+  createSale: (input: CreateSaleInput & { amountReceived?: number }): Promise<Sale> =>
+    ipcRenderer.invoke(IPC_CHANNELS.salesCreate, input),
+  listAccounts: (): Promise<AccountWithBalance[]> => ipcRenderer.invoke(IPC_CHANNELS.accountsList),
+  createAccount: (input: CreateAccountInput): Promise<Account> =>
+    ipcRenderer.invoke(IPC_CHANNELS.accountsCreate, input),
+  recordAccountTransaction: (input: RecordAccountTransactionInput): Promise<AccountLedgerEntry> =>
+    ipcRenderer.invoke(IPC_CHANNELS.accountsRecordTransaction, input),
+  openExternal: (url: string): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.shellOpenExternal, url),
 };
 
 export type BusinessSuiteApi = typeof api;

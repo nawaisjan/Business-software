@@ -1,10 +1,10 @@
 import { Routes, Route } from "react-router-dom";
-import { Receipt, Wallet } from "lucide-react";
 import { AppShell } from "./components/AppShell";
 import { HomeScreen } from "./screens/HomeScreen";
 import { PartiesScreen } from "./screens/PartiesScreen";
 import { ItemsScreen } from "./screens/ItemsScreen";
-import { ComingSoonScreen } from "./screens/ComingSoonScreen";
+import { SaleScreen } from "./screens/SaleScreen";
+import { CashBankScreen } from "./screens/CashBankScreen";
 
 export function App() {
   return (
@@ -13,8 +13,8 @@ export function App() {
         <Route path="/" element={<HomeScreen />} />
         <Route path="/parties" element={<PartiesScreen />} />
         <Route path="/items" element={<ItemsScreen />} />
-        <Route path="/sales" element={<ComingSoonScreen title="Sale" icon={Receipt} />} />
-        <Route path="/cash-bank" element={<ComingSoonScreen title="Cash & Bank" icon={Wallet} />} />
+        <Route path="/sales" element={<SaleScreen />} />
+        <Route path="/cash-bank" element={<CashBankScreen />} />
       </Routes>
     </AppShell>
   );

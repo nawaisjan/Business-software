@@ -10,6 +10,10 @@ export const IPC_CHANNELS = {
   itemsList: "items:list",
   itemsCreate: "items:create",
   salesCreate: "sales:create",
+  accountsList: "accounts:list",
+  accountsCreate: "accounts:create",
+  accountsRecordTransaction: "accounts:record-transaction",
+  shellOpenExternal: "shell:open-external",
 } as const;
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS];

@@ -1,4 +1,4 @@
-import { ipcMain } from "electron";
+import { ipcMain, shell } from "electron";
 import type { DbClient } from "@business-suite/db";
 import {
   getDashboardSummary,
@@ -7,9 +7,14 @@ import {
   listItemsWithStock,
   createItem,
   createSale,
+  listAccountsWithBalance,
+  createAccount,
+  recordAccountTransaction,
   type CreatePartyInput,
   type CreateItemInput,
   type CreateSaleInput,
+  type CreateAccountInput,
+  type RecordAccountTransactionInput,
 } from "@business-suite/core";
 import { IPC_CHANNELS } from "./ipc-contract";
 import type { AppContext } from "./bootstrap";
@@ -55,4 +60,26 @@ export function registerIpcHandlers(db: DbClient, ctx: AppContext) {
       );
     },
   );
+
+  ipcMain.handle(IPC_CHANNELS.accountsList, async () => {
+    return listAccountsWithBalance(db, { businessId: ctx.business.id });
+  });
+
+  ipcMain.handle(IPC_CHANNELS.accountsCreate, async (_event, input: CreateAccountInput) => {
+    return createAccount(db, { businessId: ctx.business.id, branchId: ctx.branchId }, input);
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.accountsRecordTransaction,
+    async (_event, input: RecordAccountTransactionInput) => {
+      return recordAccountTransaction(db, { businessId: ctx.business.id }, input);
+    },
+  );
+
+  ipcMain.handle(IPC_CHANNELS.shellOpenExternal, async (_event, url: string) => {
+    if (!/^https:\/\/(wa\.me|api\.whatsapp\.com)\//.test(url)) {
+      throw new Error("Only WhatsApp share links may be opened from the renderer.");
+    }
+    return shell.openExternal(url);
+  });
 }

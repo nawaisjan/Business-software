@@ -40,17 +40,15 @@ pnpm --filter @business-suite/desktop rebuild:electron-sqlite
 pnpm --filter @business-suite/desktop dev
 ```
 
-**Important:** because pnpm hard-links one physical copy of better-sqlite3's compiled binary across every package that depends on it, running `rebuild:electron-sqlite` also breaks `packages/core`'s test suite (which runs under plain Node) until you restore the Node build:
+**Important:** because pnpm hard-links one physical copy of better-sqlite3's compiled binary across every package that depends on it, running `rebuild:electron-sqlite` also breaks `packages/core`'s test suite (which runs under plain Node) until you restore the Node build. `pnpm install --force` and `pnpm rebuild better-sqlite3` both report success without actually refetching the binary — the reliable way is running better-sqlite3's own installer directly from inside its package directory (the `--cwd` flag doesn't work here — you have to actually `cd`):
 
 ```
-pnpm install --force
+cd node_modules/.pnpm/better-sqlite3@*/node_modules/better-sqlite3
+node ../../../.pnpm/prebuild-install@*/node_modules/prebuild-install/bin.js
+cd -
 ```
 
-If `pnpm install --force` doesn't actually refetch it (it may report "Already up to date" without touching the binary), the reliable fallback is running better-sqlite3's own installer directly:
-
-```
-node node_modules/.pnpm/better-sqlite3@*/node_modules/prebuild-install/bin.js --cwd node_modules/.pnpm/better-sqlite3@*/node_modules/better-sqlite3
-```
+(Or just resolve the two paths with `Get-ChildItem`/`ls` if the glob doesn't expand the way you expect — there's only ever one installed version of each, so tab-completion works fine.)
 
 This isn't a bug to "fix" so much as an inherent tradeoff of one binary being shared between a plain-Node consumer (tests) and an Electron consumer (the app) in the same workspace — worth a proper look (e.g. forcing a distinct resolution for apps/desktop's copy) once the project has more than one native dependency to juggle.
 

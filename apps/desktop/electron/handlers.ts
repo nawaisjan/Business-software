@@ -21,6 +21,12 @@ import {
   adjustItemStock,
   getItemLedger,
   getItemStockByWarehouse,
+  createCategory,
+  listCategories,
+  createUnit,
+  listUnits,
+  setItemImage,
+  getItemImage,
   createSale,
   getSaleDetail,
   createPurchase,
@@ -54,10 +60,13 @@ import {
   type CreateWarehouseInput,
   type TransferStockInput,
   type AdjustItemStockInput,
+  type CreateCategoryInput,
+  type CreateUnitInput,
 } from "@business-suite/core";
 import { IPC_CHANNELS } from "./ipc-contract";
 import { backupNow, restoreFromBackup } from "./settings";
 import { printToPdfAndSave } from "./pdf";
+import { pickItemImage } from "./item-image";
 
 function requireContext(ctx: AppContext | null): AppContext {
   if (!ctx) {
@@ -159,6 +168,39 @@ export async function registerIpcHandlers(db: DbClient) {
 
   ipcMain.handle(IPC_CHANNELS.inventoryAdjustStock, async (_event, input: AdjustItemStockInput) => {
     return adjustItemStock(db, { businessId: requireContext(ctx).business.id }, input);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.categoriesList, async () => {
+    return listCategories(db, { businessId: requireContext(ctx).business.id });
+  });
+
+  ipcMain.handle(IPC_CHANNELS.categoriesCreate, async (_event, input: CreateCategoryInput) => {
+    return createCategory(db, { businessId: requireContext(ctx).business.id }, input);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.unitsList, async () => {
+    return listUnits(db, { businessId: requireContext(ctx).business.id });
+  });
+
+  ipcMain.handle(IPC_CHANNELS.unitsCreate, async (_event, input: CreateUnitInput) => {
+    return createUnit(db, { businessId: requireContext(ctx).business.id }, input);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.itemsPickImage, async () => {
+    return pickItemImage();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.itemsSetImage, async (_event, itemId: string, imageBase64: string | null) => {
+    await setItemImage(
+      db,
+      { businessId: requireContext(ctx).business.id },
+      { itemId, image: imageBase64 ? Buffer.from(imageBase64, "base64") : null },
+    );
+  });
+
+  ipcMain.handle(IPC_CHANNELS.itemsGetImage, async (_event, itemId: string) => {
+    const image = await getItemImage(db, { businessId: requireContext(ctx).business.id, itemId });
+    return image ? image.toString("base64") : null;
   });
 
   ipcMain.handle(

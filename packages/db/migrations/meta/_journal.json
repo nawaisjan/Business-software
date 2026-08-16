@@ -15,6 +15,13 @@
       "when": 1786767723690,
       "tag": "0001_big_thunderbolt",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1786871710305,
+      "tag": "0002_blue_molecule_man",
+      "breakpoints": true
     }
   ]
 }

@@ -18,6 +18,8 @@ import {
   AlertTriangle,
   OctagonAlert,
   Wallet,
+  ImagePlus,
+  ImageOff,
 } from "lucide-react";
 import { Button, Input, Select, Modal, Drawer, EmptyState, DataTable, Card, MetricCard, cn } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
@@ -26,9 +28,13 @@ import {
   type CreateItemInput,
   type TransferStockInput,
   type AdjustItemStockInput,
+  type CreateCategoryInput,
+  type CreateUnitInput,
 } from "@business-suite/core/client";
 import type { ItemWithStock, ItemLedgerRow } from "@business-suite/core";
+import type { Category, Unit } from "@business-suite/db";
 import { formatDateLabel } from "../lib/date-range";
+import { resizeImageDataUrl, dataUrlToBase64 } from "../lib/image";
 
 const LEDGER_REASON_KEYS: Record<string, string> = {
   opening_stock: "openingStock",
@@ -85,6 +91,82 @@ function ItemLedgerTable({ rows }: { rows: ItemLedgerRow[] }) {
         },
       ]}
     />
+  );
+}
+
+const NEW_OPTION_VALUE = "__new__";
+
+/** A Select with an inline "+ Add new" option at the bottom — creates the row on the
+ * fly via onCreate instead of navigating away to a separate management screen. */
+function CreatableSelect({
+  label,
+  value,
+  onValueChange,
+  options,
+  onCreate,
+  addNewLabel,
+  promptLabel,
+}: {
+  label: string;
+  value?: string;
+  onValueChange: (value: string) => void;
+  options: { value: string; label: string }[];
+  onCreate: (name: string) => Promise<{ id: string }>;
+  addNewLabel: string;
+  promptLabel: string;
+}) {
+  const { t } = useTranslation(["items", "common"]);
+  const [promptOpen, setPromptOpen] = React.useState(false);
+  const [name, setName] = React.useState("");
+  const [isCreating, setIsCreating] = React.useState(false);
+
+  function handleValueChange(next: string) {
+    if (next === NEW_OPTION_VALUE) {
+      setPromptOpen(true);
+      return;
+    }
+    onValueChange(next);
+  }
+
+  async function handleCreate() {
+    if (!name.trim()) return;
+    setIsCreating(true);
+    try {
+      const created = await onCreate(name.trim());
+      onValueChange(created.id);
+      setPromptOpen(false);
+      setName("");
+    } finally {
+      setIsCreating(false);
+    }
+  }
+
+  return (
+    <>
+      <Select
+        label={label}
+        value={value}
+        onValueChange={handleValueChange}
+        options={[...options, { value: NEW_OPTION_VALUE, label: addNewLabel }]}
+      />
+      <Modal
+        open={promptOpen}
+        onOpenChange={setPromptOpen}
+        title={addNewLabel}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setPromptOpen(false)}>
+              {t("common:cancel")}
+            </Button>
+            <Button onClick={handleCreate} isLoading={isCreating}>
+              {t("common:save")}
+            </Button>
+          </>
+        }
+      >
+        <Input label={promptLabel} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+      </Modal>
+    </>
   );
 }
 
@@ -320,19 +402,71 @@ export function ItemsScreen() {
     enabled: !!selectedItemId,
   });
 
+  const { data: itemImage } = useQuery({
+    queryKey: ["items", "image", selectedItemId],
+    queryFn: () => window.api.getItemImage(selectedItemId!),
+    enabled: !!selectedItemId,
+  });
+
+  const { data: categories = [] } = useQuery({
+    queryKey: ["categories"],
+    queryFn: () => window.api.listCategories(),
+  });
+
+  const { data: units = [] } = useQuery({
+    queryKey: ["units"],
+    queryFn: () => window.api.listUnits(),
+  });
+
+  const createCategoryMutation = useMutation({
+    mutationFn: (input: CreateCategoryInput) => window.api.createCategory(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["categories"] }),
+  });
+
+  const createUnitMutation = useMutation({
+    mutationFn: (input: CreateUnitInput) => window.api.createUnit(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["units"] }),
+  });
+
+  const [pendingImage, setPendingImage] = React.useState<string | null>(null);
+
   const createMutation = useMutation({
-    mutationFn: (input: CreateItemInput) => window.api.createItem(input),
+    mutationFn: async (input: CreateItemInput) => {
+      const item = await window.api.createItem(input);
+      if (pendingImage) {
+        await window.api.setItemImage(item.id, dataUrlToBase64(pendingImage));
+      }
+      return item;
+    },
     onSuccess: (item) => {
       queryClient.invalidateQueries({ queryKey: ["items"] });
       queryClient.invalidateQueries({ queryKey: ["items", "stock-summary"] });
+      queryClient.invalidateQueries({ queryKey: ["items", "image", item.id] });
       setModalOpen(false);
       setSelectedItemId(item.id);
+      setPendingImage(null);
     },
   });
+
+  const changeImageMutation = useMutation({
+    mutationFn: (image: string | null) => window.api.setItemImage(selectedItemId!, image),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["items", "image", selectedItemId] });
+    },
+  });
+
+  async function handlePickImage(onPicked: (dataUrl: string) => void) {
+    const result = await window.api.pickItemImage();
+    if ("cancelled" in result) return;
+    const resized = await resizeImageDataUrl(result.dataUrl);
+    onPicked(resized);
+  }
 
   const {
     register,
     handleSubmit,
+    watch,
+    setValue,
     reset,
     formState: { errors },
   } = useForm<CreateItemInput>({
@@ -342,7 +476,10 @@ export function ItemsScreen() {
 
   function onOpenChange(open: boolean) {
     setModalOpen(open);
-    if (!open) reset({ openingStock: 0 });
+    if (!open) {
+      reset({ openingStock: 0 });
+      setPendingImage(null);
+    }
   }
 
   return (
@@ -455,10 +592,36 @@ export function ItemsScreen() {
           />
         ) : (
           <div className="flex flex-col gap-4">
-            <div className="flex items-center justify-between border-b border-neutral-200 pb-4">
-              <div>
-                <h2 className="text-headline text-neutral-900">{selectedItem.name}</h2>
-                {selectedItem.sku && <p className="text-caption text-neutral-500">{selectedItem.sku}</p>}
+            <div className="flex items-start justify-between border-b border-neutral-200 pb-4">
+              <div className="flex items-start gap-3">
+                <button
+                  type="button"
+                  onClick={() =>
+                    handlePickImage((dataUrl) => changeImageMutation.mutate(dataUrlToBase64(dataUrl)))
+                  }
+                  className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-400 hover:border-accent-400"
+                  title={t("items:image.change")}
+                >
+                  {itemImage ? (
+                    <img src={`data:image/jpeg;base64,${itemImage}`} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <ImagePlus className="h-6 w-6" aria-hidden="true" />
+                  )}
+                </button>
+                <div>
+                  <h2 className="text-headline text-neutral-900">{selectedItem.name}</h2>
+                  {selectedItem.sku && <p className="text-caption text-neutral-500">{selectedItem.sku}</p>}
+                  {itemImage && (
+                    <button
+                      type="button"
+                      onClick={() => changeImageMutation.mutate(null)}
+                      className="mt-1 flex items-center gap-1 text-caption text-danger-600 hover:underline"
+                    >
+                      <ImageOff className="h-3 w-3" aria-hidden="true" />
+                      {t("items:image.remove")}
+                    </button>
+                  )}
+                </div>
               </div>
               <div className="flex gap-6 text-end">
                 <div>
@@ -471,8 +634,40 @@ export function ItemsScreen() {
                     {formatMoney(selectedItem.purchasePrice ?? 0)}
                   </p>
                 </div>
+                {selectedItem.wholesalePrice != null && (
+                  <div>
+                    <p className="text-caption text-neutral-500">{t("items:form.wholesalePrice")}</p>
+                    <p className="text-body font-semibold text-neutral-900">
+                      {formatMoney(selectedItem.wholesalePrice)}
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
+
+            {(selectedItem.categoryId || selectedItem.unitId) && (
+              <div className="flex gap-6 text-caption text-neutral-500">
+                {selectedItem.categoryId && (
+                  <span>
+                    {t("items:form.category")}:{" "}
+                    <span className="text-neutral-800">
+                      {categories.find((c) => c.id === selectedItem.categoryId)?.name ?? "—"}
+                    </span>
+                  </span>
+                )}
+                {selectedItem.unitId && (
+                  <span>
+                    {t("items:form.unit")}:{" "}
+                    <span className="text-neutral-800">
+                      {units.find((u) => u.id === selectedItem.unitId)?.name ?? "—"}
+                      {selectedItem.secondaryUnitId && selectedItem.unitConversionFactor
+                        ? ` (1 ${units.find((u) => u.id === selectedItem.unitId)?.name ?? ""} = ${selectedItem.unitConversionFactor} ${units.find((u) => u.id === selectedItem.secondaryUnitId)?.name ?? ""})`
+                        : ""}
+                    </span>
+                  </span>
+                )}
+              </div>
+            )}
 
             <div className="flex gap-2">
               <Button
@@ -540,23 +735,104 @@ export function ItemsScreen() {
           </>
         }
       >
-        <form className="flex flex-col gap-4" onSubmit={handleSubmit((values) => createMutation.mutate(values))}>
+        <form
+          className="flex max-h-[65vh] flex-col gap-4 overflow-y-auto pe-1"
+          onSubmit={handleSubmit((values) => createMutation.mutate(values))}
+        >
           <Input label={t("items:form.name")} required {...register("name")} error={errors.name?.message} />
-          <Input
-            label={t("items:form.salePrice")}
-            type="number"
-            step="0.01"
-            required
-            {...register("salePrice", { valueAsNumber: true })}
-            error={errors.salePrice?.message}
-          />
-          <Input
-            label={t("items:form.purchasePrice")}
-            type="number"
-            step="0.01"
-            {...register("purchasePrice", { valueAsNumber: true })}
-            error={errors.purchasePrice?.message}
-          />
+
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => handlePickImage(setPendingImage)}
+              className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-400 hover:border-accent-400"
+            >
+              {pendingImage ? (
+                <img src={pendingImage} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <ImagePlus className="h-6 w-6" aria-hidden="true" />
+              )}
+            </button>
+            <span className="text-caption text-neutral-500">{t("items:image.add")}</span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <CreatableSelect
+              label={t("items:form.category")}
+              value={watch("categoryId")}
+              onValueChange={(value) => setValue("categoryId", value)}
+              options={categories.map((c) => ({ value: c.id, label: c.name }))}
+              onCreate={(name) => createCategoryMutation.mutateAsync({ name })}
+              addNewLabel={t("items:form.addNewCategory")}
+              promptLabel={t("items:form.category")}
+            />
+            <CreatableSelect
+              label={t("items:form.unit")}
+              value={watch("unitId")}
+              onValueChange={(value) => setValue("unitId", value)}
+              options={units.map((u) => ({ value: u.id, label: u.name }))}
+              onCreate={(name) => createUnitMutation.mutateAsync({ name })}
+              addNewLabel={t("items:form.addNewUnit")}
+              promptLabel={t("items:form.unit")}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Input
+              label={t("items:form.salePrice")}
+              type="number"
+              step="0.01"
+              required
+              {...register("salePrice", { valueAsNumber: true })}
+              error={errors.salePrice?.message}
+            />
+            <Input
+              label={t("items:form.purchasePrice")}
+              type="number"
+              step="0.01"
+              {...register("purchasePrice", { valueAsNumber: true })}
+              error={errors.purchasePrice?.message}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Input
+              label={t("items:form.wholesalePrice")}
+              type="number"
+              step="0.01"
+              {...register("wholesalePrice", { valueAsNumber: true })}
+              error={errors.wholesalePrice?.message}
+            />
+            <Input
+              label={t("items:form.minWholesaleQty")}
+              type="number"
+              {...register("minWholesaleQty", { valueAsNumber: true })}
+              error={errors.minWholesaleQty?.message}
+            />
+          </div>
+
+          {watch("unitId") && (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <CreatableSelect
+                label={t("items:form.secondaryUnit")}
+                value={watch("secondaryUnitId")}
+                onValueChange={(value) => setValue("secondaryUnitId", value)}
+                options={units.filter((u) => u.id !== watch("unitId")).map((u) => ({ value: u.id, label: u.name }))}
+                onCreate={(name) => createUnitMutation.mutateAsync({ name })}
+                addNewLabel={t("items:form.addNewUnit")}
+                promptLabel={t("items:form.unit")}
+              />
+              <Input
+                label={t("items:form.unitConversionFactor")}
+                type="number"
+                min={1}
+                {...register("unitConversionFactor", { valueAsNumber: true })}
+                error={errors.unitConversionFactor?.message}
+                hint={t("items:form.unitConversionHint")}
+              />
+            </div>
+          )}
+
           <Input
             label={t("items:form.openingStock")}
             type="number"

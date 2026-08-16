@@ -4,6 +4,8 @@ export * from "./warehouses";
 export * from "./users";
 export * from "./parties";
 export * from "./items";
+export * from "./categories";
+export * from "./units";
 export * from "./sales";
 export * from "./purchases";
 export * from "./payments";

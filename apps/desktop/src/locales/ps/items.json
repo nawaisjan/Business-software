@@ -16,7 +16,21 @@
     "name": "د توکي نوم",
     "salePrice": "د پلور نرخ",
     "purchasePrice": "د پیرود نرخ",
+    "wholesalePrice": "د پیرزو نرخ",
+    "minWholesaleQty": "لږترلږه د پیرزو مقدار",
+    "category": "کټګورۍ",
+    "unit": "واحد",
+    "secondaryUnit": "دویم واحد",
+    "unitConversionFactor": "د بدلون فکتور",
+    "unitConversionHint": "بیلګه: 1 کارتن = 12 دانه",
+    "addNewCategory": "+ نوې کټګورۍ زیاته کړئ",
+    "addNewUnit": "+ نوی واحد زیات کړئ",
     "openingStock": "پیل شوې ذخیره"
+  },
+  "image": {
+    "add": "انځور زیات کړئ (اختیاري)",
+    "change": "انځور بدل کړئ",
+    "remove": "انځور لرې کړئ"
   },
   "picker": {
     "placeholder": "د زیاتولو لپاره توکی ولټوئ...",

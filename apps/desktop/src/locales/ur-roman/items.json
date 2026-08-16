@@ -16,7 +16,21 @@
     "name": "Item ka Naam",
     "salePrice": "Farokht ki Qeemat",
     "purchasePrice": "Khareedari ki Qeemat",
+    "wholesalePrice": "Wholesale Qeemat",
+    "minWholesaleQty": "Kam se Kam Wholesale Miqdar",
+    "category": "Category",
+    "unit": "Unit",
+    "secondaryUnit": "Sanvi Unit",
+    "unitConversionFactor": "Tabdeeli Factor",
+    "unitConversionHint": "Misal ke taur par 1 Carton = 12 Piece",
+    "addNewCategory": "+ Nayi Category Shamil Karein",
+    "addNewUnit": "+ Naya Unit Shamil Karein",
     "openingStock": "Ibtidai Stock"
+  },
+  "image": {
+    "add": "Tasveer shamil karein (ikhtiyari)",
+    "change": "Tasveer tabdeel karein",
+    "remove": "Tasveer hataein"
   },
   "picker": {
     "placeholder": "Shamil karne ke liye item talaash karein...",

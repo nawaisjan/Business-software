@@ -23,3 +23,5 @@ export * from "./validation/user.schema";
 export * from "./validation/bulk-import.schema";
 export * from "./validation/warehouse.schema";
 export * from "./validation/inventory.schema";
+export * from "./validation/category.schema";
+export * from "./validation/unit.schema";

@@ -16,7 +16,21 @@
     "name": "آئٹم کا نام",
     "salePrice": "فروخت کی قیمت",
     "purchasePrice": "خریداری کی قیمت",
+    "wholesalePrice": "ہول سیل قیمت",
+    "minWholesaleQty": "کم از کم ہول سیل مقدار",
+    "category": "کیٹگری",
+    "unit": "یونٹ",
+    "secondaryUnit": "ثانوی یونٹ",
+    "unitConversionFactor": "تبدیلی فیکٹر",
+    "unitConversionHint": "مثلاً 1 کارٹن = 12 پیس",
+    "addNewCategory": "+ نئی کیٹگری شامل کریں",
+    "addNewUnit": "+ نیا یونٹ شامل کریں",
     "openingStock": "ابتدائی اسٹاک"
+  },
+  "image": {
+    "add": "تصویر شامل کریں (اختیاری)",
+    "change": "تصویر تبدیل کریں",
+    "remove": "تصویر ہٹائیں"
   },
   "picker": {
     "placeholder": "شامل کرنے کے لیے آئٹم تلاش کریں...",

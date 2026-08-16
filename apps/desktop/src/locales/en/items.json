@@ -16,7 +16,21 @@
     "name": "Item Name",
     "salePrice": "Sale Price",
     "purchasePrice": "Purchase Price",
+    "wholesalePrice": "Wholesale Price",
+    "minWholesaleQty": "Min. Wholesale Qty",
+    "category": "Category",
+    "unit": "Unit",
+    "secondaryUnit": "Secondary Unit",
+    "unitConversionFactor": "Conversion Factor",
+    "unitConversionHint": "e.g. 1 Carton = 12 Piece",
+    "addNewCategory": "+ Add New Category",
+    "addNewUnit": "+ Add New Unit",
     "openingStock": "Opening Stock"
+  },
+  "image": {
+    "add": "Add a photo (optional)",
+    "change": "Change photo",
+    "remove": "Remove photo"
   },
   "picker": {
     "placeholder": "Search an item to add...",

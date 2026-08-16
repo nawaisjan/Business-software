@@ -44,7 +44,10 @@ import type {
   AdjustItemStockInput,
   ItemLedgerRow,
   ItemStockByWarehouseRow,
+  CreateCategoryInput,
+  CreateUnitInput,
 } from "@business-suite/core";
+import type { Category, Unit } from "@business-suite/db";
 import { IPC_CHANNELS } from "./ipc-contract";
 import type { backupNow, restoreFromBackup } from "./settings";
 
@@ -86,6 +89,16 @@ const api = {
     ipcRenderer.invoke(IPC_CHANNELS.inventoryTransferStock, input),
   adjustItemStock: (input: AdjustItemStockInput): Promise<StockLedgerEntry> =>
     ipcRenderer.invoke(IPC_CHANNELS.inventoryAdjustStock, input),
+  listCategories: (): Promise<Category[]> => ipcRenderer.invoke(IPC_CHANNELS.categoriesList),
+  createCategory: (input: CreateCategoryInput): Promise<Category> =>
+    ipcRenderer.invoke(IPC_CHANNELS.categoriesCreate, input),
+  listUnits: (): Promise<Unit[]> => ipcRenderer.invoke(IPC_CHANNELS.unitsList),
+  createUnit: (input: CreateUnitInput): Promise<Unit> => ipcRenderer.invoke(IPC_CHANNELS.unitsCreate, input),
+  pickItemImage: (): Promise<{ dataUrl: string } | { cancelled: true }> =>
+    ipcRenderer.invoke(IPC_CHANNELS.itemsPickImage),
+  setItemImage: (itemId: string, imageBase64: string | null): Promise<void> =>
+    ipcRenderer.invoke(IPC_CHANNELS.itemsSetImage, itemId, imageBase64),
+  getItemImage: (itemId: string): Promise<string | null> => ipcRenderer.invoke(IPC_CHANNELS.itemsGetImage, itemId),
   createSale: (input: CreateSaleInput & { amountReceived?: number }): Promise<Sale> =>
     ipcRenderer.invoke(IPC_CHANNELS.salesCreate, input),
   getSaleDetail: (saleId: string): Promise<SaleDetail | null> => ipcRenderer.invoke(IPC_CHANNELS.salesGetDetail, saleId),

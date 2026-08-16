@@ -13,6 +13,8 @@ export interface SaleDetail {
   invoiceNumber: string;
   date: number;
   partyName: string | null;
+  partyPhone: string | null;
+  partyAddress: string | null;
   subtotal: number;
   discount: number;
   tax: number;
@@ -39,6 +41,8 @@ export async function getSaleDetail(db: DbClient, input: GetSaleDetailInput): Pr
       total: sales.total,
       paymentStatus: sales.paymentStatus,
       partyName: parties.name,
+      partyPhone: parties.phone,
+      partyAddress: parties.address,
     })
     .from(sales)
     .leftJoin(parties, eq(parties.id, sales.partyId))

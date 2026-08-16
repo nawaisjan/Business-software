@@ -120,6 +120,7 @@ export function PosScreen() {
       items: lines.map((l) => ({ itemId: l.itemId, qty: l.qty, unitPrice: l.unitPrice })),
       paymentMode: "cash",
       amountReceived: received,
+      channel: "pos",
     });
   }
 

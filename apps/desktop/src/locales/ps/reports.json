@@ -23,9 +23,51 @@
   "sale": {
     "title": "د پلورنې راپور",
     "totalSales": "ټوله پلورنه",
+    "totalPaid": "ټوله تادیه شوې پلورنه",
+    "totalUnpaid": "ټوله پاتې پلورنه",
     "invoiceNumber": "انوائس نمبر",
-    "party": "پارتي",
-    "status": "حالت"
+    "party": "اړیکه",
+    "status": "حالت",
+    "balance": "پاتې",
+    "channel": "ډول",
+    "channelInvoice": "انوائس",
+    "channelPos": "POS",
+    "quickSale": "چټکه پلورنه",
+    "saleInvoice": "د پلورنې انوائس",
+    "filters": {
+      "view": "کتنه",
+      "status": "حالت",
+      "method": "طریقه",
+      "date": "نېټه",
+      "sort": "ترتیب",
+      "amount": "اندازه",
+      "search": "لټون",
+      "searchPlaceholder": "د اړیکې له مخې ولټوئ",
+      "minAmount": "لږترلږه اندازه",
+      "maxAmount": "ډیره تر ډیره اندازه",
+      "apply": "پلي کول",
+      "clear": "پاکول",
+      "sortNewest": "نوي",
+      "sortOldest": "زاړه",
+      "sortAmountDesc": "اندازه (ډیره تر لږ)",
+      "sortAmountAsc": "اندازه (لږ تر ډیر)",
+      "statusPaid": "تادیه شوی",
+      "statusUnpaid": "پاتې",
+      "statusPartial": "نیمګړی",
+      "methodCash": "نغدي",
+      "methodBank": "بانک",
+      "methodCheque": "چک",
+      "methodOther": "نور"
+    },
+    "actions": {
+      "downloadInvoice": "انوائس ډاونلوډ کړئ",
+      "recordPayment": "تادیه ثبت کړئ"
+    },
+    "recordPayment": {
+      "title": "تادیه ثبت کړئ",
+      "amount": "اندازه",
+      "account": "حساب"
+    }
   },
   "dayBook": {
     "title": "ورځنۍ کتاب",

@@ -19,6 +19,10 @@ export type PaymentMode = (typeof PAYMENT_MODES)[number];
 export const PAYMENT_STATUSES = ["unpaid", "partial", "paid"] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
+/** Which screen created the sale — drives the Sales list's "View" filter. */
+export const SALE_CHANNELS = ["invoice", "pos"] as const;
+export type SaleChannel = (typeof SALE_CHANNELS)[number];
+
 export const SYNC_STATUSES = ["pending", "synced", "failed"] as const;
 export type SyncStatus = (typeof SYNC_STATUSES)[number];
 

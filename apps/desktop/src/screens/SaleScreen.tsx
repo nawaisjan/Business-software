@@ -145,6 +145,7 @@ export function SaleScreen() {
       notes: notes || undefined,
       paymentMode: "cash",
       amountReceived: receivedNow ? totals.total : 0,
+      channel: "invoice",
     };
   }
 

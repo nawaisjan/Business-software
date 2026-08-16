@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+﻿import { describe, it, expect, beforeEach } from "vitest";
 import { businesses, warehouses, items, parties, accounts } from "@business-suite/db/schema";
 import { createTestDb } from "../test-utils/create-test-db";
 import { createSale } from "./create-sale";
@@ -32,7 +32,7 @@ describe("createSale (integration)", () => {
     createSale(
       db,
       { businessId, warehouseId, invoiceNumber: "INV-1" },
-      { partyId, date: Date.now(), items: [{ itemId, qty: 2, unitPrice: 500 }] },
+      { partyId, date: Date.now(), items: [{ itemId, qty: 2, unitPrice: 500 }], channel: "invoice" },
     );
     expect(await getPartyBalance(db, { businessId, partyId })).toBe(100000);
     expect(await getAccountBalance(db, { businessId, accountId: cashAccountId })).toBe(0);
@@ -43,7 +43,7 @@ describe("createSale (integration)", () => {
     createSale(
       db,
       { businessId, warehouseId, invoiceNumber: "INV-1", amountReceived: 1000, receivingAccountId: cashAccountId },
-      { partyId, date: Date.now(), items: [{ itemId, qty: 2, unitPrice: 500 }] },
+      { partyId, date: Date.now(), items: [{ itemId, qty: 2, unitPrice: 500 }], channel: "invoice" },
     );
     expect(await getPartyBalance(db, { businessId, partyId })).toBe(0);
     expect(await getAccountBalance(db, { businessId, accountId: cashAccountId })).toBe(100000);
@@ -53,7 +53,7 @@ describe("createSale (integration)", () => {
     const sale = createSale(
       db,
       { businessId, warehouseId, invoiceNumber: "INV-1", amountReceived: 1000, receivingAccountId: cashAccountId },
-      { partyId: null, date: Date.now(), items: [{ itemId, qty: 2, unitPrice: 500 }] },
+      { partyId: null, date: Date.now(), items: [{ itemId, qty: 2, unitPrice: 500 }], channel: "invoice" },
     );
     expect(sale.paymentStatus).toBe("paid");
     expect(await getAccountBalance(db, { businessId, accountId: cashAccountId })).toBe(100000);
@@ -64,7 +64,7 @@ describe("createSale (integration)", () => {
       createSale(
         db,
         { businessId, warehouseId, invoiceNumber: "INV-1", amountReceived: 500 },
-        { partyId: null, date: Date.now(), items: [{ itemId, qty: 1, unitPrice: 500 }] },
+        { partyId: null, date: Date.now(), items: [{ itemId, qty: 1, unitPrice: 500 }], channel: "invoice" },
       ),
     ).toThrow();
   });
@@ -73,7 +73,7 @@ describe("createSale (integration)", () => {
     createSale(
       db,
       { businessId, warehouseId, invoiceNumber: "INV-1", amountReceived: 400, receivingAccountId: cashAccountId },
-      { partyId, date: Date.now(), items: [{ itemId, qty: 2, unitPrice: 500 }] },
+      { partyId, date: Date.now(), items: [{ itemId, qty: 2, unitPrice: 500 }], channel: "invoice" },
     );
     expect(await getPartyBalance(db, { businessId, partyId })).toBe(60000);
     expect(await getAccountBalance(db, { businessId, accountId: cashAccountId })).toBe(40000);
@@ -81,7 +81,12 @@ describe("createSale (integration)", () => {
 
   it("rejects a sale with zero items", () => {
     expect(() =>
-      createSale(db, { businessId, warehouseId, invoiceNumber: "INV-1" }, { partyId, date: Date.now(), items: [] }),
+      createSale(
+        db,
+        { businessId, warehouseId, invoiceNumber: "INV-1" },
+        { partyId, date: Date.now(), items: [], channel: "invoice" },
+      ),
     ).toThrow();
   });
 });
+

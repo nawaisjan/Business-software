@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PAYMENT_MODES } from "@business-suite/types";
+import { PAYMENT_MODES, SALE_CHANNELS } from "@business-suite/types";
 
 const saleLineItemSchema = z.object({
   itemId: z.string().min(1),
@@ -18,6 +18,16 @@ export const createSaleSchema = z.object({
   taxPercent: z.number().min(0).max(100).optional(),
   paymentMode: z.enum(PAYMENT_MODES).optional(),
   notes: z.string().trim().optional(),
+  channel: z.enum(SALE_CHANNELS),
 });
 
 export type CreateSaleInput = z.infer<typeof createSaleSchema>;
+
+export const recordSalePaymentSchema = z.object({
+  saleId: z.string().min(1),
+  amount: z.number().positive("Amount must be greater than 0"),
+  accountId: z.string().min(1),
+  date: z.number().int().positive(),
+});
+
+export type RecordSalePaymentInput = z.infer<typeof recordSalePaymentSchema>;

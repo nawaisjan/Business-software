@@ -17,13 +17,24 @@ export function DropdownMenuTrigger({ asChild, children }: { asChild?: boolean; 
   return <RadixDropdownMenu.Trigger asChild={asChild}>{children}</RadixDropdownMenu.Trigger>;
 }
 
-export function DropdownMenuContent({ children, align = "end" }: { children: React.ReactNode; align?: "start" | "end" }) {
+export function DropdownMenuContent({
+  children,
+  align = "end",
+  className,
+}: {
+  children: React.ReactNode;
+  align?: "start" | "end";
+  className?: string;
+}) {
   return (
     <RadixDropdownMenu.Portal>
       <RadixDropdownMenu.Content
         align={align}
         sideOffset={6}
-        className="z-50 min-w-[12rem] overflow-hidden rounded-lg border border-neutral-200 bg-white p-1 shadow-lg data-[state=open]:animate-in data-[state=open]:fade-in data-[state=open]:zoom-in-95"
+        className={cn(
+          "z-50 min-w-[12rem] overflow-hidden rounded-lg border border-neutral-200 bg-white p-1 shadow-lg data-[state=open]:animate-in data-[state=open]:fade-in data-[state=open]:zoom-in-95",
+          className,
+        )}
       >
         {children}
       </RadixDropdownMenu.Content>

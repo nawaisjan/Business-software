@@ -31,6 +31,7 @@ import {
   getItemImage,
   createSale,
   getSaleDetail,
+  recordSalePayment,
   createPurchase,
   getPurchaseDetail,
   listAccountsWithBalance,
@@ -53,6 +54,8 @@ import {
   type CreateItemInput,
   type UpdateItemInput,
   type CreateSaleInput,
+  type RecordSalePaymentInput,
+  type GetSaleReportInput,
   type CreatePurchaseInput,
   type CreateAccountInput,
   type RecordAccountTransactionInput,
@@ -241,6 +244,10 @@ export async function registerIpcHandlers(db: DbClient) {
     return getSaleDetail(db, { businessId: requireContext(ctx).business.id, saleId });
   });
 
+  ipcMain.handle(IPC_CHANNELS.salesRecordPayment, async (_event, input: RecordSalePaymentInput) => {
+    return recordSalePayment(db, { businessId: requireContext(ctx).business.id }, input);
+  });
+
   ipcMain.handle(
     IPC_CHANNELS.purchasesCreate,
     async (_event, input: CreatePurchaseInput & { amountPaid?: number }) => {
@@ -296,9 +303,12 @@ export async function registerIpcHandlers(db: DbClient) {
     return restoreFromBackup();
   });
 
-  ipcMain.handle(IPC_CHANNELS.reportsSale, async (_event, dateStart: number, dateEnd: number) => {
-    return getSaleReport(db, { businessId: requireContext(ctx).business.id, dateStart, dateEnd });
-  });
+  ipcMain.handle(
+    IPC_CHANNELS.reportsSale,
+    async (_event, dateStart: number, dateEnd: number, filters?: Omit<GetSaleReportInput, "businessId" | "dateStart" | "dateEnd">) => {
+      return getSaleReport(db, { businessId: requireContext(ctx).business.id, dateStart, dateEnd, ...filters });
+    },
+  );
 
   ipcMain.handle(IPC_CHANNELS.reportsDayBook, async (_event, dateStart: number, dateEnd: number) => {
     return getDayBook(db, { businessId: requireContext(ctx).business.id, dateStart, dateEnd });

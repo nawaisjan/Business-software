@@ -37,7 +37,7 @@ describe("getItemProfitSummary (integration)", () => {
     createSale(
       db,
       { businessId, warehouseId, invoiceNumber: "INV-1" },
-      { partyId: null, date: Date.now(), items: [{ itemId, qty: 3, unitPrice: 600 }] },
+      { partyId: null, date: Date.now(), items: [{ itemId, qty: 3, unitPrice: 600 }], channel: "invoice" },
     );
 
     const summary = await getItemProfitSummary(db, {
@@ -57,7 +57,7 @@ describe("getItemProfitSummary (integration)", () => {
     createSale(
       db,
       { businessId, warehouseId, invoiceNumber: "INV-1" },
-      { partyId: null, date: Date.now(), items: [{ itemId, qty: 1, unitPrice: 600 }] },
+      { partyId: null, date: Date.now(), items: [{ itemId, qty: 1, unitPrice: 600 }], channel: "invoice" },
     );
 
     const summary = await getItemProfitSummary(db, {
@@ -75,7 +75,7 @@ describe("getItemProfitSummary (integration)", () => {
     createSale(
       db,
       { businessId, warehouseId, invoiceNumber: "INV-1" },
-      { partyId: null, date: Date.now(), items: [{ itemId, qty: 1, unitPrice: 600 }] },
+      { partyId: null, date: Date.now(), items: [{ itemId, qty: 1, unitPrice: 600 }], channel: "invoice" },
     );
 
     const summary = await getItemProfitSummary(db, {
@@ -87,4 +87,5 @@ describe("getItemProfitSummary (integration)", () => {
     expect(summary).toEqual({ unitsSold: 0, totalSales: 0, totalCost: 0, profit: 0 });
   });
 });
+
 

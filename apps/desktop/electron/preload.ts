@@ -24,6 +24,8 @@ import type {
   UpdateItemInput,
   CreateSaleInput,
   SaleDetail,
+  RecordSalePaymentInput,
+  GetSaleReportInput,
   CreatePurchaseInput,
   PurchaseDetail,
   CreateAccountInput,
@@ -108,6 +110,8 @@ const api = {
   createSale: (input: CreateSaleInput & { amountReceived?: number }): Promise<Sale> =>
     ipcRenderer.invoke(IPC_CHANNELS.salesCreate, input),
   getSaleDetail: (saleId: string): Promise<SaleDetail | null> => ipcRenderer.invoke(IPC_CHANNELS.salesGetDetail, saleId),
+  recordSalePayment: (input: RecordSalePaymentInput): Promise<Sale> =>
+    ipcRenderer.invoke(IPC_CHANNELS.salesRecordPayment, input),
   createPurchase: (input: CreatePurchaseInput & { amountPaid?: number }): Promise<Purchase> =>
     ipcRenderer.invoke(IPC_CHANNELS.purchasesCreate, input),
   getPurchaseDetail: (purchaseId: string): Promise<PurchaseDetail | null> =>
@@ -121,8 +125,11 @@ const api = {
     ipcRenderer.invoke(IPC_CHANNELS.settingsUpdateProfile, input),
   backupNow: (): ReturnType<typeof backupNow> => ipcRenderer.invoke(IPC_CHANNELS.settingsBackupNow),
   restoreBackup: (): ReturnType<typeof restoreFromBackup> => ipcRenderer.invoke(IPC_CHANNELS.settingsRestoreBackup),
-  getSaleReport: (dateStart: number, dateEnd: number): Promise<SaleReportResult> =>
-    ipcRenderer.invoke(IPC_CHANNELS.reportsSale, dateStart, dateEnd),
+  getSaleReport: (
+    dateStart: number,
+    dateEnd: number,
+    filters?: Omit<GetSaleReportInput, "businessId" | "dateStart" | "dateEnd">,
+  ): Promise<SaleReportResult> => ipcRenderer.invoke(IPC_CHANNELS.reportsSale, dateStart, dateEnd, filters),
   getDayBook: (dateStart: number, dateEnd: number): Promise<DayBookRow[]> =>
     ipcRenderer.invoke(IPC_CHANNELS.reportsDayBook, dateStart, dateEnd),
   getCashFlowReport: (accountId: string, dateStart: number, dateEnd: number): Promise<CashFlowReportResult> =>

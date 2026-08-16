@@ -35,6 +35,7 @@ export const IPC_CHANNELS = {
   itemsPickImage: "items:pick-image",
   salesCreate: "sales:create",
   salesGetDetail: "sales:get-detail",
+  salesRecordPayment: "sales:record-payment",
   purchasesCreate: "purchases:create",
   purchasesGetDetail: "purchases:get-detail",
   accountsList: "accounts:list",

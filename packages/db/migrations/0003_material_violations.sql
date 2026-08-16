@@ -1,0 +1,1 @@
+ALTER TABLE `sales` ADD `channel` text DEFAULT 'invoice' NOT NULL;

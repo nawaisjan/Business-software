@@ -23,9 +23,51 @@
   "sale": {
     "title": "فروخت کی رپورٹ",
     "totalSales": "کل فروخت",
+    "totalPaid": "کل ادا شدہ فروخت",
+    "totalUnpaid": "کل غیر ادا شدہ فروخت",
     "invoiceNumber": "انوائس نمبر",
-    "party": "پارٹی",
-    "status": "حیثیت"
+    "party": "رابطہ",
+    "status": "حیثیت",
+    "balance": "بقایا",
+    "channel": "قسم",
+    "channelInvoice": "انوائس",
+    "channelPos": "POS",
+    "quickSale": "فوری فروخت",
+    "saleInvoice": "سیل انوائس",
+    "filters": {
+      "view": "دیکھیں",
+      "status": "حیثیت",
+      "method": "طریقہ",
+      "date": "تاریخ",
+      "sort": "ترتیب",
+      "amount": "رقم",
+      "search": "تلاش",
+      "searchPlaceholder": "رابطے سے تلاش کریں",
+      "minAmount": "کم از کم رقم",
+      "maxAmount": "زیادہ سے زیادہ رقم",
+      "apply": "لاگو کریں",
+      "clear": "صاف کریں",
+      "sortNewest": "تازہ ترین",
+      "sortOldest": "پرانا ترین",
+      "sortAmountDesc": "رقم (زیادہ سے کم)",
+      "sortAmountAsc": "رقم (کم سے زیادہ)",
+      "statusPaid": "ادا شدہ",
+      "statusUnpaid": "غیر ادا شدہ",
+      "statusPartial": "جزوی",
+      "methodCash": "نقد",
+      "methodBank": "بینک",
+      "methodCheque": "چیک",
+      "methodOther": "دیگر"
+    },
+    "actions": {
+      "downloadInvoice": "انوائس ڈاؤن لوڈ کریں",
+      "recordPayment": "ادائیگی درج کریں"
+    },
+    "recordPayment": {
+      "title": "ادائیگی درج کریں",
+      "amount": "رقم",
+      "account": "اکاؤنٹ"
+    }
   },
   "dayBook": {
     "title": "ڈے بک",

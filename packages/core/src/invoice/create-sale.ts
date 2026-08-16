@@ -50,6 +50,7 @@ export function createSale(db: DbClient, ctx: CreateSaleContext, rawInput: Creat
         total: totals.total,
         paymentStatus,
         paymentMode: input.paymentMode,
+        channel: input.channel,
         createdBy: ctx.createdBy,
       })
       .returning()

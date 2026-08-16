@@ -23,9 +23,51 @@
   "sale": {
     "title": "Sale Report",
     "totalSales": "Total Sales",
+    "totalPaid": "Total Paid Sales",
+    "totalUnpaid": "Total Unpaid Sales",
     "invoiceNumber": "Invoice #",
-    "party": "Party",
-    "status": "Status"
+    "party": "Contact",
+    "status": "Status",
+    "balance": "Balance",
+    "channel": "Type",
+    "channelInvoice": "Invoice",
+    "channelPos": "POS",
+    "quickSale": "Quick Sale",
+    "saleInvoice": "Sale Invoice",
+    "filters": {
+      "view": "View",
+      "status": "Status",
+      "method": "Method",
+      "date": "Date",
+      "sort": "Sort",
+      "amount": "Amount",
+      "search": "Search",
+      "searchPlaceholder": "Search by contact",
+      "minAmount": "Minimum amount",
+      "maxAmount": "Maximum amount",
+      "apply": "Apply",
+      "clear": "Clear",
+      "sortNewest": "Newest",
+      "sortOldest": "Oldest",
+      "sortAmountDesc": "Amount (high to low)",
+      "sortAmountAsc": "Amount (low to high)",
+      "statusPaid": "Paid",
+      "statusUnpaid": "Unpaid",
+      "statusPartial": "Partial",
+      "methodCash": "Cash",
+      "methodBank": "Bank",
+      "methodCheque": "Cheque",
+      "methodOther": "Other"
+    },
+    "actions": {
+      "downloadInvoice": "Download Invoice",
+      "recordPayment": "Record Payment"
+    },
+    "recordPayment": {
+      "title": "Record Payment",
+      "amount": "Amount",
+      "account": "Account"
+    }
   },
   "dayBook": {
     "title": "Day Book",

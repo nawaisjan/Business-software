@@ -23,9 +23,51 @@
   "sale": {
     "title": "Sale Report",
     "totalSales": "Kul Farokht",
+    "totalPaid": "Kul Ada Shuda Farokht",
+    "totalUnpaid": "Kul Baqaya Farokht",
     "invoiceNumber": "Invoice #",
-    "party": "Party",
-    "status": "Status"
+    "party": "Contact",
+    "status": "Status",
+    "balance": "Baqaya",
+    "channel": "Qisam",
+    "channelInvoice": "Invoice",
+    "channelPos": "POS",
+    "quickSale": "Quick Sale",
+    "saleInvoice": "Sale Invoice",
+    "filters": {
+      "view": "View",
+      "status": "Status",
+      "method": "Tareeqa",
+      "date": "Tareekh",
+      "sort": "Sort",
+      "amount": "Raqam",
+      "search": "Talaash",
+      "searchPlaceholder": "Contact se talaash karein",
+      "minAmount": "Kam se kam raqam",
+      "maxAmount": "Ziada se ziada raqam",
+      "apply": "Apply Karein",
+      "clear": "Saaf Karein",
+      "sortNewest": "Naye Tareen",
+      "sortOldest": "Purane Tareen",
+      "sortAmountDesc": "Raqam (Zyada se Kam)",
+      "sortAmountAsc": "Raqam (Kam se Zyada)",
+      "statusPaid": "Ada Shuda",
+      "statusUnpaid": "Baqaya",
+      "statusPartial": "Juzvi",
+      "methodCash": "Cash",
+      "methodBank": "Bank",
+      "methodCheque": "Cheque",
+      "methodOther": "Deegar"
+    },
+    "actions": {
+      "downloadInvoice": "Invoice Download Karein",
+      "recordPayment": "Payment Darj Karein"
+    },
+    "recordPayment": {
+      "title": "Payment Darj Karein",
+      "amount": "Raqam",
+      "account": "Account"
+    }
   },
   "dayBook": {
     "title": "Day Book",

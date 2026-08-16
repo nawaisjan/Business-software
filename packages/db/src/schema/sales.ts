@@ -5,7 +5,7 @@ import { branches } from "./branches";
 import { parties } from "./parties";
 import { items } from "./items";
 import { users } from "./users";
-import { PAYMENT_STATUSES, PAYMENT_MODES, SYNC_STATUSES } from "@business-suite/types";
+import { PAYMENT_STATUSES, PAYMENT_MODES, SYNC_STATUSES, SALE_CHANNELS } from "@business-suite/types";
 
 export const sales = sqliteTable("sales", {
   id: id(),
@@ -20,6 +20,7 @@ export const sales = sqliteTable("sales", {
   total: integer("total").notNull(),
   paymentStatus: text("payment_status", { enum: PAYMENT_STATUSES }).notNull().default("unpaid"),
   paymentMode: text("payment_mode", { enum: PAYMENT_MODES }),
+  channel: text("channel", { enum: SALE_CHANNELS }).notNull().default("invoice"),
   fbrInvoiceNo: text("fbr_invoice_no"),
   fbrQrData: text("fbr_qr_data"),
   createdBy: foreignId("created_by").references(() => users.id),

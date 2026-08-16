@@ -30,6 +30,12 @@
     "qty": "مقدار",
     "sameWarehouseError": "سرچینه او منزل ګدامونه باید بېل بېل وي."
   },
+  "summary": {
+    "totalItems": "ټول توکي",
+    "lowStockAlerts": "د کمې ذخیرې خبرتیاوې",
+    "criticalStock": "نازکه ذخیره",
+    "inventoryValue": "د ذخیرې ارزښت"
+  },
   "selectItemTitle": "یو توکی غوره کړئ",
   "selectItemDescription": "د ذخیرې، نرخ، او تاریخچې لیدو لپاره له لیست څخه یو توکی غوره کړئ.",
   "stockIn": "ذخیره ننوتل",

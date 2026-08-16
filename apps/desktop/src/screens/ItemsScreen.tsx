@@ -15,8 +15,11 @@ import {
   ArrowDownCircle,
   ArrowUpCircle,
   FileText,
+  AlertTriangle,
+  OctagonAlert,
+  Wallet,
 } from "lucide-react";
-import { Button, Input, Select, Modal, Drawer, EmptyState, DataTable, Card, cn } from "@business-suite/ui";
+import { Button, Input, Select, Modal, Drawer, EmptyState, DataTable, Card, MetricCard, cn } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
 import {
   createItemSchema,
@@ -236,6 +239,7 @@ function StockAdjustDrawer({
       queryClient.invalidateQueries({ queryKey: ["items"] });
       queryClient.invalidateQueries({ queryKey: ["items", "stock-by-warehouse", itemId] });
       queryClient.invalidateQueries({ queryKey: ["items", "ledger", itemId] });
+      queryClient.invalidateQueries({ queryKey: ["items", "stock-summary"] });
       reset();
       onClose();
     },
@@ -297,6 +301,11 @@ export function ItemsScreen() {
     queryFn: () => window.api.listItems(search || undefined),
   });
 
+  const { data: summary } = useQuery({
+    queryKey: ["items", "stock-summary"],
+    queryFn: () => window.api.getStockSummary(),
+  });
+
   const selectedItem = items.find((i) => i.id === selectedItemId) ?? null;
 
   const { data: stockByWarehouse = [] } = useQuery({
@@ -315,6 +324,7 @@ export function ItemsScreen() {
     mutationFn: (input: CreateItemInput) => window.api.createItem(input),
     onSuccess: (item) => {
       queryClient.invalidateQueries({ queryKey: ["items"] });
+      queryClient.invalidateQueries({ queryKey: ["items", "stock-summary"] });
       setModalOpen(false);
       setSelectedItemId(item.id);
     },
@@ -336,7 +346,29 @@ export function ItemsScreen() {
   }
 
   return (
-    <div className="flex h-full gap-6">
+    <div className="flex h-full flex-col gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <MetricCard label={t("items:summary.totalItems")} value={String(summary?.totalItems ?? 0)} icon={Package} />
+        <MetricCard
+          label={t("items:summary.lowStockAlerts")}
+          value={String(summary?.lowStockCount ?? 0)}
+          icon={AlertTriangle}
+          tone={summary && summary.lowStockCount > 0 ? "negative" : "neutral"}
+        />
+        <MetricCard
+          label={t("items:summary.criticalStock")}
+          value={String(summary?.criticalStockCount ?? 0)}
+          icon={OctagonAlert}
+          tone={summary && summary.criticalStockCount > 0 ? "negative" : "neutral"}
+        />
+        <MetricCard
+          label={t("items:summary.inventoryValue")}
+          value={formatMoney(summary?.totalStockValue ?? 0)}
+          icon={Wallet}
+        />
+      </div>
+
+      <div className="flex flex-1 gap-6 overflow-hidden">
       <div className="flex w-80 shrink-0 flex-col gap-4">
         <div className="flex items-center justify-between">
           <h1 className="text-display text-neutral-900">{t("items:title")}</h1>
@@ -487,6 +519,7 @@ export function ItemsScreen() {
             </div>
           </div>
         )}
+      </div>
       </div>
 
       <Modal

@@ -30,6 +30,12 @@
     "qty": "مقدار",
     "sameWarehouseError": "ماخذ اور منزل گودام مختلف ہونے چاہئیں۔"
   },
+  "summary": {
+    "totalItems": "کل اشیاء",
+    "lowStockAlerts": "کم اسٹاک الرٹس",
+    "criticalStock": "نازک اسٹاک",
+    "inventoryValue": "انوینٹری ویلیو"
+  },
   "selectItemTitle": "ایک آئٹم منتخب کریں",
   "selectItemDescription": "اسٹاک، قیمت اور تاریخ دیکھنے کے لیے فہرست میں سے کوئی آئٹم منتخب کریں۔",
   "stockIn": "اسٹاک ان",

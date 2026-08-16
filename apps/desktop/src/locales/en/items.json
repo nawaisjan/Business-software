@@ -30,6 +30,12 @@
     "qty": "Quantity",
     "sameWarehouseError": "Source and destination warehouse must be different."
   },
+  "summary": {
+    "totalItems": "Total Items",
+    "lowStockAlerts": "Low Stock Alerts",
+    "criticalStock": "Critical Stock",
+    "inventoryValue": "Inventory Value"
+  },
   "selectItemTitle": "Select an item",
   "selectItemDescription": "Choose an item from the list to see its stock, pricing, and history.",
   "stockIn": "Stock In",

@@ -30,6 +30,12 @@
     "qty": "Miqdar",
     "sameWarehouseError": "Maakhaz aur manzil godam mukhtalif hone chahiye."
   },
+  "summary": {
+    "totalItems": "Kul Items",
+    "lowStockAlerts": "Kam Stock Alerts",
+    "criticalStock": "Nazuk Stock",
+    "inventoryValue": "Inventory Value"
+  },
   "selectItemTitle": "Ek Item Muntakhib Karein",
   "selectItemDescription": "Stock, qeemat aur tareekh dekhne ke liye list mein se koi item muntakhib karein.",
   "stockIn": "Stock In",

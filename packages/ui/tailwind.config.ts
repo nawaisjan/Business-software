@@ -13,16 +13,16 @@ const config: Config = {
     extend: {
       colors: {
         accent: {
-          50: "#eff6ff",
-          100: "#dbeafe",
-          200: "#bfdbfe",
-          300: "#93c5fd",
-          400: "#60a5fa",
-          500: "#2563eb",
-          600: "#1d4ed8",
-          700: "#1e40af",
-          800: "#1e3a8a",
-          900: "#172554",
+          50: "#fdf1ef",
+          100: "#fce1dc",
+          200: "#f9c4ba",
+          300: "#f49c89",
+          400: "#ee6f52",
+          500: "#e9542f",
+          600: "#e74425",
+          700: "#c13820",
+          800: "#9c2e1b",
+          900: "#7d2617",
         },
         success: {
           50: "#f0fdf4",
@@ -46,15 +46,14 @@ const config: Config = {
           800: "#1e293b",
           900: "#0f172a",
         },
-        // The one deliberate exception to "everything is neutral/white" — a dark
-        // navy sidebar for visual polish, styled to match a specific reference
-        // (client-approved) rather than reusing `accent` for its active state.
+        // The sidebar is the same brand red as the primary accent (client-approved
+        // reference) — hover/active are just darker steps of it, not a second color.
         sidebar: {
-          DEFAULT: "#1a1c3b",
-          hover: "#262848",
-          active: "#34366b",
-          border: "#30325a",
-          muted: "#a5a6c9",
+          DEFAULT: "#e74425",
+          hover: "#d33c1f",
+          active: "#bf351b",
+          border: "#c93a1e",
+          muted: "#f8cdc0",
         },
       },
       fontFamily: {

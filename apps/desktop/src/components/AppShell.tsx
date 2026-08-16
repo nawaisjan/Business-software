@@ -13,8 +13,6 @@ import {
   LogOut,
   UserRound,
   ScanLine,
-  PanelLeftClose,
-  PanelLeftOpen,
 } from "lucide-react";
 import { cn } from "@business-suite/ui";
 import { useSessionStore } from "../lib/session-store";
@@ -33,8 +31,6 @@ const NAV_ITEMS = [
   { to: "/settings", labelKey: "settings", icon: Settings, ownerOnly: true },
 ];
 
-const SIDEBAR_COLLAPSED_KEY = "business-suite:sidebar-collapsed";
-
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation(["nav", "common"]);
   const user = useSessionStore((s) => s.user);
@@ -42,89 +38,42 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isOwnerOrAdmin = user?.role === "owner" || user?.role === "admin";
   const visibleNavItems = NAV_ITEMS.filter((item) => !item.ownerOnly || isOwnerOrAdmin);
 
-  const [collapsed, setCollapsed] = React.useState(() => {
-    try {
-      return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1";
-    } catch {
-      return false;
-    }
-  });
-
-  React.useEffect(() => {
-    try {
-      localStorage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? "1" : "0");
-    } catch {
-      // Storage can be unavailable (e.g. private browsing equivalents) — the
-      // toggle still works for the session, it just won't be remembered.
-    }
-  }, [collapsed]);
-
   return (
     <div className="flex h-screen w-screen overflow-hidden">
-      <nav
-        className={cn(
-          "flex shrink-0 flex-col border-e border-sidebar-border bg-sidebar py-4 transition-[width] duration-150 print:hidden",
-          collapsed ? "w-16" : "w-56",
-        )}
-      >
-        <div className={cn("mb-4 flex items-center", collapsed ? "justify-center px-2" : "justify-between px-4")}>
-          {!collapsed && <span className="truncate text-headline text-white">{t("common:appName")}</span>}
-          <button
-            type="button"
-            onClick={() => setCollapsed((v) => !v)}
-            aria-label={t(collapsed ? "common:expandSidebar" : "common:collapseSidebar")}
-            title={t(collapsed ? "common:expandSidebar" : "common:collapseSidebar")}
-            className="shrink-0 rounded p-1.5 text-sidebar-muted hover:bg-sidebar-hover hover:text-white"
-          >
-            {collapsed ? (
-              <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
-            )}
-          </button>
-        </div>
-        <div className="flex flex-1 flex-col gap-1 px-2">
+      <nav className="flex w-20 shrink-0 flex-col items-center bg-sidebar py-4 print:hidden">
+        <div className="flex w-full flex-1 flex-col items-center gap-1 overflow-y-auto px-1.5">
           {visibleNavItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               end={item.end}
-              title={collapsed ? t(`nav:${item.labelKey}`) : undefined}
               className={({ isActive }) =>
                 cn(
-                  "flex items-center gap-3 rounded px-3 py-2 text-body text-white hover:bg-sidebar-hover",
-                  collapsed && "justify-center px-2",
+                  "flex w-full flex-col items-center gap-1 rounded-lg px-1 py-2.5 text-center text-white hover:bg-sidebar-hover",
                   isActive && "bg-sidebar-active font-medium hover:bg-sidebar-active",
                 )
               }
             >
               <item.icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-              {!collapsed && t(`nav:${item.labelKey}`)}
+              <span className="text-[0.6875rem] leading-tight">{t(`nav:${item.labelKey}`)}</span>
             </NavLink>
           ))}
         </div>
         {user && (
-          <div
-            className={cn(
-              "flex items-center gap-2 border-t border-sidebar-border pt-3",
-              collapsed ? "justify-center px-2" : "px-4",
-            )}
-          >
-            <UserRound className="h-5 w-5 shrink-0 text-sidebar-muted" aria-hidden="true" />
-            {!collapsed && (
-              <div className="flex-1 overflow-hidden">
-                <div className="truncate text-body text-white">{user.name}</div>
-                <div className="text-caption capitalize text-sidebar-muted">{user.role}</div>
-              </div>
-            )}
+          <div className="flex w-full flex-col items-center gap-1 border-t border-sidebar-border px-1.5 pt-3">
+            <div className="flex flex-col items-center gap-1 px-1 py-1.5 text-center text-white" title={user.name}>
+              <UserRound className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span className="max-w-full truncate text-[0.6875rem] capitalize leading-tight text-sidebar-muted">
+                {user.role}
+              </span>
+            </div>
             <button
               type="button"
               onClick={logout}
-              aria-label={t("common:logOut")}
-              title={collapsed ? t("common:logOut") : undefined}
-              className="shrink-0 rounded p-1.5 text-sidebar-muted hover:bg-sidebar-hover hover:text-white"
+              className="flex w-full flex-col items-center gap-1 rounded-lg px-1 py-2 text-center text-white hover:bg-sidebar-hover"
             >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
+              <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="text-[0.6875rem] leading-tight">{t("common:logOut")}</span>
             </button>
           </div>
         )}

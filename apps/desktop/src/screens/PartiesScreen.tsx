@@ -641,19 +641,11 @@ export function PartiesScreen() {
             </div>
 
             <div className="flex gap-2">
-              <Button
-                variant="outline"
-                className="flex-1 border-danger-300 text-danger-700 hover:bg-danger-50"
-                onClick={() => setPaymentDirection("out")}
-              >
+              <Button variant="destructive" className="flex-1" onClick={() => setPaymentDirection("out")}>
                 <ArrowUpCircle className="h-4 w-4" aria-hidden="true" />
                 {t("parties:youGave")}
               </Button>
-              <Button
-                variant="outline"
-                className="flex-1 border-success-300 text-success-700 hover:bg-success-50"
-                onClick={() => setPaymentDirection("in")}
-              >
+              <Button variant="success" className="flex-1" onClick={() => setPaymentDirection("in")}>
                 <ArrowDownCircle className="h-4 w-4" aria-hidden="true" />
                 {t("parties:youGot")}
               </Button>

@@ -19,6 +19,7 @@ const buttonVariants = cva(
         outline: "border border-neutral-300 bg-transparent text-neutral-900 hover:bg-neutral-50",
         ghost: "bg-transparent text-neutral-700 hover:bg-neutral-100",
         destructive: "bg-danger-500 text-white hover:bg-danger-600",
+        success: "bg-success-500 text-white hover:bg-success-600",
       },
       size: {
         default: "h-10 px-4",

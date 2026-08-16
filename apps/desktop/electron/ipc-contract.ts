@@ -20,6 +20,7 @@ export const IPC_CHANNELS = {
   itemsBulkUpdate: "items:bulk-update",
   itemsGetLedger: "items:get-ledger",
   itemsGetStockByWarehouse: "items:get-stock-by-warehouse",
+  itemsGetProfitSummary: "items:get-profit-summary",
   warehousesList: "warehouses:list",
   warehousesCreate: "warehouses:create",
   inventoryTransferStock: "inventory:transfer-stock",

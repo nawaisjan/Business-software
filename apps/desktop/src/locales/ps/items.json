@@ -12,7 +12,20 @@
     "name": "د توکي نوم",
     "stock": "اوسنۍ ذخیره",
     "salePrice": "د پلور نرخ",
-    "sku": "SKU"
+    "sku": "SKU",
+    "availableStock": "شته ذخیره",
+    "unit": "واحد",
+    "costPrice": "د لګښت نرخ",
+    "sellPrice": "د پلور نرخ",
+    "actions": "کړنې"
+  },
+  "sort": {
+    "label": "ترتیب کړئ",
+    "name": "نوم",
+    "stockHighLow": "ذخیره: ډیره تر لږ",
+    "stockLowHigh": "ذخیره: لږ تر ډیر",
+    "priceHighLow": "نرخ: ډیر تر لږ",
+    "priceLowHigh": "نرخ: لږ تر ډیر"
   },
   "form": {
     "name": "د توکي نوم",
@@ -56,9 +69,25 @@
   "selectItemDescription": "د ذخیرې، نرخ، او تاریخچې لیدو لپاره له لیست څخه یو توکی غوره کړئ.",
   "stockIn": "ذخیره ننوتل",
   "stockOut": "ذخیره وتل",
+  "stockInOut": "ذخیره ننوتل / وتل",
   "stockByWarehouse": "د ګدام له مخې ذخیره",
+  "detail": {
+    "back": "بېرته توکو ته",
+    "itemDetails": "د توکي تفصیلات",
+    "sellingPrice": "د پلور نرخ",
+    "costPrice": "د لګښت نرخ",
+    "availableStock": "شته ذخیره",
+    "stockValue": "د ذخیرې ارزښت",
+    "profitTracker": "د ګټې تعقیب",
+    "profit": "ګټه",
+    "unitsSold": "پلورل شوي واحدونه",
+    "totalCost": "ټول لګښت",
+    "totalSales": "ټول پلور",
+    "dateFrom": "له",
+    "dateTo": "تر"
+  },
   "ledger": {
-    "title": "د معاملو تاریخچه",
+    "title": "د ذخیرې تاریخچه",
     "type": "ډول",
     "warehouse": "ګدام",
     "qty": "مقدار",

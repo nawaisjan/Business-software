@@ -11,6 +11,7 @@ import { useSessionStore } from "./lib/session-store";
 import { HomeScreen } from "./screens/HomeScreen";
 import { PartiesScreen } from "./screens/PartiesScreen";
 import { ItemsScreen } from "./screens/ItemsScreen";
+import { ItemDetailScreen } from "./screens/ItemDetailScreen";
 import { SaleScreen } from "./screens/SaleScreen";
 import { PosScreen } from "./screens/PosScreen";
 import { PurchaseScreen } from "./screens/PurchaseScreen";
@@ -75,6 +76,7 @@ export function App() {
         <Route path="/items/barcode" element={<BarcodeGeneratorScreen />} />
         <Route path="/items/bulk-import" element={<BulkImportScreen />} />
         <Route path="/items/bulk-edit" element={<BulkEditScreen />} />
+        <Route path="/items/:itemId" element={<ItemDetailScreen />} />
         <Route path="/sales" element={<SaleScreen />} />
         <Route path="/pos" element={<PosScreen />} />
         <Route path="/purchases" element={<PurchaseScreen />} />

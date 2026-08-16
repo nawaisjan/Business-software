@@ -21,6 +21,7 @@ import {
   adjustItemStock,
   getItemLedger,
   getItemStockByWarehouse,
+  getItemProfitSummary,
   createCategory,
   listCategories,
   createUnit,
@@ -153,6 +154,13 @@ export async function registerIpcHandlers(db: DbClient) {
   ipcMain.handle(IPC_CHANNELS.itemsGetStockByWarehouse, async (_event, itemId: string) => {
     return getItemStockByWarehouse(db, { businessId: requireContext(ctx).business.id, itemId });
   });
+
+  ipcMain.handle(
+    IPC_CHANNELS.itemsGetProfitSummary,
+    async (_event, itemId: string, dateStart: number, dateEnd: number) => {
+      return getItemProfitSummary(db, { businessId: requireContext(ctx).business.id, itemId, dateStart, dateEnd });
+    },
+  );
 
   ipcMain.handle(IPC_CHANNELS.warehousesList, async () => {
     return listWarehouses(db, { businessId: requireContext(ctx).business.id });

@@ -12,7 +12,20 @@
     "name": "Item Name",
     "stock": "Current Stock",
     "salePrice": "Sale Price",
-    "sku": "SKU"
+    "sku": "SKU",
+    "availableStock": "Available Stock",
+    "unit": "Unit",
+    "costPrice": "Cost Price",
+    "sellPrice": "Sell Price",
+    "actions": "Actions"
+  },
+  "sort": {
+    "label": "Sort",
+    "name": "Name",
+    "stockHighLow": "Stock: High to Low",
+    "stockLowHigh": "Stock: Low to High",
+    "priceHighLow": "Price: High to Low",
+    "priceLowHigh": "Price: Low to High"
   },
   "form": {
     "name": "Item Name",
@@ -56,9 +69,25 @@
   "selectItemDescription": "Choose an item from the list to see its stock, pricing, and history.",
   "stockIn": "Stock In",
   "stockOut": "Stock Out",
+  "stockInOut": "Stock In / Out",
   "stockByWarehouse": "Stock by Warehouse",
+  "detail": {
+    "back": "Back to items",
+    "itemDetails": "Item details",
+    "sellingPrice": "Selling Price",
+    "costPrice": "Cost price",
+    "availableStock": "Available stock",
+    "stockValue": "Stock value",
+    "profitTracker": "Profit tracker",
+    "profit": "Profit",
+    "unitsSold": "Units sold",
+    "totalCost": "Total cost",
+    "totalSales": "Total sales",
+    "dateFrom": "From",
+    "dateTo": "To"
+  },
   "ledger": {
-    "title": "Transaction History",
+    "title": "Stock History",
     "type": "Type",
     "warehouse": "Warehouse",
     "qty": "Qty",

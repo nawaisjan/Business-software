@@ -2,7 +2,7 @@ import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   Package,
@@ -12,19 +12,16 @@ import {
   FileSpreadsheet,
   Pencil,
   ArrowLeftRight,
-  ArrowDownCircle,
-  ArrowUpCircle,
-  FileText,
   ImagePlus,
-  ImageOff,
   MoreHorizontal,
+  Download,
+  ArrowUpDown,
 } from "lucide-react";
 import {
   Button,
   Input,
   Select,
   Modal,
-  Drawer,
   EmptyState,
   DataTable,
   Card,
@@ -38,73 +35,14 @@ import { formatMoney } from "@business-suite/types";
 import {
   createItemSchema,
   type CreateItemInput,
-  type TransferStockInput,
-  type AdjustItemStockInput,
   type CreateCategoryInput,
   type CreateUnitInput,
 } from "@business-suite/core/client";
-import type { ItemWithStock, ItemLedgerRow } from "@business-suite/core";
-import type { Category, Unit } from "@business-suite/db";
-import { formatDateLabel } from "../lib/date-range";
+import type { ItemWithStock } from "@business-suite/core";
+import { exportToCsv } from "../lib/csv";
 import { resizeImageDataUrl, dataUrlToBase64 } from "../lib/image";
-
-const LEDGER_REASON_KEYS: Record<string, string> = {
-  opening_stock: "openingStock",
-  sale: "sale",
-  purchase: "purchase",
-  sale_return: "saleReturn",
-  purchase_return: "purchaseReturn",
-  manual_adjustment: "manualAdjustment",
-  transfer_in: "transferIn",
-  transfer_out: "transferOut",
-};
-
-function ItemLedgerTable({ rows }: { rows: ItemLedgerRow[] }) {
-  const { t } = useTranslation(["items", "common"]);
-
-  if (rows.length === 0) {
-    return (
-      <EmptyState
-        icon={FileText}
-        title={t("items:ledger.emptyTitle")}
-        description={t("items:ledger.emptyDescription")}
-      />
-    );
-  }
-
-  return (
-    <DataTable<ItemLedgerRow>
-      rows={rows}
-      getRowId={(r) => r.id}
-      columns={[
-        { key: "date", header: t("common:date"), render: (r) => formatDateLabel(r.date) },
-        {
-          key: "reason",
-          header: t("items:ledger.type"),
-          render: (r) => t(`items:ledger.reasons.${LEDGER_REASON_KEYS[r.reason] ?? "manualAdjustment"}`),
-        },
-        { key: "warehouse", header: t("items:ledger.warehouse"), render: (r) => r.warehouseName },
-        {
-          key: "qty",
-          header: t("items:ledger.qty"),
-          align: "end",
-          render: (r) => (
-            <span className={r.changeQty >= 0 ? "text-success-600" : "text-danger-600"}>
-              {r.changeQty >= 0 ? "+" : ""}
-              {r.changeQty}
-            </span>
-          ),
-        },
-        {
-          key: "runningStock",
-          header: t("items:ledger.runningStock"),
-          align: "end",
-          render: (r) => r.runningStock,
-        },
-      ]}
-    />
-  );
-}
+import { StockAdjustModal } from "../components/StockAdjustModal";
+import { TransferStockModal } from "../components/TransferStockModal";
 
 const NEW_OPTION_VALUE = "__new__";
 
@@ -182,252 +120,55 @@ function CreatableSelect({
   );
 }
 
-interface TransferFormValues {
-  fromWarehouseId: string;
-  toWarehouseId: string;
-  qty: number;
-}
+type SortKey = "name" | "stockDesc" | "stockAsc" | "priceDesc" | "priceAsc";
 
-function TransferStockModal({
-  open,
-  itemId,
-  onClose,
-}: {
-  open: boolean;
-  itemId: string | null;
-  onClose: () => void;
-}) {
-  const { t } = useTranslation(["items", "common"]);
-  const queryClient = useQueryClient();
-  const [sameWarehouseError, setSameWarehouseError] = React.useState(false);
-
-  const { data: warehouses = [] } = useQuery({
-    queryKey: ["warehouses"],
-    queryFn: () => window.api.listWarehouses(),
-    enabled: open,
-  });
-
-  const {
-    register,
-    handleSubmit,
-    watch,
-    setValue,
-    reset,
-    formState: { errors },
-  } = useForm<TransferFormValues>();
-
-  const mutation = useMutation({
-    mutationFn: (values: TransferFormValues) =>
-      window.api.transferStock({ ...values, itemId: itemId!, date: Date.now() } as TransferStockInput),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["items"] });
-      queryClient.invalidateQueries({ queryKey: ["items", "stock-by-warehouse", itemId] });
-      queryClient.invalidateQueries({ queryKey: ["items", "ledger", itemId] });
-      reset();
-      onClose();
-    },
-  });
-
-  function handleClose() {
-    reset();
-    setSameWarehouseError(false);
-    onClose();
+function sortItems(items: ItemWithStock[], sortKey: SortKey): ItemWithStock[] {
+  const sorted = [...items];
+  switch (sortKey) {
+    case "stockDesc":
+      return sorted.sort((a, b) => b.currentStock - a.currentStock);
+    case "stockAsc":
+      return sorted.sort((a, b) => a.currentStock - b.currentStock);
+    case "priceDesc":
+      return sorted.sort((a, b) => b.salePrice - a.salePrice);
+    case "priceAsc":
+      return sorted.sort((a, b) => a.salePrice - b.salePrice);
+    default:
+      return sorted.sort((a, b) => a.name.localeCompare(b.name));
   }
-
-  function submit(values: TransferFormValues) {
-    if (values.fromWarehouseId === values.toWarehouseId) {
-      setSameWarehouseError(true);
-      return;
-    }
-    setSameWarehouseError(false);
-    mutation.mutate(values);
-  }
-
-  return (
-    <Modal
-      open={open}
-      onOpenChange={(o) => !o && handleClose()}
-      title={t("items:transferStock")}
-      footer={
-        <>
-          <Button variant="outline" onClick={handleClose}>
-            {t("common:cancel")}
-          </Button>
-          <Button isLoading={mutation.isPending} onClick={handleSubmit(submit)}>
-            {t("common:save")}
-          </Button>
-        </>
-      }
-    >
-      <form className="flex flex-col gap-4" onSubmit={handleSubmit(submit)}>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Select
-            label={t("items:transfer.from")}
-            required
-            value={watch("fromWarehouseId")}
-            onValueChange={(value) => setValue("fromWarehouseId", value)}
-            options={warehouses.map((w) => ({ value: w.id, label: w.name }))}
-          />
-          <Select
-            label={t("items:transfer.to")}
-            required
-            value={watch("toWarehouseId")}
-            onValueChange={(value) => setValue("toWarehouseId", value)}
-            options={warehouses.map((w) => ({ value: w.id, label: w.name }))}
-          />
-        </div>
-        {sameWarehouseError && (
-          <p role="alert" className="text-caption text-danger-600">
-            {t("items:transfer.sameWarehouseError")}
-          </p>
-        )}
-        <Input
-          label={t("items:transfer.qty")}
-          type="number"
-          min={1}
-          required
-          {...register("qty", { valueAsNumber: true, required: true, min: 1 })}
-          error={errors.qty?.message}
-        />
-      </form>
-    </Modal>
-  );
-}
-
-interface StockAdjustFormValues {
-  warehouseId: string;
-  qty: number;
-}
-
-function StockAdjustDrawer({
-  direction,
-  itemId,
-  onClose,
-}: {
-  direction: "in" | "out" | null;
-  itemId: string | null;
-  onClose: () => void;
-}) {
-  const { t } = useTranslation(["items", "common"]);
-  const queryClient = useQueryClient();
-
-  const { data: warehouses = [] } = useQuery({
-    queryKey: ["warehouses"],
-    queryFn: () => window.api.listWarehouses(),
-    enabled: direction !== null,
-  });
-
-  const {
-    register,
-    handleSubmit,
-    watch,
-    setValue,
-    reset,
-    formState: { errors },
-  } = useForm<StockAdjustFormValues>();
-
-  const mutation = useMutation({
-    mutationFn: (values: StockAdjustFormValues) =>
-      window.api.adjustItemStock({ ...values, itemId: itemId!, direction: direction!, date: Date.now() } as AdjustItemStockInput),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["items"] });
-      queryClient.invalidateQueries({ queryKey: ["items", "stock-by-warehouse", itemId] });
-      queryClient.invalidateQueries({ queryKey: ["items", "ledger", itemId] });
-      queryClient.invalidateQueries({ queryKey: ["items", "stock-summary"] });
-      reset();
-      onClose();
-    },
-  });
-
-  function handleClose() {
-    reset();
-    onClose();
-  }
-
-  return (
-    <Drawer
-      open={direction !== null}
-      onOpenChange={(o) => !o && handleClose()}
-      title={direction === "in" ? t("items:stockIn") : t("items:stockOut")}
-      footer={
-        <>
-          <Button variant="outline" onClick={handleClose}>
-            {t("common:cancel")}
-          </Button>
-          <Button isLoading={mutation.isPending} onClick={handleSubmit((v) => mutation.mutate(v))}>
-            {t("common:save")}
-          </Button>
-        </>
-      }
-    >
-      <form className="flex flex-col gap-4" onSubmit={handleSubmit((v) => mutation.mutate(v))}>
-        <Select
-          label={t("items:transfer.warehouse")}
-          required
-          value={watch("warehouseId")}
-          onValueChange={(value) => setValue("warehouseId", value)}
-          options={warehouses.map((w) => ({ value: w.id, label: w.name }))}
-        />
-        <Input
-          label={t("items:transfer.qty")}
-          type="number"
-          min={1}
-          required
-          {...register("qty", { valueAsNumber: true, required: true, min: 1 })}
-          error={errors.qty?.message}
-        />
-      </form>
-    </Drawer>
-  );
 }
 
 export function ItemsScreen() {
   const { t } = useTranslation(["items", "common"]);
-  const [search, setSearch] = React.useState("");
-  const [modalOpen, setModalOpen] = React.useState(false);
-  const [selectedItemId, setSelectedItemId] = React.useState<string | null>(null);
-  const [transferOpen, setTransferOpen] = React.useState(false);
-  const [adjustDirection, setAdjustDirection] = React.useState<"in" | "out" | null>(null);
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [search, setSearch] = React.useState("");
+  const [sortKey, setSortKey] = React.useState<SortKey>("name");
+  const [modalOpen, setModalOpen] = React.useState(false);
+  const [globalStockAdjustOpen, setGlobalStockAdjustOpen] = React.useState(false);
+  const [rowStockAdjustItemId, setRowStockAdjustItemId] = React.useState<string | null>(null);
+  const [transferItemId, setTransferItemId] = React.useState<string | null>(null);
 
   const { data: items = [], isLoading } = useQuery({
     queryKey: ["items", search],
     queryFn: () => window.api.listItems(search || undefined),
   });
 
+  const sortedItems = sortItems(items, sortKey);
+
   const { data: summary } = useQuery({
     queryKey: ["items", "stock-summary"],
     queryFn: () => window.api.getStockSummary(),
   });
 
-  const selectedItem = items.find((i) => i.id === selectedItemId) ?? null;
-
-  const { data: stockByWarehouse = [] } = useQuery({
-    queryKey: ["items", "stock-by-warehouse", selectedItemId],
-    queryFn: () => window.api.getItemStockByWarehouse(selectedItemId!),
-    enabled: !!selectedItemId,
-  });
-
-  const { data: ledger = [] } = useQuery({
-    queryKey: ["items", "ledger", selectedItemId],
-    queryFn: () => window.api.getItemLedger(selectedItemId!),
-    enabled: !!selectedItemId,
-  });
-
-  const { data: itemImage } = useQuery({
-    queryKey: ["items", "image", selectedItemId],
-    queryFn: () => window.api.getItemImage(selectedItemId!),
-    enabled: !!selectedItemId,
+  const { data: units = [] } = useQuery({
+    queryKey: ["units"],
+    queryFn: () => window.api.listUnits(),
   });
 
   const { data: categories = [] } = useQuery({
     queryKey: ["categories"],
     queryFn: () => window.api.listCategories(),
-  });
-
-  const { data: units = [] } = useQuery({
-    queryKey: ["units"],
-    queryFn: () => window.api.listUnits(),
   });
 
   const createCategoryMutation = useMutation({
@@ -453,17 +194,9 @@ export function ItemsScreen() {
     onSuccess: (item) => {
       queryClient.invalidateQueries({ queryKey: ["items"] });
       queryClient.invalidateQueries({ queryKey: ["items", "stock-summary"] });
-      queryClient.invalidateQueries({ queryKey: ["items", "image", item.id] });
       setModalOpen(false);
-      setSelectedItemId(item.id);
       setPendingImage(null);
-    },
-  });
-
-  const changeImageMutation = useMutation({
-    mutationFn: (image: string | null) => window.api.setItemImage(selectedItemId!, image),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["items", "image", selectedItemId] });
+      navigate(`/items/${item.id}`);
     },
   });
 
@@ -494,15 +227,122 @@ export function ItemsScreen() {
     }
   }
 
+  function handleExport() {
+    exportToCsv(
+      "items.csv",
+      [
+        { header: t("items:columns.name"), get: (r: ItemWithStock) => r.name },
+        { header: t("items:columns.sku"), get: (r: ItemWithStock) => r.sku ?? "" },
+        { header: t("items:columns.availableStock"), get: (r: ItemWithStock) => r.currentStock },
+        { header: t("items:columns.costPrice"), get: (r: ItemWithStock) => formatMoney(r.purchasePrice ?? 0) },
+        { header: t("items:columns.sellPrice"), get: (r: ItemWithStock) => formatMoney(r.salePrice) },
+      ],
+      sortedItems,
+    );
+  }
+
+  const sortOptions: { value: SortKey; label: string }[] = [
+    { value: "name", label: t("items:sort.name") },
+    { value: "stockDesc", label: t("items:sort.stockHighLow") },
+    { value: "stockAsc", label: t("items:sort.stockLowHigh") },
+    { value: "priceDesc", label: t("items:sort.priceHighLow") },
+    { value: "priceAsc", label: t("items:sort.priceLowHigh") },
+  ];
+
   return (
-    <div className="flex h-full flex-col gap-4">
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-display text-neutral-900">{t("items:title")}</h1>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => setGlobalStockAdjustOpen(true)}>
+            {t("items:stockInOut")}
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm">
+                <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                {t("items:moreActions")}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuItem asChild>
+                <Link to="/items/bulk-import">
+                  <FileSpreadsheet className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                  {t("items:bulkImport")}
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/items/bulk-edit">
+                  <Pencil className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                  {t("items:bulkEdit")}
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/items/barcode">
+                  <Barcode className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                  {t("items:barcodeLabels")}
+                </Link>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button size="sm" onClick={() => setModalOpen(true)}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            {t("items:addItem")}
+          </Button>
+        </div>
+      </div>
+
       <Card className="p-0">
-        <div className="grid grid-cols-2 divide-x divide-y divide-neutral-100 rtl:divide-x-reverse sm:grid-cols-4 sm:divide-y-0">
-          <div className="p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-100 px-4 py-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
+                aria-hidden="true"
+              />
+              <Input
+                placeholder={t("items:searchPlaceholder")}
+                className="w-64 ps-9"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm">
+                  <ArrowUpDown className="h-4 w-4" aria-hidden="true" />
+                  {t("items:sort.label")}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                {sortOptions.map((option) => (
+                  <DropdownMenuItem
+                    key={option.value}
+                    onSelect={() => setSortKey(option.value)}
+                    className={cn(sortKey === option.value && "bg-accent-50 text-accent-800")}
+                  >
+                    {option.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+          <Button variant="outline" size="sm" onClick={handleExport}>
+            <Download className="h-4 w-4" aria-hidden="true" />
+            {t("common:export")}
+          </Button>
+        </div>
+
+        <div className="flex flex-wrap gap-x-10 gap-y-3 px-4 py-4">
+          <div>
             <p className="text-caption text-neutral-500">{t("items:summary.totalItems")}</p>
             <p className="mt-1 text-headline font-semibold text-neutral-900">{summary?.totalItems ?? 0}</p>
           </div>
-          <div className="p-4">
+          <div>
+            <p className="text-caption text-neutral-500">{t("items:summary.inventoryValue")}</p>
+            <p className="mt-1 text-headline font-semibold text-neutral-900">{formatMoney(summary?.totalStockValue ?? 0)}</p>
+          </div>
+          <div>
             <p className="text-caption text-neutral-500">{t("items:summary.lowStockAlerts")}</p>
             <p
               className={cn(
@@ -513,7 +353,7 @@ export function ItemsScreen() {
               {summary?.lowStockCount ?? 0}
             </p>
           </div>
-          <div className="p-4">
+          <div>
             <p className="text-caption text-neutral-500">{t("items:summary.criticalStock")}</p>
             <p
               className={cn(
@@ -524,231 +364,80 @@ export function ItemsScreen() {
               {summary?.criticalStockCount ?? 0}
             </p>
           </div>
-          <div className="p-4">
-            <p className="text-caption text-neutral-500">{t("items:summary.inventoryValue")}</p>
-            <p className="mt-1 text-headline font-semibold text-neutral-900">
-              {formatMoney(summary?.totalStockValue ?? 0)}
-            </p>
-          </div>
-        </div>
-      </Card>
-
-      <div className="flex flex-1 gap-6 overflow-hidden">
-      <div className="flex w-80 shrink-0 flex-col gap-4">
-        <div className="flex items-center justify-between">
-          <h1 className="text-display text-neutral-900">{t("items:title")}</h1>
-          <div className="flex items-center gap-1">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label={t("items:moreActions")}>
-                  <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent>
-                <DropdownMenuItem asChild>
-                  <Link to="/items/bulk-import">
-                    <FileSpreadsheet className="h-4 w-4 text-neutral-400" aria-hidden="true" />
-                    {t("items:bulkImport")}
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link to="/items/bulk-edit">
-                    <Pencil className="h-4 w-4 text-neutral-400" aria-hidden="true" />
-                    {t("items:bulkEdit")}
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link to="/items/barcode">
-                    <Barcode className="h-4 w-4 text-neutral-400" aria-hidden="true" />
-                    {t("items:barcodeLabels")}
-                  </Link>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <Button size="sm" onClick={() => setModalOpen(true)}>
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              {t("items:addItem")}
-            </Button>
-          </div>
-        </div>
-
-        <div className="relative">
-          <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
-          <Input
-            placeholder={t("items:searchPlaceholder")}
-            className="ps-9"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
         </div>
 
         {!isLoading && items.length === 0 ? (
-          <EmptyState
-            icon={Package}
-            title={t("items:emptyTitle")}
-            description={t("items:emptyDescription")}
-            action={<Button onClick={() => setModalOpen(true)}>{t("items:addItem")}</Button>}
-          />
-        ) : (
-          <div className="flex-1 overflow-y-auto rounded-xl bg-white shadow-sm ring-1 ring-neutral-900/5">
-            {items.map((item) => {
-              const threshold = item.minStockAlert ?? 5;
-              const isCritical = item.currentStock <= 0;
-              const isLow = !isCritical && item.currentStock <= threshold;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setSelectedItemId(item.id)}
-                  className={cn(
-                    "flex w-full items-center justify-between border-t border-neutral-100 px-4 py-3 text-start transition-colors first:border-t-0 hover:bg-neutral-50",
-                    selectedItemId === item.id && "bg-accent-50 hover:bg-accent-50",
-                  )}
-                >
-                  <div className="min-w-0">
-                    <div className="truncate text-body font-medium text-neutral-900">{item.name}</div>
-                    <div className={cn("text-caption", isCritical ? "text-danger-600" : isLow ? "text-danger-500" : "text-neutral-500")}>
-                      {t("items:columns.stock")}: {item.currentStock}
-                    </div>
-                  </div>
-                  <span className="shrink-0 text-body font-medium text-neutral-900">{formatMoney(item.salePrice)}</span>
-                </button>
-              );
-            })}
+          <div className="px-4 pb-6">
+            <EmptyState
+              icon={Package}
+              title={t("items:emptyTitle")}
+              description={t("items:emptyDescription")}
+              action={<Button onClick={() => setModalOpen(true)}>{t("items:addItem")}</Button>}
+            />
           </div>
-        )}
-      </div>
-
-      <div className="flex-1 overflow-y-auto">
-        {!selectedItem ? (
-          <EmptyState
-            icon={Package}
-            title={t("items:selectItemTitle")}
-            description={t("items:selectItemDescription")}
-          />
         ) : (
-          <div className="flex flex-col gap-4">
-            <div className="flex items-start justify-between border-b border-neutral-200 pb-4">
-              <div className="flex items-start gap-3">
-                <button
-                  type="button"
-                  onClick={() =>
-                    handlePickImage((dataUrl) => changeImageMutation.mutate(dataUrlToBase64(dataUrl)))
-                  }
-                  className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-400 hover:border-accent-400"
-                  title={t("items:image.change")}
-                >
-                  {itemImage ? (
-                    <img src={`data:image/jpeg;base64,${itemImage}`} alt="" className="h-full w-full object-cover" />
-                  ) : (
-                    <ImagePlus className="h-6 w-6" aria-hidden="true" />
-                  )}
-                </button>
-                <div>
-                  <h2 className="text-headline text-neutral-900">{selectedItem.name}</h2>
-                  {selectedItem.sku && (
-                    <p className="text-caption text-neutral-400">
-                      <span className="text-neutral-400">{t("items:columns.sku")}</span>{" "}
-                      <span className="font-mono text-neutral-500">{selectedItem.sku}</span>
-                    </p>
-                  )}
-                  {itemImage && (
-                    <button
-                      type="button"
-                      onClick={() => changeImageMutation.mutate(null)}
-                      className="mt-1 flex items-center gap-1 text-caption text-danger-600 hover:underline"
-                    >
-                      <ImageOff className="h-3 w-3" aria-hidden="true" />
-                      {t("items:image.remove")}
-                    </button>
-                  )}
-                </div>
-              </div>
-              <div className="flex gap-6 text-end">
-                <div>
-                  <p className="text-caption text-neutral-500">{t("items:columns.salePrice")}</p>
-                  <p className="text-body font-semibold text-neutral-900">{formatMoney(selectedItem.salePrice)}</p>
-                </div>
-                <div>
-                  <p className="text-caption text-neutral-500">{t("items:form.purchasePrice")}</p>
-                  <p className="text-body font-semibold text-neutral-900">
-                    {formatMoney(selectedItem.purchasePrice ?? 0)}
-                  </p>
-                </div>
-                {selectedItem.wholesalePrice != null && (
-                  <div>
-                    <p className="text-caption text-neutral-500">{t("items:form.wholesalePrice")}</p>
-                    <p className="text-body font-semibold text-neutral-900">
-                      {formatMoney(selectedItem.wholesalePrice)}
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {(selectedItem.categoryId || selectedItem.unitId) && (
-              <div className="flex gap-6 text-caption text-neutral-500">
-                {selectedItem.categoryId && (
-                  <span>
-                    {t("items:form.category")}:{" "}
-                    <span className="text-neutral-800">
-                      {categories.find((c) => c.id === selectedItem.categoryId)?.name ?? "—"}
-                    </span>
-                  </span>
-                )}
-                {selectedItem.unitId && (
-                  <span>
-                    {t("items:form.unit")}:{" "}
-                    <span className="text-neutral-800">
-                      {units.find((u) => u.id === selectedItem.unitId)?.name ?? "—"}
-                      {selectedItem.secondaryUnitId && selectedItem.unitConversionFactor
-                        ? ` (1 ${units.find((u) => u.id === selectedItem.unitId)?.name ?? ""} = ${selectedItem.unitConversionFactor} ${units.find((u) => u.id === selectedItem.secondaryUnitId)?.name ?? ""})`
-                        : ""}
-                    </span>
-                  </span>
-                )}
-              </div>
-            )}
-
-            <div className="flex gap-1">
-              <Button variant="ghost" size="sm" onClick={() => setAdjustDirection("in")}>
-                <ArrowDownCircle className="h-4 w-4 text-success-600" aria-hidden="true" />
-                {t("items:stockIn")}
-              </Button>
-              <Button variant="ghost" size="sm" onClick={() => setAdjustDirection("out")}>
-                <ArrowUpCircle className="h-4 w-4 text-danger-600" aria-hidden="true" />
-                {t("items:stockOut")}
-              </Button>
-              <Button variant="ghost" size="sm" onClick={() => setTransferOpen(true)}>
-                <ArrowLeftRight className="h-4 w-4 text-neutral-500" aria-hidden="true" />
-                {t("items:transferStock")}
-              </Button>
-            </div>
-
-            <Card>
-              <h3 className="mb-3 text-headline text-neutral-900">{t("items:stockByWarehouse")}</h3>
-              <div className="flex flex-col divide-y divide-neutral-100">
-                {stockByWarehouse.map((row) => (
-                  <div key={row.warehouseId} className="flex items-center justify-between py-2">
-                    <span className="text-body text-neutral-700">{row.warehouseName}</span>
-                    <span className="text-body font-medium text-neutral-900">{row.stock}</span>
-                  </div>
-                ))}
-                <div className="flex items-center justify-between pt-2">
-                  <span className="text-body font-semibold text-neutral-900">{t("common:total")}</span>
-                  <span className="text-body font-semibold text-neutral-900">{selectedItem.currentStock}</span>
-                </div>
-              </div>
-            </Card>
-
-            <div>
-              <h3 className="mb-2 text-headline text-neutral-900">{t("items:ledger.title")}</h3>
-              <ItemLedgerTable rows={ledger} />
-            </div>
-          </div>
+          <DataTable<ItemWithStock>
+            className="rounded-t-none shadow-none ring-0"
+            rows={sortedItems}
+            getRowId={(r) => r.id}
+            onRowClick={(r) => navigate(`/items/${r.id}`)}
+            columns={[
+              { key: "name", header: t("items:columns.name"), render: (r) => r.name },
+              {
+                key: "availableStock",
+                header: t("items:columns.availableStock"),
+                align: "end",
+                render: (r) => r.currentStock,
+              },
+              {
+                key: "unit",
+                header: t("items:columns.unit"),
+                render: (r) => units.find((u) => u.id === r.unitId)?.name ?? "—",
+              },
+              {
+                key: "costPrice",
+                header: t("items:columns.costPrice"),
+                align: "end",
+                render: (r) => formatMoney(r.purchasePrice ?? 0),
+              },
+              {
+                key: "sellPrice",
+                header: t("items:columns.sellPrice"),
+                align: "end",
+                render: (r) => formatMoney(r.salePrice),
+              },
+              {
+                key: "actions",
+                header: t("items:columns.actions"),
+                align: "end",
+                render: (r) => (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        onClick={(e) => e.stopPropagation()}
+                        className="rounded-full p-1.5 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
+                        aria-label={t("items:columns.actions")}
+                      >
+                        <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent>
+                      <DropdownMenuItem onSelect={() => setRowStockAdjustItemId(r.id)}>
+                        {t("items:stockInOut")}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => setTransferItemId(r.id)}>
+                        <ArrowLeftRight className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                        {t("items:transferStock")}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ),
+              },
+            ]}
+          />
         )}
-      </div>
-      </div>
+      </Card>
 
       <Modal
         open={modalOpen}
@@ -875,8 +564,13 @@ export function ItemsScreen() {
         </form>
       </Modal>
 
-      <TransferStockModal open={transferOpen} itemId={selectedItemId} onClose={() => setTransferOpen(false)} />
-      <StockAdjustDrawer direction={adjustDirection} itemId={selectedItemId} onClose={() => setAdjustDirection(null)} />
+      <StockAdjustModal open={globalStockAdjustOpen} onClose={() => setGlobalStockAdjustOpen(false)} />
+      <StockAdjustModal
+        open={rowStockAdjustItemId !== null}
+        itemId={rowStockAdjustItemId}
+        onClose={() => setRowStockAdjustItemId(null)}
+      />
+      <TransferStockModal open={transferItemId !== null} itemId={transferItemId} onClose={() => setTransferItemId(null)} />
     </div>
   );
 }

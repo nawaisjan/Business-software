@@ -12,7 +12,20 @@
     "name": "آئٹم کا نام",
     "stock": "موجودہ اسٹاک",
     "salePrice": "فروخت کی قیمت",
-    "sku": "SKU"
+    "sku": "SKU",
+    "availableStock": "دستیاب اسٹاک",
+    "unit": "یونٹ",
+    "costPrice": "لاگت قیمت",
+    "sellPrice": "فروخت قیمت",
+    "actions": "اقدامات"
+  },
+  "sort": {
+    "label": "ترتیب دیں",
+    "name": "نام",
+    "stockHighLow": "اسٹاک: زیادہ سے کم",
+    "stockLowHigh": "اسٹاک: کم سے زیادہ",
+    "priceHighLow": "قیمت: زیادہ سے کم",
+    "priceLowHigh": "قیمت: کم سے زیادہ"
   },
   "form": {
     "name": "آئٹم کا نام",
@@ -56,9 +69,25 @@
   "selectItemDescription": "اسٹاک، قیمت اور تاریخ دیکھنے کے لیے فہرست میں سے کوئی آئٹم منتخب کریں۔",
   "stockIn": "اسٹاک ان",
   "stockOut": "اسٹاک آؤٹ",
+  "stockInOut": "اسٹاک ان / آؤٹ",
   "stockByWarehouse": "گودام کے لحاظ سے اسٹاک",
+  "detail": {
+    "back": "اشیاء کی طرف واپس",
+    "itemDetails": "آئٹم کی تفصیلات",
+    "sellingPrice": "فروخت کی قیمت",
+    "costPrice": "لاگت قیمت",
+    "availableStock": "دستیاب اسٹاک",
+    "stockValue": "اسٹاک ویلیو",
+    "profitTracker": "منافع ٹریکر",
+    "profit": "منافع",
+    "unitsSold": "فروخت شدہ یونٹس",
+    "totalCost": "کل لاگت",
+    "totalSales": "کل فروخت",
+    "dateFrom": "سے",
+    "dateTo": "تک"
+  },
   "ledger": {
-    "title": "لین دین کی تاریخ",
+    "title": "اسٹاک کی تاریخ",
     "type": "قسم",
     "warehouse": "گودام",
     "qty": "مقدار",

@@ -42,6 +42,7 @@ export * from "./reports/get-day-book";
 export * from "./reports/get-cash-flow-report";
 export * from "./reports/get-party-statement";
 export * from "./reports/get-stock-summary";
+export * from "./reports/get-item-profit-summary";
 export * from "./users/types";
 export * from "./users/create-user";
 export * from "./users/list-users";

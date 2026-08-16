@@ -44,6 +44,7 @@ import type {
   AdjustItemStockInput,
   ItemLedgerRow,
   ItemStockByWarehouseRow,
+  ItemProfitSummary,
   CreateCategoryInput,
   CreateUnitInput,
 } from "@business-suite/core";
@@ -82,6 +83,8 @@ const api = {
   getItemLedger: (itemId: string): Promise<ItemLedgerRow[]> => ipcRenderer.invoke(IPC_CHANNELS.itemsGetLedger, itemId),
   getItemStockByWarehouse: (itemId: string): Promise<ItemStockByWarehouseRow[]> =>
     ipcRenderer.invoke(IPC_CHANNELS.itemsGetStockByWarehouse, itemId),
+  getItemProfitSummary: (itemId: string, dateStart: number, dateEnd: number): Promise<ItemProfitSummary> =>
+    ipcRenderer.invoke(IPC_CHANNELS.itemsGetProfitSummary, itemId, dateStart, dateEnd),
   listWarehouses: (): Promise<Warehouse[]> => ipcRenderer.invoke(IPC_CHANNELS.warehousesList),
   createWarehouse: (input: CreateWarehouseInput): Promise<Warehouse> =>
     ipcRenderer.invoke(IPC_CHANNELS.warehousesCreate, input),

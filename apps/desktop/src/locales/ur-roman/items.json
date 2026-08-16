@@ -12,7 +12,20 @@
     "name": "Item ka Naam",
     "stock": "Mojooda Stock",
     "salePrice": "Farokht ki Qeemat",
-    "sku": "SKU"
+    "sku": "SKU",
+    "availableStock": "Dastyab Stock",
+    "unit": "Unit",
+    "costPrice": "Lagat Qeemat",
+    "sellPrice": "Farokht Qeemat",
+    "actions": "Actions"
+  },
+  "sort": {
+    "label": "Sort Karein",
+    "name": "Naam",
+    "stockHighLow": "Stock: Zyada se Kam",
+    "stockLowHigh": "Stock: Kam se Zyada",
+    "priceHighLow": "Qeemat: Zyada se Kam",
+    "priceLowHigh": "Qeemat: Kam se Zyada"
   },
   "form": {
     "name": "Item ka Naam",
@@ -56,9 +69,25 @@
   "selectItemDescription": "Stock, qeemat aur tareekh dekhne ke liye list mein se koi item muntakhib karein.",
   "stockIn": "Stock In",
   "stockOut": "Stock Out",
+  "stockInOut": "Stock In / Out",
   "stockByWarehouse": "Godam ke Lihaz se Stock",
+  "detail": {
+    "back": "Items ki Taraf Wapas",
+    "itemDetails": "Item ki Tafseelat",
+    "sellingPrice": "Farokht ki Qeemat",
+    "costPrice": "Lagat Qeemat",
+    "availableStock": "Dastyab Stock",
+    "stockValue": "Stock Value",
+    "profitTracker": "Profit Tracker",
+    "profit": "Munafa",
+    "unitsSold": "Farokht Shuda Units",
+    "totalCost": "Kul Lagat",
+    "totalSales": "Kul Farokht",
+    "dateFrom": "Se",
+    "dateTo": "Tak"
+  },
   "ledger": {
-    "title": "Len Den ki Tareekh",
+    "title": "Stock ki Tareekh",
     "type": "Qisam",
     "warehouse": "Godam",
     "qty": "Miqdar",

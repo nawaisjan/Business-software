@@ -4,6 +4,7 @@
   "bulkEdit": "بلک ترمیم",
   "barcodeLabels": "بارکوڈ لیبلز",
   "addItem": "آئٹم شامل کریں",
+  "editItem": "آئٹم میں ترمیم کریں",
   "moreActions": "مزید اختیارات",
   "searchPlaceholder": "اشیاء تلاش کریں",
   "emptyTitle": "ابھی تک کوئی آئٹم موجود نہیں",
@@ -40,7 +41,9 @@
     "unitConversionHint": "مثلاً 1 کارٹن = 12 پیس",
     "addNewCategory": "+ نئی کیٹگری شامل کریں",
     "addNewUnit": "+ نیا یونٹ شامل کریں",
-    "openingStock": "ابتدائی اسٹاک"
+    "openingStock": "ابتدائی اسٹاک",
+    "minStockAlert": "کم اسٹاک الرٹ لیول",
+    "minStockAlertHint": "جب اسٹاک اس تعداد تک یا اس سے کم ہو جائے تو آپ کو خبردار کیا جائے گا"
   },
   "image": {
     "add": "تصویر شامل کریں (اختیاری)",

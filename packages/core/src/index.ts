@@ -6,6 +6,7 @@ export * from "./invoice/get-purchase-detail";
 export * from "./inventory/get-stock-level";
 export * from "./inventory/record-stock-change";
 export * from "./inventory/create-item";
+export * from "./inventory/update-item";
 export * from "./inventory/list-items-with-stock";
 export * from "./inventory/get-item-by-sku";
 export * from "./inventory/assign-item-sku";

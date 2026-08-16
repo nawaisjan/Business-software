@@ -13,6 +13,7 @@ import {
   getItemBySku,
   assignItemSku,
   createItem,
+  updateItem,
   bulkCreateItems,
   bulkUpdateItems,
   createWarehouse,
@@ -50,6 +51,7 @@ import {
   type RecordPartyPaymentInput,
   type EditPartyPaymentInput,
   type CreateItemInput,
+  type UpdateItemInput,
   type CreateSaleInput,
   type CreatePurchaseInput,
   type CreateAccountInput,
@@ -135,6 +137,10 @@ export async function registerIpcHandlers(db: DbClient) {
   ipcMain.handle(IPC_CHANNELS.itemsCreate, async (_event, input: CreateItemInput) => {
     const activeCtx = requireContext(ctx);
     return createItem(db, { businessId: activeCtx.business.id, warehouseId: activeCtx.warehouseId }, input);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.itemsUpdate, async (_event, itemId: string, input: UpdateItemInput) => {
+    return updateItem(db, { businessId: requireContext(ctx).business.id }, itemId, input);
   });
 
   ipcMain.handle(IPC_CHANNELS.itemsBulkCreate, async (_event, rows: unknown[]) => {

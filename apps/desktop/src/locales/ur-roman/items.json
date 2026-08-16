@@ -4,6 +4,7 @@
   "bulkEdit": "Bulk Edit",
   "barcodeLabels": "Barcode Labels",
   "addItem": "Item Shamil Karein",
+  "editItem": "Item Edit Karein",
   "moreActions": "Mazeed Options",
   "searchPlaceholder": "Items Talaash Karein",
   "emptyTitle": "Abhi tak koi item nahi hai",
@@ -40,7 +41,9 @@
     "unitConversionHint": "Misal ke taur par 1 Carton = 12 Piece",
     "addNewCategory": "+ Nayi Category Shamil Karein",
     "addNewUnit": "+ Naya Unit Shamil Karein",
-    "openingStock": "Ibtidai Stock"
+    "openingStock": "Ibtidai Stock",
+    "minStockAlert": "Kam Stock Alert Level",
+    "minStockAlertHint": "Jab stock is number tak ya is se kam ho jaye ga to aapko khabardar kiya jaye ga"
   },
   "image": {
     "add": "Tasveer shamil karein (ikhtiyari)",

@@ -14,6 +14,7 @@ export const IPC_CHANNELS = {
   partiesDeletePayment: "parties:delete-payment",
   itemsList: "items:list",
   itemsCreate: "items:create",
+  itemsUpdate: "items:update",
   itemsGetBySku: "items:get-by-sku",
   itemsAssignSku: "items:assign-sku",
   itemsBulkCreate: "items:bulk-create",

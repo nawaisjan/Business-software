@@ -21,6 +21,7 @@ import type {
   RecordPartyPaymentInput,
   EditPartyPaymentInput,
   CreateItemInput,
+  UpdateItemInput,
   CreateSaleInput,
   SaleDetail,
   CreatePurchaseInput,
@@ -74,6 +75,8 @@ const api = {
     ipcRenderer.invoke(IPC_CHANNELS.partiesDeletePayment, entryId),
   listItems: (search?: string): Promise<ItemWithStock[]> => ipcRenderer.invoke(IPC_CHANNELS.itemsList, search),
   createItem: (input: CreateItemInput): Promise<Item> => ipcRenderer.invoke(IPC_CHANNELS.itemsCreate, input),
+  updateItem: (itemId: string, input: UpdateItemInput): Promise<Item> =>
+    ipcRenderer.invoke(IPC_CHANNELS.itemsUpdate, itemId, input),
   getItemBySku: (sku: string): Promise<Item | null> => ipcRenderer.invoke(IPC_CHANNELS.itemsGetBySku, sku),
   assignItemSku: (itemId: string): Promise<Item> => ipcRenderer.invoke(IPC_CHANNELS.itemsAssignSku, itemId),
   bulkCreateItems: (rows: unknown[]): Promise<BulkCreateItemsResult> =>

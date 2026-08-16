@@ -4,6 +4,7 @@
   "bulkEdit": "ډله ایز سمون",
   "barcodeLabels": "بارکوډ لیبلونه",
   "addItem": "توکی زیات کړئ",
+  "editItem": "توکی سمول",
   "moreActions": "نور اختیارونه",
   "searchPlaceholder": "توکي ولټوئ",
   "emptyTitle": "تر اوسه کوم توکی نشته",
@@ -40,7 +41,9 @@
     "unitConversionHint": "بیلګه: 1 کارتن = 12 دانه",
     "addNewCategory": "+ نوې کټګورۍ زیاته کړئ",
     "addNewUnit": "+ نوی واحد زیات کړئ",
-    "openingStock": "پیل شوې ذخیره"
+    "openingStock": "پیل شوې ذخیره",
+    "minStockAlert": "د کمې ذخیرې خبرتیا کچه",
+    "minStockAlertHint": "کله چې ذخیره دې شمېرې ته یا تر دې لاندې ورشي نو تاسو به خبر شئ"
   },
   "image": {
     "add": "انځور زیات کړئ (اختیاري)",

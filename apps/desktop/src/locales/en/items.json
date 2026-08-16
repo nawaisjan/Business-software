@@ -4,6 +4,7 @@
   "bulkEdit": "Bulk Edit",
   "barcodeLabels": "Barcode Labels",
   "addItem": "Add Item",
+  "editItem": "Edit Item",
   "moreActions": "More actions",
   "searchPlaceholder": "Search items",
   "emptyTitle": "No items yet",
@@ -40,7 +41,9 @@
     "unitConversionHint": "e.g. 1 Carton = 12 Piece",
     "addNewCategory": "+ Add New Category",
     "addNewUnit": "+ Add New Unit",
-    "openingStock": "Opening Stock"
+    "openingStock": "Opening Stock",
+    "minStockAlert": "Low Stock Alert Level",
+    "minStockAlertHint": "You'll be warned when stock falls to or below this number"
   },
   "image": {
     "add": "Add a photo (optional)",

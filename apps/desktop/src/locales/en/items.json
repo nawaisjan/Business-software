@@ -21,5 +21,37 @@
   "picker": {
     "placeholder": "Search an item to add...",
     "stock": "Stock: {{count}}"
+  },
+  "transferStock": "Transfer Stock",
+  "transfer": {
+    "from": "From Warehouse",
+    "to": "To Warehouse",
+    "warehouse": "Warehouse",
+    "qty": "Quantity",
+    "sameWarehouseError": "Source and destination warehouse must be different."
+  },
+  "selectItemTitle": "Select an item",
+  "selectItemDescription": "Choose an item from the list to see its stock, pricing, and history.",
+  "stockIn": "Stock In",
+  "stockOut": "Stock Out",
+  "stockByWarehouse": "Stock by Warehouse",
+  "ledger": {
+    "title": "Transaction History",
+    "type": "Type",
+    "warehouse": "Warehouse",
+    "qty": "Qty",
+    "runningStock": "Stock",
+    "emptyTitle": "No transactions yet",
+    "emptyDescription": "Sales, purchases, transfers, and stock adjustments will show up here.",
+    "reasons": {
+      "openingStock": "Opening Stock",
+      "sale": "Sale",
+      "purchase": "Purchase",
+      "saleReturn": "Sale Return",
+      "purchaseReturn": "Purchase Return",
+      "manualAdjustment": "Manual Adjustment",
+      "transferIn": "Transfer In",
+      "transferOut": "Transfer Out"
+    }
   }
 }

@@ -4,6 +4,7 @@ export * from "./components/Input";
 export * from "./components/Select";
 export * from "./components/Card";
 export * from "./components/Modal";
+export * from "./components/Drawer";
 export * from "./components/EmptyState";
 export * from "./components/MetricCard";
 export * from "./components/DataTable";

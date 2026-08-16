@@ -17,5 +17,48 @@
     "supplier": "سپلائر",
     "openingBalance": "ابتدائی بیلنس",
     "openingBalanceHint": "اگر وہ پہلے سے آپ کے مقروض ہیں تو مثبت رقم درج کریں۔"
+  },
+  "selectPartyTitle": "ایک پارٹی منتخب کریں",
+  "selectPartyDescription": "کھاتہ دیکھنے کے لیے فہرست میں سے کوئی گاہک یا سپلائر منتخب کریں۔",
+  "youWillGet": "آپ کو ملیں گے",
+  "youWillGive": "آپ کو دینے ہیں",
+  "settled": "برابر",
+  "youGave": "آپ نے دیے",
+  "youGot": "آپ کو ملے",
+  "ledger": {
+    "title": "لین دین کی تاریخ",
+    "type": "قسم",
+    "amount": "رقم",
+    "balance": "بیلنس",
+    "emptyTitle": "ابھی تک کوئی لین دین نہیں",
+    "emptyDescription": "اس پارٹی کے ساتھ فروخت، خریداری اور ادائیگیاں یہاں دکھائی دیں گی۔",
+    "types": {
+      "sale": "فروخت",
+      "purchase": "خریداری",
+      "payment": "ادائیگی",
+      "openingBalance": "ابتدائی بیلنس",
+      "adjustment": "ترمیم",
+      "reversal": "منسوخی"
+    },
+    "reversedBadge": "(منسوخ شدہ)"
+  },
+  "paymentModal": {
+    "amount": "رقم",
+    "account": "اکاؤنٹ"
+  },
+  "editPayment": {
+    "title": "ادائیگی میں ترمیم کریں",
+    "delete": "ادائیگی حذف کریں",
+    "deleteConfirmTitle": "کیا یہ ادائیگی حذف کر دی جائے؟",
+    "deleteConfirmDescription": "اس سے ایک منسوخی درج ہو جائے گی — اصل اندراج تاریخ میں ریکارڈ کے طور پر موجود رہے گا، مگر اب بیلنس میں شمار نہیں ہوگا۔"
+  },
+  "saleDetail": {
+    "title": "فروخت کی تفصیلات",
+    "invoiceNumber": "انوائس نمبر"
+  },
+  "purchaseDetail": {
+    "title": "خریداری کی تفصیلات",
+    "billNumber": "بل نمبر",
+    "supplier": "سپلائر"
   }
 }

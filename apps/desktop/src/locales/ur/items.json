@@ -21,5 +21,37 @@
   "picker": {
     "placeholder": "شامل کرنے کے لیے آئٹم تلاش کریں...",
     "stock": "اسٹاک: {{count}}"
+  },
+  "transferStock": "اسٹاک منتقل کریں",
+  "transfer": {
+    "from": "گودام سے",
+    "to": "گودام کو",
+    "warehouse": "گودام",
+    "qty": "مقدار",
+    "sameWarehouseError": "ماخذ اور منزل گودام مختلف ہونے چاہئیں۔"
+  },
+  "selectItemTitle": "ایک آئٹم منتخب کریں",
+  "selectItemDescription": "اسٹاک، قیمت اور تاریخ دیکھنے کے لیے فہرست میں سے کوئی آئٹم منتخب کریں۔",
+  "stockIn": "اسٹاک ان",
+  "stockOut": "اسٹاک آؤٹ",
+  "stockByWarehouse": "گودام کے لحاظ سے اسٹاک",
+  "ledger": {
+    "title": "لین دین کی تاریخ",
+    "type": "قسم",
+    "warehouse": "گودام",
+    "qty": "مقدار",
+    "runningStock": "اسٹاک",
+    "emptyTitle": "ابھی تک کوئی لین دین نہیں",
+    "emptyDescription": "فروخت، خریداری، منتقلی اور اسٹاک ایڈجسٹمنٹ یہاں دکھائی دیں گی۔",
+    "reasons": {
+      "openingStock": "ابتدائی اسٹاک",
+      "sale": "فروخت",
+      "purchase": "خریداری",
+      "saleReturn": "فروخت کی واپسی",
+      "purchaseReturn": "خریداری کی واپسی",
+      "manualAdjustment": "دستی ترمیم",
+      "transferIn": "منتقلی اندر",
+      "transferOut": "منتقلی باہر"
+    }
   }
 }

@@ -17,5 +17,48 @@
     "supplier": "عرضه کوونکی",
     "openingBalance": "پیل شوی بیلانس",
     "openingBalanceHint": "که دوی مخکې ستاسو پور لري نو مثبت مقدار ولیکئ."
+  },
+  "selectPartyTitle": "یوه پارتي غوره کړئ",
+  "selectPartyDescription": "د کھاتې لیدو لپاره له لیست څخه یو پیرودونکی یا عرضه کوونکی غوره کړئ.",
+  "youWillGet": "تاسو به ترلاسه کړئ",
+  "youWillGive": "تاسو باید ورکړئ",
+  "settled": "برابر",
+  "youGave": "تاسو ورکړل",
+  "youGot": "تاسو ترلاسه کړل",
+  "ledger": {
+    "title": "د معاملو تاریخچه",
+    "type": "ډول",
+    "amount": "مقدار",
+    "balance": "بیلانس",
+    "emptyTitle": "تر اوسه هیڅ معامله نشته",
+    "emptyDescription": "د دې پارتي سره پلور، پیرود، او تادیات به دلته ښکاره شي.",
+    "types": {
+      "sale": "پلور",
+      "purchase": "پیرود",
+      "payment": "تادیه",
+      "openingBalance": "پیل شوی بیلانس",
+      "adjustment": "سمون",
+      "reversal": "لغوه"
+    },
+    "reversedBadge": "(لغوه شوی)"
+  },
+  "paymentModal": {
+    "amount": "مقدار",
+    "account": "حساب"
+  },
+  "editPayment": {
+    "title": "تادیه سمول",
+    "delete": "تادیه ړنګول",
+    "deleteConfirmTitle": "ایا دا تادیه ړنګه شي؟",
+    "deleteConfirmDescription": "دا به یو لغوه ثبت کړي — اصلي ننوت به په تاریخچه کې د ریکارډ په توګه پاتې شي، خو نور به په بیلانس کې نه حسابیږي."
+  },
+  "saleDetail": {
+    "title": "د پلور تفصیلات",
+    "invoiceNumber": "د انوائس شمیره"
+  },
+  "purchaseDetail": {
+    "title": "د پیرود تفصیلات",
+    "billNumber": "د بل شمیره",
+    "supplier": "عرضه کوونکی"
   }
 }

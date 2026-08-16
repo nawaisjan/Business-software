@@ -5,6 +5,7 @@ export interface PartyStatementRow {
   id: string;
   date: number;
   refType: string | null;
+  refId: string | null;
   amountDelta: number;
   runningBalance: number;
 }
@@ -33,7 +34,13 @@ export async function getPartyStatement(db: DbClient, input: GetPartyStatementIn
   const openingBalance = openingRow?.total ?? 0;
 
   const entries = await db
-    .select({ id: ledgerEvents.id, date: ledgerEvents.createdAt, refType: ledgerEvents.refType, amountDelta: ledgerEvents.amountDelta })
+    .select({
+      id: ledgerEvents.id,
+      date: ledgerEvents.createdAt,
+      refType: ledgerEvents.refType,
+      refId: ledgerEvents.refId,
+      amountDelta: ledgerEvents.amountDelta,
+    })
     .from(ledgerEvents)
     .where(
       and(

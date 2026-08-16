@@ -21,5 +21,37 @@
   "picker": {
     "placeholder": "Shamil karne ke liye item talaash karein...",
     "stock": "Stock: {{count}}"
+  },
+  "transferStock": "Stock Muntakhil Karein",
+  "transfer": {
+    "from": "Godam Se",
+    "to": "Godam Ko",
+    "warehouse": "Godam",
+    "qty": "Miqdar",
+    "sameWarehouseError": "Maakhaz aur manzil godam mukhtalif hone chahiye."
+  },
+  "selectItemTitle": "Ek Item Muntakhib Karein",
+  "selectItemDescription": "Stock, qeemat aur tareekh dekhne ke liye list mein se koi item muntakhib karein.",
+  "stockIn": "Stock In",
+  "stockOut": "Stock Out",
+  "stockByWarehouse": "Godam ke Lihaz se Stock",
+  "ledger": {
+    "title": "Len Den ki Tareekh",
+    "type": "Qisam",
+    "warehouse": "Godam",
+    "qty": "Miqdar",
+    "runningStock": "Stock",
+    "emptyTitle": "Abhi tak koi len den nahi",
+    "emptyDescription": "Farokht, khareedari, muntaqli aur stock adjustment yahan dikhengi.",
+    "reasons": {
+      "openingStock": "Ibtidai Stock",
+      "sale": "Farokht",
+      "purchase": "Khareedari",
+      "saleReturn": "Farokht ki Wapsi",
+      "purchaseReturn": "Khareedari ki Wapsi",
+      "manualAdjustment": "Dasti Tarmeem",
+      "transferIn": "Muntaqli Andar",
+      "transferOut": "Muntaqli Bahar"
+    }
   }
 }

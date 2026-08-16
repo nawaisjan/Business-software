@@ -3,13 +3,15 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslation } from "react-i18next";
-import { Save, DownloadCloud, UploadCloud, TriangleAlert, UserPlus, UserRound } from "lucide-react";
+import { Save, DownloadCloud, UploadCloud, TriangleAlert, UserPlus, UserRound, Warehouse as WarehouseIcon, Plus } from "lucide-react";
 import { Button, Input, Select, Card, CardHeader, CardTitle, Modal, EmptyState } from "@business-suite/ui";
 import {
   updateBusinessProfileSchema,
   createUserSchema,
+  createWarehouseSchema,
   type UpdateBusinessProfileInput,
   type CreateUserInput,
+  type CreateWarehouseInput,
 } from "@business-suite/core/client";
 import { LANGUAGE_OPTIONS, PRINTER_OPTIONS } from "../lib/options";
 
@@ -111,6 +113,68 @@ const STAFF_ROLE_LABEL_KEYS: Record<string, string> = {
   cashier: "settings:staff.roleLabels.cashier",
 };
 
+function AddWarehouseModal({
+  open,
+  branchId,
+  onClose,
+}: {
+  open: boolean;
+  branchId?: string;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation(["settings", "common"]);
+  const queryClient = useQueryClient();
+  const {
+    register,
+    handleSubmit,
+    watch,
+    setValue,
+    reset,
+    formState: { errors },
+  } = useForm<CreateWarehouseInput>({ resolver: zodResolver(createWarehouseSchema) });
+
+  const mutation = useMutation({
+    mutationFn: (input: CreateWarehouseInput) => window.api.createWarehouse(input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["warehouses"] });
+      reset();
+      onClose();
+    },
+  });
+
+  return (
+    <Modal
+      open={open}
+      onOpenChange={(o) => !o && onClose()}
+      title={t("settings:warehouses.addWarehouse")}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            {t("common:cancel")}
+          </Button>
+          <Button onClick={handleSubmit((v) => mutation.mutate(v))} isLoading={mutation.isPending}>
+            {t("common:save")}
+          </Button>
+        </>
+      }
+    >
+      <form className="flex flex-col gap-4" onSubmit={handleSubmit((v) => mutation.mutate(v))}>
+        <Input label={t("settings:warehouses.name")} required {...register("name")} error={errors.name?.message} />
+        <Select
+          label={t("settings:warehouses.branch")}
+          value={watch("branchId") ?? ""}
+          onValueChange={(value) => setValue("branchId", value || undefined)}
+          options={[
+            { value: "", label: t("settings:warehouses.standalone") },
+            ...(branchId ? [{ value: branchId, label: t("settings:warehouses.mainBranch") }] : []),
+          ]}
+        />
+        <Input label={t("settings:warehouses.address")} {...register("address")} error={errors.address?.message} />
+      </form>
+    </Modal>
+  );
+}
+
 export function SettingsScreen() {
   const { t } = useTranslation(["settings", "common"]);
   const queryClient = useQueryClient();
@@ -171,6 +235,12 @@ export function SettingsScreen() {
   const { data: staff = [] } = useQuery({
     queryKey: ["users"],
     queryFn: () => window.api.listUsers(),
+  });
+
+  const [addWarehouseOpen, setAddWarehouseOpen] = React.useState(false);
+  const { data: warehouses = [] } = useQuery({
+    queryKey: ["warehouses"],
+    queryFn: () => window.api.listWarehouses(),
   });
 
   if (!business) return null;
@@ -263,6 +333,41 @@ export function SettingsScreen() {
 
       <Card className="flex flex-col gap-4">
         <CardHeader>
+          <CardTitle>{t("settings:warehouses.title")}</CardTitle>
+          <Button variant="outline" size="sm" onClick={() => setAddWarehouseOpen(true)}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            {t("settings:warehouses.addWarehouse")}
+          </Button>
+        </CardHeader>
+        {warehouses.length === 0 ? (
+          <EmptyState
+            icon={WarehouseIcon}
+            title={t("settings:warehouses.emptyTitle")}
+            description={t("settings:warehouses.emptyDescription")}
+          />
+        ) : (
+          <div className="flex flex-col divide-y divide-neutral-100">
+            {warehouses.map((warehouse) => (
+              <div key={warehouse.id} className="flex items-center justify-between py-3">
+                <div>
+                  <div className="text-body font-medium text-neutral-900">{warehouse.name}</div>
+                  {warehouse.address && (
+                    <div className="text-caption text-neutral-500">{warehouse.address}</div>
+                  )}
+                </div>
+                {warehouse.branchId && (
+                  <span className="rounded-full bg-neutral-100 px-3 py-1 text-caption text-neutral-700">
+                    {t("settings:warehouses.mainBranch")}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <Card className="flex flex-col gap-4">
+        <CardHeader>
           <CardTitle>{t("settings:backup.title")}</CardTitle>
         </CardHeader>
         <p className="text-body text-neutral-500">{t("settings:backup.description")}</p>
@@ -301,6 +406,11 @@ export function SettingsScreen() {
       </Modal>
 
       <AddStaffModal open={addStaffOpen} onClose={() => setAddStaffOpen(false)} />
+      <AddWarehouseModal
+        open={addWarehouseOpen}
+        branchId={onboardingStatus?.branchId}
+        onClose={() => setAddWarehouseOpen(false)}
+      />
     </div>
   );
 }

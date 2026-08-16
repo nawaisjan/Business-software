@@ -6,14 +6,25 @@ import {
   getDashboardSummary,
   listPartiesWithBalance,
   createParty,
+  recordPartyPayment,
+  editPartyPayment,
+  deletePartyPayment,
   listItemsWithStock,
   getItemBySku,
   assignItemSku,
   createItem,
   bulkCreateItems,
   bulkUpdateItems,
+  createWarehouse,
+  listWarehouses,
+  transferStock,
+  adjustItemStock,
+  getItemLedger,
+  getItemStockByWarehouse,
   createSale,
+  getSaleDetail,
   createPurchase,
+  getPurchaseDetail,
   listAccountsWithBalance,
   createAccount,
   recordAccountTransaction,
@@ -29,6 +40,8 @@ import {
   type AppContext,
   type CompleteOnboardingInput,
   type CreatePartyInput,
+  type RecordPartyPaymentInput,
+  type EditPartyPaymentInput,
   type CreateItemInput,
   type CreateSaleInput,
   type CreatePurchaseInput,
@@ -38,6 +51,9 @@ import {
   type CreateUserInput,
   type VerifyUserPinInput,
   type BulkItemUpdate,
+  type CreateWarehouseInput,
+  type TransferStockInput,
+  type AdjustItemStockInput,
 } from "@business-suite/core";
 import { IPC_CHANNELS } from "./ipc-contract";
 import { backupNow, restoreFromBackup } from "./settings";
@@ -82,6 +98,18 @@ export async function registerIpcHandlers(db: DbClient) {
     return createParty(db, { businessId: requireContext(ctx).business.id }, input);
   });
 
+  ipcMain.handle(IPC_CHANNELS.partiesRecordPayment, async (_event, input: RecordPartyPaymentInput) => {
+    return recordPartyPayment(db, { businessId: requireContext(ctx).business.id }, input);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.partiesEditPayment, async (_event, input: EditPartyPaymentInput) => {
+    return editPartyPayment(db, { businessId: requireContext(ctx).business.id }, input);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.partiesDeletePayment, async (_event, entryId: string) => {
+    return deletePartyPayment(db, { businessId: requireContext(ctx).business.id }, entryId);
+  });
+
   ipcMain.handle(IPC_CHANNELS.itemsList, async (_event, search?: string) => {
     return listItemsWithStock(db, { businessId: requireContext(ctx).business.id, search });
   });
@@ -109,6 +137,30 @@ export async function registerIpcHandlers(db: DbClient) {
     return bulkUpdateItems(db, { businessId: activeCtx.business.id, warehouseId: activeCtx.warehouseId }, updates);
   });
 
+  ipcMain.handle(IPC_CHANNELS.itemsGetLedger, async (_event, itemId: string) => {
+    return getItemLedger(db, { businessId: requireContext(ctx).business.id, itemId });
+  });
+
+  ipcMain.handle(IPC_CHANNELS.itemsGetStockByWarehouse, async (_event, itemId: string) => {
+    return getItemStockByWarehouse(db, { businessId: requireContext(ctx).business.id, itemId });
+  });
+
+  ipcMain.handle(IPC_CHANNELS.warehousesList, async () => {
+    return listWarehouses(db, { businessId: requireContext(ctx).business.id });
+  });
+
+  ipcMain.handle(IPC_CHANNELS.warehousesCreate, async (_event, input: CreateWarehouseInput) => {
+    return createWarehouse(db, { businessId: requireContext(ctx).business.id }, input);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.inventoryTransferStock, async (_event, input: TransferStockInput) => {
+    return transferStock(db, { businessId: requireContext(ctx).business.id }, input);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.inventoryAdjustStock, async (_event, input: AdjustItemStockInput) => {
+    return adjustItemStock(db, { businessId: requireContext(ctx).business.id }, input);
+  });
+
   ipcMain.handle(
     IPC_CHANNELS.salesCreate,
     async (_event, input: CreateSaleInput & { amountReceived?: number }) => {
@@ -129,6 +181,10 @@ export async function registerIpcHandlers(db: DbClient) {
     },
   );
 
+  ipcMain.handle(IPC_CHANNELS.salesGetDetail, async (_event, saleId: string) => {
+    return getSaleDetail(db, { businessId: requireContext(ctx).business.id, saleId });
+  });
+
   ipcMain.handle(
     IPC_CHANNELS.purchasesCreate,
     async (_event, input: CreatePurchaseInput & { amountPaid?: number }) => {
@@ -146,6 +202,10 @@ export async function registerIpcHandlers(db: DbClient) {
       );
     },
   );
+
+  ipcMain.handle(IPC_CHANNELS.purchasesGetDetail, async (_event, purchaseId: string) => {
+    return getPurchaseDetail(db, { businessId: requireContext(ctx).business.id, purchaseId });
+  });
 
   ipcMain.handle(IPC_CHANNELS.accountsList, async () => {
     return listAccountsWithBalance(db, { businessId: requireContext(ctx).business.id });

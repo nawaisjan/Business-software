@@ -17,5 +17,48 @@
     "supplier": "Supplier",
     "openingBalance": "Opening Balance",
     "openingBalanceHint": "Positive if they already owe you money."
+  },
+  "selectPartyTitle": "Select a party",
+  "selectPartyDescription": "Choose a customer or supplier from the list to see their khata.",
+  "youWillGet": "You'll Get",
+  "youWillGive": "You'll Give",
+  "settled": "Settled",
+  "youGave": "You Gave",
+  "youGot": "You Got",
+  "ledger": {
+    "title": "Transaction History",
+    "type": "Type",
+    "amount": "Amount",
+    "balance": "Balance",
+    "emptyTitle": "No transactions yet",
+    "emptyDescription": "Sales, purchases, and payments with this party will show up here.",
+    "types": {
+      "sale": "Sale",
+      "purchase": "Purchase",
+      "payment": "Payment",
+      "openingBalance": "Opening Balance",
+      "adjustment": "Adjustment",
+      "reversal": "Reversal"
+    },
+    "reversedBadge": "(Reversed)"
+  },
+  "paymentModal": {
+    "amount": "Amount",
+    "account": "Account"
+  },
+  "editPayment": {
+    "title": "Edit Payment",
+    "delete": "Delete Payment",
+    "deleteConfirmTitle": "Delete this payment?",
+    "deleteConfirmDescription": "This posts a reversal — the original entry stays in the history as a record, but no longer counts toward the balance."
+  },
+  "saleDetail": {
+    "title": "Sale Details",
+    "invoiceNumber": "Invoice #"
+  },
+  "purchaseDetail": {
+    "title": "Purchase Details",
+    "billNumber": "Bill #",
+    "supplier": "Supplier"
   }
 }

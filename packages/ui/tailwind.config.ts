@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import tailwindcssAnimate from "tailwindcss-animate";
 
 /**
  * Design tokens for the whole app — every screen (desktop + web) imports this one config.
@@ -45,6 +46,16 @@ const config: Config = {
           800: "#1e293b",
           900: "#0f172a",
         },
+        // The one deliberate exception to "everything is neutral/white" — a dark
+        // navy sidebar for visual polish, styled to match a specific reference
+        // (client-approved) rather than reusing `accent` for its active state.
+        sidebar: {
+          DEFAULT: "#1a1c3b",
+          hover: "#262848",
+          active: "#34366b",
+          border: "#30325a",
+          muted: "#a5a6c9",
+        },
       },
       fontFamily: {
         sans: ["Inter", "Noto Nastaliq Urdu", "system-ui", "sans-serif"],
@@ -62,7 +73,7 @@ const config: Config = {
       },
     },
   },
-  plugins: [],
+  plugins: [tailwindcssAnimate],
 };
 
 export default config;

@@ -1,5 +1,16 @@
 import { contextBridge, ipcRenderer } from "electron";
-import type { Party, Item, Sale, Purchase, Account, AccountLedgerEntry, Business } from "@business-suite/db";
+import type {
+  Party,
+  Item,
+  Sale,
+  Purchase,
+  Account,
+  AccountLedgerEntry,
+  Business,
+  LedgerEvent,
+  Warehouse,
+  StockLedgerEntry,
+} from "@business-suite/db";
 import type {
   AppContext,
   DashboardSummary,
@@ -7,9 +18,13 @@ import type {
   ItemWithStock,
   AccountWithBalance,
   CreatePartyInput,
+  RecordPartyPaymentInput,
+  EditPartyPaymentInput,
   CreateItemInput,
   CreateSaleInput,
+  SaleDetail,
   CreatePurchaseInput,
+  PurchaseDetail,
   CreateAccountInput,
   RecordAccountTransactionInput,
   CompleteOnboardingInput,
@@ -24,6 +39,11 @@ import type {
   VerifyUserPinInput,
   BulkCreateItemsResult,
   BulkItemUpdate,
+  CreateWarehouseInput,
+  TransferStockInput,
+  AdjustItemStockInput,
+  ItemLedgerRow,
+  ItemStockByWarehouseRow,
 } from "@business-suite/core";
 import { IPC_CHANNELS } from "./ipc-contract";
 import type { backupNow, restoreFromBackup } from "./settings";
@@ -42,6 +62,12 @@ const api = {
   listParties: (search?: string): Promise<PartyWithBalance[]> =>
     ipcRenderer.invoke(IPC_CHANNELS.partiesList, search),
   createParty: (input: CreatePartyInput): Promise<Party> => ipcRenderer.invoke(IPC_CHANNELS.partiesCreate, input),
+  recordPartyPayment: (input: RecordPartyPaymentInput): Promise<LedgerEvent> =>
+    ipcRenderer.invoke(IPC_CHANNELS.partiesRecordPayment, input),
+  editPartyPayment: (input: EditPartyPaymentInput): Promise<LedgerEvent> =>
+    ipcRenderer.invoke(IPC_CHANNELS.partiesEditPayment, input),
+  deletePartyPayment: (entryId: string): Promise<{ reversed: true }> =>
+    ipcRenderer.invoke(IPC_CHANNELS.partiesDeletePayment, entryId),
   listItems: (search?: string): Promise<ItemWithStock[]> => ipcRenderer.invoke(IPC_CHANNELS.itemsList, search),
   createItem: (input: CreateItemInput): Promise<Item> => ipcRenderer.invoke(IPC_CHANNELS.itemsCreate, input),
   getItemBySku: (sku: string): Promise<Item | null> => ipcRenderer.invoke(IPC_CHANNELS.itemsGetBySku, sku),
@@ -50,10 +76,23 @@ const api = {
     ipcRenderer.invoke(IPC_CHANNELS.itemsBulkCreate, rows),
   bulkUpdateItems: (updates: BulkItemUpdate[]): Promise<number> =>
     ipcRenderer.invoke(IPC_CHANNELS.itemsBulkUpdate, updates),
+  getItemLedger: (itemId: string): Promise<ItemLedgerRow[]> => ipcRenderer.invoke(IPC_CHANNELS.itemsGetLedger, itemId),
+  getItemStockByWarehouse: (itemId: string): Promise<ItemStockByWarehouseRow[]> =>
+    ipcRenderer.invoke(IPC_CHANNELS.itemsGetStockByWarehouse, itemId),
+  listWarehouses: (): Promise<Warehouse[]> => ipcRenderer.invoke(IPC_CHANNELS.warehousesList),
+  createWarehouse: (input: CreateWarehouseInput): Promise<Warehouse> =>
+    ipcRenderer.invoke(IPC_CHANNELS.warehousesCreate, input),
+  transferStock: (input: TransferStockInput): Promise<{ outEntry: StockLedgerEntry; inEntry: StockLedgerEntry }> =>
+    ipcRenderer.invoke(IPC_CHANNELS.inventoryTransferStock, input),
+  adjustItemStock: (input: AdjustItemStockInput): Promise<StockLedgerEntry> =>
+    ipcRenderer.invoke(IPC_CHANNELS.inventoryAdjustStock, input),
   createSale: (input: CreateSaleInput & { amountReceived?: number }): Promise<Sale> =>
     ipcRenderer.invoke(IPC_CHANNELS.salesCreate, input),
+  getSaleDetail: (saleId: string): Promise<SaleDetail | null> => ipcRenderer.invoke(IPC_CHANNELS.salesGetDetail, saleId),
   createPurchase: (input: CreatePurchaseInput & { amountPaid?: number }): Promise<Purchase> =>
     ipcRenderer.invoke(IPC_CHANNELS.purchasesCreate, input),
+  getPurchaseDetail: (purchaseId: string): Promise<PurchaseDetail | null> =>
+    ipcRenderer.invoke(IPC_CHANNELS.purchasesGetDetail, purchaseId),
   listAccounts: (): Promise<AccountWithBalance[]> => ipcRenderer.invoke(IPC_CHANNELS.accountsList),
   createAccount: (input: CreateAccountInput): Promise<Account> =>
     ipcRenderer.invoke(IPC_CHANNELS.accountsCreate, input),

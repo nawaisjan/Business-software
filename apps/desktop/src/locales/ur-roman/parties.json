@@ -17,5 +17,48 @@
     "supplier": "Supplier",
     "openingBalance": "Ibtidai Balance",
     "openingBalanceHint": "Agar woh pehle se aap ke muqroz hain to positive raqam darj karein."
+  },
+  "selectPartyTitle": "Ek Party Muntakhib Karein",
+  "selectPartyDescription": "Khata dekhne ke liye list mein se koi gahak ya supplier muntakhib karein.",
+  "youWillGet": "Aap ko Milenge",
+  "youWillGive": "Aap ko Dene Hain",
+  "settled": "Barabar",
+  "youGave": "Aap ne Diye",
+  "youGot": "Aap ko Mile",
+  "ledger": {
+    "title": "Len Den ki Tareekh",
+    "type": "Qisam",
+    "amount": "Raqam",
+    "balance": "Balance",
+    "emptyTitle": "Abhi tak koi len den nahi",
+    "emptyDescription": "Is party ke sath farokht, khareedari aur adaigi yahan dikhengi.",
+    "types": {
+      "sale": "Farokht",
+      "purchase": "Khareedari",
+      "payment": "Adaigi",
+      "openingBalance": "Ibtidai Balance",
+      "adjustment": "Tarmeem",
+      "reversal": "Munsookhi"
+    },
+    "reversedBadge": "(Munsookh)"
+  },
+  "paymentModal": {
+    "amount": "Raqam",
+    "account": "Account"
+  },
+  "editPayment": {
+    "title": "Adaigi Mein Tarmeem Karein",
+    "delete": "Adaigi Hazaf Karein",
+    "deleteConfirmTitle": "Kya yeh adaigi hazaf kar di jaye?",
+    "deleteConfirmDescription": "Is se ek munsookhi darj ho jayegi — asal indraj tareekh mein record ke tor par mojood rahega, magar ab balance mein shumar nahi hoga."
+  },
+  "saleDetail": {
+    "title": "Farokht ki Tafseelat",
+    "invoiceNumber": "Invoice Number"
+  },
+  "purchaseDetail": {
+    "title": "Khareedari ki Tafseelat",
+    "billNumber": "Bill Number",
+    "supplier": "Supplier"
   }
 }

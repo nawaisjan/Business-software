@@ -21,5 +21,37 @@
   "picker": {
     "placeholder": "د زیاتولو لپاره توکی ولټوئ...",
     "stock": "ذخیره: {{count}}"
+  },
+  "transferStock": "ذخیره لیږدول",
+  "transfer": {
+    "from": "له ګدام څخه",
+    "to": "ګدام ته",
+    "warehouse": "ګدام",
+    "qty": "مقدار",
+    "sameWarehouseError": "سرچینه او منزل ګدامونه باید بېل بېل وي."
+  },
+  "selectItemTitle": "یو توکی غوره کړئ",
+  "selectItemDescription": "د ذخیرې، نرخ، او تاریخچې لیدو لپاره له لیست څخه یو توکی غوره کړئ.",
+  "stockIn": "ذخیره ننوتل",
+  "stockOut": "ذخیره وتل",
+  "stockByWarehouse": "د ګدام له مخې ذخیره",
+  "ledger": {
+    "title": "د معاملو تاریخچه",
+    "type": "ډول",
+    "warehouse": "ګدام",
+    "qty": "مقدار",
+    "runningStock": "ذخیره",
+    "emptyTitle": "تر اوسه هیڅ معامله نشته",
+    "emptyDescription": "پلور، پیرود، لیږد، او د ذخیرې سمونونه به دلته ښکاره شي.",
+    "reasons": {
+      "openingStock": "پیل شوې ذخیره",
+      "sale": "پلور",
+      "purchase": "پیرود",
+      "saleReturn": "د پلور بیرته راستنیدل",
+      "purchaseReturn": "د پیرود بیرته راستنیدل",
+      "manualAdjustment": "لاسي سمون",
+      "transferIn": "لیږد ننوتل",
+      "transferOut": "لیږد وتل"
+    }
   }
 }

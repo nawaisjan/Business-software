@@ -63,18 +63,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex h-screen w-screen overflow-hidden">
       <nav
         className={cn(
-          "flex shrink-0 flex-col border-e border-neutral-200 bg-white py-4 transition-[width] duration-150 print:hidden",
+          "flex shrink-0 flex-col border-e border-sidebar-border bg-sidebar py-4 transition-[width] duration-150 print:hidden",
           collapsed ? "w-16" : "w-56",
         )}
       >
         <div className={cn("mb-4 flex items-center", collapsed ? "justify-center px-2" : "justify-between px-4")}>
-          {!collapsed && <span className="truncate text-headline text-neutral-900">{t("common:appName")}</span>}
+          {!collapsed && <span className="truncate text-headline text-white">{t("common:appName")}</span>}
           <button
             type="button"
             onClick={() => setCollapsed((v) => !v)}
             aria-label={t(collapsed ? "common:expandSidebar" : "common:collapseSidebar")}
             title={t(collapsed ? "common:expandSidebar" : "common:collapseSidebar")}
-            className="shrink-0 rounded p-1.5 text-neutral-500 hover:bg-neutral-100"
+            className="shrink-0 rounded p-1.5 text-sidebar-muted hover:bg-sidebar-hover hover:text-white"
           >
             {collapsed ? (
               <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
@@ -92,9 +92,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               title={collapsed ? t(`nav:${item.labelKey}`) : undefined}
               className={({ isActive }) =>
                 cn(
-                  "flex items-center gap-3 rounded px-3 py-2 text-body text-neutral-700 hover:bg-neutral-100",
+                  "flex items-center gap-3 rounded px-3 py-2 text-body text-white hover:bg-sidebar-hover",
                   collapsed && "justify-center px-2",
-                  isActive && "bg-accent-50 font-medium text-accent-700 hover:bg-accent-50",
+                  isActive && "bg-sidebar-active font-medium hover:bg-sidebar-active",
                 )
               }
             >
@@ -106,15 +106,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {user && (
           <div
             className={cn(
-              "flex items-center gap-2 border-t border-neutral-200 pt-3",
+              "flex items-center gap-2 border-t border-sidebar-border pt-3",
               collapsed ? "justify-center px-2" : "px-4",
             )}
           >
-            <UserRound className="h-5 w-5 shrink-0 text-neutral-400" aria-hidden="true" />
+            <UserRound className="h-5 w-5 shrink-0 text-sidebar-muted" aria-hidden="true" />
             {!collapsed && (
               <div className="flex-1 overflow-hidden">
-                <div className="truncate text-body text-neutral-900">{user.name}</div>
-                <div className="text-caption capitalize text-neutral-500">{user.role}</div>
+                <div className="truncate text-body text-white">{user.name}</div>
+                <div className="text-caption capitalize text-sidebar-muted">{user.role}</div>
               </div>
             )}
             <button
@@ -122,7 +122,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               onClick={logout}
               aria-label={t("common:logOut")}
               title={collapsed ? t("common:logOut") : undefined}
-              className="shrink-0 rounded p-1.5 text-neutral-500 hover:bg-neutral-100"
+              className="shrink-0 rounded p-1.5 text-sidebar-muted hover:bg-sidebar-hover hover:text-white"
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />
             </button>

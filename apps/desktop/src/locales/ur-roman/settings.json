@@ -28,6 +28,17 @@
     "confirmPin": "PIN ki Tasdeeq Karein",
     "pinMismatch": "PIN aapas mein match nahi karte."
   },
+  "warehouses": {
+    "title": "Godam",
+    "addWarehouse": "Godam Shamil Karein",
+    "name": "Godam ka Naam",
+    "branch": "Branch",
+    "standalone": "Koi Nahi (Alag Godam)",
+    "mainBranch": "Main Branch",
+    "address": "Pata",
+    "emptyTitle": "Abhi tak koi godam nahi",
+    "emptyDescription": "Aik se zyada jagah par stock track karne ke liye godam shamil karein."
+  },
   "backup": {
     "title": "Backup aur Bahaali",
     "description": "Apna data kisi mehfooz jaga (USB drive behtareen rehti hai) par backup karein. Bahaali app mein maujood har cheez ko backup file ke mutabiq tabdeel kar deti hai.",

@@ -1,6 +1,9 @@
 import { stockLedger, type DbClient, type NewStockLedgerEntry } from "@business-suite/db";
 
-export type RecordStockChangeInput = Omit<NewStockLedgerEntry, "id" | "createdAt">;
+export type RecordStockChangeInput = Omit<NewStockLedgerEntry, "id" | "createdAt"> & {
+  /** Defaults to now — pass this when the user backdates a stock movement. */
+  createdAt?: number;
+};
 
 /**
  * Appends one stock movement. Never call this to "correct" a past row by editing it —

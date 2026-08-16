@@ -32,6 +32,7 @@ import {
   createSale,
   getSaleDetail,
   recordSalePayment,
+  voidSale,
   createPurchase,
   getPurchaseDetail,
   listAccountsWithBalance,
@@ -246,6 +247,10 @@ export async function registerIpcHandlers(db: DbClient) {
 
   ipcMain.handle(IPC_CHANNELS.salesRecordPayment, async (_event, input: RecordSalePaymentInput) => {
     return recordSalePayment(db, { businessId: requireContext(ctx).business.id }, input);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.salesVoid, async (_event, saleId: string) => {
+    return voidSale(db, { businessId: requireContext(ctx).business.id }, saleId);
   });
 
   ipcMain.handle(

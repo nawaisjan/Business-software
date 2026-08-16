@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useLocation } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Trash2, ChevronDown, ChevronUp, MessageCircle } from "lucide-react";
@@ -11,7 +12,7 @@ import { InvoiceScreen } from "../components/InvoiceScreen";
 import type { InvoiceViewProps } from "../components/InvoiceView";
 import { useHotkey } from "../lib/use-hotkey";
 
-interface LineItem {
+export interface LineItem {
   rowId: string;
   itemId: string;
   name: string;
@@ -26,12 +27,23 @@ interface LineItem {
   enteredUnit: "primary" | "secondary";
 }
 
+/** Carried via router state when re-creating a voided sale's corrected replacement
+ * (Sale Report's "Edit" action) — everything except the fresh rowId, assigned on arrival. */
+export interface SalePrefill {
+  party: PickedParty | null;
+  lines: Omit<LineItem, "rowId">[];
+}
+
 export function SaleScreen() {
   const { t } = useTranslation(["sales", "common"]);
   const walkInLabel = t("common:walkInCustomer");
   const queryClient = useQueryClient();
-  const [party, setParty] = React.useState<PickedParty | null>(null);
-  const [lines, setLines] = React.useState<LineItem[]>([]);
+  const location = useLocation();
+  const prefill = (location.state as { prefill?: SalePrefill } | null)?.prefill;
+  const [party, setParty] = React.useState<PickedParty | null>(prefill?.party ?? null);
+  const [lines, setLines] = React.useState<LineItem[]>(
+    () => prefill?.lines.map((l) => ({ ...l, rowId: crypto.randomUUID() })) ?? [],
+  );
   const [itemsError, setItemsError] = React.useState<string | null>(null);
   const [moreOpen, setMoreOpen] = React.useState(false);
   const [discountPercent, setDiscountPercent] = React.useState<number | undefined>(undefined);

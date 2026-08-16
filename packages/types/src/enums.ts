@@ -35,6 +35,7 @@ export const STOCK_LEDGER_REASONS = [
   "manual_adjustment",
   "transfer_in",
   "transfer_out",
+  "sale_void",
 ] as const;
 export type StockLedgerReason = (typeof STOCK_LEDGER_REASONS)[number];
 

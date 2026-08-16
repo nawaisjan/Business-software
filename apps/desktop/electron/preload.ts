@@ -112,6 +112,7 @@ const api = {
   getSaleDetail: (saleId: string): Promise<SaleDetail | null> => ipcRenderer.invoke(IPC_CHANNELS.salesGetDetail, saleId),
   recordSalePayment: (input: RecordSalePaymentInput): Promise<Sale> =>
     ipcRenderer.invoke(IPC_CHANNELS.salesRecordPayment, input),
+  voidSale: (saleId: string): Promise<Sale> => ipcRenderer.invoke(IPC_CHANNELS.salesVoid, saleId),
   createPurchase: (input: CreatePurchaseInput & { amountPaid?: number }): Promise<Purchase> =>
     ipcRenderer.invoke(IPC_CHANNELS.purchasesCreate, input),
   getPurchaseDetail: (purchaseId: string): Promise<PurchaseDetail | null> =>

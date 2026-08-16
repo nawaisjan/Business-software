@@ -3,6 +3,7 @@ import { businesses, warehouses, items, parties, accounts } from "@business-suit
 import { createTestDb } from "../test-utils/create-test-db";
 import { createSale } from "../invoice/create-sale";
 import { recordSalePayment } from "../invoice/record-sale-payment";
+import { voidSale } from "../invoice/void-sale";
 import { getSaleReport } from "./get-sale-report";
 
 describe("getSaleReport (integration)", () => {
@@ -109,6 +110,23 @@ describe("getSaleReport (integration)", () => {
 
     const asc = await getSaleReport(db, { businessId, dateStart: dayStart, dateEnd: dayEnd, sortBy: "amountAsc" });
     expect(asc.rows.map((r) => r.invoiceNumber)).toEqual(["INV-1", "INV-2"]);
+  });
+
+  it("excludes a voided sale from totals but still lists it with a zeroed balance", async () => {
+    const kept = createSale(db, { businessId, warehouseId, invoiceNumber: "INV-1" }, { partyId, date: dayStart + 1000, items: [{ itemId, qty: 1, unitPrice: 500 }], channel: "invoice" });
+    const voided = createSale(db, { businessId, warehouseId, invoiceNumber: "INV-2" }, { partyId, date: dayStart + 1000, items: [{ itemId, qty: 1, unitPrice: 500 }], channel: "invoice" });
+    voidSale(db, { businessId }, voided.id);
+
+    const result = await getSaleReport(db, { businessId, dateStart: dayStart, dateEnd: dayEnd });
+    expect(result.rows).toHaveLength(2);
+    expect(result.totalAmount).toBe(50000);
+    expect(result.totalUnpaid).toBe(50000);
+
+    const voidedRow = result.rows.find((r) => r.id === voided.id)!;
+    expect(voidedRow.voidedAt).not.toBeNull();
+    expect(voidedRow.balance).toBe(0);
+    const keptRow = result.rows.find((r) => r.id === kept.id)!;
+    expect(keptRow.voidedAt).toBeNull();
   });
 
   it("scopes to the given business", async () => {

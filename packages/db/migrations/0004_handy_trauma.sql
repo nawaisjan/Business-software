@@ -1,0 +1,1 @@
+ALTER TABLE `sales` ADD `voided_at` integer;

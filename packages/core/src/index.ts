@@ -4,6 +4,7 @@ export * from "./invoice/create-purchase";
 export * from "./invoice/get-sale-detail";
 export * from "./invoice/get-purchase-detail";
 export * from "./invoice/record-sale-payment";
+export * from "./invoice/void-sale";
 export * from "./inventory/get-stock-level";
 export * from "./inventory/record-stock-change";
 export * from "./inventory/create-item";

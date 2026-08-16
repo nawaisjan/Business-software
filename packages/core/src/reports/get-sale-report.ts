@@ -13,6 +13,7 @@ export interface SaleReportRow {
   paymentStatus: string;
   paymentMode: string | null;
   channel: string;
+  voidedAt: number | null;
 }
 
 export interface SaleReportResult {
@@ -91,6 +92,7 @@ export async function getSaleReport(db: DbClient, input: GetSaleReportInput): Pr
       paymentStatus: sales.paymentStatus,
       paymentMode: sales.paymentMode,
       channel: sales.channel,
+      voidedAt: sales.voidedAt,
       partyName: parties.name,
     })
     .from(sales)
@@ -119,13 +121,18 @@ export async function getSaleReport(db: DbClient, input: GetSaleReportInput): Pr
 
   const receivedBySaleId = new Map(received.map((r) => [r.refId, r.received]));
 
+  // A voided sale owes nothing regardless of what it looked like before voiding — its
+  // reversal entries are tagged refType "reversal", not "sale", so they're intentionally
+  // excluded from the balance sum above; zero it out here rather than let stale
+  // pre-void balances leak into the list.
   const resultRows: SaleReportRow[] = rows.map((r) => ({
     ...r,
-    balance: r.total - (receivedBySaleId.get(r.id) ?? 0),
+    balance: r.voidedAt ? 0 : r.total - (receivedBySaleId.get(r.id) ?? 0),
   }));
 
-  const totalAmount = resultRows.reduce((sum, r) => sum + r.total, 0);
-  const totalUnpaid = resultRows.reduce((sum, r) => sum + Math.max(r.balance, 0), 0);
+  const activeRows = resultRows.filter((r) => !r.voidedAt);
+  const totalAmount = activeRows.reduce((sum, r) => sum + r.total, 0);
+  const totalUnpaid = activeRows.reduce((sum, r) => sum + Math.max(r.balance, 0), 0);
   const totalPaid = totalAmount - totalUnpaid;
 
   return { rows: resultRows, totalAmount, totalPaid, totalUnpaid, count: resultRows.length };

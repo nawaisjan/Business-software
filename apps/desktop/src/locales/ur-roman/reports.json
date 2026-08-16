@@ -67,6 +67,14 @@
       "title": "Payment Darj Karein",
       "amount": "Raqam",
       "account": "Account"
+    },
+    "voided": "Cancel Shuda",
+    "confirmVoid": {
+      "deleteTitle": "Kya yeh sale delete karein?",
+      "deleteBody": "Is se is sale ke stock, party balance, aur cash ke asraat wapas ho jayenge. Yeh aapke records mein Voided ke tor par rahegi — kuch bhi mustaqil tor par nahi mitaya jata.",
+      "editTitle": "Kya is sale mein tarmeem karein?",
+      "editBody": "Is se asal sale cancel ho jayegi (iske stock, party balance, aur cash ke asraat wapas hongey) aur save karne ke liye ek durust shuda copy khulegi. Asal sale aapke records mein Voided ke tor par rahegi.",
+      "confirm": "Haan, jari rakhein"
     }
   },
   "dayBook": {

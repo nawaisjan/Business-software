@@ -36,6 +36,7 @@ export const IPC_CHANNELS = {
   salesCreate: "sales:create",
   salesGetDetail: "sales:get-detail",
   salesRecordPayment: "sales:record-payment",
+  salesVoid: "sales:void",
   purchasesCreate: "purchases:create",
   purchasesGetDetail: "purchases:get-detail",
   accountsList: "accounts:list",

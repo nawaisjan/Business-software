@@ -1,8 +1,8 @@
 import * as React from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { ChevronDown, Download, MoreHorizontal, FileDown, HandCoins } from "lucide-react";
+import { ChevronDown, Download, MoreHorizontal, FileDown, HandCoins, Pencil, Trash2, TriangleAlert } from "lucide-react";
 import {
   Button,
   Input,
@@ -29,6 +29,7 @@ import {
 import { exportToCsv } from "../../lib/csv";
 import { InvoiceScreen } from "../../components/InvoiceScreen";
 import type { InvoiceViewProps } from "../../components/InvoiceView";
+import type { SalePrefill } from "../SaleScreen";
 
 type SortBy = "newest" | "oldest" | "amountDesc" | "amountAsc";
 
@@ -139,8 +140,49 @@ function RecordPaymentModal({
   );
 }
 
+function VoidConfirmModal({
+  mode,
+  onCancel,
+  onConfirm,
+  isLoading,
+}: {
+  mode: "delete" | "edit" | null;
+  onCancel: () => void;
+  onConfirm: () => void;
+  isLoading: boolean;
+}) {
+  const { t } = useTranslation(["reports", "common"]);
+
+  return (
+    <Modal
+      open={mode !== null}
+      onOpenChange={(o) => !o && onCancel()}
+      title={mode === "edit" ? t("reports:sale.confirmVoid.editTitle") : t("reports:sale.confirmVoid.deleteTitle")}
+      footer={
+        <>
+          <Button variant="outline" onClick={onCancel}>
+            {t("common:cancel")}
+          </Button>
+          <Button variant="destructive" isLoading={isLoading} onClick={onConfirm}>
+            {t("reports:sale.confirmVoid.confirm")}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex gap-3">
+        <TriangleAlert className="h-5 w-5 shrink-0 text-danger-500" aria-hidden="true" />
+        <p className="text-body text-neutral-700">
+          {mode === "edit" ? t("reports:sale.confirmVoid.editBody") : t("reports:sale.confirmVoid.deleteBody")}
+        </p>
+      </div>
+    </Modal>
+  );
+}
+
 export function SaleReportScreen() {
   const { t } = useTranslation(["reports", "common"]);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const [range, setRange] = React.useState<DateRange>(getThisMonthRange);
   const [channels, setChannels] = React.useState<Set<string>>(new Set());
@@ -154,6 +196,58 @@ export function SaleReportScreen() {
   const [searchDraft, setSearchDraft] = React.useState("");
   const [paymentTarget, setPaymentTarget] = React.useState<SaleReportRow | null>(null);
   const [invoiceToShow, setInvoiceToShow] = React.useState<InvoiceViewProps | null>(null);
+  const [voidTarget, setVoidTarget] = React.useState<{ sale: SaleReportRow; mode: "delete" | "edit" } | null>(null);
+
+  const voidMutation = useMutation({
+    mutationFn: async () => {
+      const { sale, mode } = voidTarget!;
+      let prefill: SalePrefill | undefined;
+
+      if (mode === "edit") {
+        const [detail, currentItems, units] = await Promise.all([
+          window.api.getSaleDetail(sale.id),
+          window.api.listItems(),
+          window.api.listUnits(),
+        ]);
+        if (detail) {
+          const itemsById = new Map(currentItems.map((i) => [i.id, i]));
+          const unitNameById = new Map(units.map((u) => [u.id, u.name]));
+          prefill = {
+            party:
+              detail.partyId && detail.partyName
+                ? { id: detail.partyId, name: detail.partyName, phone: detail.partyPhone, address: detail.partyAddress }
+                : null,
+            lines: detail.lines.map((l) => {
+              const current = itemsById.get(l.itemId);
+              return {
+                itemId: l.itemId,
+                name: l.itemName,
+                qty: l.qty,
+                displayQty: l.qty,
+                unitPrice: toRupees(l.unitPrice),
+                unitId: current?.unitId ?? null,
+                unitName: current?.unitId ? (unitNameById.get(current.unitId) ?? null) : null,
+                secondaryUnitId: current?.secondaryUnitId ?? null,
+                secondaryUnitName: current?.secondaryUnitId ? (unitNameById.get(current.secondaryUnitId) ?? null) : null,
+                unitConversionFactor: current?.unitConversionFactor ?? null,
+                enteredUnit: "primary" as const,
+              };
+            }),
+          };
+        }
+      }
+
+      await window.api.voidSale(sale.id);
+      return prefill;
+    },
+    onSuccess: (prefill) => {
+      queryClient.invalidateQueries({ queryKey: ["reports", "sale"] });
+      setVoidTarget(null);
+      if (prefill) {
+        navigate("/sales", { state: { prefill } });
+      }
+    },
+  });
 
   const filters = {
     channels: channels.size > 0 ? (Array.from(channels) as (typeof SALE_CHANNELS)[number][]) : undefined,
@@ -405,7 +499,12 @@ export function SaleReportScreen() {
             {
               key: "status",
               header: t("reports:sale.status"),
-              render: (r) => `${r.paymentStatus}${r.paymentMode ? ` / ${r.paymentMode}` : ""}`,
+              render: (r) =>
+                r.voidedAt ? (
+                  <span className="text-neutral-400 line-through">{t("reports:sale.voided")}</span>
+                ) : (
+                  `${r.paymentStatus}${r.paymentMode ? ` / ${r.paymentMode}` : ""}`
+                ),
             },
             { key: "total", header: t("common:total"), align: "end", render: (r) => formatMoney(r.total) },
             {
@@ -437,11 +536,26 @@ export function SaleReportScreen() {
                       <FileDown className="h-4 w-4 text-neutral-400" aria-hidden="true" />
                       {t("reports:sale.actions.downloadInvoice")}
                     </DropdownMenuItem>
-                    {r.balance > 0 && (
+                    {!r.voidedAt && r.balance > 0 && (
                       <DropdownMenuItem onSelect={() => setPaymentTarget(r)}>
                         <HandCoins className="h-4 w-4 text-neutral-400" aria-hidden="true" />
                         {t("reports:sale.actions.recordPayment")}
                       </DropdownMenuItem>
+                    )}
+                    {!r.voidedAt && (
+                      <>
+                        <DropdownMenuItem onSelect={() => setVoidTarget({ sale: r, mode: "edit" })}>
+                          <Pencil className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                          {t("common:edit")}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onSelect={() => setVoidTarget({ sale: r, mode: "delete" })}
+                          className="text-danger-600"
+                        >
+                          <Trash2 className="h-4 w-4 text-danger-400" aria-hidden="true" />
+                          {t("common:delete")}
+                        </DropdownMenuItem>
+                      </>
                     )}
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -452,6 +566,12 @@ export function SaleReportScreen() {
       </Card>
 
       <RecordPaymentModal open={paymentTarget !== null} sale={paymentTarget} onClose={() => setPaymentTarget(null)} />
+      <VoidConfirmModal
+        mode={voidTarget?.mode ?? null}
+        onCancel={() => setVoidTarget(null)}
+        onConfirm={() => voidMutation.mutate()}
+        isLoading={voidMutation.isPending}
+      />
     </div>
   );
 }

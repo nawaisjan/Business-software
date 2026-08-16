@@ -25,6 +25,9 @@ export const sales = sqliteTable("sales", {
   fbrQrData: text("fbr_qr_data"),
   createdBy: foreignId("created_by").references(() => users.id),
   syncStatus: text("sync_status", { enum: SYNC_STATUSES }).notNull().default("pending"),
+  /** Set once, never cleared — a voided sale stays in the ledger forever (append-only),
+   * this just marks it as reversed. See invoice/void-sale.ts. */
+  voidedAt: integer("voided_at"),
   createdAt: createdAt(),
 });
 

@@ -67,6 +67,14 @@
       "title": "Record Payment",
       "amount": "Amount",
       "account": "Account"
+    },
+    "voided": "Voided",
+    "confirmVoid": {
+      "deleteTitle": "Delete this sale?",
+      "deleteBody": "This reverses the stock, party balance, and cash effects of this sale. It stays in your records marked as Voided — nothing is permanently erased.",
+      "editTitle": "Edit this sale?",
+      "editBody": "This voids the original sale (reversing its stock, party balance, and cash effects) and opens a corrected copy for you to save. The original stays in your records marked as Voided.",
+      "confirm": "Yes, continue"
     }
   },
   "dayBook": {

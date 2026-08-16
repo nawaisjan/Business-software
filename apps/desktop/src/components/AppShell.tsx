@@ -40,8 +40,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex h-screen w-screen overflow-hidden">
-      <nav className="flex w-20 shrink-0 flex-col items-center bg-sidebar py-4 print:hidden">
-        <div className="flex w-full flex-1 flex-col items-center gap-1 overflow-y-auto px-1.5">
+      <nav className="flex w-20 shrink-0 flex-col items-center bg-sidebar py-2 print:hidden">
+        <div className="flex w-full flex-1 flex-col items-center gap-0.5 overflow-y-auto px-1.5">
           {visibleNavItems.map((item) => (
             <NavLink
               key={item.to}
@@ -49,7 +49,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               end={item.end}
               className={({ isActive }) =>
                 cn(
-                  "flex w-full flex-col items-center gap-1 rounded-lg px-1 py-2.5 text-center text-white hover:bg-sidebar-hover",
+                  "flex w-full flex-col items-center gap-0.5 rounded-lg px-1 py-1.5 text-center text-white hover:bg-sidebar-hover",
                   isActive && "bg-sidebar-active font-medium hover:bg-sidebar-active",
                 )
               }
@@ -60,8 +60,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ))}
         </div>
         {user && (
-          <div className="flex w-full flex-col items-center gap-1 border-t border-sidebar-border px-1.5 pt-3">
-            <div className="flex flex-col items-center gap-1 px-1 py-1.5 text-center text-white" title={user.name}>
+          <div className="flex w-full flex-col items-center gap-0.5 border-t border-sidebar-border px-1.5 pt-2">
+            <div className="flex flex-col items-center gap-0.5 px-1 py-1 text-center text-white" title={user.name}>
               <UserRound className="h-5 w-5 shrink-0" aria-hidden="true" />
               <span className="max-w-full truncate text-[0.6875rem] capitalize leading-tight text-sidebar-muted">
                 {user.role}
@@ -70,7 +70,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={logout}
-              className="flex w-full flex-col items-center gap-1 rounded-lg px-1 py-2 text-center text-white hover:bg-sidebar-hover"
+              className="flex w-full flex-col items-center gap-0.5 rounded-lg px-1 py-1 text-center text-white hover:bg-sidebar-hover"
             >
               <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span className="text-[0.6875rem] leading-tight">{t("common:logOut")}</span>
@@ -78,7 +78,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         )}
       </nav>
-      <main className="flex-1 overflow-y-auto p-6">{children}</main>
+      <main className="flex-1 overflow-y-auto pb-6 pe-6 pt-6 ps-3">{children}</main>
     </div>
   );
 }

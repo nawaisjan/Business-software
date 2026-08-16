@@ -11,6 +11,11 @@ export interface PickedItem {
   sku: string | null;
   salePrice: number; // rupees
   purchasePrice: number; // rupees
+  unitId: string | null;
+  unitName: string | null;
+  secondaryUnitId: string | null;
+  secondaryUnitName: string | null;
+  unitConversionFactor: number | null;
 }
 
 /** Shared by New Sale and Purchases — search-to-add, never a pre-filled empty row. */
@@ -29,6 +34,12 @@ export function ItemPicker({
   const { data: results = [] } = useQuery({
     queryKey: ["items", "picker", search],
     queryFn: () => window.api.listItems(search || undefined),
+    enabled: open,
+  });
+
+  const { data: units = [] } = useQuery({
+    queryKey: ["units"],
+    queryFn: () => window.api.listUnits(),
     enabled: open,
   });
 
@@ -66,6 +77,11 @@ export function ItemPicker({
                     sku: item.sku,
                     salePrice: toRupees(item.salePrice),
                     purchasePrice: toRupees(item.purchasePrice ?? 0),
+                    unitId: item.unitId,
+                    unitName: units.find((u) => u.id === item.unitId)?.name ?? null,
+                    secondaryUnitId: item.secondaryUnitId,
+                    secondaryUnitName: units.find((u) => u.id === item.secondaryUnitId)?.name ?? null,
+                    unitConversionFactor: item.unitConversionFactor,
                   });
                   setSearch("");
                   setOpen(false);

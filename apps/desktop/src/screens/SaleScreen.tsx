@@ -2,7 +2,7 @@ import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Trash2, ChevronDown, ChevronUp, MessageCircle } from "lucide-react";
-import { Button, Input, Card } from "@business-suite/ui";
+import { Button, Input, Card, cn } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
 import { calculateInvoiceTotals, type CreateSaleInput } from "@business-suite/core/client";
 import { ItemPicker, type PickedItem } from "../components/ItemPicker";
@@ -15,8 +15,15 @@ interface LineItem {
   rowId: string;
   itemId: string;
   name: string;
-  qty: number;
-  unitPrice: number; // rupees
+  qty: number; // always in the item's base (primary) unit — what's sent to the backend
+  displayQty: number; // what's shown in the input, in enteredUnit
+  unitPrice: number; // rupees, per base unit
+  unitId: string | null;
+  unitName: string | null;
+  secondaryUnitId: string | null;
+  secondaryUnitName: string | null;
+  unitConversionFactor: number | null;
+  enteredUnit: "primary" | "secondary";
 }
 
 export function SaleScreen() {
@@ -80,12 +87,48 @@ export function SaleScreen() {
     setItemsError(null);
     setLines((prev) => [
       ...prev,
-      { rowId: crypto.randomUUID(), itemId: item.id, name: item.name, qty: 1, unitPrice: item.salePrice },
+      {
+        rowId: crypto.randomUUID(),
+        itemId: item.id,
+        name: item.name,
+        qty: 1,
+        displayQty: 1,
+        unitPrice: item.salePrice,
+        unitId: item.unitId,
+        unitName: item.unitName,
+        secondaryUnitId: item.secondaryUnitId,
+        secondaryUnitName: item.secondaryUnitName,
+        unitConversionFactor: item.unitConversionFactor,
+        enteredUnit: "primary",
+      },
     ]);
   }
 
   function updateLine(rowId: string, patch: Partial<LineItem>) {
     setLines((prev) => prev.map((l) => (l.rowId === rowId ? { ...l, ...patch } : l)));
+  }
+
+  /** Qty always travels to the backend in the item's base unit — this converts the
+   * user-entered value (which may be in the secondary unit) before it reaches `qty`. */
+  function updateLineQtyInput(rowId: string, displayQty: number) {
+    setLines((prev) =>
+      prev.map((l) => {
+        if (l.rowId !== rowId) return l;
+        const factor = l.enteredUnit === "secondary" ? (l.unitConversionFactor ?? 1) : 1;
+        return { ...l, displayQty, qty: displayQty * factor };
+      }),
+    );
+  }
+
+  function toggleLineUnit(rowId: string, unit: "primary" | "secondary") {
+    setLines((prev) =>
+      prev.map((l) => {
+        if (l.rowId !== rowId || l.enteredUnit === unit) return l;
+        const factor = unit === "secondary" ? (l.unitConversionFactor ?? 1) : 1;
+        const displayQty = factor > 0 ? l.qty / factor : l.qty;
+        return { ...l, enteredUnit: unit, displayQty };
+      }),
+    );
   }
 
   function removeLine(rowId: string) {
@@ -150,11 +193,35 @@ export function SaleScreen() {
               <Input
                 type="number"
                 min={1}
-                value={line.qty}
-                onChange={(e) => updateLine(line.rowId, { qty: Number(e.target.value) || 1 })}
+                value={line.displayQty}
+                onChange={(e) => updateLineQtyInput(line.rowId, Number(e.target.value) || 1)}
                 className="w-20"
                 aria-label={t("sales:quantityFor", { name: line.name })}
               />
+              {line.secondaryUnitId && line.unitConversionFactor && (
+                <div className="flex overflow-hidden rounded border border-neutral-300 text-caption">
+                  <button
+                    type="button"
+                    onClick={() => toggleLineUnit(line.rowId, "primary")}
+                    className={cn(
+                      "px-2 py-1",
+                      line.enteredUnit === "primary" ? "bg-accent-100 text-accent-800" : "bg-white text-neutral-600",
+                    )}
+                  >
+                    {line.unitName}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleLineUnit(line.rowId, "secondary")}
+                    className={cn(
+                      "border-s border-neutral-300 px-2 py-1",
+                      line.enteredUnit === "secondary" ? "bg-accent-100 text-accent-800" : "bg-white text-neutral-600",
+                    )}
+                  >
+                    {line.secondaryUnitName}
+                  </button>
+                </div>
+              )}
               <Input
                 type="number"
                 min={0}

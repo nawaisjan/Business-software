@@ -49,9 +49,9 @@ export function DataTable<T>({
   }
 
   return (
-    <div className={cn("overflow-x-auto rounded-lg border border-neutral-200 bg-white shadow-sm", className)}>
+    <div className={cn("overflow-x-auto rounded-xl bg-white shadow-sm ring-1 ring-neutral-900/5", className)}>
       <table className="w-full text-start text-body">
-        <thead className="border-b border-neutral-200 bg-neutral-50">
+        <thead>
           <tr>
             {columns.map((col) => (
               <th
@@ -74,7 +74,7 @@ export function DataTable<T>({
                 key={getRowId(row)}
                 onClick={clickable ? () => onRowClick!(row) : undefined}
                 className={cn(
-                  "border-b border-neutral-100 transition-colors last:border-0 hover:bg-neutral-50",
+                  "border-t border-neutral-100 transition-colors first:border-t-0 hover:bg-neutral-50",
                   clickable && "cursor-pointer",
                 )}
               >
@@ -92,7 +92,7 @@ export function DataTable<T>({
         </tbody>
       </table>
       {pagination && pagination.pageCount > 1 && (
-        <div className="flex items-center justify-between border-t border-neutral-200 px-4 py-3">
+        <div className="flex items-center justify-between border-t border-neutral-100 px-4 py-3">
           <span className="text-caption text-neutral-500">
             Page {pagination.page} of {pagination.pageCount}
           </span>

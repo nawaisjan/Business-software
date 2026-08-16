@@ -17,15 +17,27 @@ const toneStyles: Record<NonNullable<MetricCardProps["tone"]>, string> = {
   negative: "text-danger-600",
 };
 
+const toneIconStyles: Record<NonNullable<MetricCardProps["tone"]>, string> = {
+  neutral: "bg-neutral-100 text-neutral-500",
+  positive: "bg-success-50 text-success-600",
+  negative: "bg-danger-50 text-danger-600",
+};
+
 /** The Home dashboard's 4 metric cards — the numbers that matter, large and above the fold (brief §5). */
 export function MetricCard({ label, value, icon: Icon, tone = "neutral", className }: MetricCardProps) {
   return (
-    <div className={cn("rounded-lg border border-neutral-200 bg-white p-5 shadow-sm", className)}>
-      <div className="flex items-center justify-between">
-        <span className="text-body text-neutral-500">{label}</span>
-        {Icon && <Icon className="h-5 w-5 text-neutral-400" aria-hidden="true" />}
+    <div className={cn("rounded-xl bg-white p-5 shadow-sm ring-1 ring-neutral-900/5", className)}>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-caption font-medium text-neutral-500">{label}</p>
+          <p className={cn("mt-1 text-display", toneStyles[tone])}>{value}</p>
+        </div>
+        {Icon && (
+          <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full", toneIconStyles[tone])}>
+            <Icon className="h-5 w-5" aria-hidden="true" />
+          </span>
+        )}
       </div>
-      <p className={cn("mt-1 text-display", toneStyles[tone])}>{value}</p>
     </div>
   );
 }

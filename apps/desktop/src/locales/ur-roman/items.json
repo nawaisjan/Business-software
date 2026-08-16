@@ -4,13 +4,15 @@
   "bulkEdit": "Bulk Edit",
   "barcodeLabels": "Barcode Labels",
   "addItem": "Item Shamil Karein",
+  "moreActions": "Mazeed Options",
   "searchPlaceholder": "Items Talaash Karein",
   "emptyTitle": "Abhi tak koi item nahi hai",
   "emptyDescription": "Stock aur qeemat track karna shuru karne ke liye apna pehla product shamil karein.",
   "columns": {
     "name": "Item ka Naam",
     "stock": "Mojooda Stock",
-    "salePrice": "Farokht ki Qeemat"
+    "salePrice": "Farokht ki Qeemat",
+    "sku": "SKU"
   },
   "form": {
     "name": "Item ka Naam",

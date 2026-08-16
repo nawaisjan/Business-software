@@ -4,13 +4,15 @@
   "bulkEdit": "بلک ترمیم",
   "barcodeLabels": "بارکوڈ لیبلز",
   "addItem": "آئٹم شامل کریں",
+  "moreActions": "مزید اختیارات",
   "searchPlaceholder": "اشیاء تلاش کریں",
   "emptyTitle": "ابھی تک کوئی آئٹم موجود نہیں",
   "emptyDescription": "اسٹاک اور قیمت کو ٹریک کرنا شروع کرنے کے لیے اپنی پہلی پروڈکٹ شامل کریں۔",
   "columns": {
     "name": "آئٹم کا نام",
     "stock": "موجودہ اسٹاک",
-    "salePrice": "فروخت کی قیمت"
+    "salePrice": "فروخت کی قیمت",
+    "sku": "SKU"
   },
   "form": {
     "name": "آئٹم کا نام",

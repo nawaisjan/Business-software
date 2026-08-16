@@ -15,13 +15,25 @@ import {
   ArrowDownCircle,
   ArrowUpCircle,
   FileText,
-  AlertTriangle,
-  OctagonAlert,
-  Wallet,
   ImagePlus,
   ImageOff,
+  MoreHorizontal,
 } from "lucide-react";
-import { Button, Input, Select, Modal, Drawer, EmptyState, DataTable, Card, MetricCard, cn } from "@business-suite/ui";
+import {
+  Button,
+  Input,
+  Select,
+  Modal,
+  Drawer,
+  EmptyState,
+  DataTable,
+  Card,
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  cn,
+} from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
 import {
   createItemSchema,
@@ -484,56 +496,80 @@ export function ItemsScreen() {
 
   return (
     <div className="flex h-full flex-col gap-4">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <MetricCard label={t("items:summary.totalItems")} value={String(summary?.totalItems ?? 0)} icon={Package} />
-        <MetricCard
-          label={t("items:summary.lowStockAlerts")}
-          value={String(summary?.lowStockCount ?? 0)}
-          icon={AlertTriangle}
-          tone={summary && summary.lowStockCount > 0 ? "negative" : "neutral"}
-        />
-        <MetricCard
-          label={t("items:summary.criticalStock")}
-          value={String(summary?.criticalStockCount ?? 0)}
-          icon={OctagonAlert}
-          tone={summary && summary.criticalStockCount > 0 ? "negative" : "neutral"}
-        />
-        <MetricCard
-          label={t("items:summary.inventoryValue")}
-          value={formatMoney(summary?.totalStockValue ?? 0)}
-          icon={Wallet}
-        />
-      </div>
+      <Card className="p-0">
+        <div className="grid grid-cols-2 divide-x divide-y divide-neutral-100 rtl:divide-x-reverse sm:grid-cols-4 sm:divide-y-0">
+          <div className="p-4">
+            <p className="text-caption text-neutral-500">{t("items:summary.totalItems")}</p>
+            <p className="mt-1 text-headline font-semibold text-neutral-900">{summary?.totalItems ?? 0}</p>
+          </div>
+          <div className="p-4">
+            <p className="text-caption text-neutral-500">{t("items:summary.lowStockAlerts")}</p>
+            <p
+              className={cn(
+                "mt-1 text-headline font-semibold",
+                summary && summary.lowStockCount > 0 ? "text-danger-600" : "text-neutral-900",
+              )}
+            >
+              {summary?.lowStockCount ?? 0}
+            </p>
+          </div>
+          <div className="p-4">
+            <p className="text-caption text-neutral-500">{t("items:summary.criticalStock")}</p>
+            <p
+              className={cn(
+                "mt-1 text-headline font-semibold",
+                summary && summary.criticalStockCount > 0 ? "text-danger-600" : "text-neutral-900",
+              )}
+            >
+              {summary?.criticalStockCount ?? 0}
+            </p>
+          </div>
+          <div className="p-4">
+            <p className="text-caption text-neutral-500">{t("items:summary.inventoryValue")}</p>
+            <p className="mt-1 text-headline font-semibold text-neutral-900">
+              {formatMoney(summary?.totalStockValue ?? 0)}
+            </p>
+          </div>
+        </div>
+      </Card>
 
       <div className="flex flex-1 gap-6 overflow-hidden">
       <div className="flex w-80 shrink-0 flex-col gap-4">
         <div className="flex items-center justify-between">
           <h1 className="text-display text-neutral-900">{t("items:title")}</h1>
-          <Button size="sm" onClick={() => setModalOpen(true)}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            {t("items:addItem")}
-          </Button>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline" size="sm">
-            <Link to="/items/bulk-import">
-              <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
-              {t("items:bulkImport")}
-            </Link>
-          </Button>
-          <Button asChild variant="outline" size="sm">
-            <Link to="/items/bulk-edit">
-              <Pencil className="h-4 w-4" aria-hidden="true" />
-              {t("items:bulkEdit")}
-            </Link>
-          </Button>
-          <Button asChild variant="outline" size="sm">
-            <Link to="/items/barcode">
-              <Barcode className="h-4 w-4" aria-hidden="true" />
-              {t("items:barcodeLabels")}
-            </Link>
-          </Button>
+          <div className="flex items-center gap-1">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label={t("items:moreActions")}>
+                  <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent>
+                <DropdownMenuItem asChild>
+                  <Link to="/items/bulk-import">
+                    <FileSpreadsheet className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                    {t("items:bulkImport")}
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/items/bulk-edit">
+                    <Pencil className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                    {t("items:bulkEdit")}
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/items/barcode">
+                    <Barcode className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                    {t("items:barcodeLabels")}
+                  </Link>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Button size="sm" onClick={() => setModalOpen(true)}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              {t("items:addItem")}
+            </Button>
+          </div>
         </div>
 
         <div className="relative">
@@ -554,7 +590,7 @@ export function ItemsScreen() {
             action={<Button onClick={() => setModalOpen(true)}>{t("items:addItem")}</Button>}
           />
         ) : (
-          <div className="flex-1 overflow-y-auto rounded-lg border border-neutral-200 bg-white shadow-sm">
+          <div className="flex-1 overflow-y-auto rounded-xl bg-white shadow-sm ring-1 ring-neutral-900/5">
             {items.map((item) => {
               const threshold = item.minStockAlert ?? 5;
               const isCritical = item.currentStock <= 0;
@@ -565,7 +601,7 @@ export function ItemsScreen() {
                   type="button"
                   onClick={() => setSelectedItemId(item.id)}
                   className={cn(
-                    "flex w-full items-center justify-between border-b border-neutral-100 px-4 py-3 text-start transition-colors last:border-0 hover:bg-neutral-50",
+                    "flex w-full items-center justify-between border-t border-neutral-100 px-4 py-3 text-start transition-colors first:border-t-0 hover:bg-neutral-50",
                     selectedItemId === item.id && "bg-accent-50 hover:bg-accent-50",
                   )}
                 >
@@ -610,7 +646,12 @@ export function ItemsScreen() {
                 </button>
                 <div>
                   <h2 className="text-headline text-neutral-900">{selectedItem.name}</h2>
-                  {selectedItem.sku && <p className="text-caption text-neutral-500">{selectedItem.sku}</p>}
+                  {selectedItem.sku && (
+                    <p className="text-caption text-neutral-400">
+                      <span className="text-neutral-400">{t("items:columns.sku")}</span>{" "}
+                      <span className="font-mono text-neutral-500">{selectedItem.sku}</span>
+                    </p>
+                  )}
                   {itemImage && (
                     <button
                       type="button"
@@ -669,25 +710,17 @@ export function ItemsScreen() {
               </div>
             )}
 
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                className="flex-1 border-success-300 text-success-700 hover:bg-success-50"
-                onClick={() => setAdjustDirection("in")}
-              >
-                <ArrowDownCircle className="h-4 w-4" aria-hidden="true" />
+            <div className="flex gap-1">
+              <Button variant="ghost" size="sm" onClick={() => setAdjustDirection("in")}>
+                <ArrowDownCircle className="h-4 w-4 text-success-600" aria-hidden="true" />
                 {t("items:stockIn")}
               </Button>
-              <Button
-                variant="outline"
-                className="flex-1 border-danger-300 text-danger-700 hover:bg-danger-50"
-                onClick={() => setAdjustDirection("out")}
-              >
-                <ArrowUpCircle className="h-4 w-4" aria-hidden="true" />
+              <Button variant="ghost" size="sm" onClick={() => setAdjustDirection("out")}>
+                <ArrowUpCircle className="h-4 w-4 text-danger-600" aria-hidden="true" />
                 {t("items:stockOut")}
               </Button>
-              <Button variant="outline" className="flex-1" onClick={() => setTransferOpen(true)}>
-                <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
+              <Button variant="ghost" size="sm" onClick={() => setTransferOpen(true)}>
+                <ArrowLeftRight className="h-4 w-4 text-neutral-500" aria-hidden="true" />
                 {t("items:transferStock")}
               </Button>
             </div>

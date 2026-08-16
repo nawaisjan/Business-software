@@ -4,13 +4,15 @@
   "bulkEdit": "ډله ایز سمون",
   "barcodeLabels": "بارکوډ لیبلونه",
   "addItem": "توکی زیات کړئ",
+  "moreActions": "نور اختیارونه",
   "searchPlaceholder": "توکي ولټوئ",
   "emptyTitle": "تر اوسه کوم توکی نشته",
   "emptyDescription": "د ذخیرې او نرخ تعقیب پیل کولو لپاره خپل لومړی توکی زیات کړئ.",
   "columns": {
     "name": "د توکي نوم",
     "stock": "اوسنۍ ذخیره",
-    "salePrice": "د پلور نرخ"
+    "salePrice": "د پلور نرخ",
+    "sku": "SKU"
   },
   "form": {
     "name": "د توکي نوم",

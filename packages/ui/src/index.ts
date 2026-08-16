@@ -8,3 +8,4 @@ export * from "./components/Drawer";
 export * from "./components/EmptyState";
 export * from "./components/MetricCard";
 export * from "./components/DataTable";
+export * from "./components/DropdownMenu";

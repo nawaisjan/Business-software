@@ -10,11 +10,15 @@
     "lint": "echo \"(lint not configured yet)\"",
     "clean": "rimraf dist dist-electron release",
     "rebuild:electron-sqlite": "node scripts/rebuild-native-for-electron.cjs",
-    "dist": "vite build && electron-builder --win --publish=never",
+    "dist": "vite build && node scripts/dist.cjs",
     "test:screens": "vite build --mode screens && playwright test",
     "test:screens:update": "vite build --mode screens && playwright test --update-snapshots"
   },
   "dependencies": {
+    "better-sqlite3": "^11.7.0",
+    "electron-updater": "^6.3.9"
+  },
+  "devDependencies": {
     "@business-suite/api": "workspace:*",
     "@business-suite/app": "workspace:*",
     "@business-suite/core": "workspace:*",
@@ -22,13 +26,6 @@
     "@business-suite/sync": "workspace:*",
     "@business-suite/types": "workspace:*",
     "@business-suite/ui": "workspace:*",
-    "better-sqlite3": "^11.7.0",
-    "drizzle-orm": "^0.38.3",
-    "electron-updater": "^6.3.9",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
-  },
-  "devDependencies": {
     "@playwright/test": "^1.65.2",
     "@types/better-sqlite3": "^7.6.12",
     "@types/jsbarcode": "^3.11.4",
@@ -37,10 +34,13 @@
     "@types/react-dom": "^18.3.5",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
+    "drizzle-orm": "^0.38.3",
     "electron": "^33.2.1",
     "electron-builder": "^25.1.8",
     "mysql2": "^3.26.0",
     "postcss": "^8.4.49",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
     "rimraf": "^6.0.1",
     "tailwindcss": "^3.4.17",
     "tailwindcss-animate": "^1.0.7",
@@ -74,7 +74,12 @@
     ],
     "win": {
       "target": [
-        "nsis"
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
       ]
     },
     "nsis": {

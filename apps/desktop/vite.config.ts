@@ -32,6 +32,8 @@ export default defineConfig({
       renderer: {},
     }),
   ],
+  // The barcode reader's WebAssembly is bundled inline (packages/app/src/lib/barcode-reader.ts): file:// pages can't fetch it.
+  assetsInclude: ["**/*.wasm"],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src"),

@@ -1,9 +1,0 @@
-{
-  "invoiceNumber": "رسید #{{number}}",
-  "billTo": "بل ورکړل شو: {{name}}",
-  "item": "توکی",
-  "qty": "مقدار",
-  "amount": "اندازه",
-  "thankYou": "ستاسو د سوداګرۍ لپاره مننه!",
-  "printReceipt": "رسید چاپ کړئ"
-}

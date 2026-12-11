@@ -1,4 +1,6 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql, asc } from "drizzle-orm";
+import { searchPartyIds } from "../search/full-text";
+import { byRank } from "../search/rank";
 import { parties, ledgerEvents, type DbClient, type Party } from "@business-suite/db";
 
 export interface PartyWithBalance extends Party {
@@ -15,10 +17,9 @@ export interface ListPartiesWithBalanceInput {
  * function the Khata list screen calls directly; it stays correct as the party count
  * grows because the SUM happens in SQL, not in a loop in JS.
  */
-export async function listPartiesWithBalance(
-  db: DbClient,
-  input: ListPartiesWithBalanceInput,
-): Promise<PartyWithBalance[]> {
+export async function listPartiesWithBalance(db: DbClient, input: ListPartiesWithBalanceInput): Promise<PartyWithBalance[]> {
+  const matchIds = input.search?.trim() ? await searchPartyIds(db, input.businessId, input.search, 200) : null;
+  if (matchIds?.length === 0) return [];
   const rows = await db
     .select({
       party: parties,
@@ -26,12 +27,10 @@ export async function listPartiesWithBalance(
     })
     .from(parties)
     .leftJoin(ledgerEvents, eq(ledgerEvents.partyId, parties.id))
-    .where(eq(parties.businessId, input.businessId))
-    .groupBy(parties.id);
+    .where(and(eq(parties.businessId, input.businessId), matchIds ? inArray(parties.id, matchIds) : undefined))
+    .groupBy(parties.id)
+    .orderBy(asc(parties.name));
 
-  const filtered = input.search
-    ? rows.filter((r) => r.party.name.toLowerCase().includes(input.search!.toLowerCase()))
-    : rows;
-
-  return filtered.map((r) => ({ ...r.party, balance: r.balance }));
+  const ordered = matchIds ? byRank(rows, matchIds, (r) => r.party.id) : rows;
+  return ordered.map((r) => ({ ...r.party, balance: r.balance }));
 }

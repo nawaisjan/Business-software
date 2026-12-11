@@ -1,0 +1,169 @@
+import * as React from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
+import { Package, Save } from "lucide-react";
+import { Button, Input, DataTable, EmptyState, SkeletonRows } from "@business-suite/ui";
+import { toRupees } from "@business-suite/types";
+import type { ItemWithStock, BulkItemUpdate } from "@business-suite/core";
+import { useErrorToast } from "../lib/use-error-toast";
+import { invalidateBusinessData } from "../lib/invalidate";
+import { QueryView } from "../components/QueryStates";
+import { PageHeader } from "../components/PageHeader";
+
+interface RowEdits {
+  salePrice: string;
+  purchasePrice: string;
+  stockAdjustment: string;
+}
+
+const EMPTY_EDITS: RowEdits = {
+  salePrice: "",
+  purchasePrice: "",
+  stockAdjustment: "",
+};
+
+export function BulkEditScreen() {
+  const { t } = useTranslation(["bulkEdit", "common"]);
+  const queryClient = useQueryClient();
+  const showError = useErrorToast();
+  const navigate = useNavigate();
+  const [edits, setEdits] = React.useState<Record<string, RowEdits>>({});
+  const [savedCount, setSavedCount] = React.useState<number | null>(null);
+
+  const itemsQuery = useQuery({
+    queryKey: ["items"],
+    queryFn: () => window.api.listItems(),
+  });
+
+  const saveMutation = useMutation({
+    mutationFn: (updates: BulkItemUpdate[]) => window.api.bulkUpdateItems(updates),
+    onSuccess: (count) => {
+      setSavedCount(count);
+      setEdits({});
+      // Prices and stock both change, so refresh every value that depends on them.
+      invalidateBusinessData(queryClient);
+    },
+    onError: (e) => showError(e),
+  });
+
+  function setField(itemId: string, field: keyof RowEdits, value: string) {
+    setSavedCount(null);
+    setEdits((prev) => ({
+      ...prev,
+      [itemId]: { ...(prev[itemId] ?? EMPTY_EDITS), [field]: value },
+    }));
+  }
+
+  const updates: BulkItemUpdate[] = Object.entries(edits)
+    .map(([itemId, row]) => {
+      const update: BulkItemUpdate = { itemId };
+      if (row.salePrice.trim() !== "") update.salePrice = Number(row.salePrice);
+      if (row.purchasePrice.trim() !== "") update.purchasePrice = Number(row.purchasePrice);
+      if (row.stockAdjustment.trim() !== "") update.stockAdjustment = Number(row.stockAdjustment);
+      return update;
+    })
+    .filter((u) => u.salePrice != null || u.purchasePrice != null || u.stockAdjustment != null);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title={t("bulkEdit:title")}
+        back={{ to: "/items", label: t("items:detail.back") }}
+        actions={
+          <Button
+            size="sm"
+            disabled={updates.length === 0}
+            isLoading={saveMutation.isPending}
+            onClick={() => saveMutation.mutate(updates)}
+          >
+            <Save className="h-4 w-4" aria-hidden="true" />
+            {t("bulkEdit:saveChanges", { count: updates.length })}
+          </Button>
+        }
+      />
+
+      {savedCount != null && <p className="text-body text-success-600">{t("bulkEdit:updatedCount", { count: savedCount })}</p>}
+
+      <QueryView query={itemsQuery} loading={<SkeletonRows rows={8} columns={5} />}>
+        {(items) =>
+          items.length === 0 ? (
+            <EmptyState
+              icon={Package}
+              title={t("bulkEdit:emptyTitle")}
+              description={t("bulkEdit:emptyDescription")}
+              action={<Button onClick={() => navigate("/items?new=1")}>{t("bulkEdit:addItem")}</Button>}
+              secondaryAction={
+                <Button variant="outline" onClick={() => navigate("/items/bulk-import")}>
+                  {t("bulkEdit:importFromExcel")}
+                </Button>
+              }
+            />
+          ) : (
+            <DataTable<ItemWithStock>
+              rows={items}
+              getRowId={(i) => i.id}
+              columns={[
+                {
+                  key: "name",
+                  header: t("bulkEdit:columns.itemName"),
+                  render: (i) => i.name,
+                },
+                {
+                  key: "stock",
+                  header: t("bulkEdit:columns.currentStock"),
+                  align: "end",
+                  render: (i) => i.currentStock,
+                },
+                {
+                  key: "salePrice",
+                  header: t("bulkEdit:columns.salePrice"),
+                  align: "end",
+                  render: (i) => (
+                    <Input
+                      className="h-8 w-24"
+                      type="number"
+                      step="0.01"
+                      placeholder={String(toRupees(i.salePrice))}
+                      value={edits[i.id]?.salePrice ?? ""}
+                      onChange={(e) => setField(i.id, "salePrice", e.target.value)}
+                    />
+                  ),
+                },
+                {
+                  key: "purchasePrice",
+                  header: t("bulkEdit:columns.purchasePrice"),
+                  align: "end",
+                  render: (i) => (
+                    <Input
+                      className="h-8 w-24"
+                      type="number"
+                      step="0.01"
+                      placeholder={String(toRupees(i.purchasePrice ?? 0))}
+                      value={edits[i.id]?.purchasePrice ?? ""}
+                      onChange={(e) => setField(i.id, "purchasePrice", e.target.value)}
+                    />
+                  ),
+                },
+                {
+                  key: "stockAdjustment",
+                  header: t("bulkEdit:columns.stockAdjustment"),
+                  align: "end",
+                  render: (i) => (
+                    <Input
+                      className="h-8 w-24"
+                      type="number"
+                      placeholder="0"
+                      value={edits[i.id]?.stockAdjustment ?? ""}
+                      onChange={(e) => setField(i.id, "stockAdjustment", e.target.value)}
+                    />
+                  ),
+                },
+              ]}
+            />
+          )
+        }
+      </QueryView>
+    </div>
+  );
+}

@@ -12,7 +12,11 @@ export function toRupees(paisa: Paisa | number): number {
   return paisa / 100;
 }
 
-export function formatMoney(paisa: Paisa | number, currencySymbol = "Rs"): string {
-  const rupees = toRupees(paisa);
-  return `${currencySymbol} ${rupees.toLocaleString("en-PK", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+/**
+ * Always two decimals ("Rs 1,250.00", "Rs 12.50") so amounts line up and paisa are never hidden.
+ * `whole`: no decimals, for labels that are always whole rupees (cash note buttons).
+ */
+export function formatMoney(paisa: Paisa | number, options?: { whole?: boolean }): string {
+  const digits = options?.whole ? 0 : 2;
+  return `Rs ${toRupees(paisa).toLocaleString("en-PK", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 }

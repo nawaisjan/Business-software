@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.12.0 <23"
   },
   "packageManager": "pnpm@11.21.0",
   "scripts": {
@@ -13,12 +13,20 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "clean": "turbo run clean && rimraf node_modules"
+    "test:core:electron": "node scripts/test-in-electron.cjs packages/core",
+    "test:sync:electron": "node scripts/test-in-electron.cjs packages/sync",
+    "clean": "turbo run clean && rimraf node_modules",
+    "test:core:mariadb": "TEST_DB=mariadb pnpm --filter @business-suite/core test",
+    "test:server": "pnpm --filter @business-suite/server test",
+    "test:screens": "pnpm --filter @business-suite/desktop test:screens",
+    "test:screens:update": "pnpm --filter @business-suite/desktop test:screens:update"
   },
   "devDependencies": {
-    "turbo": "^2.3.0",
-    "typescript": "^5.7.0",
+    "@types/node": "^22.20.1",
+    "mysql2": "^3.26.0",
+    "prettier": "^3.4.0",
     "rimraf": "^6.0.1",
-    "prettier": "^3.4.0"
+    "turbo": "^2.3.0",
+    "typescript": "^5.7.0"
   }
 }

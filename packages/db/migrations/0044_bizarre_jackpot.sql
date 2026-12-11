@@ -1,0 +1,1 @@
+ALTER TABLE `businesses` ADD `stop_sale_below_zero` integer DEFAULT false NOT NULL;

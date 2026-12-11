@@ -1,8 +1,10 @@
 import { sqliteTable, text, integer, blob } from "drizzle-orm/sqlite-core";
-import { id, createdAt, foreignId } from "./_helpers";
+import { id, createdAt, foreignId, editStamps } from "./_helpers";
 import { businesses } from "./businesses";
 import { categories } from "./categories";
 import { units } from "./units";
+import { taxTypes } from "./tax-types";
+import { brands } from "./brands";
 
 /**
  * Prices are in paisa (integer). openingStock/minStockAlert record what was entered
@@ -18,12 +20,15 @@ import { units } from "./units";
  */
 export const items = sqliteTable("items", {
   id: id(),
-  businessId: foreignId("business_id").notNull().references(() => businesses.id),
+  businessId: foreignId("business_id")
+    .notNull()
+    .references(() => businesses.id),
   name: text("name").notNull(),
   sku: text("sku"),
   category: text("category"),
   unit: text("unit"),
   categoryId: foreignId("category_id").references(() => categories.id),
+  brandId: foreignId("brand_id").references(() => brands.id),
   unitId: foreignId("unit_id").references(() => units.id),
   secondaryUnitId: foreignId("secondary_unit_id").references(() => units.id),
   unitConversionFactor: integer("unit_conversion_factor"),
@@ -33,9 +38,18 @@ export const items = sqliteTable("items", {
   minWholesaleQty: integer("min_wholesale_qty"),
   openingStock: integer("opening_stock").notNull().default(0),
   minStockAlert: integer("min_stock_alert"),
+  /** A service (repair, stitching, delivery charge): sold on bills but never has stock (plans/research/items-and-stock.md). */
+  isService: integer("is_service", { mode: "boolean" }).notNull().default(false),
   hsnCode: text("hsn_code"),
+  /** Sales tax type; empty = the shop's default type. Used only while the shop charges sales tax. */
+  taxTypeId: foreignId("tax_type_id").references(() => taxTypes.id),
   image: blob("image", { mode: "buffer" }),
+  /** Pinned to the till's Favourites tab (plans/research/pos-ui.md). Shop-wide, synced. */
+  posFavourite: integer("pos_favourite", { mode: "boolean" }).notNull().default(false),
+  /** Sold at every branch, new ones included, unless a branch says otherwise (item_branches). */
+  allBranches: integer("all_branches", { mode: "boolean" }).notNull().default(true),
   createdAt: createdAt(),
+  ...editStamps(),
 });
 
 export type Item = typeof items.$inferSelect;

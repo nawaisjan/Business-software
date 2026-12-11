@@ -1,29 +1,119 @@
 import { z } from "zod";
+import { STOCK_ADJUSTMENT_REASONS, STOCK_ADJUSTMENT_REASONS_BY_DIRECTION, type StockLedgerReason } from "@business-suite/types";
 
-/** Moves stock from one warehouse to another — see transfer-stock.ts for the paired-entry mechanics. */
-export const transferStockSchema = z
+/** A stock transfer (inventory/stock-transfers.ts): one or more items from one place to another. */
+export const createTransferSchema = z
   .object({
-    itemId: z.string().min(1),
-    fromWarehouseId: z.string().min(1),
-    toWarehouseId: z.string().min(1),
-    qty: z.number().int().positive("Quantity must be greater than 0"),
-    notes: z.string().trim().optional(),
+    fromWarehouseId: z.string().min(1, "Choose where the stock comes from"),
+    toWarehouseId: z.string().min(1, "Choose where the stock goes"),
     date: z.number().int().positive(),
+    note: z.string().trim().max(200).optional(),
+    lines: z
+      .array(
+        z.object({
+          itemId: z.string().min(1),
+          /** Base units. */
+          qty: z.number().int().positive("Quantity must be greater than 0"),
+          /** The pack it was entered in (qty is still in base units). */
+          packingId: z.string().min(1).optional(),
+        }),
+      )
+      .min(1, "Add at least one item")
+      .max(500),
   })
   .refine((input) => input.fromWarehouseId !== input.toWarehouseId, {
-    message: "Source and destination warehouse must be different",
+    message: "Choose two different places",
     path: ["toWarehouseId"],
+  })
+  .refine((input) => new Set(input.lines.map((l) => l.itemId)).size === input.lines.length, {
+    message: "Each item can be on the transfer once. Change its quantity instead.",
+    path: ["lines"],
   });
+export type CreateTransferInput = z.input<typeof createTransferSchema>;
 
-export type TransferStockInput = z.infer<typeof transferStockSchema>;
+/** Taking in (part of) a transfer: per item, what arrived fine and what arrived broken. */
+export const receiveTransferSchema = z
+  .object({
+    id: z.string().min(1),
+    date: z.number().int().positive(),
+    lines: z
+      .array(z.object({ itemId: z.string().min(1), received: z.number().int().min(0), broken: z.number().int().min(0) }))
+      .min(1),
+  })
+  .refine((input) => input.lines.some((l) => l.received + l.broken > 0), {
+    message: "Enter what arrived",
+    path: ["lines"],
+  })
+  .refine((input) => new Set(input.lines.map((l) => l.itemId)).size === input.lines.length, {
+    message: "Each item can be received once at a time.",
+    path: ["lines"],
+  });
+export type ReceiveTransferInput = z.input<typeof receiveTransferSchema>;
+
+/**
+ * Closing what is still on the way: "return" sends it back to where it came from (for a transfer
+ * inside one branch, the whole transfer: it is cancelled), "lost" writes it off.
+ */
+export const closeTransferSchema = z.object({
+  id: z.string().min(1),
+  date: z.number().int().positive(),
+  mode: z.enum(["return", "lost"]),
+  note: z.string().trim().max(200).optional(),
+});
+export type CloseTransferInput = z.input<typeof closeTransferSchema>;
+
+export const TRANSFER_VIEWS = ["all", "in_transit", "incoming", "outgoing"] as const;
+export const listTransfersSchema = z.object({
+  start: z.number().int().optional(),
+  /** Exclusive. */
+  end: z.number().int().optional(),
+  /** in_transit: anything still on the way; incoming/outgoing: to or from `branchId`. */
+  view: z.enum(TRANSFER_VIEWS).default("all"),
+  branchId: z.string().min(1).optional(),
+  search: z.string().trim().max(100).optional(),
+  offset: z.number().int().min(0).default(0),
+  limit: z.number().int().min(1).max(500).default(100),
+});
+export type ListTransfersInput = z.input<typeof listTransfersSchema>;
 
 /** The single-item, quick-adjust counterpart to bulk-update-items.ts's spreadsheet-style adjustment. */
-export const adjustItemStockSchema = z.object({
-  itemId: z.string().min(1),
-  warehouseId: z.string().min(1),
-  direction: z.enum(["in", "out"]),
-  qty: z.number().int().positive("Quantity must be greater than 0"),
-  date: z.number().int().positive(),
-});
+export const adjustItemStockSchema = z
+  .object({
+    itemId: z.string().min(1),
+    warehouseId: z.string().min(1),
+    direction: z.enum(["in", "out"]),
+    qty: z.number().int().positive("Quantity must be greater than 0"),
+    /** Why (decides the account in the books); must fit the direction. */
+    reason: z.enum(STOCK_ADJUSTMENT_REASONS, { message: "Choose a reason" }),
+    note: z.string().trim().max(200).optional(),
+    date: z.number().int().positive(),
+  })
+  .refine((input) => STOCK_ADJUSTMENT_REASONS_BY_DIRECTION[input.direction].includes(input.reason), {
+    message: "This reason doesn't fit that direction",
+    path: ["reason"],
+  });
 
 export type AdjustItemStockInput = z.infer<typeof adjustItemStockSchema>;
+
+/** The kinds of stock movement the Stock tab filters by, each a set of ledger reasons. */
+export const STOCK_MOVE_KINDS = {
+  sales: ["sale", "sale_void", "sale_return"],
+  purchases: ["purchase", "purchase_return"],
+  adjustments: ["manual_adjustment", "opening_stock"],
+  transfers: ["transfer_in", "transfer_out"],
+} as const satisfies Record<string, readonly StockLedgerReason[]>;
+export type StockMoveKind = keyof typeof STOCK_MOVE_KINDS;
+
+/** Items → Stock (plans/research/items-and-stock.md): every stock movement in a period, newest first, a page at a time. */
+export const listStockMovesSchema = z.object({
+  start: z.number().int(),
+  /** Exclusive. */
+  end: z.number().int(),
+  search: z.string().trim().max(100).optional(),
+  kind: z.enum(Object.keys(STOCK_MOVE_KINDS) as [StockMoveKind, ...StockMoveKind[]]).optional(),
+  warehouseId: z.string().min(1).optional(),
+  /** Rows already shown (the "Show more" button asks for the next page). */
+  offset: z.number().int().min(0).default(0),
+  limit: z.number().int().min(1).max(500).default(100),
+});
+export type ListStockMovesInput = z.input<typeof listStockMovesSchema>;

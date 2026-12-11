@@ -1,0 +1,87 @@
+{
+  "title": "Shift",
+  "start": {
+    "title": "Start a shift",
+    "description": "Count the cash in the drawer before you start selling. At the end of the shift you count it again and see if anything is short or over.",
+    "counted": "Cash in the drawer now",
+    "books": "Your books say the drawer should have {{amount}}.",
+    "difference": "The {{amount}} difference will be recorded as a cash adjustment, so your books match the drawer.",
+    "submit": "Start shift",
+    "done": "Shift started with {{amount}} in the drawer",
+    "none": "No shift is open"
+  },
+  "open": {
+    "since": "Shift open since {{time}}",
+    "by": "Started by {{name}}",
+    "sales": "Sales",
+    "net": "Net sales",
+    "expected": "Cash expected in drawer",
+    "printX": "X report",
+    "close": "Close shift"
+  },
+  "close": {
+    "title": "Close the shift",
+    "description": "Count the cash in the drawer. You'll see what was expected after you close.",
+    "notes": "Count by note",
+    "noteRow": "Rs {{note}} notes",
+    "coins": "Coins and other cash (Rs)",
+    "counted": "Cash counted",
+    "note": "Note",
+    "notePlaceholder": "Optional, e.g. why the drawer is short",
+    "submit": "Close shift",
+    "confirmTitle": "Close the shift with {{amount}} counted?",
+    "confirmBody": "The count can't be changed after closing. Any difference from what the books expect is recorded.",
+    "done": "Shift closed"
+  },
+  "report": {
+    "x": "X report (shift still open)",
+    "z": "Z report (shift closed)",
+    "opened": "Opened {{time}} by {{name}}",
+    "closed": "Closed {{time}} by {{name}}",
+    "salesSection": "Sales",
+    "bills": "Bills",
+    "gross": "Gross sales",
+    "returns": "Returns",
+    "net": "Net sales",
+    "voided": "Voided bills",
+    "receivedSection": "Payments received",
+    "nothingReceived": "No payments yet",
+    "drawerSection": "Cash drawer",
+    "openingCash": "Opening cash",
+    "expected": "Expected in drawer",
+    "expectedHidden": "Expected cash is shown after the drawer is counted.",
+    "counted": "Counted",
+    "short": "Short",
+    "over": "Over",
+    "exact": "Drawer matched"
+  },
+  "movements": {
+    "sale": "Cash sales",
+    "sale_return": "Refunds",
+    "purchase": "Purchases paid",
+    "purchase_return": "Supplier refunds",
+    "expense": "Expenses",
+    "payment": "Khata payments",
+    "reversal": "Voids and corrections",
+    "manual": "Cash added or removed",
+    "transfer": "Transfers",
+    "opening_balance": "Opening balance",
+    "other": "Other"
+  },
+  "history": {
+    "title": "Past shifts",
+    "opened": "Opened",
+    "closed": "Closed",
+    "closedBy": "Closed by",
+    "counted": "Counted",
+    "difference": "Difference",
+    "emptyTitle": "No closed shifts yet",
+    "emptyDescription": "Each shift you close is kept here with its Z report."
+  },
+  "chip": {
+    "open": "Shift open since {{time}}",
+    "none": "No shift open",
+    "start": "Start shift"
+  },
+  "unknownUser": "someone"
+}

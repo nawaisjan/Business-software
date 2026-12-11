@@ -1,0 +1,32 @@
+{
+  "title": "Notifications",
+  "bell_zero": "Notifications: nothing needs attention",
+  "bell_one": "Notifications: {{count}} needs attention",
+  "bell_other": "Notifications: {{count}} need attention",
+  "allClear": "Nothing needs attention right now.",
+  "cheques_one": "{{count}} cheque due this week ({{amount}})",
+  "cheques_other": "{{count}} cheques due this week ({{amount}})",
+  "transfers_one": "{{count}} transfer on its way to this branch",
+  "transfers_other": "{{count}} transfers on their way to this branch",
+  "overdue_one": "{{count}} customer is overdue",
+  "overdue_other": "{{count}} customers are overdue",
+  "lowStock_one": "{{count}} item is low or out of stock ({{out}} out)",
+  "lowStock_other": "{{count}} items are low or out of stock ({{out}} out)",
+  "backupFailed": "The automatic backup didn't work. Open Settings to back up now.",
+  "backupOld_one": "No automatic backup for {{count}} day",
+  "backupOld_other": "No automatic backup for {{count}} days",
+  "settings": {
+    "title": "Notifications",
+    "hint": "Choose what shows under the bell and in Needs attention, for everyone in this shop. Each person only sees what their role allows.",
+    "kinds": {
+      "low_stock": "Items low or out of stock",
+      "overdue": "Customers who are overdue",
+      "cheques": "Cheques due within a week",
+      "transfers": "Stock transfers on the way to this branch",
+      "backup": "Backup problems on this computer"
+    },
+    "save": "Save",
+    "saved": "Notifications saved"
+  },
+  "recoveryCode": "Save your recovery code, in case you forget your PIN"
+}

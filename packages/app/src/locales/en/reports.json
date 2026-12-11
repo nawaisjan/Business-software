@@ -1,0 +1,257 @@
+{
+  "landing": {
+    "sale": {
+      "description": "Every sale in a date range, with totals."
+    },
+    "dayBook": {
+      "description": "Sales and purchases together, day by day."
+    },
+    "cashFlow": {
+      "description": "Cash/bank movements with a running balance."
+    },
+    "partyStatement": {
+      "description": "One customer or supplier's full khata."
+    },
+    "stockSummary": {
+      "description": "Current stock and stock value per item."
+    },
+    "ageing": {
+      "description": "Who owes you, for how long, and what's overdue. Send WhatsApp reminders."
+    },
+    "analytics": {
+      "description": "How sales are going: trends, busiest hours, best sellers and customers."
+    },
+    "profit": {
+      "description": "What you earned after the cost of goods and expenses, by item and by bill."
+    },
+    "reorder": {
+      "description": "Items running low or out, what to order and from whom."
+    }
+  },
+  "shell": {
+    "from": "From",
+    "to": "To",
+    "back": "Back to reports"
+  },
+  "sale": {
+    "title": "Sales",
+    "totalSales": "Sales",
+    "totalPaid": "Paid",
+    "totalUnpaid": "Still to collect",
+    "invoiceNumber": "Bill #",
+    "party": "Contact",
+    "status": "Status",
+    "balance": "Balance",
+    "channel": "Type",
+    "channelInvoice": "Invoice",
+    "channelPos": "POS",
+    "quickSale": "Quick sale",
+    "filters": {
+      "view": "View",
+      "method": "Method",
+      "amount": "Amount",
+      "searchPlaceholder": "Bill number, customer name or phone",
+      "minAmount": "Minimum amount",
+      "maxAmount": "Maximum amount",
+      "apply": "Apply",
+      "methodCash": "Cash",
+      "methodBank": "Bank",
+      "methodWallet": "Wallet",
+      "methodCheque": "Cheque",
+      "methodOther": "Other",
+      "methodSplit": "Split"
+    },
+    "actions": {
+      "downloadInvoice": "Download invoice",
+      "recordPayment": "Record payment",
+      "otherBranch": "Edit or delete at a {{branch}} till",
+      "returnItems": "Return items"
+    },
+    "recordPayment": {
+      "title": "Record payment",
+      "amount": "Amount",
+      "account": "Account"
+    },
+    "voided": "Voided",
+    "confirmVoid": {
+      "deleteBody": "Its items go back into stock, and the customer's khata and cash entries are reversed. The sale stays in your records as Voided with the same invoice number — nothing is erased.",
+      "deleteTitleFor": "Delete sale #{{invoiceNumber}} ({{amount}})?",
+      "deleteConfirm": "Delete sale"
+    },
+    "emptyTitle": "No sales in this period",
+    "emptyDescription": "Sales made between these dates will show here. Try a wider date range, or make a sale.",
+    "emptyFilteredTitle": "No sales match these filters",
+    "emptyFilteredDescription": "Try removing a filter or widening the date range.",
+    "toast": {
+      "voided": "Sale {{invoiceNumber}} voided",
+      "paymentRecorded": "Payment of {{amount}} recorded for {{invoiceNumber}}",
+      "openInvoiceFailed": "Couldn't open the invoice",
+      "openSaleFailed": "Couldn't open the sale for editing",
+      "saleNotFound": "This sale no longer exists."
+    },
+    "returnedBadge": "Returned {{amount}}",
+    "addSale": "Add sale",
+    "ownToday": "Showing your sales from today.",
+    "bills": "Bills"
+  },
+  "dayBook": {
+    "title": "Day Book",
+    "totalTransactions": "Total Transactions",
+    "type": "Type",
+    "refNumber": "Ref #",
+    "party": "Party",
+    "status": "Status",
+    "emptyTitle": "No transactions in this period",
+    "emptyDescription": "Sales and purchases made between these dates will show here. Try a wider date range.",
+    "types": {
+      "sale_return": "Sale return",
+      "purchase_return": "Purchase return",
+      "expense": "Expense"
+    }
+  },
+  "cashFlow": {
+    "title": "Cash book"
+  },
+  "partyStatement": {
+    "title": "Party Statement",
+    "openingBalance": "Opening Balance",
+    "closingBalance": "Closing Balance",
+    "partyLabel": "Party",
+    "selectParty": "Select a party...",
+    "emptyTitle": "Pick a party",
+    "emptyDescription": "Choose a customer or supplier to see their statement.",
+    "type": "Type",
+    "amount": "Amount",
+    "balance": "Balance",
+    "noEntriesTitle": "No entries in this period",
+    "noEntriesDescription": "This party has no sales, purchases or payments between these dates. Try a wider date range."
+  },
+  "stockSummary": {
+    "title": "Stock Summary",
+    "totalStockValue": "Total Stock Value",
+    "item": "Item",
+    "stockQty": "Stock Qty",
+    "salePrice": "Sale Price",
+    "stockValue": "Stock Value",
+    "emptyTitle": "No items yet",
+    "emptyDescription": "Add your items to see how much stock you have and what it is worth.",
+    "goToItems": "Go to Items"
+  },
+  "ageing": {
+    "title": "Receivables Ageing",
+    "totalReceivable": "Total to receive",
+    "totalOverdue": "Overdue",
+    "customer": "Customer",
+    "phone": "Phone",
+    "days0": "0–30 days",
+    "days31": "31–60 days",
+    "days61": "61–90 days",
+    "days90": "Over 90 days",
+    "total": "Total",
+    "overdue": "Overdue",
+    "creditDays": "Credit days",
+    "terms_one": "Pays within {{count}} day",
+    "terms_other": "Pays within {{count}} days",
+    "emptyTitle": "Nobody owes you money",
+    "emptyDescription": "Customers with an unpaid khata balance will show here, oldest amounts first.",
+    "area": "Area",
+    "viewLabel": "Show",
+    "viewAll": "Everyone who owes",
+    "viewRemind_one": "Reminders to send ({{count}})",
+    "viewRemind_other": "Reminders to send ({{count}})",
+    "reminded": "Reminded {{date}}",
+    "collectionList": "Collection list",
+    "collected": "Collected",
+    "customersCount_one": "{{count}} customer",
+    "customersCount_other": "{{count}} customers",
+    "noRemindersTitle": "No reminders to send",
+    "noRemindersDescription": "Customers show here when something is overdue and they weren't reminded in the last 7 days."
+  },
+  "reorder": {
+    "title": "Low Stock & Reorder",
+    "outCount": "Out of stock",
+    "lowCount": "Running low",
+    "supplier": "Supplier",
+    "item": "Item",
+    "stock": "In stock",
+    "level": "Reorder level",
+    "perDay": "Sells per day",
+    "daysLeft": "Lasts",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "order": "Order",
+    "lastCost": "Last cost",
+    "out": "Out of stock",
+    "low": "Running low",
+    "noSupplier": "No supplier yet",
+    "groupMeta_one": "{{count}} item · about {{cost}}",
+    "groupMeta_other": "{{count}} items · about {{cost}}",
+    "createPurchase": "Create purchase",
+    "emptyTitle": "Nothing to reorder",
+    "emptyDescription": "Items that run out, or fall to their reorder level, will show here.",
+    "howSuggested": "Suggested order: enough for 30 days of sales (last 30 days' average), and at least twice the reorder level. Set reorder levels on each item.",
+    "replaceTitle": "Replace the purchase you're drafting?",
+    "replaceBody": "The Purchase screen already has items in it. They'll be replaced with this list.",
+    "replace": "Replace and continue"
+  },
+  "profit": {
+    "title": "Profit by item and bill",
+    "netSales": "Net sales",
+    "cost": "Cost of goods sold",
+    "grossProfit": "Gross profit · {{margin}}",
+    "netProfit": "Net profit (after {{expenses}} expenses)",
+    "basis": "Sales are after bill discounts and before tax, with {{returns}} of returns taken off. Costs are what each item cost when sold.",
+    "estimated_one": "{{count}} unit had no recorded cost and is estimated at today's purchase price.",
+    "estimated_other": "{{count}} units had no recorded cost and are estimated at today's purchase price.",
+    "viewLabel": "Show profit by",
+    "view": {
+      "items": "By item",
+      "bills": "By bill"
+    },
+    "item": "Item",
+    "units": "Units",
+    "sales": "Sales",
+    "costCol": "Cost",
+    "profit": "Profit",
+    "margin": "Margin",
+    "bill": "Bill",
+    "customer": "Customer",
+    "partlyReturned": "Partly returned",
+    "emptyTitle": "No sales in this period",
+    "emptyDescription": "Profit appears here once you make sales between these dates."
+  },
+  "analytics": {
+    "title": "Sales Analytics",
+    "netSales": "Net sales",
+    "bills": "Bills",
+    "avgBill": "Average bill",
+    "itemsSold": "Items sold",
+    "upVsPrevious": "vs previous period",
+    "noPrevious": "No sales in the previous period",
+    "daily": "Sales per day",
+    "byHour": "Sales by hour of day",
+    "busiest": "Busiest around {{hour}}; best day {{day}}.",
+    "paymentMix": "How customers paid",
+    "onKhata": "On khata / credit",
+    "topItems": "Best-selling items",
+    "topCustomers": "Top customers",
+    "noCustomers": "No named customers in this period (walk-in sales only).",
+    "unitsSold_one": "{{count}} unit",
+    "unitsSold_other": "{{count}} units",
+    "billCount_one": "{{count}} bill",
+    "billCount_other": "{{count}} bills",
+    "emptyTitle": "No sales in this period",
+    "emptyDescription": "Pick a wider date range, or make a sale to see it here.",
+    "weekdays": {
+      "sun": "Sunday",
+      "mon": "Monday",
+      "tue": "Tuesday",
+      "wed": "Wednesday",
+      "thu": "Thursday",
+      "fri": "Friday",
+      "sat": "Saturday"
+    },
+    "up": "up",
+    "down": "down"
+  }
+}

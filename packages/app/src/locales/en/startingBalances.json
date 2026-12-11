@@ -1,0 +1,40 @@
+{
+  "title": "Starting balances",
+  "intro": "What the shop had and owed on the day you start counting in the app. Whatever is left over is the owner's starting money. You can come back and change these; each change is kept.",
+  "asOf": "As of",
+  "asOfHint": "Usually the day you started using the app, or the start of your financial year.",
+  "amount": "Amount",
+  "cash": {
+    "title": "Cash and bank",
+    "hint": "Money in the drawer and in each bank account on that day."
+  },
+  "customers": {
+    "title": "Customers owe you",
+    "hint": "Udhaar each customer owed you. Use a minus sign if you owed them (an advance)."
+  },
+  "suppliers": {
+    "title": "You owe suppliers",
+    "hint": "What you owed each supplier. Use a minus sign if they owed you (an advance you paid)."
+  },
+  "loans": {
+    "title": "Loans",
+    "hint": "Loans still owed on that day. Repayments go in Cash & Bank under Money out.",
+    "lender": "Lender",
+    "lenderMissing": "Who lent the money?",
+    "add": "Add a loan",
+    "remove": "Remove this loan"
+  },
+  "stock": {
+    "title": "Stock",
+    "hint": "Goods at cost, from each item's opening stock.",
+    "link": "Set opening stock on Items"
+  },
+  "ownerMoney": "Owner's starting money",
+  "ownerMoneyHint": "Cash, bank, udhaar and stock, minus what you owe. It isn't income.",
+  "search": "Search by name",
+  "noParties": "None added yet.",
+  "moreParties": "{{count}} more. Search to find them.",
+  "save": "Save starting balances",
+  "saved_one": "Starting balances saved ({{count}} change)",
+  "saved_other": "Starting balances saved ({{count}} changes)"
+}

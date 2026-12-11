@@ -1,4 +1,7 @@
-import { recordStockChange } from "./record-stock-change";
+import { recordStockMovement } from "../costing/stock-cost";
+import { withTransaction } from "../lib/db";
+import { postStockAdjustment } from "../books/stock-adjustment";
+import { markSoldAt } from "./item-branches";
 import { adjustItemStockSchema, type AdjustItemStockInput } from "../validation/inventory.schema";
 import type { DbClient } from "@business-suite/db";
 
@@ -7,21 +10,31 @@ export interface AdjustItemStockContext {
 }
 
 /**
- * The focused, single-item "Stock In / Stock Out" action — a thin direction-to-sign
- * wrapper around the existing recordStockChange, exactly like recordAccountTransaction
- * wraps recordAccountChange. Always posts a "manual_adjustment" stock_ledger reason,
- * same as Bulk Edit's per-row stock adjustment.
+ * The single-item "Stock In / Stock Out" action: a "manual_adjustment" row with its reason
+ * (damaged, count…) and note. The row is its own source document (refType "adjustment",
+ * refId = its own id), so the books can link back to it.
  */
-export function adjustItemStock(db: DbClient, ctx: AdjustItemStockContext, rawInput: AdjustItemStockInput) {
+export async function adjustItemStock(db: DbClient, ctx: AdjustItemStockContext, rawInput: AdjustItemStockInput) {
   const input = adjustItemStockSchema.parse(rawInput);
   const signedQty = input.direction === "in" ? input.qty : -input.qty;
+  const id = crypto.randomUUID();
 
-  return recordStockChange(db, {
-    businessId: ctx.businessId,
-    warehouseId: input.warehouseId,
-    itemId: input.itemId,
-    changeQty: signedQty,
-    reason: "manual_adjustment",
-    createdAt: input.date,
+  return withTransaction(db, async (tx) => {
+    const { entry } = await recordStockMovement(tx, {
+      id,
+      businessId: ctx.businessId,
+      warehouseId: input.warehouseId,
+      itemId: input.itemId,
+      changeQty: signedQty,
+      reason: "manual_adjustment",
+      refType: "adjustment",
+      refId: id,
+      adjustmentReason: input.reason,
+      note: input.note || null,
+      createdAt: input.date,
+    });
+    await postStockAdjustment(tx, ctx.businessId, entry, input.date);
+    if (input.direction === "in") await markSoldAt(tx, ctx.businessId, input.warehouseId, [input.itemId]);
+    return entry;
   });
 }

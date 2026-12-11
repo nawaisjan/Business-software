@@ -1,26 +1,28 @@
 ﻿import { describe, it, expect, beforeEach } from "vitest";
-import { businesses, warehouses, items } from "@business-suite/db/schema";
+import { businesses, warehouses, items, parties } from "@business-suite/db/schema";
 import { createTestDb } from "../test-utils/create-test-db";
 import { createSale } from "../invoice/create-sale";
 import { getItemProfitSummary } from "./get-item-profit-summary";
+import { insertRow } from "../lib/db";
 
 describe("getItemProfitSummary (integration)", () => {
-  let db: ReturnType<typeof createTestDb>;
+  let db: Awaited<ReturnType<typeof createTestDb>>;
   let businessId: string;
   let warehouseId: string;
   let itemId: string;
+  // Sales here are credit sales to a customer: a walk-in sale must be paid in full.
+  let partyId: string;
 
   beforeEach(async () => {
-    db = createTestDb();
-    const [business] = await db.insert(businesses).values({ name: "Test Shop", businessType: "retail" }).returning();
+    db = await createTestDb();
+    const business = await insertRow(db, businesses, { name: "Test Shop", businessType: "retail" });
     businessId = business!.id;
-    const [warehouse] = await db.insert(warehouses).values({ businessId, name: "Main" }).returning();
+    const warehouse = await insertRow(db, warehouses, { businessId, name: "Main" });
     warehouseId = warehouse!.id;
-    const [item] = await db
-      .insert(items)
-      .values({ businessId, name: "Cup", salePrice: 60000, purchasePrice: 40000 })
-      .returning();
+    const item = await insertRow(db, items, { businessId, name: "Cup", salePrice: 60000, purchasePrice: 40000 });
     itemId = item!.id;
+    const party = await insertRow(db, parties, { businessId, name: "Ali", type: "customer" });
+    partyId = party!.id;
   });
 
   it("is all zero when nothing has been sold", async () => {
@@ -30,14 +32,14 @@ describe("getItemProfitSummary (integration)", () => {
       dateStart: 0,
       dateEnd: Date.now() + 1,
     });
-    expect(summary).toEqual({ unitsSold: 0, totalSales: 0, totalCost: 0, profit: 0 });
+    expect(summary).toEqual({ unitsSold: 0, totalSales: 0, totalCost: 0, profit: 0, unitsWithEstimatedCost: 0 });
   });
 
-  it("sums units/sales and derives cost from the item's current purchase price", async () => {
-    createSale(
+  it("sums units/sales and uses the cost stamped on each sale line", async () => {
+    await createSale(
       db,
       { businessId, warehouseId, invoiceNumber: "INV-1" },
-      { partyId: null, date: Date.now(), items: [{ itemId, qty: 3, unitPrice: 600 }], channel: "invoice" },
+      { partyId, date: Date.now(), items: [{ itemId, qty: 3, unitPrice: 600 }], channel: "invoice" },
     );
 
     const summary = await getItemProfitSummary(db, {
@@ -54,10 +56,10 @@ describe("getItemProfitSummary (integration)", () => {
   });
 
   it("excludes sales outside the given date range", async () => {
-    createSale(
+    await createSale(
       db,
       { businessId, warehouseId, invoiceNumber: "INV-1" },
-      { partyId: null, date: Date.now(), items: [{ itemId, qty: 1, unitPrice: 600 }], channel: "invoice" },
+      { partyId, date: Date.now(), items: [{ itemId, qty: 1, unitPrice: 600 }], channel: "invoice" },
     );
 
     const summary = await getItemProfitSummary(db, {
@@ -67,15 +69,15 @@ describe("getItemProfitSummary (integration)", () => {
       dateEnd: Date.now() - 1000 * 60 * 60 * 24,
     });
 
-    expect(summary).toEqual({ unitsSold: 0, totalSales: 0, totalCost: 0, profit: 0 });
+    expect(summary).toEqual({ unitsSold: 0, totalSales: 0, totalCost: 0, profit: 0, unitsWithEstimatedCost: 0 });
   });
 
   it("scopes to the given business", async () => {
-    const [otherBusiness] = await db.insert(businesses).values({ name: "Other Shop", businessType: "retail" }).returning();
-    createSale(
+    const otherBusiness = await insertRow(db, businesses, { name: "Other Shop", businessType: "retail" });
+    await createSale(
       db,
       { businessId, warehouseId, invoiceNumber: "INV-1" },
-      { partyId: null, date: Date.now(), items: [{ itemId, qty: 1, unitPrice: 600 }], channel: "invoice" },
+      { partyId, date: Date.now(), items: [{ itemId, qty: 1, unitPrice: 600 }], channel: "invoice" },
     );
 
     const summary = await getItemProfitSummary(db, {
@@ -84,7 +86,7 @@ describe("getItemProfitSummary (integration)", () => {
       dateStart: 0,
       dateEnd: Date.now() + 1,
     });
-    expect(summary).toEqual({ unitsSold: 0, totalSales: 0, totalCost: 0, profit: 0 });
+    expect(summary).toEqual({ unitsSold: 0, totalSales: 0, totalCost: 0, profit: 0, unitsWithEstimatedCost: 0 });
   });
 });
 

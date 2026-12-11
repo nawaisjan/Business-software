@@ -5,9 +5,10 @@ import { createPurchase } from "./create-purchase";
 import { getStockLevel } from "../inventory/get-stock-level";
 import { getPartyBalance } from "../ledger/get-party-balance";
 import { getAccountBalance } from "../accounts/get-account-balance";
+import { insertRow } from "../lib/db";
 
 describe("createPurchase (integration)", () => {
-  let db: ReturnType<typeof createTestDb>;
+  let db: Awaited<ReturnType<typeof createTestDb>>;
   let businessId: string;
   let warehouseId: string;
   let cashAccountId: string;
@@ -15,31 +16,27 @@ describe("createPurchase (integration)", () => {
   let supplierId: string;
 
   beforeEach(async () => {
-    db = createTestDb();
-    const [business] = await db.insert(businesses).values({ name: "Test Shop", businessType: "retail" }).returning();
+    db = await createTestDb();
+    const business = await insertRow(db, businesses, { name: "Test Shop", businessType: "retail" });
     businessId = business!.id;
-    const [warehouse] = await db.insert(warehouses).values({ businessId, name: "Main" }).returning();
+    const warehouse = await insertRow(db, warehouses, { businessId, name: "Main" });
     warehouseId = warehouse!.id;
-    const [cashAccount] = await db.insert(accounts).values({ businessId, name: "Cash In Hand", type: "cash" }).returning();
+    const cashAccount = await insertRow(db, accounts, { businessId, name: "Cash In Hand", type: "cash" });
     cashAccountId = cashAccount!.id;
-    const [item] = await db.insert(items).values({ businessId, name: "Cup", salePrice: 50000, purchasePrice: 30000 }).returning();
+    const item = await insertRow(db, items, { businessId, name: "Cup", salePrice: 50000, purchasePrice: 30000 });
     itemId = item!.id;
-    const [supplier] = await db.insert(parties).values({ businessId, name: "Supplier Co", type: "supplier" }).returning();
+    const supplier = await insertRow(db, parties, { businessId, name: "Supplier Co", type: "supplier" });
     supplierId = supplier!.id;
   });
 
   it("increases stock and puts the full amount on the supplier's balance as payable when unpaid", async () => {
-    createPurchase(
-      db,
-      { businessId, warehouseId },
-      { partyId: supplierId, date: Date.now(), items: [{ itemId, qty: 5, unitCost: 300 }] },
-    );
+    await createPurchase(db, { businessId, warehouseId }, { partyId: supplierId, date: Date.now(), items: [{ itemId, qty: 5, unitCost: 300 }] });
     expect(await getStockLevel(db, { businessId, itemId, warehouseId })).toBe(5);
     expect(await getPartyBalance(db, { businessId, partyId: supplierId })).toBe(-150000);
   });
 
   it("a fully paid cash purchase decreases cash-in-hand and leaves no payable", async () => {
-    createPurchase(
+    await createPurchase(
       db,
       { businessId, warehouseId, amountPaid: 1500, payingAccountId: cashAccountId },
       { partyId: supplierId, date: Date.now(), items: [{ itemId, qty: 5, unitCost: 300 }] },
@@ -49,7 +46,7 @@ describe("createPurchase (integration)", () => {
   });
 
   it("a cash purchase with no supplier on the bill still decreases cash-in-hand", async () => {
-    const purchase = createPurchase(
+    const purchase = await createPurchase(
       db,
       { businessId, warehouseId, amountPaid: 1500, payingAccountId: cashAccountId },
       { partyId: null, date: Date.now(), items: [{ itemId, qty: 5, unitCost: 300 }] },
@@ -58,18 +55,18 @@ describe("createPurchase (integration)", () => {
     expect(await getAccountBalance(db, { businessId, accountId: cashAccountId })).toBe(-150000);
   });
 
-  it("throws if amountPaid is set without a payingAccountId", () => {
-    expect(() =>
+  it("throws if amountPaid is set without a payingAccountId", async () => {
+    await expect(
       createPurchase(
         db,
         { businessId, warehouseId, amountPaid: 300 },
         { partyId: null, date: Date.now(), items: [{ itemId, qty: 1, unitCost: 300 }] },
       ),
-    ).toThrow();
+    ).rejects.toThrow();
   });
 
   it("a partial payment leaves the remainder as payable", async () => {
-    createPurchase(
+    await createPurchase(
       db,
       { businessId, warehouseId, amountPaid: 900, payingAccountId: cashAccountId },
       { partyId: supplierId, date: Date.now(), items: [{ itemId, qty: 5, unitCost: 300 }] },
@@ -78,9 +75,20 @@ describe("createPurchase (integration)", () => {
     expect(await getAccountBalance(db, { businessId, accountId: cashAccountId })).toBe(-90000);
   });
 
-  it("rejects a purchase with zero items", () => {
-    expect(() =>
-      createPurchase(db, { businessId, warehouseId }, { partyId: supplierId, date: Date.now(), items: [] }),
-    ).toThrow();
+  it("rejects a purchase with zero items", async () => {
+    await expect(createPurchase(db, { businessId, warehouseId }, { partyId: supplierId, date: Date.now(), items: [] })).rejects.toThrow();
+  });
+
+  it("pays from the account chosen on the bill, into the chosen warehouse", async () => {
+    const bank = await insertRow(db, accounts, { businessId, name: "Meezan Bank", type: "bank" });
+    const godown = await insertRow(db, warehouses, { businessId, name: "Godown" });
+    await createPurchase(
+      db,
+      { businessId, warehouseId, amountPaid: 1500, payingAccountId: cashAccountId },
+      { partyId: supplierId, date: Date.now(), items: [{ itemId, qty: 5, unitCost: 300 }], payingAccountId: bank!.id, warehouseId: godown!.id },
+    );
+    expect(await getAccountBalance(db, { businessId, accountId: bank!.id })).toBe(-150000);
+    expect(await getAccountBalance(db, { businessId, accountId: cashAccountId })).toBe(0);
+    expect(await getStockLevel(db, { businessId, warehouseId: godown!.id, itemId })).toBe(5);
   });
 });

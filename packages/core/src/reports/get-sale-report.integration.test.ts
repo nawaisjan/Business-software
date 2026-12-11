@@ -1,13 +1,14 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { businesses, warehouses, items, parties, accounts } from "@business-suite/db/schema";
+import { businesses, warehouses, items, parties, accounts, users } from "@business-suite/db/schema";
 import { createTestDb } from "../test-utils/create-test-db";
 import { createSale } from "../invoice/create-sale";
 import { recordSalePayment } from "../invoice/record-sale-payment";
 import { voidSale } from "../invoice/void-sale";
 import { getSaleReport } from "./get-sale-report";
+import { insertRow } from "../lib/db";
 
 describe("getSaleReport (integration)", () => {
-  let db: ReturnType<typeof createTestDb>;
+  let db: Awaited<ReturnType<typeof createTestDb>>;
   let businessId: string;
   let warehouseId: string;
   let cashAccountId: string;
@@ -17,21 +18,21 @@ describe("getSaleReport (integration)", () => {
   const dayEnd = new Date(2026, 0, 2).getTime();
 
   beforeEach(async () => {
-    db = createTestDb();
-    const [business] = await db.insert(businesses).values({ name: "Test Shop", businessType: "retail" }).returning();
+    db = await createTestDb();
+    const business = await insertRow(db, businesses, { name: "Test Shop", businessType: "retail" });
     businessId = business!.id;
-    const [warehouse] = await db.insert(warehouses).values({ businessId, name: "Main" }).returning();
+    const warehouse = await insertRow(db, warehouses, { businessId, name: "Main" });
     warehouseId = warehouse!.id;
-    const [cashAccount] = await db.insert(accounts).values({ businessId, name: "Cash In Hand", type: "cash" }).returning();
+    const cashAccount = await insertRow(db, accounts, { businessId, name: "Cash In Hand", type: "cash" });
     cashAccountId = cashAccount!.id;
-    const [item] = await db.insert(items).values({ businessId, name: "Cup", salePrice: 50000 }).returning();
+    const item = await insertRow(db, items, { businessId, name: "Cup", salePrice: 50000 });
     itemId = item!.id;
-    const [party] = await db.insert(parties).values({ businessId, name: "Ali", type: "customer" }).returning();
+    const party = await insertRow(db, parties, { businessId, name: "Ali", type: "customer" });
     partyId = party!.id;
   });
 
   it("computes balance from account_ledger, not from the party ledger", async () => {
-    createSale(
+    await createSale(
       db,
       { businessId, warehouseId, invoiceNumber: "INV-1", amountReceived: 400, receivingAccountId: cashAccountId },
       { partyId, date: dayStart + 1000, items: [{ itemId, qty: 2, unitPrice: 500 }], channel: "invoice" },
@@ -46,13 +47,13 @@ describe("getSaleReport (integration)", () => {
   });
 
   it("reflects a later recordSalePayment in balance and totals", async () => {
-    const sale = createSale(
+    const sale = await createSale(
       db,
       { businessId, warehouseId, invoiceNumber: "INV-1" },
       { partyId, date: dayStart + 1000, items: [{ itemId, qty: 2, unitPrice: 500 }], channel: "invoice" },
     );
 
-    recordSalePayment(db, { businessId }, { saleId: sale.id, amount: 1000, accountId: cashAccountId, date: dayStart + 2000 });
+    await recordSalePayment(db, { businessId }, { saleId: sale.id, amount: 1000, accountId: cashAccountId, date: dayStart + 2000 });
 
     const result = await getSaleReport(db, { businessId, dateStart: dayStart, dateEnd: dayEnd });
     expect(result.rows[0]!.balance).toBe(0);
@@ -61,8 +62,8 @@ describe("getSaleReport (integration)", () => {
   });
 
   it("filters by channel", async () => {
-    createSale(db, { businessId, warehouseId, invoiceNumber: "INV-1" }, { partyId, date: dayStart + 1000, items: [{ itemId, qty: 1, unitPrice: 500 }], channel: "invoice" });
-    createSale(db, { businessId, warehouseId, invoiceNumber: "INV-2" }, { partyId, date: dayStart + 1000, items: [{ itemId, qty: 1, unitPrice: 500 }], channel: "pos" });
+    await createSale(db, { businessId, warehouseId, invoiceNumber: "INV-1" }, { partyId, date: dayStart + 1000, items: [{ itemId, qty: 1, unitPrice: 500 }], channel: "invoice" });
+    await createSale(db, { businessId, warehouseId, invoiceNumber: "INV-2" }, { partyId, date: dayStart + 1000, items: [{ itemId, qty: 1, unitPrice: 500 }], channel: "pos" });
 
     const posOnly = await getSaleReport(db, { businessId, dateStart: dayStart, dateEnd: dayEnd, channels: ["pos"] });
     expect(posOnly.rows).toHaveLength(1);
@@ -70,8 +71,8 @@ describe("getSaleReport (integration)", () => {
   });
 
   it("filters by status", async () => {
-    createSale(db, { businessId, warehouseId, invoiceNumber: "INV-1" }, { partyId, date: dayStart + 1000, items: [{ itemId, qty: 1, unitPrice: 500 }], channel: "invoice" });
-    createSale(
+    await createSale(db, { businessId, warehouseId, invoiceNumber: "INV-1" }, { partyId, date: dayStart + 1000, items: [{ itemId, qty: 1, unitPrice: 500 }], channel: "invoice" });
+    await createSale(
       db,
       { businessId, warehouseId, invoiceNumber: "INV-2", amountReceived: 500, receivingAccountId: cashAccountId },
       { partyId, date: dayStart + 1000, items: [{ itemId, qty: 1, unitPrice: 500 }], channel: "invoice" },
@@ -83,27 +84,46 @@ describe("getSaleReport (integration)", () => {
   });
 
   it("filters by amount range", async () => {
-    createSale(db, { businessId, warehouseId, invoiceNumber: "INV-1" }, { partyId, date: dayStart + 1000, items: [{ itemId, qty: 1, unitPrice: 500 }], channel: "invoice" });
-    createSale(db, { businessId, warehouseId, invoiceNumber: "INV-2" }, { partyId, date: dayStart + 1000, items: [{ itemId, qty: 10, unitPrice: 500 }], channel: "invoice" });
+    await createSale(db, { businessId, warehouseId, invoiceNumber: "INV-1" }, { partyId, date: dayStart + 1000, items: [{ itemId, qty: 1, unitPrice: 500 }], channel: "invoice" });
+    await createSale(db, { businessId, warehouseId, invoiceNumber: "INV-2" }, { partyId, date: dayStart + 1000, items: [{ itemId, qty: 10, unitPrice: 500 }], channel: "invoice" });
 
     const highOnly = await getSaleReport(db, { businessId, dateStart: dayStart, dateEnd: dayEnd, amountMin: 1000 });
     expect(highOnly.rows).toHaveLength(1);
     expect(highOnly.rows[0]!.invoiceNumber).toBe("INV-2");
   });
 
-  it("searches by contact name", async () => {
-    const [other] = await db.insert(parties).values({ businessId, name: "Zainab", type: "customer" }).returning();
-    createSale(db, { businessId, warehouseId, invoiceNumber: "INV-1" }, { partyId, date: dayStart + 1000, items: [{ itemId, qty: 1, unitPrice: 500 }], channel: "invoice" });
-    createSale(db, { businessId, warehouseId, invoiceNumber: "INV-2" }, { partyId: other!.id, date: dayStart + 1000, items: [{ itemId, qty: 1, unitPrice: 500 }], channel: "invoice" });
+  it("searches by contact name or bill number", async () => {
+    const other = await insertRow(db, parties, { businessId, name: "Zainab", type: "customer" });
+    await createSale(db, { businessId, warehouseId, invoiceNumber: "INV-1" }, { partyId, date: dayStart + 1000, items: [{ itemId, qty: 1, unitPrice: 500 }], channel: "invoice" });
+    await createSale(db, { businessId, warehouseId, invoiceNumber: "INV-2" }, { partyId: other!.id, date: dayStart + 1000, items: [{ itemId, qty: 1, unitPrice: 500 }], channel: "invoice" });
 
-    const found = await getSaleReport(db, { businessId, dateStart: dayStart, dateEnd: dayEnd, searchContact: "zain" });
+    const found = await getSaleReport(db, { businessId, dateStart: dayStart, dateEnd: dayEnd, search: "zain" });
     expect(found.rows).toHaveLength(1);
     expect(found.rows[0]!.partyName).toBe("Zainab");
+    const byNumber = await getSaleReport(db, { businessId, dateStart: dayStart, dateEnd: dayEnd, search: "v-2" });
+    expect(byNumber.rows.map((r) => r.invoiceNumber)).toEqual(["INV-2"]);
+    // "%" is a literal character, not a wildcard.
+    expect((await getSaleReport(db, { businessId, dateStart: dayStart, dateEnd: dayEnd, search: "%" })).rows).toHaveLength(0);
+  });
+
+  it("lists only one cashier's sales when asked (their own list)", async () => {
+    const sara = await insertRow(db, users, { businessId, name: "Sara", role: "cashier", pinHash: "x" });
+    const owner = await insertRow(db, users, { businessId, name: "Owner", role: "owner", pinHash: "x" });
+    const sale = (invoiceNumber: string, createdBy: string) =>
+      createSale(db, { businessId, warehouseId, invoiceNumber, createdBy, amountReceived: 500, receivingAccountId: cashAccountId }, { partyId: null, date: dayStart + 1000, items: [{ itemId, qty: 1, unitPrice: 500 }], channel: "pos" });
+    await sale("A-1", sara!.id);
+    await sale("A-2", owner!.id);
+    await sale("A-3", sara!.id);
+
+    const own = await getSaleReport(db, { businessId, dateStart: dayStart, dateEnd: dayEnd, createdBy: sara!.id, sortBy: "oldest" });
+    expect(own.rows.map((r) => r.invoiceNumber)).toEqual(["A-1", "A-3"]);
+    expect(own.totalAmount).toBe(100000);
+    expect((await getSaleReport(db, { businessId, dateStart: dayStart, dateEnd: dayEnd })).rows).toHaveLength(3);
   });
 
   it("sorts by amount ascending/descending", async () => {
-    createSale(db, { businessId, warehouseId, invoiceNumber: "INV-1" }, { partyId, date: dayStart + 1000, items: [{ itemId, qty: 1, unitPrice: 500 }], channel: "invoice" });
-    createSale(db, { businessId, warehouseId, invoiceNumber: "INV-2" }, { partyId, date: dayStart + 1000, items: [{ itemId, qty: 3, unitPrice: 500 }], channel: "invoice" });
+    await createSale(db, { businessId, warehouseId, invoiceNumber: "INV-1" }, { partyId, date: dayStart + 1000, items: [{ itemId, qty: 1, unitPrice: 500 }], channel: "invoice" });
+    await createSale(db, { businessId, warehouseId, invoiceNumber: "INV-2" }, { partyId, date: dayStart + 1000, items: [{ itemId, qty: 3, unitPrice: 500 }], channel: "invoice" });
 
     const desc = await getSaleReport(db, { businessId, dateStart: dayStart, dateEnd: dayEnd, sortBy: "amountDesc" });
     expect(desc.rows.map((r) => r.invoiceNumber)).toEqual(["INV-2", "INV-1"]);
@@ -113,9 +133,9 @@ describe("getSaleReport (integration)", () => {
   });
 
   it("excludes a voided sale from totals but still lists it with a zeroed balance", async () => {
-    const kept = createSale(db, { businessId, warehouseId, invoiceNumber: "INV-1" }, { partyId, date: dayStart + 1000, items: [{ itemId, qty: 1, unitPrice: 500 }], channel: "invoice" });
-    const voided = createSale(db, { businessId, warehouseId, invoiceNumber: "INV-2" }, { partyId, date: dayStart + 1000, items: [{ itemId, qty: 1, unitPrice: 500 }], channel: "invoice" });
-    voidSale(db, { businessId }, voided.id);
+    const kept = await createSale(db, { businessId, warehouseId, invoiceNumber: "INV-1" }, { partyId, date: dayStart + 1000, items: [{ itemId, qty: 1, unitPrice: 500 }], channel: "invoice" });
+    const voided = await createSale(db, { businessId, warehouseId, invoiceNumber: "INV-2" }, { partyId, date: dayStart + 1000, items: [{ itemId, qty: 1, unitPrice: 500 }], channel: "invoice" });
+    await voidSale(db, { businessId }, voided.id);
 
     const result = await getSaleReport(db, { businessId, dateStart: dayStart, dateEnd: dayEnd });
     expect(result.rows).toHaveLength(2);
@@ -130,8 +150,8 @@ describe("getSaleReport (integration)", () => {
   });
 
   it("scopes to the given business", async () => {
-    const [otherBusiness] = await db.insert(businesses).values({ name: "Other Shop", businessType: "retail" }).returning();
-    createSale(db, { businessId, warehouseId, invoiceNumber: "INV-1" }, { partyId, date: dayStart + 1000, items: [{ itemId, qty: 1, unitPrice: 500 }], channel: "invoice" });
+    const otherBusiness = await insertRow(db, businesses, { name: "Other Shop", businessType: "retail" });
+    await createSale(db, { businessId, warehouseId, invoiceNumber: "INV-1" }, { partyId, date: dayStart + 1000, items: [{ itemId, qty: 1, unitPrice: 500 }], channel: "invoice" });
 
     const result = await getSaleReport(db, { businessId: otherBusiness!.id, dateStart: dayStart, dateEnd: dayEnd });
     expect(result.rows).toHaveLength(0);

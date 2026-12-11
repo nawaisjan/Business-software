@@ -1,0 +1,258 @@
+import * as React from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { Link, useNavigate } from "react-router-dom";
+import { PageHeader } from "../components/PageHeader";
+import { Undo2 } from "lucide-react";
+import { Button, Checkbox, Input, Card, useToast } from "@business-suite/ui";
+import { formatMoney, toPaisa, toRupees } from "@business-suite/types";
+import { calculateInvoiceTotals, pricedPerPack, type CreatePurchaseInput } from "@business-suite/core/client";
+import { BillLineRow } from "../components/BillLineRow";
+import { PhoneSaveBar } from "../components/PhoneActionBar";
+import { ItemPicker, type PickedItem } from "../components/ItemPicker";
+import { PartyPicker, type PickedParty } from "../components/PartyPicker";
+import { ipcErrorMessage } from "../lib/errors";
+import { invalidateBusinessData } from "../lib/invalidate";
+import { AccountPicker, WarehousePicker } from "../components/BillPickers";
+import { useDraftState, useDraftStore } from "../lib/draft-store";
+import { useCan } from "../lib/use-can";
+import { newPurchaseLine, type PurchaseLine } from "../lib/purchase-draft";
+import { factorOf, withDisplayQty, withPack } from "../lib/line-packs";
+import { useBillTax } from "../lib/tax";
+import { BillTotals } from "../components/BillTotals";
+import { ToggleGroup } from "../components/ToggleGroup";
+import {
+  BillChargesField,
+  BillDateField,
+  BillDiscountField,
+  NO_CHARGES,
+  type BillChargesValue,
+  BillMeta,
+  BillMetaRow,
+  MoreOptions,
+  NO_DISCOUNT,
+  billDateTimestamp,
+  discountForSave,
+  discountForTotals,
+  type BillDiscountValue,
+} from "../components/BillFields";
+import { useHotkey } from "../lib/use-hotkey";
+
+export function PurchaseScreen() {
+  const { t } = useTranslation(["purchases", "settings", "common"]);
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const navigate = useNavigate();
+  // The bill being entered is a draft, like Sale/POS: it survives visiting other screens and
+  // an app restart until it's saved (plans/research/drafts.md).
+  const [party, setParty] = useDraftState<PickedParty | null>("purchase.party", null);
+  const [billNumber, setBillNumber] = useDraftState("purchase.billNumber", "");
+  const [lines, setLines] = useDraftState<PurchaseLine[]>("purchase.lines", []);
+  const [itemsError, setItemsError] = React.useState<string | null>(null);
+  // Paying now moves money: people without purchases.pay (Stock Keeper) record the bill on credit.
+  const canPay = useCan("purchases.pay");
+  const [paidNowChoice, setPaidNow] = useDraftState("purchase.paidNow", true);
+  const paidNow = canPay && paidNowChoice;
+  const noSupplierLabel = t(canPay ? "purchases:cashPurchase" : "purchases:selectSupplier");
+  const [payingAccountId, setPayingAccountId] = useDraftState<string | undefined>("purchase.payingAccountId", undefined);
+  const [warehouseId, setWarehouseId] = useDraftState<string | undefined>("purchase.warehouseId", undefined);
+  /** yyyy-mm-dd of an older bill being entered; null = today. */
+  const [billDate, setBillDate] = useDraftState<string | null>("purchase.date", null);
+  const [discount, setDiscount] = useDraftState<BillDiscountValue>("purchase.discount", NO_DISCOUNT);
+  const [notes, setNotes] = useDraftState("purchase.notes", "");
+  const [charges, setCharges] = useDraftState<BillChargesValue>("purchase.charges", NO_CHARGES);
+  const [moreOpen, setMoreOpen] = React.useState(false);
+  useHotkey("F8", () => setMoreOpen((v) => !v));
+
+  // Whether the supplier's prices include sales tax: the shop's setting unless changed on this bill.
+  const [supplierPricesIncludeTax, setSupplierPricesIncludeTax] = useDraftState<boolean | undefined>(
+    "purchase.pricesIncludeTax",
+    undefined,
+  );
+  const billTax = useBillTax();
+  const taxMode = billTax.mode && { pricesIncludeTax: supplierPricesIncludeTax ?? billTax.mode.pricesIncludeTax };
+  // In paisa, exactly as createPurchase works it out.
+  const totals = calculateInvoiceTotals(
+    lines.map((l) => ({ ...pricedPerPack(l.qty, l.unitCost, factorOf(l)), tax: billTax.ruleFor(l.taxTypeId) })),
+    discountForTotals(discount),
+    taxMode,
+    toPaisa(charges.amount ?? 0),
+  );
+
+  const saveMutation = useMutation({
+    mutationFn: (input: CreatePurchaseInput & { amountPaid?: number }) => window.api.createPurchase(input),
+    onError: (e) => setItemsError(ipcErrorMessage(e)),
+    onSuccess: (purchase) => {
+      toast.success(
+        t("purchases:savedToast", {
+          amount: formatMoney(purchase.total),
+        }),
+        party ? { description: party.name } : undefined,
+      );
+      invalidateBusinessData(queryClient);
+      useDraftStore.getState().clear("purchase");
+      navigate("/purchases");
+    },
+  });
+
+  function addLine(item: PickedItem) {
+    setItemsError(null);
+    // The same item in the same pack again (a second scan of the carton) counts up its line.
+    const packingId = item.packingId ?? null;
+    setLines((prev) => {
+      const same = prev.find((l) => l.itemId === item.id && (l.packingId ?? null) === packingId);
+      if (!same) return [...prev, newPurchaseLine(item)];
+      return prev.map((l) => (l === same ? withDisplayQty(l, l.displayQty + 1) : l));
+    });
+  }
+
+  function updateLine(rowId: string, patch: Partial<PurchaseLine>) {
+    setLines((prev) => prev.map((l) => (l.rowId === rowId ? { ...l, ...patch } : l)));
+  }
+
+  function updateLineQtyInput(rowId: string, displayQty: number) {
+    setLines((prev) => prev.map((l) => (l.rowId === rowId ? withDisplayQty(l, displayQty) : l)));
+  }
+
+  function setLinePack(rowId: string, packingId: string | null) {
+    setLines((prev) => prev.map((l) => (l.rowId === rowId ? withPack(l, packingId) : l)));
+  }
+
+  function removeLine(rowId: string) {
+    setLines((prev) => prev.filter((l) => l.rowId !== rowId));
+  }
+
+  function handleSave() {
+    if (lines.length === 0) {
+      setItemsError(t("purchases:addItemBeforeSaving"));
+      return;
+    }
+    if (!party && !paidNow) {
+      setItemsError(t(canPay ? "purchases:noSupplierMustPay" : "purchases:noSupplier"));
+      return;
+    }
+    setItemsError(null);
+    const input: CreatePurchaseInput & { amountPaid?: number } = {
+      partyId: party?.id ?? null,
+      billNumber: billNumber || undefined,
+      date: billDateTimestamp(billDate),
+      ...discountForSave(discount),
+      charges: charges.amount || undefined,
+      chargesLabel: charges.label.trim() || undefined,
+      notes: notes.trim() || undefined,
+      items: lines.map((l) => ({ itemId: l.itemId, qty: l.qty, unitCost: l.unitCost, packingId: l.packingId ?? undefined })),
+      amountPaid: paidNow ? toRupees(totals.total) : 0,
+      pricesIncludeTax: taxMode?.pricesIncludeTax,
+      payingAccountId: paidNow ? payingAccountId : undefined,
+      warehouseId,
+    };
+    saveMutation.mutate(input);
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title={t("purchases:title")}
+        back={{ to: "/purchases", label: t("purchases:list.back") }}
+        actions={
+          <Button asChild variant="outline" size="sm">
+            <Link to="/purchase-returns">
+              <Undo2 className="h-4 w-4" aria-hidden="true" />
+              {t("purchases:returnToSupplier")}
+            </Link>
+          </Button>
+        }
+      />
+
+      <Card className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-start gap-4">
+          <div className="flex min-w-64 max-w-md flex-1 flex-col gap-4">
+            <PartyPicker label={t("purchases:supplier")} noneLabel={noSupplierLabel} value={party} onChange={setParty} />
+            <WarehousePicker value={warehouseId} onChange={setWarehouseId} />
+          </div>
+          <BillMeta>
+            <BillMetaRow label={t("purchases:billNumber")} htmlFor="purchase-bill-number">
+              <Input id="purchase-bill-number" value={billNumber} onChange={(e) => setBillNumber(e.target.value)} />
+            </BillMetaRow>
+            <BillMetaRow label={t("common:date")} htmlFor="purchase-date">
+              <BillDateField id="purchase-date" value={billDate} onChange={setBillDate} />
+            </BillMetaRow>
+          </BillMeta>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          {lines.map((line, index) => (
+            <BillLineRow
+              key={line.rowId}
+              line={line}
+              name={line.name}
+              price={line.unitCost}
+              amount={totals.lines[index]!.gross}
+              onQty={(qty) => updateLineQtyInput(line.rowId, qty)}
+              onPack={(id) => setLinePack(line.rowId, id)}
+              onPrice={(unitCost) => updateLine(line.rowId, { unitCost })}
+              onRemove={() => removeLine(line.rowId)}
+              labels={{
+                qty: t("purchases:quantityFor", { name: line.name }),
+                price: t("purchases:unitCostFor", { name: line.name }),
+                remove: t("purchases:removeItem", { name: line.name }),
+              }}
+            />
+          ))}
+          <ItemPicker goodsOnly phone price="purchase" onSelect={addLine} placeholder={t("purchases:searchItemPlaceholder")} />
+          {itemsError && (
+            <p role="alert" aria-live="polite" className="text-caption text-danger-600">
+              {itemsError}
+            </p>
+          )}
+        </div>
+
+        <MoreOptions open={moreOpen} onToggle={() => setMoreOpen((v) => !v)}>
+          <Input label={t("common:notes")} maxLength={255} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </MoreOptions>
+
+        {taxMode && (
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <span className="text-caption font-medium text-neutral-700">{t("purchases:supplierPrices")}</span>
+            <ToggleGroup
+              label={t("purchases:supplierPrices")}
+              value={taxMode.pricesIncludeTax ? "include" : "add"}
+              onChange={(v) => setSupplierPricesIncludeTax(v === "include")}
+              options={[
+                { value: "include", label: t("settings:tax.pricesInclude") },
+                { value: "add", label: t("settings:tax.pricesAdd") },
+              ]}
+            />
+          </div>
+        )}
+        <BillTotals
+          totals={totals}
+          taxMode={taxMode}
+          discount={<BillDiscountField value={discount} onChange={setDiscount} />}
+          charges={<BillChargesField value={charges} onChange={setCharges} placeholder={t("purchases:chargesExample")} />}
+        />
+
+        {canPay && (
+          <Checkbox checked={paidNow} onChange={(e) => setPaidNow(e.target.checked)} label={t("purchases:paidSupplierNow")} />
+        )}
+        {paidNow && (
+          <div className="max-w-xs">
+            <AccountPicker label={t("purchases:paidFrom")} value={payingAccountId} onChange={setPayingAccountId} />
+          </div>
+        )}
+
+        <div className="flex justify-end max-md:hidden">
+          <Button onClick={handleSave} isLoading={saveMutation.isPending}>
+            {t("purchases:savePurchase")}
+          </Button>
+        </div>
+      </Card>
+      <PhoneSaveBar
+        total={totals.total}
+        label={t("purchases:savePurchase")}
+        onSave={handleSave}
+        isLoading={saveMutation.isPending}
+      />
+    </div>
+  );
+}

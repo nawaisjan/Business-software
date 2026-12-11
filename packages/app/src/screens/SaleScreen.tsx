@@ -1,0 +1,387 @@
+import * as React from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { PageHeader } from "../components/PageHeader";
+import { useCan } from "../lib/use-can";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { MessageCircle, Undo2 } from "lucide-react";
+import { Button, Input, Card } from "@business-suite/ui";
+import { toPaisa } from "@business-suite/types";
+import { billProfit, calculateInvoiceTotals, pricedPerPack, type CreateSaleInput } from "@business-suite/core/client";
+import { BillLineRow } from "../components/BillLineRow";
+import { PhoneSaveBar } from "../components/PhoneActionBar";
+import { ItemPicker, type PickedItem } from "../components/ItemPicker";
+import { PartyPicker, type PickedParty } from "../components/PartyPicker";
+import { InvoiceScreen } from "../components/InvoiceScreen";
+import { loadSaleBill, type Bill } from "../lib/bill";
+import { useHotkey } from "../lib/use-hotkey";
+import { ipcErrorMessage } from "../lib/errors";
+import { useErrorToast } from "../lib/use-error-toast";
+import { useDraftState, useDraftStore } from "../lib/draft-store";
+import { useBillTax } from "../lib/tax";
+import { BillTotals, useShowBillProfit } from "../components/BillTotals";
+import { HeldBills } from "../components/HeldBills";
+import { PaymentTenders, usePaymentTenders } from "../components/PaymentTenders";
+import { WarehousePicker } from "../components/BillPickers";
+import { invalidateBusinessData } from "../lib/invalidate";
+import { billWhatsAppText, whatsAppUrl } from "../lib/whatsapp";
+import { factorOf, withDisplayQty, withPack, type PackedLine } from "../lib/line-packs";
+import {
+  BillChargesField,
+  BillDateField,
+  BillDiscountField,
+  BillDueDateField,
+  NO_CHARGES,
+  type BillChargesValue,
+  BillMeta,
+  BillMetaRow,
+  MoreOptions,
+  NO_DISCOUNT,
+  billDateTimestamp,
+  discountForSave,
+  discountForTotals,
+  type BillDiscountValue,
+} from "../components/BillFields";
+import { dateInputValue, parseDateInputStart } from "../lib/date-range";
+
+export interface LineItem extends PackedLine {
+  rowId: string;
+  itemId: string;
+  name: string;
+  unitPrice: number; // rupees, per base unit
+  unitId: string | null;
+  unitName: string | null;
+  /** The item's sales tax type (null = the shop's default; lines from before: unknown, the default). */
+  taxTypeId?: string | null;
+  /** Paisa per base unit, for the owner's profit line only; unknown on lines reopened from a saved sale. */
+  cost?: number | null;
+  /** A custom line reopened from a POS bill: saved again under its own name (not "Other item"). */
+  custom?: boolean;
+}
+
+/** Carried via router state when re-creating a voided sale's corrected replacement
+ * (Sale Report's "Edit" action) — everything except the fresh rowId, assigned on arrival. */
+export interface SalePrefill {
+  party: PickedParty | null;
+  lines: Omit<LineItem, "rowId">[];
+  /** Set when editing a posted sale: saving voids this sale and posts the new one atomically. */
+  replacesSaleId?: string;
+  replacesInvoiceNumber?: string;
+  /** The sale's date, when editing. */
+  date?: number;
+  /** The bill's discount (rupees), extra charges and due date, when editing. */
+  discount?: BillDiscountValue;
+  charges?: BillChargesValue;
+  dueDate?: number | null;
+}
+
+export function SaleScreen() {
+  const { t } = useTranslation(["sales", "common"]);
+  const walkInLabel = t("common:walkInCustomer");
+  const queryClient = useQueryClient();
+  const canReturn = useCan("sales.return");
+  // Discounts and lower prices need sales.discount (the backend refuses them otherwise).
+  const canDiscount = useCan("sales.discount");
+  const showError = useErrorToast();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const prefill = (location.state as { prefill?: SalePrefill } | null)?.prefill;
+  // Opening a sale via "Edit" replaces the current draft with that sale — written into the
+  // draft store, so it survives leaving the screen and an app restart like any draft. The
+  // prefill is then dropped from history, so coming back later restores the draft instead of
+  // resetting it. Layout effect: the old draft is never painted.
+  React.useLayoutEffect(() => {
+    if (!prefill) return;
+    const drafts = useDraftStore.getState();
+    drafts.clear("sale");
+    drafts.setValue("sale.party", prefill.party);
+    // Editing an older sale keeps its day (today stays "today").
+    if (prefill.date && dateInputValue(prefill.date) !== dateInputValue(Date.now()))
+      drafts.setValue("sale.date", dateInputValue(prefill.date));
+    if (prefill.discount) drafts.setValue("sale.discount", prefill.discount);
+    if (prefill.charges) drafts.setValue("sale.charges", prefill.charges);
+    if (prefill.dueDate) drafts.setValue("sale.dueDate", dateInputValue(prefill.dueDate));
+    drafts.setValue(
+      "sale.lines",
+      prefill.lines.map((l) => ({ ...l, rowId: crypto.randomUUID() })),
+    );
+    if (prefill.replacesSaleId) {
+      drafts.setValue("sale.replacing", { saleId: prefill.replacesSaleId, invoiceNumber: prefill.replacesInvoiceNumber });
+    }
+    navigate(location.pathname, { replace: true, state: null });
+  }, [prefill, navigate, location.pathname]);
+  const [party, setParty] = useDraftState<PickedParty | null>("sale.party", null);
+  const [lines, setLines] = useDraftState<LineItem[]>("sale.lines", []);
+  const [itemsError, setItemsError] = React.useState<string | null>(null);
+  const [moreOpen, setMoreOpen] = React.useState(false);
+  const [discount, setDiscount] = useDraftState<BillDiscountValue>("sale.discount", NO_DISCOUNT);
+  /** yyyy-mm-dd of an older bill being entered; null = today. */
+  const [billDate, setBillDate] = useDraftState<string | null>("sale.date", null);
+  const [charges, setCharges] = useDraftState<BillChargesValue>("sale.charges", NO_CHARGES);
+  /** yyyy-mm-dd picked for an unpaid khata bill; null = the customer's credit days. */
+  const [dueDate, setDueDate] = useDraftState<string | null>("sale.dueDate", null);
+  const { data: onboarding } = useQuery({ queryKey: ["onboarding-status"], queryFn: () => window.api.getOnboardingStatus() });
+  const { data: nextNumber } = useQuery({ queryKey: ["sales", "next-number"], queryFn: () => window.api.nextInvoiceNumber() });
+  const [notes, setNotes] = useDraftState("sale.notes", "");
+  const [invoice, setInvoice] = React.useState<Bill | null>(null);
+  // Only the first save after "Edit" replaces the original; later sales on this screen are new.
+  const [warehouseId, setWarehouseId] = useDraftState<string | undefined>("sale.warehouseId", undefined);
+  const [replacing] = useDraftState<{ saleId: string; invoiceNumber?: string } | null>("sale.replacing", null);
+
+  // In paisa, exactly as createSale works it out.
+  const billTax = useBillTax();
+  const totals = calculateInvoiceTotals(
+    lines.map((l) => ({ ...pricedPerPack(l.qty, l.unitPrice, factorOf(l)), tax: billTax.ruleFor(l.taxTypeId) })),
+    canDiscount ? discountForTotals(discount) : undefined,
+    billTax.mode,
+    toPaisa(charges.amount ?? 0),
+  );
+  const payment = usePaymentTenders("sale", totals.total, !!party);
+  const showProfit = useShowBillProfit();
+
+  const saveMutation = useMutation({
+    mutationFn: (input: CreateSaleInput & { replacesSaleId?: string }) => window.api.createSale(input),
+    onError: (e) => setItemsError(ipcErrorMessage(e)),
+    onSuccess: (sale) => {
+      invalidateBusinessData(queryClient);
+      void queryClient.invalidateQueries({ queryKey: ["sales", "next-number"] });
+      // Notes print on this copy only: they aren't stored with the sale.
+      const billNotes = notes || null;
+      // The whole bill starts fresh: lines, customer, tenders, exchange credit, edit marker.
+      useDraftStore.getState().clear("sale");
+      // Returned, so Save stays busy until the invoice is up; a failure here never looks like an unsaved sale.
+      return loadSaleBill(sale.id)
+        .then((bill) => setInvoice({ ...bill, notes: billNotes }))
+        .catch((e) => showError(e, t("sales:billLoadFailed")));
+    },
+  });
+
+  /** Done with the bill: back to the Sales list, where the new sale is at the top. */
+  function finishInvoice() {
+    navigate("/sales");
+  }
+
+  function addLine(item: PickedItem) {
+    setItemsError(null);
+    const line: LineItem = {
+      rowId: crypto.randomUUID(),
+      itemId: item.id,
+      name: item.name,
+      qty: 1,
+      displayQty: 1,
+      unitPrice: item.salePrice,
+      unitId: item.unitId,
+      unitName: item.unitName,
+      packs: item.packs,
+      packingId: null,
+      taxTypeId: item.taxTypeId,
+      cost: item.cost,
+    };
+    // A scanned carton barcode adds a carton. The same item in the same pack again (picked twice,
+    // a second scan) counts up its line, as on purchases, unless that line's price was changed.
+    const packingId = item.packingId ?? null;
+    setLines((prev) => {
+      const same = prev.find(
+        (l) => !l.custom && l.itemId === item.id && (l.packingId ?? null) === packingId && l.unitPrice === item.salePrice,
+      );
+      if (same) return prev.map((l) => (l === same ? withDisplayQty(l, l.displayQty + 1) : l));
+      return [...prev, packingId ? withPack(line, packingId) : line];
+    });
+  }
+
+  function updateLine(rowId: string, patch: Partial<LineItem>) {
+    setLines((prev) => prev.map((l) => (l.rowId === rowId ? { ...l, ...patch } : l)));
+  }
+
+  function updateLineQtyInput(rowId: string, displayQty: number) {
+    setLines((prev) => prev.map((l) => (l.rowId === rowId ? withDisplayQty(l, displayQty) : l)));
+  }
+
+  function setLinePack(rowId: string, packingId: string | null) {
+    setLines((prev) => prev.map((l) => (l.rowId === rowId ? withPack(l, packingId) : l)));
+  }
+
+  function removeLine(rowId: string) {
+    setLines((prev) => prev.filter((l) => l.rowId !== rowId));
+  }
+
+  function buildSaleInput(): CreateSaleInput & { replacesSaleId?: string } {
+    return {
+      partyId: party?.id ?? null,
+      date: billDateTimestamp(billDate),
+      items: lines.map((l) =>
+        l.custom
+          ? { name: l.name, qty: l.qty, unitPrice: l.unitPrice }
+          : { itemId: l.itemId, qty: l.qty, unitPrice: l.unitPrice, packingId: l.packingId ?? undefined },
+      ),
+      ...(canDiscount ? discountForSave(discount) : {}),
+      charges: charges.amount || undefined,
+      chargesLabel: charges.label.trim() || undefined,
+      dueDate: dueDate ? parseDateInputStart(dueDate) : undefined,
+      notes: notes || undefined,
+      payments: payment.summary.payments,
+      exchangeReturnId: payment.exchange?.returnId,
+      warehouseId,
+      channel: "invoice",
+      replacesSaleId: replacing?.saleId,
+    };
+  }
+
+  function handleSave() {
+    if (lines.length === 0) {
+      setItemsError(t("sales:addItemBeforeSaving"));
+      return;
+    }
+    if (payment.summary.problem) {
+      setItemsError(t(`sales:payment.problem.${payment.summary.problem}`));
+      return;
+    }
+    setItemsError(null);
+    saveMutation.mutate(buildSaleInput());
+  }
+
+  const notShowingInvoice = !invoice;
+  useHotkey("F8", () => setMoreOpen((v) => !v), { enabled: notShowingInvoice });
+  useHotkey("F9", handleSave, { enabled: notShowingInvoice && !saveMutation.isPending });
+
+  async function handleWhatsAppShare() {
+    if (lines.length === 0) {
+      setItemsError(t("sales:addItemBeforeSharing"));
+      return;
+    }
+    const message = billWhatsAppText(
+      t,
+      party?.name ?? walkInLabel,
+      lines.map((l, i) => ({ name: l.name, qty: l.qty, amount: totals.lines[i]!.gross })),
+      totals.total,
+    );
+    const url = whatsAppUrl(message, party?.phone);
+    try {
+      await window.api.openExternal(url);
+    } catch (e) {
+      showError(e, t("sales:whatsappFailed"));
+    }
+  }
+
+  if (invoice) {
+    return <InvoiceScreen invoice={invoice} onDone={finishInvoice} />;
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title={t("sales:title")}
+        back={{ to: "/sales", label: t("sales:backToList") }}
+        actions={
+          <>
+            <HeldBills
+              screen="sale"
+              cart={
+                lines.length
+                  ? { itemCount: lines.reduce((n, l) => n + l.qty, 0), total: totals.total, partyName: party?.name ?? null }
+                  : null
+              }
+              holdBlockedReason={replacing ? t("sales:held.editingBlocked") : undefined}
+            />
+            {canReturn && (
+              <Button asChild variant="outline" size="sm">
+                <Link to="/returns">
+                  <Undo2 className="h-4 w-4" aria-hidden="true" />
+                  {t("common:returnItems")}
+                </Link>
+              </Button>
+            )}
+          </>
+        }
+      />
+      {replacing && (
+        <div role="status" className="rounded-lg border border-warning-200 bg-warning-50 px-4 py-3 text-body text-warning-800">
+          {t("sales:editingBanner", { invoiceNumber: replacing.invoiceNumber ?? "" })}
+        </div>
+      )}
+
+      <Card className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-start gap-4">
+          <div className="min-w-64 max-w-md flex-1">
+            <PartyPicker label={t("sales:customer")} noneLabel={walkInLabel} value={party} onChange={setParty} />
+          </div>
+          <BillMeta>
+            {!replacing && nextNumber && (
+              <BillMetaRow label={t("sales:invoiceNo")}>
+                <p className="text-end text-body font-semibold tabular-nums text-neutral-900">{nextNumber}</p>
+              </BillMetaRow>
+            )}
+            <BillMetaRow label={t("common:date")} htmlFor="sale-date">
+              <BillDateField id="sale-date" value={billDate} onChange={setBillDate} />
+            </BillMetaRow>
+            {party && payment.summary.onKhata > 0 && (
+              <BillMetaRow label={t("sales:dueDate")} htmlFor="sale-due-date">
+                <BillDueDateField
+                  id="sale-due-date"
+                  value={dueDate}
+                  billDate={billDate}
+                  creditDays={party.creditDays ?? onboarding?.business?.defaultCreditDays ?? 30}
+                  onChange={setDueDate}
+                />
+              </BillMetaRow>
+            )}
+          </BillMeta>
+        </div>
+        <WarehousePicker value={warehouseId} onChange={setWarehouseId} />
+
+        <div className="flex flex-col gap-2">
+          {lines.map((line, index) => (
+            <BillLineRow
+              key={line.rowId}
+              line={line}
+              name={line.name}
+              price={line.unitPrice}
+              amount={totals.lines[index]!.gross}
+              onQty={(qty) => updateLineQtyInput(line.rowId, qty)}
+              onPack={(id) => setLinePack(line.rowId, id)}
+              onPrice={(unitPrice) => updateLine(line.rowId, { unitPrice })}
+              onRemove={() => removeLine(line.rowId)}
+              labels={{
+                qty: t("sales:quantityFor", { name: line.name }),
+                price: t("sales:unitPriceFor", { name: line.name }),
+                remove: t("sales:removeItem", { name: line.name }),
+              }}
+              priceLocked={canDiscount ? undefined : t("sales:priceLocked")}
+            />
+          ))}
+          <ItemPicker sellHere price="sale" onSelect={addLine} />
+          {itemsError && (
+            <p role="alert" aria-live="polite" className="text-caption text-danger-600">
+              {itemsError}
+            </p>
+          )}
+        </div>
+
+        <MoreOptions open={moreOpen} onToggle={() => setMoreOpen((v) => !v)}>
+          <Input label={t("common:notes")} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </MoreOptions>
+
+        <BillTotals
+          totals={totals}
+          taxMode={billTax.mode}
+          discount={canDiscount && <BillDiscountField value={discount} onChange={setDiscount} />}
+          charges={<BillChargesField value={charges} onChange={setCharges} placeholder={t("sales:chargesExample")} />}
+          profit={showProfit && lines.length ? billProfit(totals, lines) : null}
+        />
+
+        <PaymentTenders state={payment} partyId={party?.id ?? null} className="w-full max-w-md self-end" />
+
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" onClick={handleWhatsAppShare}>
+            <MessageCircle className="h-4 w-4" aria-hidden="true" />
+            {t("sales:whatsappShare")}
+          </Button>
+          <Button onClick={handleSave} isLoading={saveMutation.isPending} className="max-md:hidden">
+            {t("sales:saveSale")} <span className="text-caption opacity-75">[F9]</span>
+          </Button>
+        </div>
+      </Card>
+      <PhoneSaveBar total={totals.total} label={t("sales:saveSale")} onSave={handleSave} isLoading={saveMutation.isPending} />
+    </div>
+  );
+}

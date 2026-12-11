@@ -1,33 +1,66 @@
 import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core";
-import { id, createdAt, foreignId } from "./_helpers";
+import { id, createdAt, foreignId, editStamps } from "./_helpers";
 import { businesses } from "./businesses";
 import { branches } from "./branches";
 import { warehouses } from "./warehouses";
 import { parties } from "./parties";
 import { items } from "./items";
-import { PAYMENT_STATUSES, SYNC_STATUSES } from "@business-suite/types";
+import { users } from "./users";
+import { PAYMENT_STATUSES, TAX_KINDS } from "@business-suite/types";
 
 export const purchases = sqliteTable("purchases", {
   id: id(),
-  businessId: foreignId("business_id").notNull().references(() => businesses.id),
+  businessId: foreignId("business_id")
+    .notNull()
+    .references(() => businesses.id),
   branchId: foreignId("branch_id").references(() => branches.id),
   warehouseId: foreignId("warehouse_id").references(() => warehouses.id),
   billNumber: text("bill_number"),
   partyId: foreignId("party_id").references(() => parties.id),
   date: integer("date").notNull(),
   total: integer("total").notNull(),
+  /** Input tax on the bill (sum of the lines' tax): sales tax paid to the supplier that the shop can claim back. */
+  tax: integer("tax").notNull().default(0),
+  /** Discount on the whole bill (paisa); shared across the lines, so the stock goes in at what was really paid. */
+  discount: integer("discount").notNull().default(0),
+  notes: text("notes"),
+  /** Extra charges on the supplier's bill (cartage, freight, loading), not taxed; owed with the bill and added to the stock's cost. */
+  charges: integer("charges").notNull().default(0),
+  /** What the extra charges were for ("Cartage"); null without charges. */
+  chargesLabel: text("charges_label"),
+  /** How the supplier's prices were entered: true = including tax, false = tax added on top, null = no sales tax. */
+  pricesIncludeTax: integer("prices_include_tax", { mode: "boolean" }),
   paymentStatus: text("payment_status", { enum: PAYMENT_STATUSES }).notNull().default("unpaid"),
-  syncStatus: text("sync_status", { enum: SYNC_STATUSES }).notNull().default("pending"),
+  /** Who entered it (shown in the bill's history); null on purchases from before 2026-12-09. */
+  createdBy: foreignId("created_by").references(() => users.id),
   createdAt: createdAt(),
+  ...editStamps(),
 });
 
 export const purchaseItems = sqliteTable("purchase_items", {
   id: id(),
-  purchaseId: foreignId("purchase_id").notNull().references(() => purchases.id),
-  itemId: foreignId("item_id").notNull().references(() => items.id),
+  purchaseId: foreignId("purchase_id")
+    .notNull()
+    .references(() => purchases.id),
+  itemId: foreignId("item_id")
+    .notNull()
+    .references(() => items.id),
+  /** Place on the bill (0, 1, 2…): lines always show in the order they were entered, on any database. */
+  position: integer("position").notNull().default(0),
   qty: integer("qty").notNull(),
+  /** The pack the line was entered in (plans/research/items-and-stock.md); qty stays in base units. NULL = the base unit. */
+  unitName: text("unit_name"),
+  unitFactor: integer("unit_factor").notNull().default(1),
   unitCost: integer("unit_cost").notNull(),
   lineTotal: integer("line_total").notNull(),
+  // Per-line tax (plans/research/sales-tax.md), copied when saved; lines from before: no tax, amount null.
+  /** The tax type's rate (hundredths of a percent) and kind on the day; null = no sales tax. */
+  taxRate: integer("tax_rate"),
+  taxKind: text("tax_kind", { enum: TAX_KINDS }),
+  /** Input tax on this line (paisa); the stock goes in at amount − tax. */
+  tax: integer("tax").notNull().default(0),
+  /** What the shop pays the supplier for this line, with its tax (paisa). */
+  amount: integer("amount"),
 });
 
 export type Purchase = typeof purchases.$inferSelect;

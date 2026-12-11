@@ -1,0 +1,16 @@
+{
+  "title": "اشیاء بلک ترمیم کریں",
+  "saveChanges": "تبدیلیاں محفوظ کریں ({{count}})",
+  "updatedCount": "{{count}} چیز(یں) اپ ڈیٹ ہو گئیں۔",
+  "columns": {
+    "itemName": "چیز کا نام",
+    "currentStock": "موجودہ اسٹاک",
+    "salePrice": "فروخت قیمت",
+    "purchasePrice": "خرید قیمت",
+    "stockAdjustment": "اسٹاک ایڈجسٹمنٹ (+/-)"
+  },
+  "emptyTitle": "No items to edit",
+  "emptyDescription": "Add items first, then come back here to change prices and stock in one go.",
+  "addItem": "Add Item",
+  "importFromExcel": "Import from Excel"
+}

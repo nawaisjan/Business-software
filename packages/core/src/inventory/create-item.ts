@@ -1,7 +1,13 @@
 import { items, type DbClient } from "@business-suite/db";
 import { toPaisa } from "@business-suite/types";
 import { createItemSchema, type CreateItemInput } from "../validation/item.schema";
-import { recordStockChange } from "./record-stock-change";
+import { recordStockMovement } from "../costing/stock-cost";
+import { withTransaction, insertRow } from "../lib/db";
+import { postOpeningBalance } from "../books/post-journal";
+import { checkItemTaxType } from "../tax/tax-types";
+import { checkItemListEntry } from "../item-lists/item-lists";
+import { setItemPacks } from "./item-packings";
+import { checkServiceFields } from "./service-items";
 
 export interface CreateItemContext {
   businessId: string;
@@ -12,43 +18,52 @@ export interface CreateItemContext {
 export async function createItem(db: DbClient, ctx: CreateItemContext, rawInput: CreateItemInput) {
   const input = createItemSchema.parse(rawInput);
 
-  const [item] = await db
-    .insert(items)
-    .values({
+  // Item + its opening stock in one transaction: no item without its stock row, or vice versa.
+  return withTransaction(db, async (tx) => {
+    await checkItemTaxType(tx, ctx, input.taxTypeId);
+    await checkItemListEntry(tx, ctx.businessId, "categories", input.categoryId);
+    await checkItemListEntry(tx, ctx.businessId, "brands", input.brandId);
+    const isService = input.isService ?? false;
+    if (isService) checkServiceFields(input);
+    const item = await insertRow(tx, items, {
       businessId: ctx.businessId,
       name: input.name,
       sku: input.sku,
       category: input.category,
       unit: input.unit,
       categoryId: input.categoryId,
+      brandId: input.brandId ?? null,
       unitId: input.unitId,
-      secondaryUnitId: input.secondaryUnitId,
-      unitConversionFactor: input.unitConversionFactor,
       salePrice: toPaisa(input.salePrice),
       purchasePrice: input.purchasePrice != null ? toPaisa(input.purchasePrice) : null,
       wholesalePrice: input.wholesalePrice != null ? toPaisa(input.wholesalePrice) : null,
       minWholesaleQty: input.minWholesaleQty,
       openingStock: input.openingStock,
-      minStockAlert: input.minStockAlert,
+      minStockAlert: isService ? null : input.minStockAlert,
+      isService,
       hsnCode: input.hsnCode,
-    })
-    .returning();
-
-  if (!item) {
-    throw new Error("Failed to create item");
-  }
-
-  if (input.openingStock !== 0) {
-    await recordStockChange(db, {
-      businessId: ctx.businessId,
-      warehouseId: ctx.warehouseId,
-      itemId: item.id,
-      changeQty: input.openingStock,
-      reason: "opening_stock",
-      refType: "item",
-      refId: item.id,
+      taxTypeId: input.taxTypeId ?? null,
     });
-  }
 
-  return item;
+    if (!item) {
+      throw new Error("Failed to create item");
+    }
+    if (input.packs?.length) await setItemPacks(tx, ctx.businessId, item, input.packs);
+
+    if (input.openingStock !== 0) {
+      // Valued at the purchase price entered on the form (cost unknown if none).
+      await recordStockMovement(tx, {
+        businessId: ctx.businessId,
+        warehouseId: ctx.warehouseId,
+        itemId: item.id,
+        changeQty: input.openingStock,
+        reason: "opening_stock",
+        refType: "item",
+        refId: item.id,
+      });
+      await postOpeningBalance(tx, { businessId: ctx.businessId, refType: "item", refId: item.id });
+    }
+
+    return item;
+  });
 }

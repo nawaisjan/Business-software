@@ -1,0 +1,1 @@
+ALTER TABLE `businesses` ADD `alerts_off` varchar(255) DEFAULT '' NOT NULL;

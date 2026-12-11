@@ -1,0 +1,214 @@
+import * as React from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Controller, useForm, type DefaultValues } from "react-hook-form";
+import { useTranslation } from "react-i18next";
+import { Modal, Button, Select, Input, cn, useToast } from "@business-suite/ui";
+import type { AdjustItemStockInput } from "@business-suite/core/client";
+import { STOCK_ADJUSTMENT_REASONS_BY_DIRECTION, type StockAdjustmentReason } from "@business-suite/types";
+import { ItemPicker, type PickedItem } from "./ItemPicker";
+import { numberField } from "../lib/form-number";
+import { useErrorToast } from "../lib/use-error-toast";
+import { useUndoAction } from "../lib/use-undo-action";
+import { invalidateBusinessData } from "../lib/invalidate";
+
+interface StockAdjustFormValues {
+  warehouseId: string;
+  qty: number;
+  reason: StockAdjustmentReason | "";
+  note: string;
+}
+
+const EMPTY_FORM: DefaultValues<StockAdjustFormValues> = {
+  warehouseId: "",
+  reason: "",
+  note: "",
+};
+
+/**
+ * One "Stock In / Out" modal for both contexts: the list-page toolbar (no item chosen
+ * yet — shows the ItemPicker first) and a specific item's detail page / row menu
+ * (itemId already known — skips straight to the form).
+ */
+export function StockAdjustModal({
+  open,
+  itemId: initialItemId,
+  itemName,
+  onClose,
+}: {
+  open: boolean;
+  itemId?: string | null;
+  /** Shown in the success toast when the item was chosen by the caller. */
+  itemName?: string;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation(["items", "common"]);
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const showError = useErrorToast();
+  const undoAction = useUndoAction();
+  const [pickedItem, setPickedItem] = React.useState<{
+    id: string;
+    name: string;
+  } | null>(null);
+  const [direction, setDirection] = React.useState<"in" | "out">("in");
+
+  const itemId = initialItemId ?? pickedItem?.id ?? null;
+
+  const { data: warehouses = [] } = useQuery({
+    // Stock is counted at the branch you are at (another branch counts its own).
+    queryKey: ["warehouses", "branch"],
+    queryFn: () => window.api.listWarehouses("branch"),
+    enabled: open,
+  });
+
+  const {
+    register,
+    control,
+    handleSubmit,
+    watch,
+    setValue,
+    reset,
+    formState: { errors },
+  } = useForm<StockAdjustFormValues>({ defaultValues: EMPTY_FORM });
+
+  // Each direction has its own reasons (damaged only goes out); drop one that no longer fits.
+  const reason = watch("reason");
+  const reasons = STOCK_ADJUSTMENT_REASONS_BY_DIRECTION[direction];
+  function changeDirection(next: "in" | "out") {
+    setDirection(next);
+    if (reason && !STOCK_ADJUSTMENT_REASONS_BY_DIRECTION[next].includes(reason)) setValue("reason", "");
+  }
+
+  // Smart default (plan §5.10): most shops have one warehouse, so pre-pick the first.
+  const selectedWarehouse = watch("warehouseId");
+  React.useEffect(() => {
+    if (open && !selectedWarehouse && warehouses[0]) setValue("warehouseId", warehouses[0].id);
+  }, [open, selectedWarehouse, warehouses, setValue]);
+
+  const mutation = useMutation({
+    mutationFn: (input: AdjustItemStockInput) => window.api.adjustItemStock(input),
+    onSuccess: (entry, input) => {
+      invalidateBusinessData(queryClient);
+      const name = itemName ?? pickedItem?.name ?? "";
+      const signedQty = `${input.direction === "in" ? "+" : "-"}${input.qty}`;
+      handleClose();
+      toast.success(t("items:feedback.stockUpdated", { qty: signedQty, name }).trim(), {
+        action: undoAction(() => window.api.undoStockMovement([entry.id]), t("items:feedback.stockChangeUndone")),
+      });
+    },
+    onError: (e) => showError(e),
+  });
+
+  function submit(values: StockAdjustFormValues) {
+    mutation.mutate({
+      ...values,
+      note: values.note.trim() || undefined,
+      itemId: itemId!,
+      direction,
+      date: Date.now(),
+    } as AdjustItemStockInput);
+  }
+
+  function handleClose() {
+    // With values: reset() alone also resets the native <form>, and the Selects' hidden native
+    // selects then report "" (a "Choose a reason" error on the next open).
+    reset(EMPTY_FORM);
+    setPickedItem(null);
+    setDirection("in");
+    onClose();
+  }
+
+  return (
+    <Modal
+      open={open}
+      onOpenChange={(o) => !o && handleClose()}
+      title={t("items:stockInOut")}
+      footer={
+        itemId ? (
+          <>
+            <Button variant="outline" onClick={handleClose}>
+              {t("common:cancel")}
+            </Button>
+            <Button isLoading={mutation.isPending} onClick={handleSubmit(submit)}>
+              {t("common:save")}
+            </Button>
+          </>
+        ) : undefined
+      }
+    >
+      {!itemId ? (
+        <ItemPicker goodsOnly onSelect={(item: PickedItem) => setPickedItem({ id: item.id, name: item.name })} />
+      ) : (
+        <form className="flex flex-col gap-4" onSubmit={handleSubmit(submit)}>
+          {pickedItem && <p className="text-body font-medium text-neutral-900">{pickedItem.name}</p>}
+          <div className="flex self-start overflow-hidden rounded-full border border-neutral-300 text-caption">
+            <button
+              type="button"
+              onClick={() => changeDirection("in")}
+              className={cn("px-4 py-1.5", direction === "in" ? "bg-success-50 text-success-700" : "text-neutral-600")}
+            >
+              {t("items:stockIn")}
+            </button>
+            <button
+              type="button"
+              onClick={() => changeDirection("out")}
+              className={cn(
+                "border-s border-neutral-300 px-4 py-1.5",
+                direction === "out" ? "bg-danger-50 text-danger-700" : "text-neutral-600",
+              )}
+            >
+              {t("items:stockOut")}
+            </button>
+          </div>
+          {/* Controller: the Selects aren't native inputs; their rules must survive reset(). */}
+          <Controller
+            control={control}
+            name="warehouseId"
+            rules={{ required: t("items:transfer.warehouseRequired") }}
+            render={({ field, fieldState }) => (
+              <Select
+                label={t("items:transfer.warehouse")}
+                required
+                value={field.value}
+                onValueChange={field.onChange}
+                error={fieldState.error?.message}
+                options={warehouses.map((w) => ({
+                  value: w.id,
+                  label: w.name,
+                }))}
+              />
+            )}
+          />
+          <Input
+            label={t("items:transfer.qty")}
+            type="number"
+            min={1}
+            required
+            {...register("qty", { ...numberField, required: true, min: 1 })}
+            error={errors.qty?.message}
+          />
+          <Controller
+            control={control}
+            name="reason"
+            rules={{ required: t("items:adjust.reasonRequired") }}
+            render={({ field, fieldState }) => (
+              <Select
+                label={t("items:adjust.reason")}
+                required
+                placeholder={t("items:adjust.reasonPlaceholder")}
+                value={field.value}
+                onValueChange={field.onChange}
+                error={fieldState.error?.message}
+                options={reasons.map((r) => ({
+                  value: r,
+                  label: t(`items:adjust.reasons.${r}`),
+                }))}
+              />
+            )}
+          />
+          <Input label={t("items:adjust.note")} maxLength={200} {...register("note")} />
+        </form>
+      )}
+    </Modal>
+  );
+}

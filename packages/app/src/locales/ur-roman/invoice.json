@@ -1,0 +1,8 @@
+{
+  "billTo": "Bill Baraye",
+  "item": "Item",
+  "qty": "Miqdar",
+  "amount": "Raqam",
+  "printInvoice": "Invoice Print Karein",
+  "savedTo": "{{path}} mein mehfooz ho gaya"
+}

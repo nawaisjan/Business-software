@@ -15,10 +15,7 @@ export interface GetStockLevelInput {
  * one device's number silently overwriting the other's.
  */
 export async function getStockLevel(db: DbClient, input: GetStockLevelInput): Promise<number> {
-  const conditions = [
-    eq(stockLedger.businessId, input.businessId),
-    eq(stockLedger.itemId, input.itemId),
-  ];
+  const conditions = [eq(stockLedger.businessId, input.businessId), eq(stockLedger.itemId, input.itemId)];
   if (input.warehouseId) {
     conditions.push(eq(stockLedger.warehouseId, input.warehouseId));
   }

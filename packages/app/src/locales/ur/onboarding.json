@@ -1,0 +1,103 @@
+{
+  "brand": {
+    "tagline": "Billing, stock and khata for your shop",
+    "privacy": "Your data stays on this computer.",
+    "privacyJoining": "Your data is on this computer and kept safely online.",
+    "privacyWeb": "Your data is kept safely on the server."
+  },
+  "steps": {
+    "shop": "Your shop",
+    "pin": "Your PIN"
+  },
+  "stepOf": "Step {{current}} of {{total}}",
+  "continue": "Continue",
+  "back": "Back",
+  "shop": {
+    "title": "Set up your shop",
+    "hint": "We set up categories and units for your kind of shop. You can change them any time.",
+    "nameRequired": "Enter your shop's name"
+  },
+  "businessNameLabel": "Shop name",
+  "businessNamePlaceholder": "مثلاً: الکرم کراکری",
+  "businessTypeLabel": "Kind of shop",
+  "businessTypeRequired": "Choose the kind of shop",
+  "businessType": {
+    "general_store": "General store",
+    "pharmacy": "Pharmacy",
+    "garments": "Garments",
+    "electronics": "Mobile & electronics",
+    "wholesale": "تھوک فروشی",
+    "other": "دیگر",
+    "retail": "خوردہ فروشی",
+    "service": "سروس"
+  },
+  "businessTypeHint": {
+    "general_store": "Kiryana, grocery, departmental",
+    "pharmacy": "Medical store, chemist",
+    "garments": "Clothes, fabric, boutique",
+    "electronics": "Phones, accessories, repairs",
+    "wholesale": "Distribution, bulk trading",
+    "other": "Any other kind of business"
+  },
+  "details": {
+    "phone": "Phone",
+    "address": "Address",
+    "ntn": "NTN",
+    "ntnHint": "Only if your shop is registered with FBR.",
+    "logo": "Logo",
+    "logoAlt": "Shop logo",
+    "addLogo": "Add logo",
+    "changeLogo": "Change",
+    "removeLogo": "Remove"
+  },
+  "owner": {
+    "title": "Set your PIN",
+    "hint": "You'll use this PIN to open the app. Staff you add later get their own PIN.",
+    "name": "Your name",
+    "namePlaceholder": "e.g. Muhammad Aslam",
+    "create": "Create my shop",
+    "failed": "Couldn't create your shop",
+    "nameRequired": "Enter your name"
+  },
+  "preview": {
+    "label": "How your bill will look",
+    "shopName": "Your shop name",
+    "invoice": "Invoice #A-000001",
+    "total": "Total",
+    "thanks": "Thank you for shopping with us"
+  },
+  "join": {
+    "connect": "Connect to your shop",
+    "title": "Connect to your shop",
+    "hint": "For a shop that's already online. It downloads to this computer, and selling keeps working when the internet is down.",
+    "how": "How do you want to connect?",
+    "scan": "Scan with your phone",
+    "scanHint": "Approve it on the owner's phone",
+    "signIn": "Sign in",
+    "signInHint": "With the shop's login and password",
+    "useCode": "Enter a code",
+    "useCodeHint": "From Settings → Branches → Add a till",
+    "code": "Code",
+    "codeInvalid": "Enter the 8-character code, like ABCD-EF23.",
+    "name": "Name for this computer",
+    "nameHint": "Shown on receipts and in reports, so staff know which till made a sale.",
+    "namePlaceholder": "e.g. Counter 2",
+    "nameRequired": "Give this computer a name.",
+    "branch": "Which branch is this computer at?",
+    "branchRequired": "Choose the branch.",
+    "submit": "Connect",
+    "connecting": "Connecting to your shop…",
+    "downloading": "Downloading your shop's items, stock, customers and khata…",
+    "scanTitle": "Scan this with the owner's phone",
+    "scanStep1": "Open the phone's camera and point it at this code.",
+    "scanStep2": "Open the link. Sign in to your shop if it asks.",
+    "scanStep3": "Name this computer, choose its branch and enter your PIN.",
+    "scanStep4": "This computer connects by itself.",
+    "qrLabel": "QR code to connect this computer to your shop",
+    "waiting": "Waiting for the phone…",
+    "expired": "This QR code has expired.",
+    "newCode": "Show a new QR code",
+    "haveOnline": "Already have a shop online?"
+  },
+  "language": "Language"
+}

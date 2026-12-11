@@ -1,0 +1,78 @@
+{
+  "title": "Home",
+  "newSale": "New sale",
+  "period": {
+    "label": "Period",
+    "today": "Today",
+    "week": "This week",
+    "month": "This month",
+    "year": "This year"
+  },
+  "vs": {
+    "today": "vs yesterday",
+    "week": "vs last week",
+    "month": "vs last month",
+    "year": "vs last year"
+  },
+  "new": "Nothing to compare yet",
+  "up": "up",
+  "down": "down",
+  "sales": "Sales",
+  "profit": "Profit",
+  "loss": "Loss {{amount}}",
+  "expenses": "Expenses",
+  "cashBank": "Cash & bank",
+  "customersOwe": "Customers owe you",
+  "overdue": "{{amount}} overdue",
+  "noneOverdue": "Nothing overdue",
+  "youOwe": "You owe suppliers",
+  "toSuppliers_one": "To {{count}} supplier",
+  "toSuppliers_other": "To {{count}} suppliers",
+  "stockValue": "Stock value",
+  "atCost": "At cost",
+  "chart": {
+    "day": "{{name}} by day",
+    "month": "{{name}} by month",
+    "hint": "Without sales tax, after returns",
+    "report": "View report"
+  },
+  "attention": {
+    "title": "Needs attention"
+  },
+  "bestSellers": {
+    "title": "Best sellers",
+    "sold": "{{qty}} sold",
+    "empty": "No sales in this period yet."
+  },
+  "start": {
+    "details": "Add your phone and address",
+    "detailsHint": "They print at the top of your bills.",
+    "title": "Welcome! A few steps to get going",
+    "items": "Add your items",
+    "itemsHint": "Names, prices and how many you have.",
+    "balances": "Enter your starting balances",
+    "balancesHint": "Cash, bank, and what customers and suppliers owe.",
+    "sale": "Make your first sale",
+    "saleHint": "Home fills up as you sell."
+  },
+  "cashier": {
+    "todaySales": "Today's sales",
+    "todayHint": "Whole shop, after returns",
+    "shift": "Your shift",
+    "shiftOpen": "Open since {{time}}",
+    "drawer": "Drawer: {{amount}}",
+    "noShift": "No shift open",
+    "goShift": "Go to shift"
+  },
+  "bills": "Bills",
+  "inAccounts_one": "In {{count}} account",
+  "inAccounts_other": "In {{count}} accounts",
+  "accounts": {
+    "title": "Accounts",
+    "viewAll": "View all",
+    "empty": "No money in any account yet."
+  },
+  "hideAmounts": "Hide amounts",
+  "showAmounts": "Show amounts",
+  "nothingToPay": "Nothing to pay"
+}

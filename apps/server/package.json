@@ -1,0 +1,29 @@
+{
+  "name": "@business-suite/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --conditions=mysql src/main.ts",
+    "start": "tsx --conditions=mysql src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@business-suite/api": "workspace:*",
+    "@business-suite/core": "workspace:*",
+    "@business-suite/db": "workspace:*",
+    "@business-suite/sync": "workspace:*",
+    "@business-suite/types": "workspace:*",
+    "@fastify/rate-limit": "^10.3.0",
+    "drizzle-orm": "^0.38.3",
+    "fastify": "^5.12.8",
+    "mysql2": "^3.26.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.0",
+    "vitest": "^2.1.9"
+  }
+}

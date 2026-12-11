@@ -1,0 +1,80 @@
+{
+  "title": "Transfers",
+  "new": "New transfer",
+  "viewFilter": "Show",
+  "views": {
+    "all": "All transfers",
+    "incoming": "Coming to this branch",
+    "outgoing": "Sent from this branch",
+    "in_transit": "On the way"
+  },
+  "searchPlaceholder": "Search transfer number or item",
+  "number": "Transfer",
+  "from": "From",
+  "to": "To",
+  "items": "Items",
+  "itemsCount_one": "{{count}} item · {{qty}} pcs",
+  "itemsCount_other": "{{count}} items · {{qty}} pcs",
+  "status": {
+    "in_transit": "On the way",
+    "partly": "Partly received",
+    "received": "Received",
+    "cancelled": "Cancelled"
+  },
+  "emptyTitle": "No transfers yet",
+  "emptyDescription": "Move stock between your shop, godowns and branches. Each move gets its own transfer number.",
+  "noMatchTitle": "No transfers match",
+  "noMatchDescription": "Try another number or item, or show all transfers.",
+  "notFound": "This transfer no longer exists",
+  "notFoundHint": "It may have been made on another till that hasn't synced yet.",
+  "sentBy": "Sent by {{name}}",
+  "sentToast": "{{number}} is on its way",
+  "movedToast": "Stock moved ({{number}})",
+  "lines": {
+    "item": "Item",
+    "sent": "Sent",
+    "received": "Received",
+    "broken": "Broken",
+    "returned": "Sent back",
+    "lost": "Lost",
+    "onTheWay": "On the way"
+  },
+  "receive": {
+    "action": "Receive",
+    "title": "Receive {{number}}",
+    "hint": "Everything still on the way is filled in. Change it to what actually arrived, and enter anything that arrived broken.",
+    "arrivedFine": "Arrived fine",
+    "broken": "Arrived broken",
+    "arrivedFor": "Arrived fine: {{name}}",
+    "brokenFor": "Arrived broken: {{name}}",
+    "save": "Receive stock"
+  },
+  "close": {
+    "return": "Send the rest back",
+    "lost": "Mark the rest as lost",
+    "takeBack": "Take back",
+    "returnTitle": "Send the rest of {{number}} back?",
+    "returnHint": "Whatever hasn't arrived goes back into stock at {{from}}.",
+    "lostTitle": "Mark the rest of {{number}} as lost?",
+    "lostHint": "Whatever hasn't arrived is written off as lost. It counts as a stock loss in the books.",
+    "takeBackTitle": "Take back {{number}}?",
+    "takeBackHint": "All of it goes back to {{from}}, and the transfer is cancelled."
+  },
+  "form": {
+    "toPlaceholder": "Choose where it goes",
+    "toRequired": "Choose where the stock goes.",
+    "linesRequired": "Add at least one item with a quantity.",
+    "sameBranchHint": "Inside the same branch the stock moves straight away.",
+    "betweenBranchesHint": "The stock leaves now and shows as on the way until the other branch receives it.",
+    "note": "Note (optional)",
+    "addItem": "Search an item to add",
+    "noLines": "No items yet. Search above to add what you're sending.",
+    "inStock": "In stock at {{place}}",
+    "qty": "Quantity",
+    "qtyFor": "Quantity of {{name}}",
+    "removeLine": "Remove {{name}}",
+    "send": "Send stock",
+    "move": "Move stock"
+  },
+  "view": "View"
+}

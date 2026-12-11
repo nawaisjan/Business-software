@@ -1,27 +1,76 @@
-import { eq, and } from "drizzle-orm";
-import { sales, saleItems, parties, items, type DbClient } from "@business-suite/db";
+import { eq, and, asc, lte, ne, or, isNull, sql, min } from "drizzle-orm";
+import type { TaxKind } from "@business-suite/types";
+import {
+  sales,
+  saleItems,
+  saleReturns,
+  parties,
+  items,
+  users,
+  accounts,
+  accountLedger,
+  ledgerEvents,
+  type DbClient,
+} from "@business-suite/db";
 
 export interface SaleDetailLine {
   itemId: string;
   itemName: string;
+  /** Set on a custom line (sold as the shop's "Other item" under this name). */
+  lineName: string | null;
   qty: number;
+  /** The pack it was entered in (null = the base unit) and its size; qty is in base units. */
+  unitName: string | null;
+  unitFactor: number;
   unitPrice: number;
+  /** qty × unit price. */
   lineTotal: number;
+  /** This line's share of the bill discount. */
+  discount: number;
+  /** Its tax rule on the day (null = no sales tax), and the tax charged on it. */
+  taxRate: number | null;
+  taxKind: TaxKind | null;
+  tax: number;
+  /** What the customer paid for the line (after discount, with tax); null on bills from before per-line tax. */
+  amount: number | null;
 }
 
 export interface SaleDetail {
   id: string;
   invoiceNumber: string;
+  /** The branch the bill was made at (its address prints on the bill). */
+  branchId: string | null;
   date: number;
   partyId: string | null;
   partyName: string | null;
   partyPhone: string | null;
   partyAddress: string | null;
+  partyTaxId: string | null;
   subtotal: number;
   discount: number;
   tax: number;
+  /** Extra charges on top of the goods (paisa) and what they were for. */
+  charges: number;
+  chargesLabel: string | null;
+  /** When an unpaid khata bill is due (start of that day). */
+  dueDate: number | null;
   total: number;
+  /** How the bill charged sales tax: true = in the prices, false = on top, null = no sales tax. */
+  pricesIncludeTax: boolean | null;
   paymentStatus: string;
+  /** "pos" (till receipt) or "invoice" (A4): a reprint uses the same layout. */
+  channel: string;
+  /** When it was saved (the bill's time; `date` may be a backdated day). */
+  createdAt: number;
+  voidedAt: number | null;
+  /** Who made the sale, when known. */
+  cashierName: string | null;
+  /** Paisa per account (cash, bank, wallet) taken against this bill, in the order first used; negative = paid out. */
+  payments: { accountName: string; amount: number }[];
+  /** Paisa of a return's credit used on this bill (an exchange). */
+  exchangeCredit: number;
+  /** The customer's khata balance before this bill (+ = they owed us); null without a customer. */
+  partyBalanceBefore: number | null;
   lines: SaleDetailLine[];
 }
 
@@ -36,19 +85,30 @@ export async function getSaleDetail(db: DbClient, input: GetSaleDetailInput): Pr
     .select({
       id: sales.id,
       invoiceNumber: sales.invoiceNumber,
+      branchId: sales.branchId,
       date: sales.date,
       subtotal: sales.subtotal,
       discount: sales.discount,
       tax: sales.tax,
+      charges: sales.charges,
+      chargesLabel: sales.chargesLabel,
+      dueDate: sales.dueDate,
       total: sales.total,
+      pricesIncludeTax: sales.pricesIncludeTax,
       paymentStatus: sales.paymentStatus,
+      channel: sales.channel,
+      createdAt: sales.createdAt,
+      voidedAt: sales.voidedAt,
+      cashierName: users.name,
       partyId: sales.partyId,
       partyName: parties.name,
       partyPhone: parties.phone,
       partyAddress: parties.address,
+      partyTaxId: parties.taxId,
     })
     .from(sales)
     .leftJoin(parties, eq(parties.id, sales.partyId))
+    .leftJoin(users, eq(users.id, sales.createdBy))
     .where(and(eq(sales.id, input.saleId), eq(sales.businessId, input.businessId)));
 
   if (!sale) return null;
@@ -56,14 +116,67 @@ export async function getSaleDetail(db: DbClient, input: GetSaleDetailInput): Pr
   const lines = await db
     .select({
       itemId: saleItems.itemId,
-      itemName: items.name,
+      itemName: sql<string>`COALESCE(${saleItems.lineName}, ${items.name})`,
+      lineName: saleItems.lineName,
       qty: saleItems.qty,
+      unitName: saleItems.unitName,
+      unitFactor: saleItems.unitFactor,
       unitPrice: saleItems.unitPrice,
       lineTotal: saleItems.lineTotal,
+      discount: saleItems.discount,
+      taxRate: saleItems.taxRate,
+      taxKind: saleItems.taxKind,
+      tax: saleItems.tax,
+      amount: saleItems.amount,
     })
     .from(saleItems)
     .innerJoin(items, eq(items.id, saleItems.itemId))
-    .where(eq(saleItems.saleId, input.saleId));
+    .where(eq(saleItems.saleId, input.saleId))
+    .orderBy(asc(saleItems.position));
 
-  return { ...sale, lines };
+  const payments = await db
+    .select({
+      accountName: accounts.name,
+      amount: sql<number>`SUM(${accountLedger.amountDelta})`,
+      firstAt: min(accountLedger.createdAt),
+    })
+    .from(accountLedger)
+    .innerJoin(accounts, eq(accounts.id, accountLedger.accountId))
+    .where(
+      and(eq(accountLedger.businessId, input.businessId), eq(accountLedger.refType, "sale"), eq(accountLedger.refId, sale.id)),
+    )
+    .groupBy(accountLedger.accountId, accounts.name)
+    .orderBy(asc(min(accountLedger.createdAt)), asc(accounts.name));
+
+  const [exchange] = await db
+    .select({ total: sql<number>`COALESCE(SUM(${saleReturns.total}), 0)` })
+    .from(saleReturns)
+    .where(and(eq(saleReturns.businessId, input.businessId), eq(saleReturns.exchangeSaleId, sale.id)));
+
+  // Everything on the khata before this bill was saved; never this bill's own entries, even backdated payments.
+  let partyBalanceBefore: number | null = null;
+  if (sale.partyId) {
+    const [before] = await db
+      .select({ total: sql<number>`COALESCE(SUM(${ledgerEvents.amountDelta}), 0)` })
+      .from(ledgerEvents)
+      .where(
+        and(
+          eq(ledgerEvents.businessId, input.businessId),
+          eq(ledgerEvents.partyId, sale.partyId),
+          // At or before the moment it was saved: an entry in the same millisecond came first (this bill's own are excluded below).
+          lte(ledgerEvents.createdAt, sale.createdAt),
+          // SQL's NULL <> x is never true: entries without a source (opening balance) must still count.
+          or(isNull(ledgerEvents.refId), ne(ledgerEvents.refId, sale.id)),
+        ),
+      );
+    partyBalanceBefore = Number(before?.total ?? 0);
+  }
+
+  return {
+    ...sale,
+    payments: payments.map((p) => ({ accountName: p.accountName, amount: Number(p.amount) })).filter((p) => p.amount !== 0),
+    exchangeCredit: Number(exchange?.total ?? 0),
+    partyBalanceBefore,
+    lines,
+  };
 }

@@ -1,9 +1,9 @@
 import type { DbClient } from "@business-suite/db";
 import { listItemsWithStock, type ItemWithStock } from "../inventory/list-items-with-stock";
+import { stockStatus } from "../inventory/stock-status";
 
-export interface StockSummaryRow extends ItemWithStock {
-  stockValue: number;
-}
+/** stockValue (at weighted average cost) already comes with every ItemWithStock. */
+export type StockSummaryRow = ItemWithStock;
 
 export interface StockSummaryResult {
   rows: StockSummaryRow[];
@@ -13,23 +13,15 @@ export interface StockSummaryResult {
   criticalStockCount: number;
 }
 
-const DEFAULT_LOW_STOCK_THRESHOLD = 5;
-
 /** No date range — stock summary is always "right now," matching how the brief describes it. */
-export async function getStockSummary(db: DbClient, businessId: string): Promise<StockSummaryResult> {
-  const items = await listItemsWithStock(db, { businessId });
-  const rows = items.map((item) => ({ ...item, stockValue: item.currentStock * (item.purchasePrice ?? 0) }));
+/** The whole business, or one branch's places (its stock at the business-wide average cost). */
+export async function getStockSummary(db: DbClient, businessId: string, branchId?: string): Promise<StockSummaryResult> {
+  // Services have no stock: they don't belong in a stock summary.
+  const rows: StockSummaryRow[] = (await listItemsWithStock(db, { businessId, branchId })).filter((item) => !item.isService);
   const totalStockValue = rows.reduce((sum, r) => sum + r.stockValue, 0);
-
-  let lowStockCount = 0;
-  let criticalStockCount = 0;
-  for (const row of rows) {
-    if (row.currentStock <= 0) {
-      criticalStockCount += 1;
-    } else if (row.currentStock <= (row.minStockAlert ?? DEFAULT_LOW_STOCK_THRESHOLD)) {
-      lowStockCount += 1;
-    }
-  }
+  const statuses = rows.map((r) => stockStatus(r.currentStock, r.minStockAlert));
+  const lowStockCount = statuses.filter((s) => s === "low").length;
+  const criticalStockCount = statuses.filter((s) => s === "out").length;
 
   return { rows, totalStockValue, totalItems: rows.length, lowStockCount, criticalStockCount };
 }

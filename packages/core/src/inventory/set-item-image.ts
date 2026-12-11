@@ -12,11 +12,9 @@ export interface SetItemImageInput {
 }
 
 export async function setItemImage(db: DbClient, ctx: SetItemImageContext, input: SetItemImageInput) {
-  const [item] = await db
-    .update(items)
-    .set({ image: input.image })
-    .where(and(eq(items.id, input.itemId), eq(items.businessId, ctx.businessId)))
-    .returning();
+  const scope = and(eq(items.id, input.itemId), eq(items.businessId, ctx.businessId));
+  await db.update(items).set({ image: input.image }).where(scope);
+  const [item] = await db.select().from(items).where(scope);
 
   if (!item) {
     throw new Error("Item not found");

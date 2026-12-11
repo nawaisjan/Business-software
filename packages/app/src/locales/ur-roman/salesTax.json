@@ -1,0 +1,79 @@
+{
+  "title": "Sales tax",
+  "views": {
+    "label": "View",
+    "summary": "Summary",
+    "sales": "Sales register",
+    "purchases": "Purchase register"
+  },
+  "toPay": "To pay FBR",
+  "nothingToPay": "Nothing to pay",
+  "outputTax": "Tax on your sales",
+  "inputTax": "Tax on your purchases",
+  "output": {
+    "title": "Sales tax on your sales (output tax)",
+    "hint": "After cancelled bills and returns"
+  },
+  "input": {
+    "title": "Sales tax on your purchases (input tax)",
+    "hint": "After goods sent back to suppliers"
+  },
+  "rate": "Rate",
+  "value": "Value excl. tax",
+  "tax": "Tax",
+  "total": "Total",
+  "charged": "{{rate}}%",
+  "paidBefore": "Taxed before ({{rate}}%)",
+  "exempt": "Exempt",
+  "working": {
+    "title": "What to pay",
+    "output": "Output tax",
+    "claimable": "Input tax you can claim",
+    "capHint": "Up to {{percent}}% of output tax (Sales Tax Act, section 8B)",
+    "toPay": "To pay FBR",
+    "carried": "Input tax carried to next month",
+    "earlier": "Input tax carried from earlier months isn't added here. Add it when you file the return."
+  },
+  "books": {
+    "match": "Matches your books",
+    "differ": "Differs from your books by {{amount}}. Bills saved before the books started can cause this."
+  },
+  "empty": {
+    "title": "No taxed bills in this period",
+    "description": "Bills that charge sales tax show here."
+  },
+  "register": {
+    "date": "Date",
+    "document": "Document",
+    "number": "Number",
+    "party": "Party",
+    "taxId": "NTN/CNIC",
+    "item": "Item",
+    "qty": "Qty",
+    "value": "Value excl. tax",
+    "rate": "Rate",
+    "tax": "Tax",
+    "more": "Showing the first {{count}} lines. Choose a shorter period to see them all."
+  },
+  "documents": {
+    "invoice": "Sale invoice",
+    "void": "Cancelled bill",
+    "creditNote": "Credit note",
+    "purchase": "Purchase bill",
+    "debitNote": "Debit note"
+  },
+  "annex": {
+    "sr": "Sr.",
+    "ntn": "NTN",
+    "cnic": "CNIC",
+    "name": "Name",
+    "documentType": "Document type",
+    "documentNumber": "Document number",
+    "documentDate": "Document date",
+    "description": "Description",
+    "quantity": "Quantity",
+    "rate": "Rate",
+    "value": "Value excluding sales tax",
+    "tax": "Sales tax"
+  }
+}

@@ -1,0 +1,11 @@
+@import "@business-suite/ui/styles.css";
+
+/* A print-only overlay (e.g. Settings' test print): while one is on the page, only it prints. */
+@media print {
+  body:has(> .print-overlay) > :not(.print-overlay) {
+    display: none !important;
+  }
+  .print-overlay {
+    position: static !important;
+  }
+}

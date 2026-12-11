@@ -1,12 +1,15 @@
-import { eq } from "drizzle-orm";
-import { items, stockLedger, type DbClient } from "@business-suite/db";
+import { and, eq } from "drizzle-orm";
+import { items, type DbClient } from "@business-suite/db";
+import { recordStockMovement } from "../costing/stock-cost";
 import { toPaisa } from "@business-suite/types";
+import { postStockAdjustment } from "../books/stock-adjustment";
+import { withTransaction } from "../lib/db";
 
 export interface BulkItemUpdate {
   itemId: string;
   salePrice?: number; // rupees
   purchasePrice?: number; // rupees
-  /** A delta (+/-), not an absolute value — recorded as a manual_adjustment stock_ledger entry. */
+  /** A delta (+/-), not an absolute value — recorded as a manual_adjustment (a count correction). */
   stockAdjustment?: number;
 }
 
@@ -15,29 +18,34 @@ export interface BulkUpdateItemsContext {
   warehouseId: string;
 }
 
-export function bulkUpdateItems(db: DbClient, ctx: BulkUpdateItemsContext, updates: BulkItemUpdate[]): number {
+export async function bulkUpdateItems(db: DbClient, ctx: BulkUpdateItemsContext, updates: BulkItemUpdate[]): Promise<number> {
   let updatedCount = 0;
 
-  db.transaction((tx) => {
+  await withTransaction(db, async (tx) => {
     for (const update of updates) {
       if (update.salePrice != null || update.purchasePrice != null) {
         const patch: { salePrice?: number; purchasePrice?: number } = {};
         if (update.salePrice != null) patch.salePrice = toPaisa(update.salePrice);
         if (update.purchasePrice != null) patch.purchasePrice = toPaisa(update.purchasePrice);
-        tx.update(items).set(patch).where(eq(items.id, update.itemId)).run();
+        await tx
+          .update(items)
+          .set(patch)
+          .where(and(eq(items.id, update.itemId), eq(items.businessId, ctx.businessId)));
       }
 
       if (update.stockAdjustment) {
-        tx.insert(stockLedger)
-          .values({
-            businessId: ctx.businessId,
-            warehouseId: ctx.warehouseId,
-            itemId: update.itemId,
-            changeQty: update.stockAdjustment,
-            reason: "manual_adjustment",
-            refType: "bulk_update",
-          })
-          .run();
+        // At the current average cost (after any purchase-price change above, which only
+        // matters when the item has no average yet).
+        const { entry } = await recordStockMovement(tx, {
+          businessId: ctx.businessId,
+          warehouseId: ctx.warehouseId,
+          itemId: update.itemId,
+          changeQty: update.stockAdjustment,
+          reason: "manual_adjustment",
+          refType: "bulk_update",
+          adjustmentReason: "count",
+        });
+        await postStockAdjustment(tx, ctx.businessId, entry, entry.createdAt);
       }
 
       updatedCount++;

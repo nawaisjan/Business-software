@@ -1,3 +1,9 @@
+/* Inter ships with the app (not left to the computer), so every till and browser looks the same. */
+@import "@fontsource-variable/inter";
+/* Urdu (and Pashto) letters: Inter has none, so they fall through to Naskh, clear at receipt sizes
+   (plans/research/bills.md). Bundled too, so Urdu bills print the same on every till and on the web. */
+@import "@fontsource-variable/noto-naskh-arabic";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

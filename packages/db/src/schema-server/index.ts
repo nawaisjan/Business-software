@@ -1,0 +1,185 @@
+import {
+  mysqlTable,
+  varchar,
+  bigint,
+  boolean,
+  char,
+  int,
+  mediumtext,
+  uniqueIndex,
+  index,
+  primaryKey,
+} from "drizzle-orm/mysql-core";
+import { id, foreignId, createdAt } from "../schema-mysql/_helpers";
+import { branches, businesses, users, devices } from "../schema-mysql";
+
+/**
+ * Server-only tables (MariaDB): sign-in, device tokens, sessions, pairing codes
+ * (plans/research/server-auth.md). Hand-written — they have no desktop counterpart — and never
+ * synced. Secrets are stored only as SHA-256 (tokens, codes) or scrypt (passwords) hashes.
+ */
+
+/** Hex SHA-256 of a random token or code. */
+const tokenHash = (name: string) => char(name, { length: 64 });
+
+/** An owner's sign-in: phone (normalised, 923001234567) and/or email (lower case), and a password. */
+export const ownerLogins = mysqlTable(
+  "owner_logins",
+  {
+    id: id(),
+    businessId: foreignId("business_id")
+      .notNull()
+      .references(() => businesses.id),
+    userId: foreignId("user_id")
+      .notNull()
+      .references(() => users.id),
+    email: varchar("email", { length: 254 }),
+    phone: varchar("phone", { length: 20 }),
+    passwordHash: varchar("password_hash", { length: 255 }).notNull(),
+    /** Consecutive wrong passwords; the lockout grows like the PIN's. */
+    failedAttempts: int("failed_attempts").notNull().default(0),
+    lockedUntil: bigint("locked_until", { mode: "number" }),
+    createdAt: createdAt(),
+  },
+  (t) => ({
+    email: uniqueIndex("owner_logins_email_idx").on(t.email),
+    phone: uniqueIndex("owner_logins_phone_idx").on(t.phone),
+    user: uniqueIndex("owner_logins_user_idx").on(t.userId),
+  }),
+);
+
+/** A device's long-lived credential: every request authenticates with it (it fixes the tenant). */
+export const deviceTokens = mysqlTable(
+  "device_tokens",
+  {
+    tokenHash: tokenHash("token_hash").primaryKey(),
+    deviceId: foreignId("device_id")
+      .notNull()
+      .references(() => devices.id),
+    businessId: foreignId("business_id")
+      .notNull()
+      .references(() => businesses.id),
+    createdAt: createdAt(),
+    lastUsedAt: bigint("last_used_at", { mode: "number" }),
+    revokedAt: bigint("revoked_at", { mode: "number" }),
+    /** Signed in from a browser (not a paired till): any staff member logs in there, at their own branch. */
+    browser: boolean("browser").notNull().default(false),
+  },
+  (t) => ({ device: index("device_tokens_device_idx").on(t.deviceId) }),
+);
+
+/** A signed-in user on one device (PIN or password). Idle and absolute expiry; revoked on sign-out. */
+export const authSessions = mysqlTable(
+  "auth_sessions",
+  {
+    tokenHash: tokenHash("token_hash").primaryKey(),
+    businessId: foreignId("business_id")
+      .notNull()
+      .references(() => businesses.id),
+    deviceId: foreignId("device_id")
+      .notNull()
+      .references(() => devices.id),
+    userId: foreignId("user_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+    lastSeenAt: bigint("last_seen_at", { mode: "number" }).notNull(),
+    expiresAt: bigint("expires_at", { mode: "number" }).notNull(),
+    revokedAt: bigint("revoked_at", { mode: "number" }),
+  },
+  (t) => ({ device: index("auth_sessions_device_idx").on(t.deviceId) }),
+);
+
+/** One-time codes an owner creates to add a till; short-lived, single use. */
+export const pairingCodes = mysqlTable(
+  "pairing_codes",
+  {
+    id: id(),
+    businessId: foreignId("business_id")
+      .notNull()
+      .references(() => businesses.id),
+    codeHash: tokenHash("code_hash").notNull(),
+    createdBy: foreignId("created_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+    expiresAt: bigint("expires_at", { mode: "number" }).notNull(),
+    usedAt: bigint("used_at", { mode: "number" }),
+    /** The device that redeemed it. */
+    deviceId: foreignId("device_id").references(() => devices.id),
+    /** The branch the new till works at (plans/research/branches.md, B5). */
+    branchId: foreignId("branch_id").references(() => branches.id),
+  },
+  (t) => ({ code: uniqueIndex("pairing_codes_code_idx").on(t.codeHash) }),
+);
+
+/**
+ * "Scan with your phone" (onboarding): a new computer asks to join and shows this request as a QR
+ * code; the owner's phone, signed in to the shop, approves it for a branch. Only the computer
+ * holding the secret collects the result: a pairing code minted then and redeemed at once.
+ */
+export const linkRequests = mysqlTable("link_requests", {
+  id: id(),
+  secretHash: tokenHash("secret_hash").notNull(),
+  createdAt: createdAt(),
+  expiresAt: bigint("expires_at", { mode: "number" }).notNull(),
+  /** Set by the approval: the shop, the branch the computer works at, its name and who approved. */
+  businessId: foreignId("business_id").references(() => businesses.id),
+  branchId: foreignId("branch_id").references(() => branches.id),
+  deviceName: varchar("device_name", { length: 60 }),
+  approvedBy: foreignId("approved_by").references(() => users.id),
+  approvedAt: bigint("approved_at", { mode: "number" }),
+  /** When the computer collected its code; the request is spent. */
+  usedAt: bigint("used_at", { mode: "number" }),
+});
+
+/**
+ * The server's change log (plans/research/sync-engine.md): every write to a synced table, from a
+ * device's push, the web or sign-up, recorded by triggers (sync-triggers-mysql.ts). `seq` counts
+ * per business and is taken under a lock on the business's counter, so it is commit order: a
+ * device that pulled up to N has every change up to N.
+ */
+export const syncChanges = mysqlTable(
+  "sync_changes",
+  {
+    businessId: foreignId("business_id").notNull(),
+    seq: bigint("seq", { mode: "number" }).notNull(),
+    tableName: varchar("table_name", { length: 64 }).notNull(),
+    rowId: foreignId("row_id").notNull(),
+    op: varchar("op", { length: 8, enum: ["insert", "update"] }).notNull(),
+    /** Updates: JSON array of the changed columns. */
+    changed: mediumtext("changed"),
+    /** JSON: the whole row for an insert; the changed columns plus edit stamps for an update. Blobs as hex. */
+    data: mediumtext("data").notNull(),
+    /** When the edit was made (ms; the device's time, corrected to the server's clock, for pushes). */
+    at: bigint("at", { mode: "number" }).notNull(),
+    /** The device whose push made this change; null for writes made on the server (web, sign-up). */
+    deviceId: foreignId("device_id"),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.businessId, t.seq] }),
+    row: index("sync_changes_row_idx").on(t.businessId, t.tableName, t.rowId, t.seq),
+  }),
+);
+
+/** Per business: the last change's `seq`. Its row lock orders the business's writes. */
+export const syncCounters = mysqlTable("sync_counters", {
+  businessId: foreignId("business_id").primaryKey(),
+  seq: bigint("seq", { mode: "number" }).notNull().default(0),
+});
+
+/** Per device: the last outbox entry applied (so a retried push is applied once) and when it last synced. */
+export const syncDevices = mysqlTable("sync_devices", {
+  deviceId: foreignId("device_id")
+    .primaryKey()
+    .references(() => devices.id),
+  businessId: foreignId("business_id")
+    .notNull()
+    .references(() => businesses.id),
+  lastPushedSeq: bigint("last_pushed_seq", { mode: "number" }).notNull().default(0),
+  lastPushAt: bigint("last_push_at", { mode: "number" }),
+  lastPullAt: bigint("last_pull_at", { mode: "number" }),
+});
+
+export type OwnerLogin = typeof ownerLogins.$inferSelect;
+export type AuthSession = typeof authSessions.$inferSelect;

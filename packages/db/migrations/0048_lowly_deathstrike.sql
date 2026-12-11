@@ -1,0 +1,1 @@
+ALTER TABLE `purchases` ADD `created_by` text REFERENCES users(id);

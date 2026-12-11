@@ -1,0 +1,16 @@
+{
+  "title": "Items Bulk Edit Karein",
+  "saveChanges": "Tabdeeliyan Mehfooz Karein ({{count}})",
+  "updatedCount": "{{count}} item(s) update ho gaye.",
+  "columns": {
+    "itemName": "Item ka Naam",
+    "currentStock": "Maujooda Stock",
+    "salePrice": "Sale Price",
+    "purchasePrice": "Purchase Price",
+    "stockAdjustment": "Stock Adjustment (+/-)"
+  },
+  "emptyTitle": "No items to edit",
+  "emptyDescription": "Add items first, then come back here to change prices and stock in one go.",
+  "addItem": "Add Item",
+  "importFromExcel": "Import from Excel"
+}

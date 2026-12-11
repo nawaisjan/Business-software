@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { initDb } from "./db";
 import { registerIpcHandlers } from "./handlers";
+import { startAutomaticBackups } from "./backups";
 
 // A plain `import ... from "electron"` goes through the bundler's ESM/CJS interop
 // wrapper, which doesn't reliably see Electron's real API object (Electron patches
@@ -16,9 +17,23 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const VITE_DEV_SERVER_URL = process.env["VITE_DEV_SERVER_URL"];
 
+/**
+ * Database, IPC handlers and the backup scheduler are set up once per app run. On macOS
+ * the window can be closed and re-opened from the Dock ("activate"); only the window is
+ * re-created then — registering IPC handlers twice would throw.
+ */
+let appReady: Promise<void> | null = null;
+function initAppOnce(): Promise<void> {
+  appReady ??= (async () => {
+    const db = await initDb();
+    await registerIpcHandlers(db);
+    startAutomaticBackups(() => db.$client);
+  })();
+  return appReady;
+}
+
 async function createWindow() {
-  const db = initDb();
-  await registerIpcHandlers(db);
+  await initAppOnce();
 
   const win = new BrowserWindow({
     width: 1280,

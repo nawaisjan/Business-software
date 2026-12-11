@@ -1,0 +1,293 @@
+{
+  "version": "7",
+  "dialect": "mysql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "5",
+      "when": 1796153868307,
+      "tag": "0000_panoramic_baron_strucker",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1796153869104,
+      "tag": "0001_search_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1796239865797,
+      "tag": "0002_sync_ready",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "5",
+      "when": 1796242478305,
+      "tag": "0003_server_auth",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1796244398058,
+      "tag": "0004_sync_engine",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1796294286501,
+      "tag": "0005_pos_favourites",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1796315306213,
+      "tag": "0006_khata",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "5",
+      "when": 1796323335827,
+      "tag": "0007_bill_design",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "5",
+      "when": 1796382833618,
+      "tag": "0008_fine_midnight",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "5",
+      "when": 1796390087939,
+      "tag": "0009_great_nemesis",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "5",
+      "when": 1796458430872,
+      "tag": "0010_smiling_deathstrike",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "5",
+      "when": 1796459669156,
+      "tag": "0011_dapper_the_captain",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "5",
+      "when": 1796465422891,
+      "tag": "0012_mighty_titania",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "5",
+      "when": 1796472295825,
+      "tag": "0013_petite_jigsaw",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "5",
+      "when": 1796473228460,
+      "tag": "0014_faulty_ezekiel_stane",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "5",
+      "when": 1796473266917,
+      "tag": "0015_famous_zarek",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "5",
+      "when": 1796476917309,
+      "tag": "0016_clammy_puppet_master",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "5",
+      "when": 1796478197096,
+      "tag": "0017_elite_wilson_fisk",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "5",
+      "when": 1796481492401,
+      "tag": "0018_hard_nightshade",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "5",
+      "when": 1796486140475,
+      "tag": "0019_narrow_galactus",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "5",
+      "when": 1796501060626,
+      "tag": "0020_bent_justin_hammer",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "5",
+      "when": 1796717554615,
+      "tag": "0021_tough_franklin_richards",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "5",
+      "when": 1796728222665,
+      "tag": "0022_backfill_item_packings",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "5",
+      "when": 1796733218432,
+      "tag": "0023_clumsy_phil_sheldon",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "5",
+      "when": 1796759097235,
+      "tag": "0024_condemned_starjammers",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "5",
+      "when": 1796759745754,
+      "tag": "0025_steady_tarantula",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "5",
+      "when": 1796760288135,
+      "tag": "0026_lying_trauma",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "5",
+      "when": 1796760605745,
+      "tag": "0027_mixed_sir_ram",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "5",
+      "when": 1796761821932,
+      "tag": "0028_remarkable_smasher",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "5",
+      "when": 1796762579509,
+      "tag": "0029_naive_inertia",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "5",
+      "when": 1796763539690,
+      "tag": "0030_noisy_miek",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "5",
+      "when": 1796763569812,
+      "tag": "0031_sad_matthew_murdock",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "5",
+      "when": 1796767369266,
+      "tag": "0032_needy_wendell_rand",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "5",
+      "when": 1796767369899,
+      "tag": "0033_backfill_branches",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "5",
+      "when": 1796769988088,
+      "tag": "0034_hard_galactus",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "5",
+      "when": 1796771476293,
+      "tag": "0035_sleepy_zombie",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "5",
+      "when": 1796772999489,
+      "tag": "0036_numerous_cyclops",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "5",
+      "when": 1796799758746,
+      "tag": "0037_lying_black_bolt",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "5",
+      "when": 1796802249919,
+      "tag": "0038_calm_flatman",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "5",
+      "when": 1796890412434,
+      "tag": "0039_mushy_colleen_wing",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "5",
+      "when": 1796970775285,
+      "tag": "0040_majestic_sabra",
+      "breakpoints": true
+    }
+  ]
+}

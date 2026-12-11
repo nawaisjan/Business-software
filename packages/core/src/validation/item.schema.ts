@@ -1,14 +1,31 @@
 import { z } from "zod";
 
+/** One pack on the item form: which unit, how many base units in it, its own barcode. */
+export const itemPackSchema = z.object({
+  id: z.string().min(1).optional(),
+  unitId: z.string().min(1, "Pick a unit for the pack"),
+  factor: z.number().int("A pack holds a whole number of units").min(2, "A pack holds at least 2 units"),
+  barcode: z
+    .string()
+    .trim()
+    .max(60)
+    .optional()
+    .transform((s) => s || undefined),
+});
+export type ItemPackInput = z.output<typeof itemPackSchema>;
+
 export const createItemSchema = z.object({
   name: z.string().trim().min(1, "Item name is required"),
   sku: z.string().trim().optional(),
   category: z.string().trim().optional(),
   unit: z.string().trim().optional(),
   categoryId: z.string().min(1).optional(),
+  brandId: z.string().min(1).nullable().optional(),
   unitId: z.string().min(1).optional(),
-  secondaryUnitId: z.string().min(1).optional(),
-  unitConversionFactor: z.number().int().positive().optional(),
+  /** The packs it comes in (Carton = 12); left out = unchanged. */
+  packs: z.array(itemPackSchema).max(10).optional(),
+  /** A service (no stock, no packs, no low-stock alert); left out = unchanged (new items: a product). */
+  isService: z.boolean().optional(),
   salePrice: z.number().nonnegative("Sale price can't be negative"),
   purchasePrice: z.number().nonnegative().optional(),
   wholesalePrice: z.number().nonnegative().optional(),
@@ -16,6 +33,8 @@ export const createItemSchema = z.object({
   openingStock: z.number().int().nonnegative().default(0),
   minStockAlert: z.number().int().nonnegative().optional(),
   hsnCode: z.string().trim().optional(),
+  /** Sales tax type; null = the shop's default type. */
+  taxTypeId: z.string().min(1).nullable().optional(),
 });
 
 export type CreateItemInput = z.infer<typeof createItemSchema>;
@@ -28,14 +47,19 @@ export type CreateItemInput = z.infer<typeof createItemSchema>;
 export const updateItemSchema = z.object({
   name: z.string().trim().min(1, "Item name is required"),
   categoryId: z.string().min(1).optional(),
+  brandId: z.string().min(1).nullable().optional(),
   unitId: z.string().min(1).optional(),
-  secondaryUnitId: z.string().min(1).optional(),
-  unitConversionFactor: z.number().int().positive().optional(),
+  /** The packs it comes in (Carton = 12); left out = unchanged. */
+  packs: z.array(itemPackSchema).max(10).optional(),
+  /** A service (no stock, no packs, no low-stock alert); left out = unchanged (new items: a product). */
+  isService: z.boolean().optional(),
   salePrice: z.number().nonnegative("Sale price can't be negative"),
   purchasePrice: z.number().nonnegative().optional(),
   wholesalePrice: z.number().nonnegative().optional(),
   minWholesaleQty: z.number().int().positive().optional(),
   minStockAlert: z.number().int().nonnegative().optional(),
+  /** Sales tax type; null = the shop's default type. */
+  taxTypeId: z.string().min(1).nullable().optional(),
 });
 
 export type UpdateItemInput = z.infer<typeof updateItemSchema>;

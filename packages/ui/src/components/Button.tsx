@@ -10,7 +10,7 @@ import { cn } from "../lib/cn";
  * screen; that's exactly the inconsistency this component exists to prevent.
  */
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 rounded-full font-medium text-body transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium text-body transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
@@ -35,9 +35,26 @@ const buttonVariants = cva(
   },
 );
 
-export interface ButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {
+type Variant = NonNullable<VariantProps<typeof buttonVariants>["variant"]>;
+
+/** The same buttons on the brand colour (a phone page's header band): white instead of red, light outlines. */
+const ON_COLOR: Record<Variant, string> = {
+  primary: "bg-white text-accent-700 hover:bg-white/90",
+  secondary: "bg-white/15 text-white hover:bg-white/25",
+  outline: "border-white/50 bg-white/10 text-white hover:bg-white/20",
+  ghost: "text-white hover:bg-white/15",
+  destructive: "",
+  success: "",
+};
+
+const OnColorContext = React.createContext(false);
+
+/** Buttons inside sit on the brand colour. Panels that open from them (menus, sheets) set `on={false}` again. */
+export function OnColor({ on = true, children }: { on?: boolean; children: React.ReactNode }) {
+  return <OnColorContext.Provider value={on}>{children}</OnColorContext.Provider>;
+}
+
+export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {
   asChild?: boolean;
   isLoading?: boolean;
 }
@@ -45,9 +62,10 @@ export interface ButtonProps
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant, size, asChild = false, isLoading = false, children, disabled, ...props }, ref) => {
     const Comp = asChild ? Slot : "button";
+    const onColor = React.useContext(OnColorContext);
     return (
       <Comp
-        className={cn(buttonVariants({ variant, size }), className)}
+        className={cn(buttonVariants({ variant, size }), onColor && ON_COLOR[variant ?? "primary"], className)}
         ref={ref}
         disabled={disabled || isLoading}
         aria-busy={isLoading || undefined}

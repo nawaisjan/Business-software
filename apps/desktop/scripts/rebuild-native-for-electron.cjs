@@ -30,7 +30,10 @@ const electronVersion = require(path.join(resolvePackageDir("electron"), "packag
 const betterSqlite3Dir = resolvePackageDir("better-sqlite3");
 const prebuildInstallBin = require.resolve("prebuild-install/bin.js", { paths: [betterSqlite3Dir] });
 
-console.log(`Fetching better-sqlite3 prebuild for Electron ${electronVersion}...`);
+const targetPlatform = process.env.ELECTRON_TARGET_PLATFORM || process.platform;
+const targetArch = process.env.ELECTRON_TARGET_ARCH || process.arch;
+
+console.log(`Fetching better-sqlite3 prebuild for Electron ${electronVersion} (${targetPlatform}-${targetArch})...`);
 
 const result = spawnSync(process.execPath, [prebuildInstallBin], {
   cwd: betterSqlite3Dir,
@@ -40,8 +43,11 @@ const result = spawnSync(process.execPath, [prebuildInstallBin], {
     npm_config_runtime: "electron",
     npm_config_target: electronVersion,
     npm_config_disturl: "https://electronjs.org/headers",
-    npm_config_target_platform: "win32",
-    npm_config_target_arch: "x64",
+    // The machine running the app in dev. electron-builder rebuilds native modules for
+    // the installer's own target when packaging, so this only needs to match the host.
+    // Override with ELECTRON_TARGET_PLATFORM / ELECTRON_TARGET_ARCH if ever needed.
+    npm_config_target_platform: targetPlatform,
+    npm_config_target_arch: targetArch,
     npm_config_build_from_source: "false",
   },
 });

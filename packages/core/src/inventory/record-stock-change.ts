@@ -1,17 +1,16 @@
-import { stockLedger, type DbClient, type NewStockLedgerEntry } from "@business-suite/db";
+import type { DbClient } from "@business-suite/db";
+import { recordStockMovement, type StockMovementInput } from "../costing/stock-cost";
+import { withTransaction } from "../lib/db";
 
-export type RecordStockChangeInput = Omit<NewStockLedgerEntry, "id" | "createdAt"> & {
-  /** Defaults to now — pass this when the user backdates a stock movement. */
-  createdAt?: number;
-};
+export type RecordStockChangeInput = Omit<StockMovementInput, "knownValue">;
 
 /**
- * Appends one stock movement. Never call this to "correct" a past row by editing it —
+ * Appends one stock movement, valued at the item's current weighted average cost (see
+ * costing/stock-cost.ts). Never call this to "correct" a past row by editing it —
  * insert an offsetting entry (e.g. reason: "manual_adjustment") instead. Sufficient-stock
  * checks belong in the caller (e.g. the sale-creation flow), not here — this function's
  * only job is to record what happened.
  */
 export async function recordStockChange(db: DbClient, input: RecordStockChangeInput) {
-  const [entry] = await db.insert(stockLedger).values(input).returning();
-  return entry;
+  return withTransaction(db, async (tx) => (await recordStockMovement(tx, input)).entry);
 }

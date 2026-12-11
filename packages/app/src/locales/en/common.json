@@ -1,0 +1,220 @@
+{
+  "appName": "Business Suite",
+  "save": "Save",
+  "cancel": "Back",
+  "add": "Add",
+  "edit": "Edit",
+  "delete": "Delete",
+  "remove": "Remove",
+  "search": "Search",
+  "back": "Back",
+  "next": "Next",
+  "continue": "Continue",
+  "done": "Done",
+  "print": "Print",
+  "savePdf": "Save PDF",
+  "export": "Export",
+  "loading": "Loading...",
+  "walkInCustomer": "Walk-in Customer",
+  "total": "Total",
+  "subtotal": "Subtotal",
+  "discount": "Discount",
+  "tax": "Tax",
+  "date": "Date",
+  "name": "Name",
+  "phone": "Phone",
+  "address": "Address",
+  "notes": "Notes",
+  "logOut": "Log out",
+  "startupErrorTitle": "Couldn't open your business data",
+  "startupErrorDescription": "Your data is safe. The app couldn't read it just now.",
+  "tryAgain": "Try again",
+  "dismiss": "Dismiss",
+  "undo": "Undo",
+  "feedback": {
+    "notifications": "Notifications",
+    "loadErrorTitle": "Couldn't load this",
+    "loadErrorDescription": "Your data is safe. Please try again; if it keeps happening, restart the app.",
+    "technicalDetails": "Technical details",
+    "saveFailed": "Couldn't save",
+    "crashTitle": "Something went wrong on this screen",
+    "crashDescription": "Your data is safe. Reload the screen to continue.",
+    "reloadScreen": "Reload screen",
+    "undoFailed": "Couldn't undo",
+    "genericError": "Something went wrong. Please try again.",
+    "validationError": "Some information is missing or not valid. Please check the form and try again."
+  },
+  "palette": {
+    "title": "Search and jump",
+    "openHint": "Search",
+    "placeholder": "Search items, customers (name or phone), invoices or screens…",
+    "empty": "Nothing found. Try a different name or number.",
+    "navigate": "to move",
+    "select": "to open",
+    "close": "to close",
+    "groups": {
+      "actions": "Actions",
+      "pages": "Go to",
+      "items": "Items",
+      "parties": "Customers & suppliers",
+      "invoices": "Invoices"
+    },
+    "actions": {
+      "newSale": "New sale",
+      "openPos": "Open POS",
+      "newPurchase": "New purchase",
+      "addItem": "Add item",
+      "importItems": "Import items from Excel",
+      "returnItems": "Return items",
+      "returnToSupplier": "Return to supplier",
+      "recordExpense": "Record expense",
+      "openShift": "Start or close shift",
+      "importParties": "Import customers & suppliers",
+      "addCustomer": "Add customer",
+      "receivedPayment": "Received payment",
+      "gaveCredit": "Gave credit"
+    },
+    "stock": "Stock: {{count}}",
+    "voided": "Voided"
+  },
+  "cancelAction": "Cancel",
+  "returnItems": "Return",
+  "billPickers": {
+    "warehouse": "Warehouse"
+  },
+  "exportExcel": "Excel (.xlsx)",
+  "exportCsv": "CSV",
+  "printFailed": "Couldn't print",
+  "list": {
+    "status": "Status",
+    "date": "Date",
+    "sort": "Sort",
+    "search": "Search",
+    "sorts": {
+      "newest": "Newest first",
+      "oldest": "Oldest first",
+      "amountDesc": "Amount (high to low)",
+      "amountAsc": "Amount (low to high)"
+    },
+    "actionsFor": "Actions for {{name}}",
+    "clearSearch": "Clear search",
+    "filters": "Filters",
+    "showMore": "Show more"
+  },
+  "paymentStatus": {
+    "paid": "Paid",
+    "partial": "Partly paid",
+    "unpaid": "Unpaid"
+  },
+  "menu": {
+    "open": "Open menu"
+  },
+  "connection": {
+    "online": "Online",
+    "offline": "Offline",
+    "onlineHint": "Connected to the server. Changes are saved as you work.",
+    "offlineHint": "Can't reach the server. Changes can't be saved until the connection is back.",
+    "offlineBanner": "You're offline. Check the internet connection; changes can't be saved until it's back.",
+    "unreachable": "Can't reach the server. Check the internet connection and try again."
+  },
+  "sync": {
+    "state": {
+      "synced": "Synced",
+      "syncing": "Syncing…",
+      "offline": "Offline",
+      "problem": "Sync problem",
+      "removed": "Removed from the shop"
+    },
+    "offline": "Offline",
+    "offlineWaiting": "Offline · {{count}} waiting",
+    "uploading": "Uploading {{percent}}%",
+    "details": "Sync with the shop online",
+    "lastSynced": "Last synced at {{time}}",
+    "neverSynced": "Not synced yet",
+    "waiting_one": "{{count}} change waiting",
+    "waiting_other": "{{count}} changes waiting",
+    "now": "Sync now",
+    "settings": "Online settings"
+  },
+  "account": {
+    "menuFor": "Account menu for {{name}}"
+  },
+  "salesTax": "Sales tax",
+  "includesSalesTax": "Includes sales tax {{amount}}",
+  "moreActions": "More actions",
+  "backTo": "Back to {{page}}",
+  "billProfit": {
+    "profit": "Profit",
+    "loss": "Loss on this bill",
+    "costUnknown_one": "Cost unknown for {{count}} item, not counted",
+    "costUnknown_other": "Cost unknown for {{count}} items, not counted",
+    "unknown_one": "Profit unknown: this item has no cost yet",
+    "unknown_other": "Profit unknown: these items have no cost yet"
+  },
+  "billDiscount": {
+    "label": "Discount",
+    "kind": "Discount in percent or rupees",
+    "rupees": "Rs"
+  },
+  "moreOptions": "More options",
+  "billCharges": {
+    "label": "Extra charges",
+    "name": "What the extra charge is for",
+    "amount": "Extra charges amount"
+  },
+  "billHistory": {
+    "view": "View history",
+    "show": "View history",
+    "hide": "Hide history",
+    "created": "Created · {{amount}}",
+    "replaces": "Edited version of {{number}}",
+    "payment": "Payment received · {{amount}} · {{account}}",
+    "return": "Return {{number}} · {{amount}} back",
+    "edited": "Edited: replaced by {{number}}",
+    "editedUnknown": "Edited: replaced by a new bill",
+    "voided": "Voided",
+    "by": "by {{name}}",
+    "open": "Open"
+  },
+  "branch": {
+    "workingAt": "Working at {{branch}}",
+    "switchTo": "Work at {{branch}}"
+  },
+  "branchFilter": {
+    "label": "Branch",
+    "all": "All branches"
+  },
+  "camera": {
+    "open": "Scan with camera",
+    "title": "Scan with camera",
+    "hint": "Hold the barcode inside the box.",
+    "hintMany": "Hold each barcode inside the box. Items are added as you scan.",
+    "notFound": "No item has the code {{code}}",
+    "switch": "Switch camera",
+    "denied": "Camera access is blocked",
+    "deniedHint": "Allow the camera for this app in your browser or device settings, then try again.",
+    "none": "No camera found",
+    "noneHint": "Connect a camera, or use a barcode scanner instead.",
+    "busy": "The camera is in use",
+    "busyHint": "Close other apps that use the camera, then try again.",
+    "failed": "The camera could not start",
+    "failedHint": "Close this and try again. If it keeps happening, restart the app.",
+    "done": "Scanned {{code}}",
+    "lookupFailed": "Couldn't check {{code}}. Check the connection and scan again.",
+    "insecure": "The camera needs a secure address",
+    "insecureHint": "Open the app from its https:// address to scan with the camera. You can still search for the item or type its code.",
+    "slow": "The camera is taking long to start",
+    "slowHint": "If your phone asked, allow the camera. Otherwise close this and try again."
+  },
+  "quickAdd": {
+    "open": "Create new",
+    "title": "Create"
+  },
+  "install": {
+    "title": "Install app",
+    "hint": "Opens from your home screen, like any app",
+    "iosShare": "In Safari, tap the Share button",
+    "iosAdd": "Choose “Add to Home Screen”",
+    "iosConfirm": "Tap Add"
+  }
+}

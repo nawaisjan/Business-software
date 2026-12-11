@@ -1,0 +1,23 @@
+{
+  "title": "Barcode Generator",
+  "printLabels": "Labels Print Karein",
+  "searchPlaceholder": "Barcode banane ke liye koi item talaash karein...",
+  "selected": "Muntakhib:",
+  "assignCode": "Code Tafweez Karein",
+  "header": "Header",
+  "headerPlaceholder": "Karobar ka naam",
+  "line2": "Line 2",
+  "numberOfLabels": "Labels ki Tadaad",
+  "emptyState": {
+    "title": "Koi item muntakhib karein",
+    "description": "Barcode labels banane aur print karne ke liye koi item muntakhib karein."
+  },
+  "codeAssigned": "Barcode assigned: {{code}}",
+  "labelSize": "Label size",
+  "sizes": {
+    "38x25": "38 × 25 mm roll",
+    "50x25": "50 × 25 mm roll",
+    "50x30": "50 × 30 mm roll",
+    "a4": "A4 sticker sheet"
+  }
+}

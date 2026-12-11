@@ -2,20 +2,18 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { businesses, items } from "@business-suite/db/schema";
 import { createTestDb } from "../test-utils/create-test-db";
 import { updateItem } from "./update-item";
+import { insertRow } from "../lib/db";
 
 describe("updateItem (integration)", () => {
-  let db: ReturnType<typeof createTestDb>;
+  let db: Awaited<ReturnType<typeof createTestDb>>;
   let businessId: string;
   let itemId: string;
 
   beforeEach(async () => {
-    db = createTestDb();
-    const [business] = await db.insert(businesses).values({ name: "Test Shop", businessType: "wholesale" }).returning();
+    db = await createTestDb();
+    const business = await insertRow(db, businesses, { name: "Test Shop", businessType: "wholesale" });
     businessId = business!.id;
-    const [item] = await db
-      .insert(items)
-      .values({ businessId, name: "Cup", salePrice: 60000, purchasePrice: 40000, openingStock: 50 })
-      .returning();
+    const item = await insertRow(db, items, { businessId, name: "Cup", salePrice: 60000, purchasePrice: 40000, openingStock: 50 });
     itemId = item!.id;
   });
 
@@ -43,9 +41,7 @@ describe("updateItem (integration)", () => {
   });
 
   it("throws if the item belongs to another business", async () => {
-    const [otherBusiness] = await db.insert(businesses).values({ name: "Other Shop", businessType: "retail" }).returning();
-    await expect(
-      updateItem(db, { businessId: otherBusiness!.id }, itemId, { name: "Hijacked", salePrice: 1 }),
-    ).rejects.toThrow();
+    const otherBusiness = await insertRow(db, businesses, { name: "Other Shop", businessType: "retail" });
+    await expect(updateItem(db, { businessId: otherBusiness!.id }, itemId, { name: "Hijacked", salePrice: 1 })).rejects.toThrow();
   });
 });

@@ -1,16 +1,32 @@
 import * as React from "react";
 import * as RadixDropdownMenu from "@radix-ui/react-dropdown-menu";
 import { cn } from "../lib/cn";
+import { OnColor } from "./Button";
 
 export interface DropdownMenuItemProps {
   onSelect?: () => void;
   asChild?: boolean;
   children: React.ReactNode;
   className?: string;
+  /** Shown greyed out and can't be picked (say why in its text). */
+  disabled?: boolean;
 }
 
-export function DropdownMenu({ children }: { children: React.ReactNode }) {
-  return <RadixDropdownMenu.Root>{children}</RadixDropdownMenu.Root>;
+export function DropdownMenu({
+  children,
+  open,
+  onOpenChange,
+}: {
+  children: React.ReactNode;
+  /** Optional: to close it from inside (a pick that settles it). */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
+  return (
+    <RadixDropdownMenu.Root open={open} onOpenChange={onOpenChange}>
+      {children}
+    </RadixDropdownMenu.Root>
+  );
 }
 
 export function DropdownMenuTrigger({ asChild, children }: { asChild?: boolean; children: React.ReactNode }) {
@@ -36,19 +52,20 @@ export function DropdownMenuContent({
           className,
         )}
       >
-        {children}
+        <OnColor on={false}>{children}</OnColor>
       </RadixDropdownMenu.Content>
     </RadixDropdownMenu.Portal>
   );
 }
 
-export function DropdownMenuItem({ onSelect, asChild, children, className }: DropdownMenuItemProps) {
+export function DropdownMenuItem({ onSelect, asChild, children, className, disabled }: DropdownMenuItemProps) {
   return (
     <RadixDropdownMenu.Item
       onSelect={onSelect}
       asChild={asChild}
+      disabled={disabled}
       className={cn(
-        "flex cursor-pointer select-none items-center gap-2 rounded px-3 py-2 text-body text-neutral-700 outline-none data-[highlighted]:bg-neutral-50 data-[highlighted]:text-neutral-900",
+        "flex cursor-pointer select-none items-center gap-2 rounded px-3 py-2 text-body text-neutral-700 outline-none data-[highlighted]:bg-neutral-50 data-[highlighted]:text-neutral-900 data-[disabled]:cursor-default data-[disabled]:text-neutral-400",
         className,
       )}
     >

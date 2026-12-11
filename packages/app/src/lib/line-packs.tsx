@@ -1,0 +1,111 @@
+import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { cn } from "@business-suite/ui";
+import type { ItemPack } from "@business-suite/core";
+
+/** A unit a bill line can be entered in: the item's own unit (no packingId) or one of its packs. */
+export interface LinePack {
+  packingId: string | null;
+  name: string | null;
+  factor: number;
+}
+
+/** Fields a pack-able bill line carries: qty always in base units, displayQty in the chosen pack. */
+export interface PackedLine {
+  qty: number;
+  displayQty: number;
+  /** The item's own unit first, then its packs; empty when it has none. Missing on drafts from before packs. */
+  packs?: LinePack[];
+  packingId?: string | null;
+}
+
+/** Every item's packs (Carton = 12); refreshed with the items. */
+export function useItemPacks(): ItemPack[] {
+  return useQuery({ queryKey: ["items", "packs"], queryFn: () => window.api.listItemPacks() }).data ?? [];
+}
+
+/** What an item can be entered in: its own unit, then its packs (smallest first); none if it has no packs. */
+export function linePacksOf(itemId: string, unitName: string | null, packs: ItemPack[]): LinePack[] {
+  const own = packs.filter((p) => p.itemId === itemId);
+  if (own.length === 0) return [];
+  return [
+    { packingId: null, name: unitName, factor: 1 },
+    ...own.map((p) => ({ packingId: p.id, name: p.unitName, factor: p.factor })),
+  ];
+}
+
+/** Base units in the line's pack (1 for the base unit). */
+export const factorOf = (line: PackedLine) => line.packs?.find((p) => p.packingId === (line.packingId ?? null))?.factor ?? 1;
+
+/** The typed quantity, in the line's pack; qty follows in base units. */
+export function withDisplayQty<L extends PackedLine>(line: L, displayQty: number): L {
+  return { ...line, displayQty, qty: displayQty * factorOf(line) };
+}
+
+/** Another pack: the typed number stays (1 Piece → 1 Carton) and qty follows. */
+export function withPack<L extends PackedLine>(line: L, packingId: string | null): L {
+  return withDisplayQty({ ...line, packingId }, line.displayQty);
+}
+
+/** The pack switch on a bill line ("Piece | Carton ×12"); hidden for items without packs. */
+export function LinePackSwitch({
+  line,
+  itemName,
+  onChange,
+}: {
+  line: PackedLine;
+  itemName: string;
+  onChange: (packingId: string | null) => void;
+}) {
+  const { t } = useTranslation("items");
+  const packs = line.packs ?? [];
+  if (packs.length < 2) return null;
+  return (
+    <div
+      role="group"
+      aria-label={t("packs.switchFor", { name: itemName })}
+      className="flex overflow-hidden rounded border border-neutral-300 text-caption"
+    >
+      {packs.map((pack, i) => {
+        const active = pack.packingId === (line.packingId ?? null);
+        return (
+          <button
+            key={pack.packingId ?? "base"}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onChange(pack.packingId)}
+            className={cn(
+              "whitespace-nowrap px-2 py-1",
+              i > 0 && "border-s border-neutral-300",
+              active ? "bg-accent-100 text-accent-800" : "bg-white text-neutral-600",
+            )}
+          >
+            {pack.name ?? t("packs.each")}
+            {pack.factor > 1 && <span className="text-neutral-500"> ×{pack.factor}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Under an item name on a return or transfer: "Sold as 2 Carton ×12" when the line was entered in a pack. */
+export function PackNote({
+  qty,
+  unitName,
+  unitFactor,
+  kind,
+}: {
+  qty: number;
+  unitName: string | null;
+  unitFactor: number;
+  kind: "sold" | "bought" | "sent";
+}) {
+  const { t } = useTranslation("items");
+  if (!unitName || unitFactor <= 1) return null;
+  return (
+    <span className="block text-caption text-neutral-500">
+      {t(`packs.${kind}As`, { qty: qty / unitFactor, unit: unitName, factor: unitFactor })}
+    </span>
+  );
+}

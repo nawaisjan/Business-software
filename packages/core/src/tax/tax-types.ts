@@ -1,0 +1,164 @@
+import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { businesses, items, taxTypes, type DbClient, type TaxType } from "@business-suite/db";
+import type { TaxKind } from "@business-suite/types";
+import { blankToNull } from "../lib/image";
+import { calculateInvoiceTotals, lineTaxRule, type InvoiceTaxMode, type TaxRule } from "../invoice/calculate-totals";
+import { insertRow, updateRow, withTransaction } from "../lib/db";
+import { fixedId } from "../lib/fixed-id";
+import { toBusinessProfile, type BusinessProfile } from "../onboarding/get-onboarding-status";
+import { saveTaxTypeSchema, updateTaxSettingsSchema, type SaveTaxTypeInput, type UpdateTaxSettingsInput } from "../validation/tax.schema";
+
+interface Ctx {
+  businessId: string;
+}
+
+/** The types a shop starts with (plans/research/sales-tax.md); the owner can change them. */
+const STARTER_TYPES: { key: string; name: string; rate: number; kind: TaxKind; isDefault?: boolean }[] = [
+  { key: "standard", name: "Standard", rate: 1800, kind: "charged", isDefault: true },
+  { key: "reduced", name: "Reduced", rate: 1000, kind: "charged" },
+  { key: "printed-price", name: "Already in printed price", rate: 1800, kind: "paid_before" },
+  { key: "medicines", name: "Medicines", rate: 100, kind: "paid_before" },
+  { key: "exempt", name: "Exempt", rate: 0, kind: "exempt" },
+];
+
+/** The shop's tax types in use: the default first, then in the order they were added. */
+export async function listTaxTypes(db: DbClient, ctx: Ctx): Promise<TaxType[]> {
+  return db
+    .select()
+    .from(taxTypes)
+    .where(and(eq(taxTypes.businessId, ctx.businessId), isNull(taxTypes.archivedAt)))
+    .orderBy(desc(taxTypes.isDefault), asc(taxTypes.createdAt), asc(taxTypes.id));
+}
+
+/** Turns sales tax on or off and sets how prices work; the first time on, adds the starter types. */
+export async function updateTaxSettings(db: DbClient, businessId: string, rawInput: UpdateTaxSettingsInput): Promise<BusinessProfile> {
+  const input = updateTaxSettingsSchema.parse(rawInput);
+  return withTransaction(db, async (tx) => {
+    if (input.salesTaxEnabled) {
+      const [any] = await tx.select({ id: taxTypes.id }).from(taxTypes).where(eq(taxTypes.businessId, businessId)).limit(1);
+      if (!any) {
+        const now = Date.now();
+        // Spaced a millisecond apart so they list in this order.
+        for (const [i, t] of STARTER_TYPES.entries()) {
+          await insertRow(tx, taxTypes, {
+            id: fixedId("tax-type", businessId, t.key),
+            businessId,
+            name: t.name,
+            rate: t.rate,
+            kind: t.kind,
+            isDefault: t.isDefault ?? false,
+            createdAt: now + i,
+          });
+        }
+      }
+    }
+    const business = await updateRow(tx, businesses, businessId, {
+      salesTaxEnabled: input.salesTaxEnabled,
+      pricesIncludeTax: input.pricesIncludeTax,
+      strn: blankToNull(input.strn),
+    });
+    if (!business) throw new Error("Business not found");
+    return toBusinessProfile(business);
+  });
+}
+
+async function findType(db: DbClient, ctx: Ctx, id: string): Promise<TaxType> {
+  const [type] = await db
+    .select()
+    .from(taxTypes)
+    .where(and(eq(taxTypes.id, id), eq(taxTypes.businessId, ctx.businessId)));
+  if (!type || type.archivedAt != null) throw new Error("Tax type not found.");
+  return type;
+}
+
+/** Adds or edits a tax type. Old bills keep the rate they used. */
+export async function saveTaxType(db: DbClient, ctx: Ctx, rawInput: SaveTaxTypeInput): Promise<TaxType> {
+  const input = saveTaxTypeSchema.parse(rawInput);
+  return withTransaction(db, async (tx) => {
+    const fields = { name: input.name, rate: Math.round(input.ratePercent * 100), kind: input.kind };
+    let saved: TaxType;
+    if (input.id) {
+      const current = await findType(tx, ctx, input.id);
+      if (current.isDefault && input.isDefault === false) throw new Error("Choose another default tax type first.");
+      saved = await updateRow(tx, taxTypes, current.id, fields);
+    } else {
+      const [any] = await tx.select({ id: taxTypes.id }).from(taxTypes).where(eq(taxTypes.businessId, ctx.businessId)).limit(1);
+      if (!any) throw new Error("Turn on sales tax in Settings first.");
+      saved = await insertRow(tx, taxTypes, { ...fields, businessId: ctx.businessId });
+    }
+    if (input.isDefault && !saved.isDefault) {
+      // Only one default per shop.
+      const others = await tx
+        .select({ id: taxTypes.id })
+        .from(taxTypes)
+        .where(and(eq(taxTypes.businessId, ctx.businessId), eq(taxTypes.isDefault, true), ne(taxTypes.id, saved.id)));
+      for (const o of others) await updateRow(tx, taxTypes, o.id, { isDefault: false });
+      saved = await updateRow(tx, taxTypes, saved.id, { isDefault: true });
+    }
+    return saved;
+  });
+}
+
+/** Hides a tax type from new choices. Not the default, and not while items use it. */
+export async function archiveTaxType(db: DbClient, ctx: Ctx, id: string): Promise<TaxType> {
+  return withTransaction(db, async (tx) => {
+    const type = await findType(tx, ctx, id);
+    if (type.isDefault) throw new Error("This is the default tax type. Choose another default first.");
+    const [used] = await tx
+      .select({ count: sql<number>`count(*)` })
+      .from(items)
+      .where(and(eq(items.businessId, ctx.businessId), eq(items.taxTypeId, id)));
+    const count = Number(used?.count ?? 0);
+    if (count > 0)
+      throw new Error(`${count} ${count === 1 ? "item uses" : "items use"} this tax type. Give ${count === 1 ? "it" : "them"} another type first.`);
+    return updateRow(tx, taxTypes, id, { archivedAt: Date.now() });
+  });
+}
+
+/** An item's tax type must be one of the shop's, in use; empty = the shop's default. */
+export async function checkItemTaxType(db: DbClient, ctx: Ctx, taxTypeId: string | null | undefined): Promise<void> {
+  if (taxTypeId) await findType(db, ctx, taxTypeId);
+}
+
+/**
+ * How a new bill charges sales tax: the shop's setting and each item's tax rule, read from the
+ * database (never taken from the screen). No mode and no rules while the shop doesn't charge it.
+ */
+export async function billTaxRules(
+  db: DbClient,
+  businessId: string,
+  itemIds: string[],
+): Promise<{ mode: InvoiceTaxMode | undefined; ruleFor: (itemId: string) => TaxRule | null }> {
+  const [business] = await db
+    .select({ salesTaxEnabled: businesses.salesTaxEnabled, pricesIncludeTax: businesses.pricesIncludeTax })
+    .from(businesses)
+    .where(eq(businesses.id, businessId));
+  if (!business?.salesTaxEnabled) return { mode: undefined, ruleFor: () => null };
+  const types = await listTaxTypes(db, { businessId });
+  const rows = itemIds.length
+    ? await db
+        .select({ id: items.id, taxTypeId: items.taxTypeId })
+        .from(items)
+        .where(and(eq(items.businessId, businessId), inArray(items.id, [...new Set(itemIds)])))
+    : [];
+  const typeOf = new Map(rows.map((r) => [r.id, r.taxTypeId]));
+  return { mode: { pricesIncludeTax: business.pricesIncludeTax }, ruleFor: (itemId) => lineTaxRule(typeOf.get(itemId), types) };
+}
+
+/**
+ * The sales tax inside agreed amounts on a return without its bill (what was paid back holds
+ * the item's tax as it is today). All zeros while the shop doesn't charge sales tax.
+ */
+export async function taxInsideAmounts(db: DbClient, businessId: string, lines: { itemId: string; amount: number }[]): Promise<number[]> {
+  const rules = await billTaxRules(
+    db,
+    businessId,
+    lines.map((l) => l.itemId),
+  );
+  if (!rules.mode) return lines.map(() => 0);
+  return calculateInvoiceTotals(
+    lines.map((l) => ({ qty: 1, unitPrice: l.amount, tax: rules.ruleFor(l.itemId) })),
+    undefined,
+    { pricesIncludeTax: true },
+  ).lines.map((l) => l.tax);
+}

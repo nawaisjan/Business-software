@@ -1,5 +1,5 @@
-import { and, eq, gte, lt, sql } from "drizzle-orm";
-import { sales, ledgerEvents, accounts, accountLedger, type DbClient } from "@business-suite/db";
+import { and, eq, gte, isNull, lt, sql } from "drizzle-orm";
+import { sales, saleReturns, ledgerEvents, accounts, accountLedger, type DbClient } from "@business-suite/db";
 
 export interface GetDashboardSummaryInput {
   businessId: string;
@@ -33,7 +33,17 @@ export async function getDashboardSummary(
         eq(sales.businessId, input.businessId),
         gte(sales.date, input.todayStart),
         lt(sales.date, input.todayEnd),
+        // A voided sale was reversed in every ledger — it must not count as revenue.
+        isNull(sales.voidedAt),
       ),
+    );
+
+  // Net of returns given back today (Square/Shopify "net sales").
+  const [todayReturnsRow] = await db
+    .select({ total: sql<number>`COALESCE(SUM(${saleReturns.total}), 0)` })
+    .from(saleReturns)
+    .where(
+      and(eq(saleReturns.businessId, input.businessId), gte(saleReturns.date, input.todayStart), lt(saleReturns.date, input.todayEnd)),
     );
 
   const partyBalances = await db
@@ -59,7 +69,7 @@ export async function getDashboardSummary(
     .where(and(eq(accountLedger.businessId, input.businessId), eq(accounts.type, "cash")));
 
   return {
-    todaySales: todaySalesRow?.total ?? 0,
+    todaySales: (todaySalesRow?.total ?? 0) - (todayReturnsRow?.total ?? 0),
     totalReceivable,
     totalPayable,
     cashInHand: cashRow?.total ?? 0,

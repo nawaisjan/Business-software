@@ -1,0 +1,1 @@
+ALTER TABLE `device_tokens` ADD `browser` boolean DEFAULT false NOT NULL;

@@ -1,0 +1,328 @@
+import * as React from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Controller, useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useTranslation } from "react-i18next";
+import { Pencil, Plus, Save } from "lucide-react";
+import {
+  Button,
+  Card,
+  CardHeader,
+  CardTitle,
+  Checkbox,
+  ConfirmDialog,
+  Input,
+  Modal,
+  Select,
+  SkeletonList,
+  useToast,
+} from "@business-suite/ui";
+import {
+  saveTaxTypeSchema,
+  updateTaxSettingsSchema,
+  type SaveTaxTypeInput,
+  type UpdateTaxSettingsInput,
+} from "@business-suite/core/client";
+import type { BusinessProfile } from "@business-suite/core";
+import type { TaxType } from "@business-suite/db";
+import { TAX_KINDS } from "@business-suite/types";
+import { QueryView } from "./QueryStates";
+import { ToggleGroup } from "./ToggleGroup";
+import { numberField } from "../lib/form-number";
+import { useErrorToast } from "../lib/use-error-toast";
+import { ipcErrorMessage } from "../lib/errors";
+import { taxTypeLabel } from "../lib/tax";
+import { useReportUnsaved } from "../lib/unsaved-changes";
+
+function settingsValues(business: BusinessProfile): UpdateTaxSettingsInput {
+  return {
+    salesTaxEnabled: business.salesTaxEnabled,
+    pricesIncludeTax: business.pricesIncludeTax,
+    strn: business.strn ?? "",
+  };
+}
+
+/**
+ * Settings → Sales tax (plans/research/sales-tax.md): off by default; when on, how prices work,
+ * the STRN, and the shop's tax types (picked per item).
+ */
+export function TaxSettingsCard({ business }: { business: BusinessProfile }) {
+  const { t } = useTranslation(["settings", "common"]);
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const showError = useErrorToast();
+  const {
+    register,
+    handleSubmit,
+    watch,
+    setValue,
+    reset,
+    formState: { errors, isDirty },
+  } = useForm<UpdateTaxSettingsInput>({
+    resolver: zodResolver(updateTaxSettingsSchema),
+    values: settingsValues(business),
+    resetOptions: { keepDirtyValues: true },
+  });
+  useReportUnsaved(isDirty);
+
+  const save = useMutation({
+    mutationFn: (input: UpdateTaxSettingsInput) => window.api.updateTaxSettings(input),
+    onSuccess: (updated) => {
+      void queryClient.invalidateQueries({ queryKey: ["onboarding-status"] });
+      void queryClient.invalidateQueries({ queryKey: ["tax-types"] });
+      reset(settingsValues(updated));
+      toast.success(t("settings:tax.saved"));
+    },
+    onError: (e) => showError(e),
+  });
+
+  const enabled = watch("salesTaxEnabled");
+  const pricesIncludeTax = watch("pricesIncludeTax");
+
+  return (
+    <Card className="flex flex-col gap-4">
+      <CardHeader>
+        <CardTitle>{t("settings:tax.title")}</CardTitle>
+      </CardHeader>
+      <form className="flex max-w-xl flex-col gap-4" onSubmit={handleSubmit((values) => save.mutate(values))}>
+        <Checkbox label={t("settings:tax.enabled")} hint={t("settings:tax.enabledHint")} {...register("salesTaxEnabled")} />
+        {enabled && (
+          <>
+            <div className="flex flex-col gap-1.5">
+              <span className="text-caption font-medium text-neutral-700">{t("settings:tax.prices")}</span>
+              <ToggleGroup
+                label={t("settings:tax.prices")}
+                value={pricesIncludeTax ? "include" : "add"}
+                onChange={(v) =>
+                  setValue("pricesIncludeTax", v === "include", {
+                    shouldDirty: true,
+                  })
+                }
+                options={[
+                  { value: "include", label: t("settings:tax.pricesInclude") },
+                  { value: "add", label: t("settings:tax.pricesAdd") },
+                ]}
+              />
+              <p className="text-caption text-neutral-500">
+                {pricesIncludeTax ? t("settings:tax.pricesIncludeHint") : t("settings:tax.pricesAddHint")}
+              </p>
+            </div>
+            <Input
+              label={t("settings:tax.strn")}
+              hint={t("settings:tax.strnHint")}
+              maxLength={20}
+              {...register("strn")}
+              error={errors.strn?.message}
+            />
+          </>
+        )}
+        <div className="flex justify-end">
+          <Button type="submit" disabled={!isDirty} isLoading={save.isPending}>
+            <Save className="h-4 w-4" aria-hidden="true" />
+            {t("settings:tax.save")}
+          </Button>
+        </div>
+      </form>
+      {business.salesTaxEnabled && <TaxTypesList />}
+    </Card>
+  );
+}
+
+/** The shop's tax types: add, edit, make default, archive. */
+function TaxTypesList() {
+  const { t } = useTranslation(["settings", "common"]);
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const query = useQuery({
+    queryKey: ["tax-types"],
+    queryFn: () => window.api.listTaxTypes(),
+  });
+  const [editing, setEditing] = React.useState<TaxType | "new" | null>(null);
+  const [archiving, setArchiving] = React.useState<TaxType | null>(null);
+
+  const archive = useMutation({
+    mutationFn: (type: TaxType) => window.api.archiveTaxType(type.id),
+    onSuccess: (type) => {
+      void queryClient.invalidateQueries({ queryKey: ["tax-types"] });
+      setArchiving(null);
+      toast.success(t("settings:tax.archived", { name: type.name }));
+    },
+  });
+
+  return (
+    <div className="flex flex-col gap-2 border-t border-neutral-100 pt-4">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <h3 className="text-body font-medium text-neutral-900">{t("settings:tax.types")}</h3>
+          <p className="text-caption text-neutral-500">{t("settings:tax.typesHint")}</p>
+        </div>
+        <Button variant="outline" size="sm" className="shrink-0" onClick={() => setEditing("new")}>
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          {t("settings:tax.addType")}
+        </Button>
+      </div>
+      <QueryView query={query} compact loading={<SkeletonList rows={3} />}>
+        {(types) => (
+          <div className="flex flex-col divide-y divide-neutral-100">
+            {types.map((type) => (
+              <div key={type.id} className="flex items-center justify-between gap-3 py-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-body font-medium text-neutral-900">{taxTypeLabel(t, type)}</span>
+                    {type.isDefault && (
+                      <span className="rounded-full bg-accent-50 px-2 py-0.5 text-caption text-accent-700">
+                        {t("settings:tax.default")}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-caption text-neutral-500">{t(`settings:tax.kindHints.${type.kind}`)}</div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <Button variant="ghost" size="sm" onClick={() => setEditing(type)}>
+                    <Pencil className="h-4 w-4" aria-hidden="true" />
+                    {t("common:edit")}
+                  </Button>
+                  {!type.isDefault && (
+                    <Button variant="ghost" size="sm" onClick={() => setArchiving(type)}>
+                      {t("settings:tax.archive")}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </QueryView>
+      <TaxTypeModal type={editing} onClose={() => setEditing(null)} />
+      <ConfirmDialog
+        open={!!archiving}
+        onOpenChange={(open) => {
+          if (!open) {
+            setArchiving(null);
+            archive.reset();
+          }
+        }}
+        title={t("settings:tax.archiveTitle", { name: archiving?.name ?? "" })}
+        description={t("settings:tax.archiveBody")}
+        confirmLabel={t("settings:tax.archive")}
+        cancelLabel={t("common:cancelAction")}
+        onConfirm={() => archiving && archive.mutate(archiving)}
+        isLoading={archive.isPending}
+        error={archive.error ? ipcErrorMessage(archive.error) : null}
+      />
+    </div>
+  );
+}
+
+const NEW_TYPE: SaveTaxTypeInput = {
+  name: "",
+  ratePercent: 18,
+  kind: "charged",
+  isDefault: false,
+};
+
+function TaxTypeModal({ type, onClose }: { type: TaxType | "new" | null; onClose: () => void }) {
+  const { t } = useTranslation(["settings", "common"]);
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const showError = useErrorToast();
+  const existing = type && type !== "new" ? type : null;
+  const {
+    register,
+    control,
+    handleSubmit,
+    watch,
+    setValue,
+    reset,
+    formState: { errors },
+  } = useForm<SaveTaxTypeInput>({
+    resolver: zodResolver(saveTaxTypeSchema),
+    defaultValues: NEW_TYPE,
+  });
+
+  React.useEffect(() => {
+    if (type) {
+      reset(
+        existing
+          ? {
+              id: existing.id,
+              name: existing.name,
+              ratePercent: existing.rate / 100,
+              kind: existing.kind,
+              isDefault: existing.isDefault,
+            }
+          : NEW_TYPE,
+      );
+    }
+  }, [type, existing, reset]);
+
+  const save = useMutation({
+    mutationFn: (input: SaveTaxTypeInput) => window.api.saveTaxType(input),
+    onSuccess: (saved) => {
+      void queryClient.invalidateQueries({ queryKey: ["tax-types"] });
+      toast.success(t("settings:tax.typeSaved", { name: saved.name }));
+      onClose();
+    },
+    onError: (e) => showError(e),
+  });
+
+  const kind = watch("kind");
+  const submit = handleSubmit((values) => save.mutate(values));
+
+  return (
+    <Modal
+      open={!!type}
+      onOpenChange={(o) => !o && onClose()}
+      title={existing ? t("settings:tax.editType") : t("settings:tax.addType")}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            {t("common:cancel")}
+          </Button>
+          <Button isLoading={save.isPending} onClick={submit}>
+            {t("common:save")}
+          </Button>
+        </>
+      }
+    >
+      <form className="flex flex-col gap-4" onSubmit={submit}>
+        <Input label={t("settings:tax.name")} required maxLength={60} {...register("name")} error={errors.name?.message} />
+        <Controller
+          control={control}
+          name="kind"
+          render={({ field }) => (
+            <Select
+              label={t("settings:tax.kind")}
+              required
+              hint={t(`settings:tax.kindHints.${field.value}`)}
+              value={field.value}
+              onValueChange={(v) => {
+                field.onChange(v);
+                if (v === "exempt") setValue("ratePercent", 0);
+              }}
+              options={TAX_KINDS.map((k) => ({
+                value: k,
+                label: t(`settings:tax.kinds.${k}`),
+              }))}
+            />
+          )}
+        />
+        {kind !== "exempt" && (
+          <Input
+            label={t("settings:tax.rate")}
+            type="number"
+            step="0.01"
+            min={0}
+            max={100}
+            required
+            {...register("ratePercent", numberField)}
+            error={errors.ratePercent?.message}
+          />
+        )}
+        {!existing?.isDefault && (
+          <Checkbox label={t("settings:tax.makeDefault")} hint={t("settings:tax.makeDefaultHint")} {...register("isDefault")} />
+        )}
+      </form>
+    </Modal>
+  );
+}

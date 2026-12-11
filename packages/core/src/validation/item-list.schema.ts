@@ -1,0 +1,26 @@
+import { z } from "zod";
+
+/** The lists items pick from (plans/research/items-and-stock.md), edited in Settings → Items. */
+export const ITEM_LIST_KINDS = ["categories", "brands", "units"] as const;
+export type ItemListKind = (typeof ITEM_LIST_KINDS)[number];
+
+/** Adds (no id) or renames an entry; parentId only for categories (one level: "Tea" under "Grocery"). */
+export const saveItemListEntrySchema = z.object({
+  kind: z.enum(ITEM_LIST_KINDS),
+  id: z.string().min(1).optional(),
+  name: z
+    .string()
+    .trim()
+    .min(1, "Name is required")
+    .max(60)
+    .transform((s) => s.replace(/\s+/g, " ")),
+  parentId: z.string().min(1).nullable().optional(),
+});
+export type SaveItemListEntryInput = z.input<typeof saveItemListEntrySchema>;
+
+export const archiveItemListEntrySchema = z.object({
+  kind: z.enum(ITEM_LIST_KINDS),
+  id: z.string().min(1),
+  archived: z.boolean(),
+});
+export type ArchiveItemListEntryInput = z.input<typeof archiveItemListEntrySchema>;

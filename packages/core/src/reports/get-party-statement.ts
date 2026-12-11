@@ -1,5 +1,6 @@
-import { and, eq, gte, lt, sql, asc } from "drizzle-orm";
-import { ledgerEvents, type DbClient } from "@business-suite/db";
+import { and, eq, gte, lt, sql, asc, inArray, or } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
+import { ledgerEvents, accountLedger, cheques, type DbClient } from "@business-suite/db";
 
 export interface PartyStatementRow {
   id: string;
@@ -8,6 +9,14 @@ export interface PartyStatementRow {
   refId: string | null;
   amountDelta: number;
   runningBalance: number;
+  /** Cash/bank account of a standalone You Gave / You Got payment; null for other entries. */
+  accountId: string | null;
+  /** Note typed on a standalone payment; null when none. */
+  note: string | null;
+  /** Cheque number for a cleared cheque, its bounce charge, or the reversal when it bounced; null otherwise. */
+  chequeNumber: string | null;
+  /** For a reversal: what kind of entry it undoes ("payment", "cheque"…); null otherwise. */
+  reversedRefType: string | null;
 }
 
 export interface PartyStatementResult {
@@ -33,6 +42,7 @@ export async function getPartyStatement(db: DbClient, input: GetPartyStatementIn
     .where(and(eq(ledgerEvents.businessId, businessId), eq(ledgerEvents.partyId, partyId), lt(ledgerEvents.createdAt, dateStart)));
   const openingBalance = openingRow?.total ?? 0;
 
+  const reversed = alias(ledgerEvents, "reversed");
   const entries = await db
     .select({
       id: ledgerEvents.id,
@@ -40,8 +50,26 @@ export async function getPartyStatement(db: DbClient, input: GetPartyStatementIn
       refType: ledgerEvents.refType,
       refId: ledgerEvents.refId,
       amountDelta: ledgerEvents.amountDelta,
+      note: ledgerEvents.note,
+      accountId: accountLedger.accountId,
+      chequeNumber: cheques.number,
+      reversedRefType: reversed.refType,
     })
     .from(ledgerEvents)
+    // Each standalone payment has exactly one account row (refType "payment", refId = the
+    // ledger entry id), so this join never duplicates statement rows.
+    .leftJoin(
+      accountLedger,
+      and(eq(accountLedger.refType, "payment"), eq(accountLedger.refId, ledgerEvents.id)),
+    )
+    .leftJoin(reversed, and(eq(ledgerEvents.refType, "reversal"), eq(reversed.id, ledgerEvents.refId)))
+    .leftJoin(
+      cheques,
+      or(
+        and(inArray(ledgerEvents.refType, ["cheque", "cheque_charge"]), eq(cheques.id, ledgerEvents.refId)),
+        and(eq(reversed.refType, "cheque"), eq(cheques.id, reversed.refId)),
+      ),
+    )
     .where(
       and(
         eq(ledgerEvents.businessId, businessId),
@@ -50,7 +78,13 @@ export async function getPartyStatement(db: DbClient, input: GetPartyStatementIn
         lt(ledgerEvents.createdAt, dateEnd),
       ),
     )
-    .orderBy(asc(ledgerEvents.createdAt));
+    // A settlement discount shares its payment's moment: show it after the payment, and keep
+    // any other same-moment entries in a fixed order on both databases.
+    .orderBy(
+      asc(ledgerEvents.createdAt),
+      asc(sql`CASE WHEN ${ledgerEvents.refType} = 'settlement_discount' THEN 1 ELSE 0 END`),
+      asc(ledgerEvents.id),
+    );
 
   let runningBalance = openingBalance;
   const rows: PartyStatementRow[] = entries.map((entry) => {

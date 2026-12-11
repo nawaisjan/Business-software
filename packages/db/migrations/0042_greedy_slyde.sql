@@ -1,0 +1,1 @@
+ALTER TABLE `businesses` ADD `show_sale_profit` integer DEFAULT false NOT NULL;

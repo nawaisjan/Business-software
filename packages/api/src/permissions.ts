@@ -1,0 +1,217 @@
+import type { AccessRule } from "@business-suite/core";
+import type { ChannelName } from "./channels";
+
+/**
+ * What each API channel requires (checked by the desktop main process and the server alike). Typed as a Record over every channel, so adding a channel
+ * without deciding its permission is a compile error.
+ * - "public": allowed with nobody logged in (onboarding, login screen, first-owner setup —
+ *   those handlers add their own stricter checks).
+ * - "authenticated": any logged-in user.
+ * - a Permission: the logged-in user's role must grant it (core/users/permissions.ts).
+ */
+export type ChannelAccess = AccessRule;
+
+export const CHANNEL_PERMISSIONS: Record<ChannelName, ChannelAccess> = {
+  onboardingGetStatus: "public",
+  onboardingComplete: "public", // handler refuses once a business exists
+  authLogout: "public",
+  dashboardSummary: "dashboard.view",
+  dashboardOverview: "costs.view",
+  alertsList: "dashboard.view", // each type is then filtered by what the user may see
+
+  partiesList: "parties.view",
+  partiesCreate: "parties.manage",
+  partiesUpdate: "parties.manage",
+  partiesImport: "parties.manage",
+  partiesCredit: "parties.view", // the khata screen's limit/overdue line and reminder
+  partiesRecordPayment: "parties.payments",
+  partiesEditPayment: "parties.correctPayments",
+  partiesDeletePayment: "parties.correctPayments",
+  partiesAreas: "parties.view",
+  partiesMarkReminded: "parties.view", // anyone who can send the reminder can note that it went
+  chequesList: "parties.view",
+  chequesRecord: "parties.payments", // a cheque taken or given is a payment waiting to clear
+  // Clearing, bouncing or cancelling moves (or stops) real money: not cashiers.
+  chequesClear: "accounts.manage",
+  chequesBounce: "accounts.manage",
+  chequesRedeposit: "accounts.manage",
+  chequesCancel: "accounts.manage",
+
+  itemsList: "items.view", // purchase prices stripped without costs.view
+  itemsFindByCode: "items.view",
+  itemsAssignSku: "items.manage",
+  itemsCreate: "items.manage",
+  itemsUpdate: "items.manage",
+  itemsImport: "items.manage",
+  itemsBulkUpdate: "items.manage",
+  itemsGetLedger: "items.view",
+  itemsStockMoves: "items.view",
+  itemsPacks: "authenticated",
+  itemsBranches: "items.view",
+  itemsSetBranch: "items.manage", // a Branch Manager: their own branch only
+  itemsSetAllBranches: "items.manage", // all-branch users only
+  itemsGetStockByWarehouse: "items.view",
+  itemsGetProfitSummary: "costs.view",
+  itemsSetImage: "items.manage",
+  itemsGetImage: "authenticated",
+  itemsSetFavourite: "items.manage",
+  itemsTopSelling: "items.view",
+  // Only opens a file the user chooses; needed before anyone is signed in (onboarding logo).
+  imagesPick: "public",
+
+  warehousesList: "authenticated",
+  // Handlers: branch-wide changes need someone who works across all branches; a Branch Manager
+  // may add and close godowns of their own branch only (plans/research/branches.md).
+  warehousesCreate: "warehouses.manage",
+  warehousesUpdate: "warehouses.manage",
+  warehousesClose: "warehouses.manage",
+  branchesList: "authenticated",
+  branchesCreate: "warehouses.manage",
+  branchesUpdate: "warehouses.manage",
+  branchesClose: "warehouses.manage",
+  devicesSetBranch: "warehouses.manage",
+  transfersList: "items.view",
+  transfersGet: "items.view",
+  transfersCreate: "inventory.adjust", // branch staff: only from their branch (core)
+  transfersReceive: "inventory.adjust", // branch staff: only into their branch (core)
+  transfersClose: "inventory.adjust",
+  inventoryAdjustStock: "inventory.adjust",
+  inventoryUndoMovement: "inventory.adjust",
+  itemListsList: "authenticated",
+  itemListsSave: "items.manage",
+  itemListsArchive: "items.manage",
+
+  salesCreate: "sales.create", // replacing a sale also needs sales.void; a discount or lower price needs sales.discount (handler)
+  salesGetDetail: "parties.view",
+  // A bill's history: whoever can open the bill.
+  salesGetHistory: "parties.view",
+  salesSearch: "reports.view", // command palette invoice lookup; opens the Sale report
+  salesRecordPayment: "sales.collectPayment",
+  salesVoid: "sales.void",
+  // Held bills belong to the till: anyone who can sell may park, resume or discard them.
+  salesOpenExchangeCredits: "sales.create",
+  expensesList: "expenses.create",
+  expensesCategories: "expenses.create",
+  expensesCreate: "expenses.create",
+  expensesVoid: "expenses.void",
+  shiftsCurrent: "shifts.manage",
+  shiftsOpen: "shifts.manage",
+  shiftsReport: "shifts.manage",
+  shiftsClose: "shifts.manage",
+  shiftsList: "shifts.manage",
+  heldBillsList: "sales.create",
+  heldBillsHold: "sales.create",
+  heldBillsTake: "sales.create",
+  heldBillsDiscard: "sales.create",
+  salesFindForReturn: "sales.return", // cashiers find the bill to return without needing reports
+  salesGetReturnable: "sales.return",
+  // A return without the bill additionally needs sales.returnWithoutReceipt (checked in core via the handler).
+  salesCreateReturn: "sales.return",
+  salesGetReturnDetail: "sales.return",
+  purchasesCreate: "purchases.create",
+  purchasesGetDetail: "purchases.view",
+  purchasesGetHistory: "purchases.view",
+  purchasesList: "purchases.view",
+  // Cashiers too: the handler keeps them to their own sales from today.
+  salesList: "sales.create",
+  salesNextNumber: "sales.create",
+  // Returning to suppliers is part of buying (owner/admin; cashiers don't buy).
+  purchasesFindForReturn: "purchases.create",
+  purchasesGetReturnable: "purchases.create",
+  purchasesCreateReturn: "purchases.create",
+  purchasesGetReturnDetail: "purchases.create",
+
+  accountsList: "authenticated", // needed to pick cash/bank when recording a payment
+  accountsCreate: "accounts.manage",
+  accountsUpdate: "accounts.manage",
+  accountsClose: "accounts.manage",
+  accountsRecordMoney: "accounts.manage",
+  accountsVoidMoney: "accounts.manage",
+  accountsLoans: "accounts.manage",
+  accountsMoneyBook: "accounts.manage",
+  startingBalancesGet: "accounting.manage",
+  booksProfitLoss: "costs.view",
+  booksBalanceSheet: "costs.view",
+  booksCashFlow: "costs.view",
+  booksLines: "costs.view",
+  booksSalesTax: "costs.view",
+  booksSalesTaxRegister: "costs.view",
+  booksAllTransactions: "costs.view",
+  booksMovements: "costs.view",
+  booksPartyTotals: "costs.view",
+  booksDiscounts: "costs.view",
+  booksVoidsReturns: "reports.view",
+  booksStockMovement: "costs.view",
+  booksTrialBalance: "accounting.manage",
+  booksCheck: "accounting.manage",
+  booksChart: "accounting.manage",
+  booksSaveAccount: "accounting.manage",
+  booksArchiveAccount: "accounting.manage",
+  booksGeneralLedger: "accounting.manage",
+  booksJournal: "accounting.manage",
+  booksManualCreate: "accounting.manage",
+  booksManualVoid: "accounting.manage",
+  settingsUpdateBooks: "accounting.manage",
+  settingsUpdateAlerts: "settings.manage",
+  settingsUpdateStock: "settings.manage",
+  startingBalancesSave: "accounting.manage",
+  accountsIncomeCategories: "accounts.manage",
+  accountsTransfer: "accounts.manage",
+
+  settingsUpdateProfile: "settings.manage",
+  settingsUpdateBills: "settings.manage",
+  settingsUpdateTax: "settings.manage",
+  taxTypesList: "authenticated", // every bill needs the rates
+  taxTypesSave: "settings.manage",
+  taxTypesArchive: "settings.manage",
+  businessGetImage: "authenticated", // logo and payment QR, printed on invoices, receipts and statements
+  businessSetImage: "settings.manage",
+  settingsBackupNow: "settings.manage",
+  settingsRestoreBackup: "data.restore",
+  settingsBackupStatus: "settings.manage",
+  settingsOpenBackupsFolder: "settings.manage",
+  auditList: "audit.view",
+  // Always the signed-in user's own drafts (user id from the main-process session).
+  draftsLoad: "authenticated",
+  draftsSave: "authenticated",
+
+  reportsDayBook: "reports.view",
+  reportsAccountStatement: "reports.view",
+  reportsPartyStatement: "parties.view", // the khata screen's statement
+  reportsAgeing: "reports.view",
+  reportsStockSummary: "reports.view",
+  reportsReorder: "reports.view",
+  reportsProfit: "costs.view",
+  reportsSalesAnalytics: "reports.view",
+
+  usersList: "public", // login screen lists staff names (no secrets: toSafeUser)
+  usersCreate: "public", // handler: first owner only, otherwise users.manage
+  usersUpdate: "users.manage",
+  usersVerifyPin: "public",
+  usersChangePin: "authenticated", // their own PIN, with the current one
+  usersResetPin: "users.manage", // handler: never an owner's PIN
+  usersNewRecoveryCode: "users.manage", // handler: the owner's own code only
+  usersRecoverPin: "public", // login screen: the recovery code, under the PIN lock
+
+  documentSavePdf: "authenticated",
+  shellOpenExternal: "authenticated",
+  devicesListPrinters: "authenticated",
+  devicesGetSettings: "authenticated", // the till needs its printer/drawer/scanner settings
+  devicesSaveSettings: "settings.manage",
+  devicesPrint: "authenticated",
+  devicesOpenDrawer: "sales.create",
+  syncStatus: "public", // the badge, and a new till's download progress before anyone can log in
+  syncNow: "authenticated",
+  syncGoOnline: "users.manage", // the handler also requires the owner
+  syncStop: "users.manage", // the handler also requires the owner
+  syncJoin: "public", // refused once this computer belongs to a shop
+  syncCreatePairingCode: "users.manage",
+  syncLinkStart: "public", // a new computer's QR code, before it belongs to a shop
+  syncLinkCheck: "public",
+  syncLinkApprove: "users.manage", // the owner's phone; the server also asks for the PIN
+  // A phone as the till's scanner: the codes go to the register, which checks the user's own permissions.
+  scannerStart: "authenticated",
+  scannerReceive: "authenticated",
+  scannerStop: "authenticated",
+  scannerPush: "public", // the phone isn't signed in; the server checks the QR code's key
+};

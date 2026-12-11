@@ -1,0 +1,8 @@
+{
+  "billTo": "Bill To",
+  "item": "Item",
+  "qty": "Qty",
+  "amount": "Amount",
+  "printInvoice": "Print Invoice",
+  "savedTo": "Saved to {{path}}"
+}

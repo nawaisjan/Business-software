@@ -1,5 +1,5 @@
 import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core";
-import { id, createdAt, foreignId } from "./_helpers";
+import { id, createdAt, foreignId, editStamps } from "./_helpers";
 import { businesses } from "./businesses";
 import { PARTY_TYPES } from "@business-suite/types";
 
@@ -10,14 +10,28 @@ import { PARTY_TYPES } from "@business-suite/types";
  */
 export const parties = sqliteTable("parties", {
   id: id(),
-  businessId: foreignId("business_id").notNull().references(() => businesses.id),
+  businessId: foreignId("business_id")
+    .notNull()
+    .references(() => businesses.id),
   name: text("name").notNull(),
   phone: text("phone"),
   type: text("type", { enum: PARTY_TYPES }).notNull(),
   address: text("address"),
+  /** NTN (1234567-8) or CNIC (12345-1234567-1); null = not given. Printed on tax invoices and the sales tax registers. */
+  taxId: text("tax_id"),
   openingBalance: integer("opening_balance").notNull().default(0),
+  /** Paisa; null = no limit. Going over only warns (plans/research/credit-control.md). */
   creditLimit: integer("credit_limit"),
+  /** Payment terms in days; null = the shop's default_credit_days. */
+  creditDays: integer("credit_days"),
+  /** Free-text area or route ("Saddar", "Route 3") for collection rounds; null = no area. */
+  area: text("area"),
+  /** The party asked not to get payment reminders. */
+  remindersOff: integer("reminders_off", { mode: "boolean" }).notNull().default(false),
+  /** When a payment reminder was last sent (WhatsApp or copied); null = never. */
+  lastRemindedAt: integer("last_reminded_at"),
   createdAt: createdAt(),
+  ...editStamps(),
 });
 
 export type Party = typeof parties.$inferSelect;

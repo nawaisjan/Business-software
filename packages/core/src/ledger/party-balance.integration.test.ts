@@ -4,26 +4,20 @@ import { createTestDb } from "../test-utils/create-test-db";
 import { getPartyBalance } from "./get-party-balance";
 import { createParty } from "./create-party";
 import { recordLedgerEvent } from "./record-ledger-event";
+import { insertRow } from "../lib/db";
 
 describe("party balance (integration)", () => {
-  let db: ReturnType<typeof createTestDb>;
+  let db: Awaited<ReturnType<typeof createTestDb>>;
   let businessId: string;
 
   beforeEach(async () => {
-    db = createTestDb();
-    const [business] = await db
-      .insert(businesses)
-      .values({ name: "Test Shop", businessType: "retail" })
-      .returning();
+    db = await createTestDb();
+    const business = await insertRow(db, businesses, { name: "Test Shop", businessType: "retail" });
     businessId = business!.id;
   });
 
   it("seeds the balance from opening balance as a ledger event, not a stored column", async () => {
-    const party = await createParty(
-      db,
-      { businessId },
-      { name: "Ali", type: "customer", openingBalance: 500 },
-    );
+    const party = await createParty(db, { businessId }, { name: "Ali", type: "customer", openingBalance: 500 });
 
     expect(party.openingBalance).toBe(50000); // stored in paisa, for audit/display only
     expect(await getPartyBalance(db, { businessId, partyId: party.id })).toBe(50000);

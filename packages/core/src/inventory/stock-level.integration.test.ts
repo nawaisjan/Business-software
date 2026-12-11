@@ -3,38 +3,27 @@ import { businesses, warehouses, items } from "@business-suite/db/schema";
 import { createTestDb } from "../test-utils/create-test-db";
 import { getStockLevel } from "./get-stock-level";
 import { recordStockChange } from "./record-stock-change";
+import { insertRow } from "../lib/db";
 
 describe("stock ledger (integration)", () => {
-  let db: ReturnType<typeof createTestDb>;
+  let db: Awaited<ReturnType<typeof createTestDb>>;
   let businessId: string;
   let warehouseId: string;
   let otherWarehouseId: string;
   let itemId: string;
 
   beforeEach(async () => {
-    db = createTestDb();
-    const [business] = await db
-      .insert(businesses)
-      .values({ name: "Test Shop", businessType: "retail" })
-      .returning();
+    db = await createTestDb();
+    const business = await insertRow(db, businesses, { name: "Test Shop", businessType: "retail" });
     businessId = business!.id;
 
-    const [warehouse] = await db
-      .insert(warehouses)
-      .values({ businessId, name: "Main" })
-      .returning();
+    const warehouse = await insertRow(db, warehouses, { businessId, name: "Main" });
     warehouseId = warehouse!.id;
 
-    const [otherWarehouse] = await db
-      .insert(warehouses)
-      .values({ businessId, name: "Secondary" })
-      .returning();
+    const otherWarehouse = await insertRow(db, warehouses, { businessId, name: "Secondary" });
     otherWarehouseId = otherWarehouse!.id;
 
-    const [item] = await db
-      .insert(items)
-      .values({ businessId, name: "Cup", salePrice: 50000 })
-      .returning();
+    const item = await insertRow(db, items, { businessId, name: "Cup", salePrice: 50000 });
     itemId = item!.id;
   });
 

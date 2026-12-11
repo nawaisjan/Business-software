@@ -1,0 +1,77 @@
+// GENERATED from src/schema/businesses.ts by scripts/generate-mysql-schema.mjs — do not edit by hand.
+import { mysqlTable, varchar, mediumtext, bigint, boolean } from "drizzle-orm/mysql-core";
+import { id, createdAt, editStamps, longblob } from "./_helpers";
+import { BUSINESS_TYPES, LANGUAGES, VIEW_MODES, PRINTER_TYPES, BILL_LANGUAGES } from "@business-suite/types";
+
+/**
+ * A business is a fully isolated setup — its own parties, items, sales, everything.
+ * Businesses never share data with one another, even under the same install
+ * (a customer running crockery + perfume + pharmacy sets up three of these,
+ * with zero cross-visibility — see project decision log, not a "switch company" feature).
+ */
+export const businesses = mysqlTable("businesses", {
+  id: id(),
+  name: varchar("name", { length: 255 }).notNull(),
+  businessType: varchar("business_type", { length: 32, enum: BUSINESS_TYPES }).notNull(),
+  language: varchar("language", { length: 32, enum: LANGUAGES }).notNull().default("en"),
+  currency: varchar("currency", { length: 255 }).notNull().default("PKR"),
+  viewMode: varchar("view_mode", { length: 32, enum: VIEW_MODES }).notNull().default("simple"),
+  printerPreference: varchar("printer_preference", { length: 32, enum: PRINTER_TYPES }).notNull().default("a4"),
+  // Optional shop details, printed on invoices and receipts.
+  phone: varchar("phone", { length: 255 }),
+  address: varchar("address", { length: 255 }),
+  /** National Tax Number (FBR). */
+  ntn: varchar("ntn", { length: 255 }),
+  /** Small JPEG/PNG, resized client-side; a BLOB so whole-file backups cover it (like item images). */
+  logo: longblob("logo"),
+  /** Payment terms for customers without their own credit days; drives "overdue". */
+  defaultCreditDays: bigint("default_credit_days", { mode: "number" }).notNull().default(30),
+  /** How customers can pay (Raast ID, IBAN, wallet numbers); printed on statements, added to reminders. */
+  paymentDetails: varchar("payment_details", { length: 255 }),
+  /** The shop's static Raast/wallet QR picture, printed on statements (same handling as the logo). */
+  paymentQr: longblob("payment_qr"),
+  // Bill design (plans/research/bills.md): the same on every till; paper width stays per computer.
+  /** One short line under the shop name, e.g. "Wholesale & Retail". */
+  billHeader: varchar("bill_header", { length: 255 }),
+  /** Terms and closing lines at the bottom of every bill ("Goods once sold…"). */
+  billFooter: mediumtext("bill_footer"),
+  /** Bills can print in another language than the screens (cashier in English, bills in Urdu). */
+  billLanguage: varchar("bill_language", { length: 32, enum: BILL_LANGUAGES }).notNull().default("en"),
+  billShowLogo: boolean("bill_show_logo").notNull().default(true),
+  /** Khata customers' previous balance and balance after the bill. */
+  billShowBalance: boolean("bill_show_balance").notNull().default(true),
+  /** "You saved Rs X" under the total when the bill had a discount. */
+  billShowSaved: boolean("bill_show_saved").notNull().default(true),
+  /** The total in words on A4 bills ("Rupees Two Thousand Only"); English and Roman Urdu bills. */
+  billAmountInWords: boolean("bill_amount_in_words").notNull().default(true),
+  /** "Received by" and "Delivered by" signature lines at the bottom of A4 bills. */
+  billSignatureLines: boolean("bill_signature_lines").notNull().default(false),
+  /** Owner's view while billing: the bill's profit under its total (never printed; only for people who can see costs). Off by default. */
+  showSaleProfit: boolean("show_sale_profit").notNull().default(false),
+  /** Refuse a sale that would take an item's stock below zero in that warehouse. Off by default (selling into minus is allowed). */
+  stopSaleBelowZero: boolean("stop_sale_below_zero").notNull().default(false),
+  // Sales tax (plans/research/sales-tax.md). Off: nothing about tax shows anywhere.
+  salesTaxEnabled: boolean("sales_tax_enabled").notNull().default(false),
+  /** On: shelf prices already include the tax (as printed on packs); off: tax is added on top. */
+  pricesIncludeTax: boolean("prices_include_tax").notNull().default(true),
+  /** Month the financial year starts (1-12); Pakistan's is July to June. */
+  financialYearStartMonth: bigint("financial_year_start_month", { mode: "number" }).notNull().default(7),
+  /** The date the starting balances (cash, khata, loans) are "as of"; null until the owner sets them. */
+  startingBalancesDate: bigint("starting_balances_date", { mode: "number" }),
+  /** Sales tax registration number (FBR), printed with the NTN. */
+  strn: varchar("strn", { length: 255 }),
+  // The books (plans/research/accounting.md, step 7).
+  /** On: the accountant's screens (trial balance, ledger, journal, manual entries). Off by default. */
+  accountantTools: boolean("accountant_tools").notNull().default(false),
+  /** Month lock: the last moment of the last closed day (Unix ms); nothing dated up to it can be added. */
+  booksClosedThrough: bigint("books_closed_through", { mode: "number" }),
+  /** When the books were closed, to spot entries added later (a till that was offline). */
+  booksClosedAt: bigint("books_closed_at", { mode: "number" }),
+  /** Notification types the owner switched off, comma-separated (plans/research/notifications.md); "" = all on. */
+  alertsOff: varchar("alerts_off", { length: 255 }).notNull().default(""),
+  createdAt: createdAt(),
+  ...editStamps(),
+});
+
+export type Business = typeof businesses.$inferSelect;
+export type NewBusiness = typeof businesses.$inferInsert;

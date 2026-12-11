@@ -1,0 +1,1 @@
+ALTER TABLE `parties` ADD `tax_id` varchar(255);

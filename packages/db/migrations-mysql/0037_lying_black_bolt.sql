@@ -1,0 +1,2 @@
+ALTER TABLE `pairing_codes` ADD `branch_id` char(36) CHARACTER SET ascii COLLATE ascii_bin;--> statement-breakpoint
+ALTER TABLE `pairing_codes` ADD CONSTRAINT `pairing_codes_branch_id_branches_id_fk` FOREIGN KEY (`branch_id`) REFERENCES `branches`(`id`) ON DELETE no action ON UPDATE no action;

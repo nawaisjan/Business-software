@@ -1,0 +1,182 @@
+import { and, eq, inArray, isNull } from "drizzle-orm";
+import {
+  accountLedger,
+  accounts,
+  auditLog,
+  journalEntries,
+  journalLines,
+  purchaseReturns,
+  purchases,
+  saleReturns,
+  sales,
+  users,
+  type DbClient,
+} from "@business-suite/db";
+
+/** One thing that happened to a bill, for its "History" (plans/research/bills.md). Amounts in paisa. */
+export type BillHistoryEvent =
+  | { kind: "created"; at: number; by: string | null; amount: number }
+  /** This bill is the edited version of `number`. */
+  | { kind: "replaces"; at: number; by: string | null; number: string; saleId: string }
+  | { kind: "payment"; at: number; by: string | null; amount: number; account: string }
+  | { kind: "return"; at: number; by: string | null; amount: number; number: string }
+  /** Edited: this bill was cancelled and `number` saved in its place (number unknown on very old edits). */
+  | { kind: "edited"; at: number; by: string | null; number: string | null; saleId: string | null }
+  | { kind: "voided"; at: number; by: string | null };
+
+export interface BillHistoryInput {
+  businessId: string;
+  kind: "sale" | "purchase";
+  id: string;
+}
+
+/** Names of the people who did things, by user id. */
+async function namesOf(db: DbClient, ids: (string | null)[]): Promise<Map<string, string>> {
+  const wanted = [...new Set(ids.filter((id): id is string => !!id))];
+  if (wanted.length === 0) return new Map();
+  const rows = await db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, wanted));
+  return new Map(rows.map((r) => [r.id, r.name]));
+}
+
+/**
+ * Everything that happened to one sale or purchase, newest first: created (and, for an edited
+ * sale, the bill it replaces), payments taken later, returns against it, and a void or edit.
+ * Built from the records themselves (who comes from the rows; a void's from the activity log).
+ * Null when the bill isn't this shop's.
+ */
+export async function getBillHistory(db: DbClient, input: BillHistoryInput): Promise<BillHistoryEvent[] | null> {
+  return input.kind === "sale" ? saleHistory(db, input.businessId, input.id) : purchaseHistory(db, input.businessId, input.id);
+}
+
+async function saleHistory(db: DbClient, businessId: string, saleId: string): Promise<BillHistoryEvent[] | null> {
+  const [sale] = await db
+    .select()
+    .from(sales)
+    .where(and(eq(sales.id, saleId), eq(sales.businessId, businessId)));
+  if (!sale) return null;
+
+  // Payments taken after the sale: their own journal entries (the counter's tenders are part of "created").
+  const payments = await db
+    .select({
+      at: journalEntries.createdAt,
+      by: journalEntries.createdBy,
+      amount: accountLedger.amountDelta,
+      account: accounts.name,
+    })
+    .from(journalEntries)
+    .innerJoin(journalLines, eq(journalLines.entryId, journalEntries.id))
+    .innerJoin(accountLedger, eq(accountLedger.id, journalLines.sourceRowId))
+    .innerJoin(accounts, eq(accounts.id, accountLedger.accountId))
+    .where(
+      and(
+        eq(journalEntries.businessId, businessId),
+        eq(journalEntries.refType, "sale_payment"),
+        eq(journalEntries.refId, saleId),
+        isNull(journalEntries.reversesId),
+      ),
+    );
+  const returns = await db
+    .select({ at: saleReturns.createdAt, by: saleReturns.createdBy, amount: saleReturns.total, number: saleReturns.returnNumber })
+    .from(saleReturns)
+    .where(and(eq(saleReturns.businessId, businessId), eq(saleReturns.saleId, saleId)));
+  // The bill this one replaces, and the one that replaced it.
+  const replaced = sale.replacesSaleId
+    ? (
+        await db
+          .select({ number: sales.invoiceNumber })
+          .from(sales)
+          .where(and(eq(sales.businessId, businessId), eq(sales.id, sale.replacesSaleId)))
+      )[0]
+    : undefined;
+  const replacement = (
+    await db
+      .select({ id: sales.id, number: sales.invoiceNumber })
+      .from(sales)
+      .where(and(eq(sales.businessId, businessId), eq(sales.replacesSaleId, saleId)))
+  )[0];
+  // Who cancelled it (and, on edits from before bills were linked, the new number) is in the activity log.
+  const cancelled = sale.voidedAt
+    ? (
+        await db
+          .select({ action: auditLog.action, userName: auditLog.userName, details: auditLog.details })
+          .from(auditLog)
+          .where(
+            and(
+              eq(auditLog.businessId, businessId),
+              eq(auditLog.entityId, saleId),
+              inArray(auditLog.action, ["sale.void", "sale.replace"]),
+            ),
+          )
+      )[0]
+    : undefined;
+
+  const names = await namesOf(db, [sale.createdBy, ...payments.map((p) => p.by), ...returns.map((r) => r.by)]);
+  const nameOf = (id: string | null) => (id ? (names.get(id) ?? null) : null);
+  const events: BillHistoryEvent[] = [{ kind: "created", at: sale.createdAt, by: nameOf(sale.createdBy), amount: sale.total }];
+  if (sale.replacesSaleId) {
+    events.push({
+      kind: "replaces",
+      at: sale.createdAt,
+      by: nameOf(sale.createdBy),
+      number: replaced?.number ?? "",
+      saleId: sale.replacesSaleId,
+    });
+  }
+  for (const p of payments) events.push({ kind: "payment", at: p.at, by: nameOf(p.by), amount: p.amount, account: p.account });
+  for (const r of returns) events.push({ kind: "return", at: r.at, by: nameOf(r.by), amount: r.amount, number: r.number });
+  if (sale.voidedAt) {
+    const fromLog = cancelled?.action === "sale.replace" ? parseDetails(cancelled.details) : null;
+    const by = cancelled?.userName ?? null;
+    if (replacement || fromLog) {
+      events.push({
+        kind: "edited",
+        at: sale.voidedAt,
+        by,
+        number: replacement?.number ?? (typeof fromLog?.newInvoiceNumber === "string" ? fromLog.newInvoiceNumber : null),
+        saleId: replacement?.id ?? (typeof fromLog?.newSaleId === "string" ? fromLog.newSaleId : null),
+      });
+    } else {
+      events.push({ kind: "voided", at: sale.voidedAt, by });
+    }
+  }
+  return newestFirst(events);
+}
+
+async function purchaseHistory(db: DbClient, businessId: string, purchaseId: string): Promise<BillHistoryEvent[] | null> {
+  const [purchase] = await db
+    .select({ createdAt: purchases.createdAt, createdBy: purchases.createdBy, total: purchases.total })
+    .from(purchases)
+    .where(and(eq(purchases.id, purchaseId), eq(purchases.businessId, businessId)));
+  if (!purchase) return null;
+  const returns = await db
+    .select({
+      at: purchaseReturns.createdAt,
+      by: purchaseReturns.createdBy,
+      amount: purchaseReturns.total,
+      number: purchaseReturns.returnNumber,
+    })
+    .from(purchaseReturns)
+    .where(and(eq(purchaseReturns.businessId, businessId), eq(purchaseReturns.purchaseId, purchaseId)));
+  const names = await namesOf(db, [purchase.createdBy, ...returns.map((r) => r.by)]);
+  const nameOf = (id: string | null) => (id ? (names.get(id) ?? null) : null);
+  return newestFirst([
+    { kind: "created", at: purchase.createdAt, by: nameOf(purchase.createdBy), amount: purchase.total },
+    ...returns.map((r): BillHistoryEvent => ({ kind: "return", at: r.at, by: nameOf(r.by), amount: r.amount, number: r.number })),
+  ]);
+}
+
+function parseDetails(details: string | null): Record<string, unknown> | null {
+  try {
+    return details ? (JSON.parse(details) as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Newest first; at the same moment, later steps first (an edit's "replaces" above its "created"). */
+function newestFirst(events: BillHistoryEvent[]): BillHistoryEvent[] {
+  return events
+    .map((e, i) => ({ e, i }))
+    .sort((a, b) => b.e.at - a.e.at || b.i - a.i)
+    .map(({ e }) => e);
+}

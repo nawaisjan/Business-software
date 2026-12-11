@@ -1,0 +1,1 @@
+ALTER TABLE `sales` ADD `replaces_sale_id` text;

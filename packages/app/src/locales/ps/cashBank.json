@@ -1,0 +1,174 @@
+{
+  "title": "نقدي او بانک",
+  "addBank": "Add account",
+  "moveMoney": {
+    "button": "Move money",
+    "title": "Move money",
+    "hint": "Between your own accounts, like cash to bank. It isn't income or expense.",
+    "from": "From",
+    "to": "To",
+    "note": "Note (optional)",
+    "notePlaceholder": "For example: evening deposit",
+    "save": "Move money",
+    "available": "{{amount}} in this account now",
+    "overBalance": "More than {{name}} has right now ({{amount}}). Check the amount.",
+    "chooseFrom": "Choose where the money comes from",
+    "chooseTo": "Choose where the money goes",
+    "sameAccount": "Choose two different accounts",
+    "done": "Moved {{amount}} from {{from}} to {{to}}"
+  },
+  "money": {
+    "button": "Money in / out",
+    "direction": "In or out",
+    "in": "Money in",
+    "out": "Money out",
+    "what": "What is it?",
+    "amount": "Amount",
+    "kinds": {
+      "owner_in": "Owner put money in",
+      "owner_out": "Owner took money out",
+      "loan_taken": "Loan taken",
+      "loan_repaid": "Loan repaid",
+      "other_income": "Other income",
+      "correction_in": "Correction: more than recorded",
+      "correction_out": "Correction: less than recorded"
+    },
+    "hints": {
+      "owner_in": "Your own money put into the business. It isn't a sale or income.",
+      "owner_out": "Money you took for yourself or home. It isn't a shop expense.",
+      "loan_taken": "Money borrowed from a bank or a person. You owe it back.",
+      "loan_repaid": "Paying back a loan. Any interest counts as a cost.",
+      "other_income": "Money earned outside sales, like commission or rent received.",
+      "correction_in": "The count found more money than the app shows.",
+      "correction_out": "The count found less money than the app shows."
+    },
+    "expenseHint": "Paying rent, bills or wages?",
+    "goToExpenses": "Record it as an expense",
+    "lender": "Lender",
+    "lenderPlaceholder": "For example: Meezan Bank or Uncle Aslam",
+    "loan": "Loan",
+    "loanOption": "{{lender}} (still owed {{amount}})",
+    "noLoans": "No loans to repay. Record a loan under Money in first.",
+    "category": "What was it for?",
+    "categoryPlaceholder": "For example: Commission",
+    "amountPaid": "Amount paid",
+    "interest": "Of which interest",
+    "interestHint": "Leave empty if there was none.",
+    "interestTooBig": "Interest can't be more than the amount paid",
+    "saved": "{{kind}}: {{amount}} saved",
+    "account": "Account",
+    "cashButton": "Cash in / out"
+  },
+  "loans": {
+    "paidOff": "Paid off",
+    "button": "Borrow or repay",
+    "stillOwed": "Still owed",
+    "emptyTitle": "No loans",
+    "emptyDescription": "Money borrowed from a bank or a person, and what you've paid back, shows here."
+  },
+  "entries": {
+    "void": "Void entry",
+    "voidFor": "Void {{what}} of {{amount}}",
+    "voidTitle": "Void {{what}} of {{amount}}?",
+    "voidBody": "The money goes back and the entry stays in the list, struck through. This can't be undone.",
+    "voided": "Entry of {{amount}} voided"
+  },
+  "startingBalances": "Starting balances",
+  "accountForm": {
+    "addTitle": "Add a bank or wallet",
+    "editTitle": "Edit {{name}}",
+    "kind": "Type",
+    "bank": "Bank",
+    "wallet": "Wallet",
+    "name": "Name",
+    "namePlaceholder": {
+      "bank": "e.g. Meezan Bank",
+      "wallet": "e.g. JazzCash"
+    },
+    "number": "Account or wallet number",
+    "numberHint": "Optional. IBAN, account or mobile number.",
+    "startingBalance": "Money in it today",
+    "startingBalanceHint": "What it holds right now. Leave 0 if empty.",
+    "cash": "Cash"
+  },
+  "accountMenu": "More for {{name}}",
+  "edit": "Edit",
+  "close": {
+    "action": "Close account",
+    "title": "Close {{name}}?",
+    "description": "It stays in your history and reports, but no money can go in or out of it. You can reopen it any time.",
+    "notEmpty": "{{name}} still has {{amount}}. Move the money to another account first, then close it.",
+    "done": "{{name}} closed"
+  },
+  "reopen": {
+    "action": "Reopen",
+    "done": "{{name}} reopened"
+  },
+  "closedAccounts": "Closed accounts ({{count}})",
+  "toast": {
+    "added": "{{name}} added",
+    "saved": "{{name}} saved"
+  },
+  "statement": {
+    "title": "Account statement",
+    "button": "Statement",
+    "openFor": "Statement of {{name}}",
+    "account": "Account",
+    "closedName": "{{name}} (closed)",
+    "opening": "Opening balance",
+    "in": "Money in",
+    "out": "Money out",
+    "closing": "Closing balance",
+    "balance": "Balance",
+    "details": "Details",
+    "undone": "Undone",
+    "emptyTitle": "No money moved in this period",
+    "emptyDescription": "Money in and out of this account between these dates shows here. Try a wider date range.",
+    "notFound": "This account no longer exists",
+    "notFoundHint": "Go back to Cash & Bank and pick another account.",
+    "startingBalance": "Starting balance"
+  },
+  "book": {
+    "title": "Money book",
+    "account": "Account",
+    "type": "Type",
+    "what": "What",
+    "allAccounts": "All accounts",
+    "allTypes": "All types",
+    "types": {
+      "sales": "Sales",
+      "purchases": "Purchases",
+      "payments": "Payments (khata)",
+      "expenses": "Expenses",
+      "owner": "Owner's money",
+      "loans": "Loans",
+      "moved": "Moved money",
+      "other": "Other"
+    },
+    "searchPlaceholder": "Search what, bill no. or party",
+    "total": "Total",
+    "emptyTitle": "No money moved in this period",
+    "emptyDescription": "Sales, payments, expenses and every other money move show here. Try a wider date range.",
+    "noMatchTitle": "Nothing matches",
+    "noMatchDescription": "No money move matches these filters. Try another search, account or type."
+  },
+  "cards": {
+    "label": "Accounts",
+    "addFirstHint": "Meezan, HBL, JazzCash, Easypaisa…",
+    "noBanksTitle": "No bank or wallet yet"
+  },
+  "tabs": {
+    "cash": "Cash",
+    "bank": "Bank & wallets",
+    "loans": "Loans"
+  },
+  "summary": {
+    "cashNow": "Cash now",
+    "bankNow": "In banks and wallets now",
+    "in": "Money in",
+    "out": "Money out",
+    "owed": "Still owed",
+    "borrowed": "Borrowed",
+    "repaid": "Repaid"
+  }
+}

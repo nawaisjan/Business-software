@@ -1,0 +1,321 @@
+import * as React from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { FileText, MoreHorizontal, Plus, ShoppingCart, Undo2 } from "lucide-react";
+import {
+  Button,
+  Card,
+  DataTable,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  EmptyState,
+  cn,
+  Skeleton,
+  SkeletonRows,
+  Stat,
+  StatCard,
+} from "@business-suite/ui";
+import { formatMoney, type PaymentStatus } from "@business-suite/types";
+import type { PurchaseListRow } from "@business-suite/core";
+import { getThisMonthRange, formatDateLabel, type DateRange } from "../../lib/date-range";
+import { csvMoney } from "../../lib/csv";
+import { downloadTable } from "../../lib/spreadsheet";
+import { useCan } from "../../lib/use-can";
+import { ExportMenu } from "../../components/ExportMenu";
+import { QueryView } from "../../components/QueryStates";
+import { PurchaseDetailDrawer } from "../../components/DocumentDrawers";
+import { PageHeader } from "../../components/PageHeader";
+import { BranchFilter, useBranchView } from "../../components/BranchFilter";
+import {
+  ContactAvatar,
+  DateRangeButton,
+  PaymentStatusFilter,
+  SearchBox,
+  SortChoices,
+  ToolbarFilter,
+  type ListSort,
+} from "../../components/ListToolbar";
+
+/**
+ * The Purchases page (plans/research/document-lists.md): every purchase bill in the range with
+ * what was paid when it was recorded and what went on the supplier's khata; "Add Purchase" opens
+ * the form, a row opens the bill. Owners and admins only (purchases.view), so costs stay hidden.
+ */
+export function PurchasesScreen() {
+  const { t } = useTranslation(["purchases", "common"]);
+  const navigate = useNavigate();
+  const canCreate = useCan("purchases.create");
+  const [range, setRange] = React.useState<DateRange>(getThisMonthRange);
+  const [statuses, setStatuses] = React.useState<Set<PaymentStatus>>(new Set());
+  const [sortBy, setSortBy] = React.useState<ListSort>("newest");
+  const [search, setSearch] = React.useState("");
+  const [viewing, setViewing] = React.useState<string | null>(null);
+
+  const { branchId } = useBranchView();
+  const filters = {
+    branchId,
+    statuses: statuses.size > 0 ? [...statuses] : undefined,
+    search: search || undefined,
+    sortBy,
+  };
+  const listQuery = useQuery({
+    queryKey: ["purchases", "list", range.start, range.end, filters],
+    queryFn: () => window.api.listPurchases(range.start, range.end, filters),
+    placeholderData: keepPreviousData,
+  });
+  const hasFilters = statuses.size > 0 || !!search;
+  const supplierName = (r: PurchaseListRow) => r.partyName ?? t("purchases:cashPurchase");
+
+  return (
+    <div className="flex flex-col gap-4">
+      <PageHeader
+        title={t("purchases:list.title")}
+        info={t("purchases:list.khataNote")}
+        search={<SearchBox value={search} placeholder={t("purchases:list.searchPlaceholder")} onSearch={setSearch} />}
+        toolbar={
+          <>
+            <DateRangeButton range={range} onChange={setRange} />
+            <BranchFilter />
+            <PaymentStatusFilter value={statuses} onChange={setStatuses} />
+            <ToolbarFilter label={t("common:list.filters")} count={sortBy !== "newest" ? 1 : 0}>
+              <SortChoices value={sortBy} onChange={setSortBy} />
+            </ToolbarFilter>
+          </>
+        }
+        actions={
+          <>
+            <ExportMenu
+              disabled={!listQuery.data}
+              onExport={(format) =>
+                listQuery.data &&
+                downloadTable(
+                  "purchases",
+                  [
+                    {
+                      header: t("common:date"),
+                      get: (r: PurchaseListRow) => formatDateLabel(r.date),
+                    },
+                    {
+                      header: t("purchases:billNumber"),
+                      get: (r: PurchaseListRow) => r.billNumber ?? "",
+                    },
+                    {
+                      header: t("purchases:supplier"),
+                      get: (r: PurchaseListRow) => supplierName(r),
+                    },
+                    {
+                      header: t("common:list.status"),
+                      get: (r: PurchaseListRow) => t(`common:paymentStatus.${r.paymentStatus}`),
+                    },
+                    {
+                      header: t("common:total"),
+                      get: (r: PurchaseListRow) => csvMoney(r.total),
+                    },
+                    {
+                      header: t("purchases:list.paid"),
+                      get: (r: PurchaseListRow) => csvMoney(r.paid),
+                    },
+                    {
+                      header: t("purchases:list.onCredit"),
+                      get: (r: PurchaseListRow) => csvMoney(r.onCredit),
+                    },
+                  ],
+                  listQuery.data.rows,
+                  format,
+                )
+              }
+            />
+            {canCreate && (
+              <>
+                <Button asChild variant="outline" size="sm">
+                  <Link to="/purchase-returns">
+                    <Undo2 className="h-4 w-4" aria-hidden="true" />
+                    {t("purchases:returnToSupplier")}
+                  </Link>
+                </Button>
+                <Button asChild size="sm">
+                  <Link to="/purchases/new">
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    {t("purchases:list.addPurchase")}
+                  </Link>
+                </Button>
+              </>
+            )}
+          </>
+        }
+      />
+
+      <QueryView query={listQuery} compact loading={<Skeleton className="h-28 w-full rounded-xl" />}>
+        {(list) => (
+          <StatCard className="sm:grid-cols-2 lg:grid-cols-4">
+            <Stat label={t("purchases:list.totalPurchases")} value={formatMoney(list.totalAmount)} size="lg" />
+            <Stat label={t("purchases:list.bills")} value={list.count} />
+            <Stat label={t("purchases:list.totalPaid")} value={formatMoney(list.totalPaid)} />
+            <Stat label={t("purchases:list.totalOnCredit")} value={formatMoney(list.totalOnCredit)} />
+          </StatCard>
+        )}
+      </QueryView>
+
+      <Card className="p-0">
+        <QueryView query={listQuery} compact loading={<SkeletonRows columns={7} className="shadow-none ring-0" />}>
+          {(list) => (
+            <>
+              <DataTable<PurchaseListRow>
+                className="shadow-none ring-0"
+                rows={list.rows}
+                totals={{
+                  label: t("common:total"),
+                  values: {
+                    total: formatMoney(list.totalAmount),
+                    paid: formatMoney(list.totalPaid),
+                    onCredit: formatMoney(list.totalOnCredit),
+                  },
+                }}
+                getRowId={(r) => r.id}
+                onRowClick={(r) => setViewing(r.id)}
+                emptyState={
+                  <EmptyState
+                    icon={ShoppingCart}
+                    title={hasFilters ? t("purchases:list.emptyFilteredTitle") : t("purchases:list.emptyTitle")}
+                    description={hasFilters ? t("purchases:list.emptyFilteredDescription") : t("purchases:list.emptyDescription")}
+                    action={
+                      !hasFilters &&
+                      canCreate && (
+                        <Button asChild>
+                          <Link to="/purchases/new">{t("purchases:list.addPurchase")}</Link>
+                        </Button>
+                      )
+                    }
+                  />
+                }
+                columns={[
+                  {
+                    key: "date",
+                    header: t("common:date"),
+                    render: (r) => formatDateLabel(r.date),
+                  },
+                  {
+                    key: "number",
+                    mobileRender: (r) => r.billNumber,
+                    header: t("purchases:billNumber"),
+                    // A real button, so the bill opens from the keyboard too (the row click is mouse-only).
+                    render: (r) => (
+                      <button
+                        type="button"
+                        className={cn(
+                          "hover:text-accent-700 hover:underline",
+                          r.billNumber ? "font-medium text-neutral-900" : "text-neutral-500",
+                        )}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setViewing(r.id);
+                        }}
+                      >
+                        {r.billNumber ?? t("purchases:list.viewBill")}
+                      </button>
+                    ),
+                  },
+                  {
+                    key: "supplier",
+                    mobile: "title",
+                    header: t("purchases:supplier"),
+                    render: (r) => (
+                      <span className="flex items-center gap-2">
+                        <ContactAvatar name={r.partyName} fallback={supplierName(r)} />
+                        {supplierName(r)}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "status",
+                    header: t("common:list.status"),
+                    render: (r) => t(`common:paymentStatus.${r.paymentStatus}`),
+                  },
+                  {
+                    key: "total",
+                    mobile: "value",
+                    header: t("common:total"),
+                    align: "end",
+                    render: (r) => (
+                      <span className="flex flex-col items-end">
+                        {formatMoney(r.total)}
+                        {r.returned > 0 && (
+                          <span className="text-caption text-neutral-500">
+                            {t("purchases:list.returnedBadge", {
+                              amount: formatMoney(r.returned),
+                            })}
+                          </span>
+                        )}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "paid",
+                    mobile: "hidden",
+                    header: t("purchases:list.paid"),
+                    align: "end",
+                    render: (r) => formatMoney(r.paid),
+                  },
+                  {
+                    key: "onCredit",
+                    mobile: "labelled",
+                    mobileRender: (r) =>
+                      r.onCredit > 0 ? <span className="text-danger-600">{formatMoney(r.onCredit)}</span> : null,
+                    header: t("purchases:list.onCredit"),
+                    align: "end",
+                    render: (r) => (
+                      <span className={r.onCredit > 0 ? "font-medium text-danger-600" : "text-neutral-400"}>
+                        {formatMoney(r.onCredit)}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "actions",
+                    header: "",
+                    align: "end",
+                    render: (r) => (
+                      <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <button
+                              type="button"
+                              aria-label={t("common:list.actionsFor", {
+                                name: r.billNumber ?? supplierName(r),
+                              })}
+                              className="rounded-full p-1.5 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
+                            >
+                              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent>
+                            <DropdownMenuItem onSelect={() => setViewing(r.id)}>
+                              <FileText className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                              {t("purchases:list.viewBill")}
+                            </DropdownMenuItem>
+                            {canCreate && (
+                              <DropdownMenuItem
+                                onSelect={() => navigate(`/purchase-returns?purchase=${encodeURIComponent(r.id)}`)}
+                              >
+                                <Undo2 className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                                {t("common:returnItems")}
+                              </DropdownMenuItem>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
+                    ),
+                  },
+                ]}
+              />
+            </>
+          )}
+        </QueryView>
+      </Card>
+
+      <PurchaseDetailDrawer purchaseId={viewing} onClose={() => setViewing(null)} />
+    </div>
+  );
+}

@@ -16,41 +16,36 @@ packages/
 
 ## Setup
 
+Requires **Node 22 LTS** (pinned in `.nvmrc`; newer Node versions can't build better-sqlite3 11). With nvm:
+
 ```
+nvm use          # picks up .nvmrc
 pnpm install
 ```
-
-`pnpm install` will ask you to approve build scripts the first time (better-sqlite3, electron, esbuild all need to run installers/download binaries). These are already pre-approved in `pnpm-workspace.yaml`.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `pnpm --filter @business-suite/core test` | Runs packages/core's Vitest suite (pure logic + real in-memory-SQLite integration tests) |
-| `pnpm --filter <pkg> typecheck` | Typechecks one package (`@business-suite/types`, `@business-suite/db`, `@business-suite/core`, `@business-suite/ui`, `@business-suite/desktop`) |
-| `pnpm --filter @business-suite/db db:generate` | Regenerates SQL migrations from the Drizzle schema after a schema change |
-| `pnpm --filter @business-suite/desktop dev` | Boots the Electron app in dev mode |
+| `pnpm --filter @business-suite/desktop dev` | Runs the desktop app in dev mode |
+| `pnpm typecheck` | Typechecks every package (same as CI) |
+| `pnpm --filter @business-suite/core test` | Core tests under plain Node (what CI runs) |
+| `pnpm test:core:electron [file]` | Core tests under Electron's Node — use this locally once SQLite is built for Electron |
+| `pnpm --filter @business-suite/db db:generate` | New SQL migration after a schema change |
+| `pnpm --filter @business-suite/desktop rebuild:electron-sqlite` | Builds better-sqlite3 for Electron on this machine (needed once before running the app) |
 
 ## Running the desktop app
 
-better-sqlite3 is a native module. `pnpm install` compiles/fetches it for the **Node.js version running pnpm** — but Electron bundles its own Node with a different ABI, so the app will crash on launch with a `NODE_MODULE_VERSION mismatch` error until it's rebuilt for Electron specifically:
+better-sqlite3 is a native module. `pnpm install` builds it for **Node**, but Electron needs its own build, so before the first run:
 
 ```
 pnpm --filter @business-suite/desktop rebuild:electron-sqlite
 pnpm --filter @business-suite/desktop dev
 ```
 
-**Important:** because pnpm hard-links one physical copy of better-sqlite3's compiled binary across every package that depends on it, running `rebuild:electron-sqlite` also breaks `packages/core`'s test suite (which runs under plain Node) until you restore the Node build. `pnpm install --force` and `pnpm rebuild better-sqlite3` both report success without actually refetching the binary — the reliable way is running better-sqlite3's own installer directly from inside its package directory (the `--cwd` flag doesn't work here — you have to actually `cd`):
+The rebuild detects the current platform and architecture (macOS, Windows, Linux; arm64/x64). Override with `ELECTRON_TARGET_PLATFORM` / `ELECTRON_TARGET_ARCH` if needed. Installers built with electron-builder rebuild native modules for their own target automatically.
 
-```
-cd node_modules/.pnpm/better-sqlite3@*/node_modules/better-sqlite3
-node ../../../.pnpm/prebuild-install@*/node_modules/prebuild-install/bin.js
-cd -
-```
-
-(Or just resolve the two paths with `Get-ChildItem`/`ls` if the glob doesn't expand the way you expect — there's only ever one installed version of each, so tab-completion works fine.)
-
-This isn't a bug to "fix" so much as an inherent tradeoff of one binary being shared between a plain-Node consumer (tests) and an Electron consumer (the app) in the same workspace — worth a proper look (e.g. forcing a distinct resolution for apps/desktop's copy) once the project has more than one native dependency to juggle.
+pnpm shares one physical copy of the better-sqlite3 binary across packages, so after the Electron rebuild a plain-Node test run fails with `NODE_MODULE_VERSION`. Locally, run tests with `pnpm test:core:electron` (same binary as the app) instead of swapping builds back and forth. CI (`.github/workflows/ci.yml`) runs typecheck and tests on Windows and macOS under plain Node 22.
 
 ## Architecture rules (see the full project brief for details)
 

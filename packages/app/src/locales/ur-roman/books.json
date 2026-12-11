@@ -1,0 +1,131 @@
+{
+  "fy": "FY {{years}}",
+  "period": "Period",
+  "item": "Line",
+  "what": "What",
+  "amount": "Amount",
+  "nothing": "Nothing in this period.",
+  "open": "See what makes up {{name}}, {{column}}: {{amount}}",
+  "linesTotal_one": "{{count}} entry, adding up to {{amount}}",
+  "linesTotal_other": "{{count}} entries, adding up to {{amount}}",
+  "linesMore": "Showing the latest 1,000 entries. Choose a shorter period to see them all.",
+  "presets": {
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "thisWeek": "This week",
+    "lastWeek": "Last week",
+    "thisMonth": "This month",
+    "lastMonth": "Last month",
+    "thisQuarter": "This quarter",
+    "thisYear": "This financial year",
+    "lastYear": "Last financial year",
+    "custom": "Custom dates"
+  },
+  "columns": {
+    "label": "Columns",
+    "single": "This period only",
+    "previous": "Compare with the period before",
+    "lastYear": "Compare with a year earlier",
+    "months": "Month by month",
+    "years": "Year by year"
+  },
+  "change": {
+    "title": "Change",
+    "up": "up",
+    "down": "down",
+    "same": "Same"
+  },
+  "export": {
+    "section": "Section",
+    "line": "Line"
+  },
+  "group": {
+    "title": "Your business",
+    "more": "More reports"
+  },
+  "landing": {
+    "pl": "Profit or loss for any period, compared with before.",
+    "bs": "Cash, stock and udhaar against what you owe, on any day.",
+    "cf": "Where your cash came from and where it went.",
+    "salesTax": "What to pay FBR, with the sales and purchase registers."
+  },
+  "pl": {
+    "title": "Money you made",
+    "sales": "Sales",
+    "cogs": "Cost of goods sold",
+    "cogsHint": "What the goods you sold cost you",
+    "grossProfit": "Gross profit",
+    "grossProfitHint": "Sales minus what the goods cost",
+    "costs": "Running costs",
+    "costsHint": "Expenses",
+    "otherIncome": "Other income",
+    "profit": "Profit",
+    "loss": "Loss",
+    "profitHint": "Net profit: what's left after every cost",
+    "versus": "vs {{period}} ({{amount}})"
+  },
+  "bs": {
+    "title": "What you own and owe",
+    "asOf": "As of",
+    "compare": "Compare with",
+    "compareOptions": {
+      "none": "No comparison",
+      "lastMonthEnd": "End of the month before",
+      "lastYear": "Same day a year earlier"
+    },
+    "own": "What you own",
+    "ownHint": "Assets",
+    "owe": "What you owe",
+    "oweHint": "Liabilities",
+    "owner": "Owner's share",
+    "ownerHint": "Equity",
+    "earlierProfit": "Profit from earlier years",
+    "yearProfit": "Profit this year",
+    "oweAndOwner": "What you owe + owner's share",
+    "balanced": "Balanced: what you own ({{own}}) equals what you owe plus the owner's share.",
+    "notBalanced": "The books are off by {{amount}}. Please tell support."
+  },
+  "cf": {
+    "title": "Where cash came from and went",
+    "opening": "Cash at the start",
+    "moves": "Money in and out",
+    "movesHint": "Moving money between your own accounts isn't counted",
+    "closing": "Cash at the end",
+    "closingHint": "Matches Cash & Bank",
+    "categories": {
+      "customers": "From customers",
+      "suppliers": "To suppliers",
+      "costs": "Running costs",
+      "otherIncome": "Other income",
+      "counted": "Cash counted over or short",
+      "owner": "Owner (put in or took out)",
+      "loans": "Loans (taken or repaid)",
+      "starting": "Starting balances",
+      "other": "Other"
+    }
+  },
+  "refTypes": {
+    "sale": "Sale",
+    "sale_payment": "Payment for a sale",
+    "purchase": "Purchase",
+    "sale_return": "Sale return",
+    "purchase_return": "Purchase return",
+    "party_payment": "Payment",
+    "cheque": "Cheque",
+    "cheque_charge": "Bounced cheque fee",
+    "expense": "Expense",
+    "money_entry": "Money in or out",
+    "transfer": "Moved between accounts",
+    "shift_open": "Shift started",
+    "shift_close": "Shift closed",
+    "opening_balance": "Starting balance",
+    "account": "Starting balance",
+    "item": "Opening stock",
+    "costing_baseline": "Stock value set",
+    "adjustment": "Stock adjustment",
+    "reversal": "Voided or corrected",
+    "loan_start": "Loan at the start",
+    "manual": "Cash in or out",
+    "manual_journal": "Manual entry"
+  }
+}

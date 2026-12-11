@@ -1,0 +1,1 @@
+ALTER TABLE `businesses` ADD `alerts_off` text DEFAULT '' NOT NULL;

@@ -1,0 +1,1 @@
+ALTER TABLE `items` ADD `pos_favourite` integer DEFAULT false NOT NULL;

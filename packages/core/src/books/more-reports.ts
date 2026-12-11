@@ -1,0 +1,423 @@
+import { and, asc, desc, eq, gte, inArray, isNotNull, lt, lte, sql, type SQL } from "drizzle-orm";
+import {
+  auditLog,
+  items,
+  journalEntries,
+  journalLines,
+  ledgerAccounts,
+  moneyEntries,
+  parties,
+  purchaseReturns,
+  purchases,
+  saleReturns,
+  sales,
+  stockLedger,
+  users,
+  type DbClient,
+} from "@business-suite/db";
+import type { LedgerAccountRole, MoneyEntryKind } from "@business-suite/types";
+import { ledgerAccountIdFor } from "./chart";
+import { checkPeriods, describeEntries, type Period } from "./statements";
+
+/**
+ * The other reports of step 6b (plans/research/accounting.md). Money figures follow the books'
+ * dates: a document counts on its date and a void undoes it on the day of the void, so these
+ * add up to the same totals as Money you made and What you own and owe.
+ */
+
+const inPeriod = (column: Parameters<typeof gte>[0], p: Period) => and(gte(column, p.start), lte(column, p.end))!;
+/** + on the document's date, − on the day it was voided (the books' rule). */
+const countedIn = (date: SQL | Parameters<typeof gte>[0], voidedAt: Parameters<typeof gte>[0], amount: SQL | Parameters<typeof gte>[0], p: Period) =>
+  sql<number>`COALESCE(SUM(CASE WHEN ${inPeriod(date, p)} THEN ${amount} ELSE 0 END), 0) - COALESCE(SUM(CASE WHEN ${voidedAt} IS NOT NULL AND ${inPeriod(voidedAt, p)} THEN ${amount} ELSE 0 END), 0)`;
+const rangeOf = (periods: Period[]) => ({ start: Math.min(...periods.map((p) => p.start)), end: Math.max(...periods.map((p) => p.end)) });
+
+export const LIST_LIMIT = 2000;
+
+/* ---------------- All transactions ---------------- */
+
+export interface TransactionRow {
+  entryId: string;
+  date: number;
+  /** What happened: "sale", "purchase", "expense", "party_payment", "money_entry"… (an undo: what it undid). */
+  refType: string;
+  refId: string | null;
+  number: string | null;
+  partyName: string | null;
+  memo: string | null;
+  /** A money entry's kind (see BooksLine). */
+  kind: MoneyEntryKind | null;
+  /** The entry's money amount (paisa): the larger side of its lines, leaving out stock and cost of goods. */
+  amount: number;
+  /** An undo of an earlier entry (a void, an edit). */
+  reversal: boolean;
+}
+
+/** Every entry in the books for the period, newest first (at most LIST_LIMIT). */
+export async function getAllTransactions(db: DbClient, businessId: string, period: Period): Promise<{ rows: TransactionRow[]; more: boolean }> {
+  checkPeriods([period]);
+  // The money side: a sale's stock and cost-of-goods lines would double its size.
+  const money = sql`COALESCE(${ledgerAccounts.role}, '') NOT IN ('inventory', 'cogs')`;
+  const picked = await db
+    .select({
+      entryId: journalEntries.id,
+      date: journalEntries.date,
+      reversesId: journalEntries.reversesId,
+      debits: sql<number>`COALESCE(SUM(CASE WHEN ${money} AND ${journalLines.amount} > 0 THEN ${journalLines.amount} ELSE 0 END), 0)`,
+      credits: sql<number>`COALESCE(SUM(CASE WHEN ${money} AND ${journalLines.amount} < 0 THEN -${journalLines.amount} ELSE 0 END), 0)`,
+    })
+    .from(journalEntries)
+    .innerJoin(journalLines, eq(journalLines.entryId, journalEntries.id))
+    .innerJoin(ledgerAccounts, eq(ledgerAccounts.id, journalLines.ledgerAccountId))
+    .where(and(eq(journalEntries.businessId, businessId), inPeriod(journalEntries.date, period)))
+    .groupBy(journalEntries.id, journalEntries.date, journalEntries.reversesId, journalEntries.createdAt)
+    .orderBy(desc(journalEntries.date), desc(journalEntries.createdAt), desc(journalEntries.id))
+    .limit(LIST_LIMIT + 1);
+  const more = picked.length > LIST_LIMIT;
+  const rows = picked.slice(0, LIST_LIMIT);
+  const described = await describeEntries(
+    db,
+    businessId,
+    rows.map((r) => r.entryId),
+  );
+  return {
+    more,
+    rows: rows.map((r) => {
+      const e = described.get(r.entryId)!;
+      // An undo is described by what it undoes, so the row reads "Sale A-12", marked as undone.
+      return {
+        entryId: r.entryId,
+        date: r.date,
+        refType: e.undoes ?? e.refType,
+        refId: e.refId,
+        number: e.number,
+        partyName: e.partyName,
+        memo: e.memo,
+        kind: e.kind,
+        amount: Math.max(Number(r.debits), Number(r.credits)),
+        reversal: r.reversesId != null,
+      };
+    }),
+  };
+}
+
+/* ---------------- Loans and owner's money ---------------- */
+
+export const MOVEMENT_GROUPS = ["loans", "owner"] as const;
+export type MovementGroup = (typeof MOVEMENT_GROUPS)[number];
+
+export interface MovementRow {
+  ledgerAccountId: string;
+  name: string;
+  /** Balances read the way the owner thinks of them: a loan owed, owner's money in the business. */
+  opening: number;
+  /** Borrowed / put in. */
+  increase: number;
+  /** Repaid / taken out. */
+  decrease: number;
+  closing: number;
+  /** Loans: interest paid in the period (an expense, not part of the balance). */
+  interest?: number;
+}
+
+const GROUP_ROLES: Record<MovementGroup, LedgerAccountRole[]> = {
+  loans: ["loan"],
+  owner: ["opening_balance_equity", "owner_capital", "drawings"],
+};
+
+/** Start, money in, money out and end for each loan, or for the owner's money accounts. */
+export async function getAccountMovements(db: DbClient, businessId: string, group: MovementGroup, period: Period): Promise<MovementRow[]> {
+  checkPeriods([period]);
+  if (!MOVEMENT_GROUPS.includes(group)) throw new Error("That report can't be opened.");
+  const before = lt(journalLines.date, period.start);
+  const during = inPeriod(journalLines.date, period);
+  const sums = await db
+    .select({
+      id: ledgerAccounts.id,
+      name: ledgerAccounts.name,
+      opening: sql<number>`COALESCE(SUM(CASE WHEN ${before} THEN ${journalLines.amount} ELSE 0 END), 0)`,
+      debits: sql<number>`COALESCE(SUM(CASE WHEN ${during} AND ${journalLines.amount} > 0 THEN ${journalLines.amount} ELSE 0 END), 0)`,
+      credits: sql<number>`COALESCE(SUM(CASE WHEN ${during} AND ${journalLines.amount} < 0 THEN ${journalLines.amount} ELSE 0 END), 0)`,
+    })
+    .from(journalLines)
+    .innerJoin(ledgerAccounts, eq(ledgerAccounts.id, journalLines.ledgerAccountId))
+    .where(and(eq(journalLines.businessId, businessId), inArray(ledgerAccounts.role, GROUP_ROLES[group]), lte(journalLines.date, period.end)))
+    .groupBy(ledgerAccounts.id, ledgerAccounts.name)
+    .orderBy(asc(ledgerAccounts.name));
+
+  // Loans and owner's money are credit balances: credits increase them.
+  const rows: MovementRow[] = sums
+    .map((r) => {
+      const opening = -Number(r.opening) || 0;
+      const increase = -Number(r.credits) || 0;
+      const decrease = Number(r.debits);
+      return { ledgerAccountId: r.id, name: r.name, opening, increase, decrease, closing: opening + increase - decrease };
+    })
+    .filter((r) => r.opening || r.increase || r.decrease);
+
+  if (group === "loans") {
+    const interest = await db
+      .select({ loanId: moneyEntries.loanId, total: countedIn(moneyEntries.date, moneyEntries.voidedAt, moneyEntries.interest, period) })
+      .from(moneyEntries)
+      .where(and(eq(moneyEntries.businessId, businessId), eq(moneyEntries.kind, "loan_repaid"), isNotNull(moneyEntries.loanId)))
+      .groupBy(moneyEntries.loanId);
+    const byAccount = new Map(interest.map((i) => [ledgerAccountIdFor(businessId, `loan:${i.loanId}`), Number(i.total)]));
+    for (const r of rows) r.interest = byAccount.get(r.ledgerAccountId) ?? 0;
+  }
+  return rows;
+}
+
+/* ---------------- Sales by customer, purchases by supplier ---------------- */
+
+export const PARTY_SIDES = ["customers", "suppliers"] as const;
+export type PartySide = (typeof PARTY_SIDES)[number];
+
+export interface PartyTotalsRow {
+  /** null = walk-in customers (bills without a customer). */
+  partyId: string | null;
+  name: string | null;
+  /** Without sales tax, after voids and returns, per period. */
+  amounts: number[];
+}
+
+/** Sales per customer (or purchases per supplier) for each period, biggest first. */
+export async function getPartyTotals(db: DbClient, businessId: string, side: PartySide, periods: Period[]): Promise<PartyTotalsRow[]> {
+  checkPeriods(periods);
+  if (!PARTY_SIDES.includes(side)) throw new Error("That report can't be opened.");
+  const { start, end } = rangeOf(periods);
+  const rows = new Map<string, PartyTotalsRow>();
+  const add = (partyId: string | null, name: string | null, i: number, amount: number) => {
+    const key = partyId ?? "";
+    const row = rows.get(key) ?? { partyId, name, amounts: periods.map(() => 0) };
+    row.amounts[i] = row.amounts[i]! + amount;
+    rows.set(key, row);
+  };
+
+  for (const [i, p] of periods.entries()) {
+    if (side === "customers") {
+      const billed = await db
+        .select({
+          partyId: sales.partyId,
+          name: parties.name,
+          amount: countedIn(sales.date, sales.voidedAt, sql`${sales.total} - ${sales.tax}`, p),
+        })
+        .from(sales)
+        .leftJoin(parties, eq(parties.id, sales.partyId))
+        .where(and(eq(sales.businessId, businessId), lte(sales.date, end), sql`(${sales.date} >= ${start} OR ${sales.voidedAt} >= ${start})`))
+        .groupBy(sales.partyId, parties.name);
+      for (const r of billed) add(r.partyId, r.name, i, Number(r.amount));
+      const returned = await db
+        .select({
+          partyId: saleReturns.partyId,
+          name: parties.name,
+          amount: sql<number>`COALESCE(SUM(${saleReturns.total} - ${saleReturns.tax}), 0)`,
+        })
+        .from(saleReturns)
+        .leftJoin(parties, eq(parties.id, saleReturns.partyId))
+        .where(and(eq(saleReturns.businessId, businessId), inPeriod(saleReturns.date, p)))
+        .groupBy(saleReturns.partyId, parties.name);
+      for (const r of returned) add(r.partyId, r.name, i, -Number(r.amount));
+    } else {
+      const billed = await db
+        .select({
+          partyId: purchases.partyId,
+          name: parties.name,
+          amount: sql<number>`COALESCE(SUM(${purchases.total} - ${purchases.tax}), 0)`,
+        })
+        .from(purchases)
+        .leftJoin(parties, eq(parties.id, purchases.partyId))
+        .where(and(eq(purchases.businessId, businessId), inPeriod(purchases.date, p)))
+        .groupBy(purchases.partyId, parties.name);
+      for (const r of billed) add(r.partyId, r.name, i, Number(r.amount));
+      const returned = await db
+        .select({
+          partyId: purchaseReturns.partyId,
+          name: parties.name,
+          amount: sql<number>`COALESCE(SUM(${purchaseReturns.total} - ${purchaseReturns.tax}), 0)`,
+        })
+        .from(purchaseReturns)
+        .leftJoin(parties, eq(parties.id, purchaseReturns.partyId))
+        .where(and(eq(purchaseReturns.businessId, businessId), inPeriod(purchaseReturns.date, p)))
+        .groupBy(purchaseReturns.partyId, parties.name);
+      for (const r of returned) add(r.partyId, r.name, i, -Number(r.amount));
+    }
+  }
+  return [...rows.values()]
+    .filter((r) => r.amounts.some((a) => a !== 0))
+    .sort((a, b) => b.amounts[0]! - a.amounts[0]! || (a.name ?? "").localeCompare(b.name ?? ""));
+}
+
+/* ---------------- Discounts ---------------- */
+
+export interface DiscountsReport {
+  /** Discounts on sale bills (after voids), per period. */
+  onBills: number[];
+  /** Knocked off when customers settled their khata ("Discounts to customers"). */
+  onSettling: number[];
+  /** Given by suppliers ("Discounts from suppliers"). */
+  fromSuppliers: number[];
+}
+
+/** Discounts given and received for each period. */
+export async function getDiscounts(db: DbClient, businessId: string, periods: Period[]): Promise<DiscountsReport> {
+  checkPeriods(periods);
+  const report: DiscountsReport = { onBills: [], onSettling: [], fromSuppliers: [] };
+  for (const p of periods) {
+    const [bills] = await db
+      .select({ total: countedIn(sales.date, sales.voidedAt, sales.discount, p) })
+      .from(sales)
+      .where(eq(sales.businessId, businessId));
+    const books = await db
+      .select({ role: ledgerAccounts.role, total: sql<number>`COALESCE(SUM(${journalLines.amount}), 0)` })
+      .from(journalLines)
+      .innerJoin(ledgerAccounts, eq(ledgerAccounts.id, journalLines.ledgerAccountId))
+      .where(
+        and(
+          eq(journalLines.businessId, businessId),
+          inArray(ledgerAccounts.role, ["discount_allowed", "discount_received"]),
+          inPeriod(journalLines.date, p),
+        ),
+      )
+      .groupBy(ledgerAccounts.role);
+    const booked = (role: string) => Number(books.find((b) => b.role === role)?.total ?? 0);
+    report.onBills.push(Number(bills?.total ?? 0));
+    report.onSettling.push(booked("discount_allowed"));
+    report.fromSuppliers.push(-booked("discount_received") || 0);
+  }
+  return report;
+}
+
+/* ---------------- Voids and returns ---------------- */
+
+export interface VoidOrReturnRow {
+  id: string;
+  kind: "void" | "saleReturn" | "purchaseReturn";
+  date: number;
+  number: string;
+  /** For a return: the original bill's number, when known. */
+  against: string | null;
+  partyName: string | null;
+  /** Paisa: the voided bill's total, or the refund. */
+  amount: number;
+  /** Who did it, when known. */
+  byName: string | null;
+  reason: string | null;
+}
+
+/** Every voided sale and every return in the period, newest first. */
+export async function getVoidsAndReturns(db: DbClient, businessId: string, period: Period): Promise<VoidOrReturnRow[]> {
+  checkPeriods([period]);
+  const voids = await db
+    .select({
+      id: sales.id,
+      date: sales.voidedAt,
+      number: sales.invoiceNumber,
+      partyName: parties.name,
+      amount: sales.total,
+      byName: auditLog.userName,
+    })
+    .from(sales)
+    .leftJoin(parties, eq(parties.id, sales.partyId))
+    .leftJoin(auditLog, and(eq(auditLog.action, "sale.void"), eq(auditLog.entityId, sales.id)))
+    .where(and(eq(sales.businessId, businessId), isNotNull(sales.voidedAt), inPeriod(sales.voidedAt, period)));
+  const original = sql<string>`(SELECT ${sales.invoiceNumber} FROM ${sales} WHERE ${sales.id} = ${saleReturns.saleId})`;
+  const saleBack = await db
+    .select({
+      id: saleReturns.id,
+      date: saleReturns.date,
+      number: saleReturns.returnNumber,
+      against: original,
+      partyName: parties.name,
+      amount: saleReturns.total,
+      byName: users.name,
+      reason: saleReturns.reason,
+    })
+    .from(saleReturns)
+    .leftJoin(parties, eq(parties.id, saleReturns.partyId))
+    .leftJoin(users, eq(users.id, saleReturns.createdBy))
+    .where(and(eq(saleReturns.businessId, businessId), inPeriod(saleReturns.date, period)));
+  const bought = sql<string>`(SELECT ${purchases.billNumber} FROM ${purchases} WHERE ${purchases.id} = ${purchaseReturns.purchaseId})`;
+  const purchaseBack = await db
+    .select({
+      id: purchaseReturns.id,
+      date: purchaseReturns.date,
+      number: purchaseReturns.returnNumber,
+      against: bought,
+      partyName: parties.name,
+      amount: purchaseReturns.total,
+      byName: users.name,
+      reason: purchaseReturns.reason,
+    })
+    .from(purchaseReturns)
+    .leftJoin(parties, eq(parties.id, purchaseReturns.partyId))
+    .leftJoin(users, eq(users.id, purchaseReturns.createdBy))
+    .where(and(eq(purchaseReturns.businessId, businessId), inPeriod(purchaseReturns.date, period)));
+  return [
+    ...voids.map((r): VoidOrReturnRow => ({ ...r, date: r.date!, kind: "void", against: null, reason: null })),
+    ...saleBack.map((r): VoidOrReturnRow => ({ ...r, kind: "saleReturn" })),
+    ...purchaseBack.map((r): VoidOrReturnRow => ({ ...r, kind: "purchaseReturn" })),
+  ].sort((a, b) => b.date - a.date || a.number.localeCompare(b.number));
+}
+
+/* ---------------- Stock movement ---------------- */
+
+export interface StockMovementRow {
+  itemId: string;
+  name: string;
+  openingQty: number;
+  openingValue: number;
+  inQty: number;
+  inValue: number;
+  outQty: number;
+  outValue: number;
+  closingQty: number;
+  closingValue: number;
+}
+
+/**
+ * Each item's stock at the start, what came in and went out, and the end, in quantity and value.
+ * Dated like the books (the document's date), so the value column adds up to the Stock figure.
+ */
+export async function getStockMovement(db: DbClient, businessId: string, period: Period): Promise<StockMovementRow[]> {
+  checkPeriods([period]);
+  // Stock moved without a cost (sold before costing) has no line in the books: it counts on the day it moved.
+  const date = sql<number>`COALESCE(${journalLines.date}, ${stockLedger.createdAt})`;
+  const before = sql`${date} < ${period.start}`;
+  const during = sql`${date} >= ${period.start} AND ${date} <= ${period.end}`;
+  const cell = (when: SQL, column: typeof stockLedger.changeQty | typeof stockLedger.valueDelta) =>
+    sql<number>`COALESCE(SUM(CASE WHEN ${when} THEN ${column} ELSE 0 END), 0)`;
+  const isIn = sql`${during} AND ${stockLedger.changeQty} > 0`;
+  const isOut = sql`${during} AND ${stockLedger.changeQty} <= 0`;
+  const rows = await db
+    .select({
+      itemId: items.id,
+      name: items.name,
+      openingQty: cell(before, stockLedger.changeQty),
+      openingValue: cell(before, stockLedger.valueDelta),
+      inQty: cell(isIn, stockLedger.changeQty),
+      inValue: cell(isIn, stockLedger.valueDelta),
+      outQty: cell(isOut, stockLedger.changeQty),
+      outValue: cell(isOut, stockLedger.valueDelta),
+    })
+    .from(stockLedger)
+    .leftJoin(journalLines, eq(journalLines.sourceRowId, stockLedger.id))
+    .innerJoin(items, eq(items.id, stockLedger.itemId))
+    .where(and(eq(stockLedger.businessId, businessId), sql`${date} <= ${period.end}`))
+    .groupBy(items.id, items.name)
+    .orderBy(asc(items.name));
+  return rows
+    .map((r) => {
+      const n = (v: number) => Number(v) || 0;
+      const row = {
+        itemId: r.itemId,
+        name: r.name,
+        openingQty: n(r.openingQty),
+        openingValue: n(r.openingValue),
+        inQty: n(r.inQty),
+        inValue: n(r.inValue),
+        outQty: -n(r.outQty) || 0,
+        outValue: -n(r.outValue) || 0,
+      };
+      return { ...row, closingQty: row.openingQty + row.inQty - row.outQty, closingValue: row.openingValue + row.inValue - row.outValue };
+    })
+    .filter((r) => r.openingQty || r.openingValue || r.inQty || r.outQty || r.inValue || r.outValue);
+}

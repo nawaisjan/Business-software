@@ -1,9 +1,12 @@
-import { eq, and, sql } from "drizzle-orm";
-import { stockLedger, warehouses, type DbClient } from "@business-suite/db";
+import { eq, and, sql, asc, isNull, ne } from "drizzle-orm";
+import { branches, stockLedger, warehouses, type DbClient } from "@business-suite/db";
 
 export interface ItemStockByWarehouseRow {
   warehouseId: string;
   warehouseName: string;
+  /** The branch the place belongs to (shown once there is more than one). */
+  branchId: string | null;
+  branchName: string | null;
   stock: number;
 }
 
@@ -13,9 +16,9 @@ export interface GetItemStockByWarehouseInput {
 }
 
 /**
- * Every warehouse the business has, each paired with this item's stock there (0 if
- * none has ever moved through it) — the per-warehouse breakdown the old single
- * combined number (listItemsWithStock's currentStock) couldn't show.
+ * Every open stock place, each paired with this item's stock there (0 if none has ever moved
+ * through it), branch by branch with each branch's shop first. Closed places are left out: a
+ * place can only be closed when empty.
  */
 export async function getItemStockByWarehouse(
   db: DbClient,
@@ -25,12 +28,22 @@ export async function getItemStockByWarehouse(
     .select({
       warehouseId: warehouses.id,
       warehouseName: warehouses.name,
+      branchId: warehouses.branchId,
+      branchName: branches.name,
       stock: sql<number>`COALESCE(SUM(${stockLedger.changeQty}), 0)`,
     })
     .from(warehouses)
+    .leftJoin(branches, eq(branches.id, warehouses.branchId))
     .leftJoin(stockLedger, and(eq(stockLedger.warehouseId, warehouses.id), eq(stockLedger.itemId, input.itemId)))
-    .where(eq(warehouses.businessId, input.businessId))
-    .groupBy(warehouses.id);
+    .where(and(eq(warehouses.businessId, input.businessId), isNull(warehouses.archivedAt), ne(warehouses.kind, "transit")))
+    .groupBy(warehouses.id, branches.id, branches.name, branches.createdAt)
+    .orderBy(
+      asc(branches.createdAt),
+      asc(branches.id),
+      sql`CASE WHEN ${warehouses.kind} = 'shop' THEN 0 ELSE 1 END`,
+      asc(warehouses.createdAt),
+      asc(warehouses.name),
+    );
 
   return rows;
 }

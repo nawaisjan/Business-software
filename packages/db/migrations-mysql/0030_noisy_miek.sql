@@ -1,0 +1,2 @@
+ALTER TABLE `purchases` ADD `created_by` char(36) CHARACTER SET ascii COLLATE ascii_bin;--> statement-breakpoint
+ALTER TABLE `purchases` ADD CONSTRAINT `purchases_created_by_users_id_fk` FOREIGN KEY (`created_by`) REFERENCES `users`(`id`) ON DELETE no action ON UPDATE no action;

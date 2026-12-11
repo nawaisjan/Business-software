@@ -1,9 +1,9 @@
-import { and, eq, gte, lt } from "drizzle-orm";
-import { sales, purchases, parties, type DbClient } from "@business-suite/db";
+import { and, eq, gte, isNull, lt, sql } from "drizzle-orm";
+import { sales, purchases, saleReturns, purchaseReturns, expenses, parties, type DbClient } from "@business-suite/db";
 
 export interface DayBookRow {
   id: string;
-  type: "sale" | "purchase";
+  type: "sale" | "purchase" | "sale_return" | "purchase_return" | "expense";
   date: number;
   refNumber: string;
   partyName: string | null;
@@ -36,7 +36,15 @@ export async function getDayBook(db: DbClient, input: GetDayBookInput): Promise<
     })
     .from(sales)
     .leftJoin(parties, eq(parties.id, sales.partyId))
-    .where(and(eq(sales.businessId, businessId), gte(sales.date, dateStart), lt(sales.date, dateEnd)));
+    .where(
+      and(
+        eq(sales.businessId, businessId),
+        gte(sales.date, dateStart),
+        lt(sales.date, dateEnd),
+        // Voided sales are fully reversed — they're not activity for the day.
+        isNull(sales.voidedAt),
+      ),
+    );
 
   const purchaseRows = await db
     .select({
@@ -51,9 +59,53 @@ export async function getDayBook(db: DbClient, input: GetDayBookInput): Promise<
     .leftJoin(parties, eq(parties.id, purchases.partyId))
     .where(and(eq(purchases.businessId, businessId), gte(purchases.date, dateStart), lt(purchases.date, dateEnd)));
 
+  const returnRows = await db
+    .select({
+      id: saleReturns.id,
+      date: saleReturns.date,
+      refNumber: saleReturns.returnNumber,
+      partyName: parties.name,
+      total: saleReturns.total,
+      paymentStatus: saleReturns.refundMethod,
+    })
+    .from(saleReturns)
+    .leftJoin(parties, eq(parties.id, saleReturns.partyId))
+    .where(and(eq(saleReturns.businessId, businessId), gte(saleReturns.date, dateStart), lt(saleReturns.date, dateEnd)));
+
+  const purchaseReturnRows = await db
+    .select({
+      id: purchaseReturns.id,
+      date: purchaseReturns.date,
+      refNumber: purchaseReturns.returnNumber,
+      partyName: parties.name,
+      total: purchaseReturns.total,
+      paymentStatus: purchaseReturns.refundMethod,
+    })
+    .from(purchaseReturns)
+    .leftJoin(parties, eq(parties.id, purchaseReturns.partyId))
+    .where(and(eq(purchaseReturns.businessId, businessId), gte(purchaseReturns.date, dateStart), lt(purchaseReturns.date, dateEnd)));
+
+  // Expenses: the category is the reference; voided ones aren't the day's activity.
+  const expenseRows = await db
+    .select({
+      id: expenses.id,
+      date: expenses.date,
+      refNumber: expenses.category,
+      partyName: parties.name,
+      total: expenses.amount,
+      paymentStatus: sql<string>`'paid'`,
+    })
+    .from(expenses)
+    .leftJoin(parties, eq(parties.id, expenses.partyId))
+    .where(and(eq(expenses.businessId, businessId), gte(expenses.date, dateStart), lt(expenses.date, dateEnd), isNull(expenses.voidedAt)));
+
   const rows: DayBookRow[] = [
     ...saleRows.map((r) => ({ ...r, type: "sale" as const, refNumber: r.refNumber ?? "" })),
     ...purchaseRows.map((r) => ({ ...r, type: "purchase" as const, refNumber: r.refNumber ?? "" })),
+    // paymentStatus carries how the money went back ("cash" / "khata").
+    ...returnRows.map((r) => ({ ...r, type: "sale_return" as const })),
+    ...purchaseReturnRows.map((r) => ({ ...r, type: "purchase_return" as const })),
+    ...expenseRows.map((r) => ({ ...r, type: "expense" as const })),
   ];
 
   return rows.sort((a, b) => b.date - a.date);

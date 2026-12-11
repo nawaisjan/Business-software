@@ -1,0 +1,219 @@
+import type { TFunction } from "i18next";
+import { billTaxSummaryOf, useBillDesign, type Bill } from "../lib/bill";
+import { usePrintBusiness } from "../lib/use-print-business";
+import { DocumentHeader, PaymentDetailsBlock } from "./DocumentHeader";
+import {
+  BillAmountInWords,
+  BillChargesRow,
+  BillDueLine,
+  BillFooter,
+  BillKhata,
+  BillPayments,
+  BillRow,
+  BillSaved,
+  BillSignatures,
+  BillStamp,
+  BillBarcode,
+  BillTaxRows,
+  Money,
+  billDateLine,
+} from "./BillParts";
+
+type BillLine = Bill["lines"][number];
+
+/** The Tax % cell: the rate charged, "Paid*" for goods taxed before, "Exempt". */
+function taxRateCell(t: TFunction, line: BillLine): string {
+  if (line.tax?.kind === "charged") return `${(line.tax.rate ?? 0) / 100}%`;
+  return line.tax?.kind === "paid_before" ? t("paidBefore") : t("exempt");
+}
+
+/**
+ * The full-page A4 bill a customer keeps (Sale screen, credit and debit notes, reprints), distinct
+ * from the till receipt. It follows the shop's bill design: language, logo, the line under the
+ * name, the khata block and the closing terms (plans/research/bills.md).
+ */
+export function InvoiceView({ bill, preview }: { bill: Bill; /** On screen only: no page rules. */ preview?: boolean }) {
+  const design = useBillDesign();
+  const { t } = design;
+  const business = usePrintBusiness(bill.branchId);
+  const owes = !bill.voided && bill.kind === "invoice" && (bill.balanceDue > 0 || (bill.khata?.after ?? 0) > 0);
+  // A bill that charged sales tax per line prints as a tax invoice (plans/research/sales-tax.md).
+  const taxSummary = billTaxSummaryOf(bill);
+  const taxed = taxSummary != null;
+  const paidBefore = taxSummary?.some((r) => r.kind === "paid_before");
+  return (
+    <div
+      dir={design.dir}
+      lang={design.language}
+      className="invoice-view mx-auto flex w-full max-w-2xl flex-col gap-6 bg-white p-10 text-body text-neutral-900"
+    >
+      {!preview && <style>{"@page { size: A4; margin: 20mm; }"}</style>}
+
+      <DocumentHeader t={t} showLogo={design.showLogo} tagline={design.header} branchId={bill.branchId}>
+        <p className="text-headline text-neutral-900">
+          {taxed && bill.kind === "invoice" && business.strn ? t("taxInvoice") : t(bill.kind)}
+        </p>
+        <p className="text-caption text-neutral-600">{t("number", { number: bill.number })}</p>
+        {bill.against && <p className="text-caption text-neutral-600">{t("against", { number: bill.against })}</p>}
+        <p dir="ltr" className="text-caption text-neutral-600">
+          {billDateLine(bill)}
+        </p>
+        <BillDueLine bill={bill} t={t} className="text-caption font-semibold text-neutral-900" />
+        <BillStamp bill={bill} t={t} />
+        <BillBarcode bill={bill} className="mt-1 h-9 w-auto max-w-full self-end" />
+      </DocumentHeader>
+
+      {(bill.party || bill.cashierName) && (
+        <div className="flex items-start justify-between gap-6">
+          {bill.party ? (
+            <div>
+              <p className="text-caption font-medium uppercase text-neutral-500">{t("billTo")}</p>
+              <p dir="auto" className="text-body font-medium">
+                {bill.party.name}
+              </p>
+              {bill.party.phone && <p className="text-caption text-neutral-600">{bill.party.phone}</p>}
+              {bill.party.taxId && (
+                <p className="text-caption text-neutral-600">{t("buyerTaxId", { value: bill.party.taxId })}</p>
+              )}
+              {bill.party.address && (
+                <p dir="auto" className="text-caption text-neutral-600">
+                  {bill.party.address}
+                </p>
+              )}
+            </div>
+          ) : (
+            <span />
+          )}
+          {bill.cashierName && <p className="text-caption text-neutral-600">{t("cashier", { name: bill.cashierName })}</p>}
+        </div>
+      )}
+
+      <table className={taxed ? "w-full table-fixed text-caption [&_td+td]:ps-2 [&_th+th]:ps-2" : "w-full table-fixed text-body"}>
+        <thead className="[display:table-header-group]">
+          <tr className="border-b border-neutral-300 text-caption text-neutral-500">
+            <th className="w-8 py-2 text-start">#</th>
+            <th className="py-2 text-start">{t("item")}</th>
+            <th className="w-16 py-2 text-end">{t("qty")}</th>
+            <th className={taxed ? "w-24 py-2 text-end" : "w-28 py-2 text-end"}>{t("rate")}</th>
+            {taxed && (
+              <>
+                <th className="w-24 py-2 text-end">{t("valueExclTax")}</th>
+                <th className="w-16 py-2 text-end">{t("taxRate")}</th>
+                <th className="w-20 py-2 text-end">{t("tax")}</th>
+              </>
+            )}
+            <th className={taxed ? "w-24 py-2 text-end" : "w-32 py-2 text-end"}>{t("amount")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {bill.lines.map((line, i) => (
+            <tr key={`${i}:${line.name}`} className="border-b border-neutral-100 [break-inside:avoid]">
+              <td className="py-2 align-top text-neutral-500 tabular-nums">{i + 1}</td>
+              <td dir="auto" className="break-words py-2 align-top">
+                {line.name}
+              </td>
+              <td className="py-2 text-end align-top tabular-nums">
+                {line.qty}
+                {line.unit && ` ${line.unit}`}
+              </td>
+              <td className="py-2 text-end align-top">
+                <Money paisa={line.unitPrice} />
+              </td>
+              {line.tax && (
+                <>
+                  <td className="py-2 text-end align-top">
+                    <Money paisa={line.tax.taxable} />
+                  </td>
+                  <td className="py-2 text-end align-top tabular-nums">{taxRateCell(t, line)}</td>
+                  <td className="py-2 text-end align-top">
+                    {line.tax.kind === "charged" ? <Money paisa={line.tax.tax} /> : "—"}
+                  </td>
+                </>
+              )}
+              <td className="py-2 text-end align-top font-medium">
+                <Money paisa={line.tax ? line.tax.taxable + line.tax.tax : line.amount} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {taxSummary && (taxSummary.length > 1 || paidBefore) && (
+        <div className="flex flex-col gap-2 [break-inside:avoid]">
+          {taxSummary.length > 1 && <TaxSummaryTable rows={taxSummary} t={t} />}
+          {paidBefore && <p className="text-caption text-neutral-600">{t("paidBeforeNote")}</p>}
+        </div>
+      )}
+
+      <div className="flex items-start justify-between gap-8 [break-inside:avoid]">
+        <BillKhata bill={bill} t={t} className="w-64 rounded-lg border border-neutral-200 p-3 text-caption" />
+        <div className="ms-auto flex w-64 flex-col gap-1">
+          {/* A tax invoice's lines are already after the discount, so the value without tax and the tax add up to the total. */}
+          {(bill.discount > 0 || (!taxed && bill.tax > 0) || (bill.charges ?? 0) > 0) && (
+            <BillRow label={t("subtotal")} className="text-neutral-600">
+              <Money paisa={bill.subtotal} />
+            </BillRow>
+          )}
+          {bill.discount > 0 && (
+            <BillRow label={t("discount")} className="text-neutral-600">
+              <Money paisa={bill.discount} negative />
+            </BillRow>
+          )}
+          <BillTaxRows bill={bill} t={t} invoice className="text-neutral-600" />
+          <BillChargesRow bill={bill} t={t} className="text-neutral-600" />
+          <BillRow label={t("total")} strong className="border-t border-neutral-300 pt-1 text-headline">
+            <Money paisa={bill.total} />
+          </BillRow>
+          <BillAmountInWords bill={bill} className="text-end text-caption italic text-neutral-600" />
+          <BillSaved bill={bill} t={t} className="text-end text-caption" />
+          <BillPayments bill={bill} t={t} />
+        </div>
+      </div>
+
+      {bill.notes && (
+        <div className="border-t border-neutral-200 pt-4">
+          <p className="text-caption font-medium uppercase text-neutral-500">{t("notes")}</p>
+          <p dir="auto" className="whitespace-pre-line text-body text-neutral-700">
+            {bill.notes}
+          </p>
+        </div>
+      )}
+
+      {owes && <PaymentDetailsBlock heading={t("howToPay")} />}
+      <BillSignatures bill={bill} t={t} />
+      <BillFooter bill={bill} t={t} className="border-t border-neutral-200 pt-4 text-caption text-neutral-700" />
+    </div>
+  );
+}
+
+/** Value and tax at each rate, when a bill mixes rates (FBR's per-rate breakdown). */
+function TaxSummaryTable({ rows, t }: { rows: NonNullable<ReturnType<typeof billTaxSummaryOf>>; t: TFunction }) {
+  return (
+    <table className="w-80 text-caption">
+      <thead>
+        <tr className="border-b border-neutral-300 text-neutral-500">
+          <th className="py-1 text-start font-medium">{t("taxSummary")}</th>
+          <th className="py-1 text-end font-medium">{t("valueExclTax")}</th>
+          <th className="py-1 text-end font-medium">{t("tax")}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={`${r.kind}:${r.rate}`} className="border-b border-neutral-100">
+            <td className="py-1">
+              {r.kind === "charged"
+                ? t("salesTaxAt", { rate: r.rate / 100 })
+                : r.kind === "paid_before"
+                  ? t("paidBeforeAt", { rate: r.rate / 100 })
+                  : t("exemptGoods")}
+            </td>
+            <td className="py-1 text-end">
+              <Money paisa={r.taxable} />
+            </td>
+            <td className="py-1 text-end">{r.kind === "charged" ? <Money paisa={r.tax} /> : "—"}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}

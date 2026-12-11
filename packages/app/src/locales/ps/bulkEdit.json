@@ -1,0 +1,16 @@
+{
+  "title": "توکي په ډله ییز ډول سم کړئ",
+  "saveChanges": "بدلونونه خوندي کړئ ({{count}})",
+  "updatedCount": "{{count}} توکي تازه شول.",
+  "columns": {
+    "itemName": "د توکي نوم",
+    "currentStock": "اوسنۍ ذخیره",
+    "salePrice": "د پلور بیه",
+    "purchasePrice": "د پیرود بیه",
+    "stockAdjustment": "د ذخیرې سمون (+/-)"
+  },
+  "emptyTitle": "No items to edit",
+  "emptyDescription": "Add items first, then come back here to change prices and stock in one go.",
+  "addItem": "Add Item",
+  "importFromExcel": "Import from Excel"
+}

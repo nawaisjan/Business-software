@@ -1,0 +1,16 @@
+{
+  "title": "Bulk Edit Items",
+  "saveChanges": "Save Changes ({{count}})",
+  "updatedCount": "{{count}} item(s) updated.",
+  "columns": {
+    "itemName": "Item Name",
+    "currentStock": "Current Stock",
+    "salePrice": "Sale Price",
+    "purchasePrice": "Purchase Price",
+    "stockAdjustment": "Stock Adjustment (+/-)"
+  },
+  "emptyTitle": "No items to edit",
+  "emptyDescription": "Add items first, then come back here to change prices and stock in one go.",
+  "addItem": "Add Item",
+  "importFromExcel": "Import from Excel"
+}

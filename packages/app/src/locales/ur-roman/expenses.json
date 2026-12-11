@@ -1,0 +1,27 @@
+{
+  "title": "Expenses",
+  "amount": "Amount",
+  "category": "Category",
+  "categoryPlaceholder": "e.g. Rent, Electricity",
+  "paidFrom": "Paid from",
+  "paidTo": "Paid to",
+  "noPayee": "Nobody in particular",
+  "notePlaceholder": "Optional",
+  "save": "Save expense",
+  "saved": "Expense saved: {{category}} {{amount}}",
+  "total": "Total spent",
+  "emptyTitle": "No expenses in this period",
+  "emptyDescription": "Rent, bills, salaries and tea money you record show up here.",
+  "voidedBadge": "Voided",
+  "void": "Void expense",
+  "voidFor": "Void {{category}} {{amount}}",
+  "voidTitle": "Void the {{category}} expense of {{amount}}?",
+  "voidBody": "The money goes back to the account it was paid from. The record stays, marked voided.",
+  "voided": "Expense voided: {{category}} {{amount}}",
+  "add": "Add expense",
+  "summary": {
+    "spent": "Spent",
+    "entries": "Entries",
+    "topCategory": "Biggest category"
+  }
+}

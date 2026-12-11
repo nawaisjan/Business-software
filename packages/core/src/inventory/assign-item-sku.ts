@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { items, type DbClient, type Item } from "@business-suite/db";
+import { updateRow } from "../lib/db";
 
 function generateSku(): string {
   // 12 random digits — plenty of entropy for a single business's catalog, and reads
@@ -24,7 +25,7 @@ export async function assignItemSku(db: DbClient, input: AssignItemSkuInput): Pr
     return item;
   }
 
-  const [updated] = await db.update(items).set({ sku: generateSku() }).where(eq(items.id, input.itemId)).returning();
+  const [updated] = [await updateRow(db, items, input.itemId, { sku: generateSku() })];
   if (!updated) {
     throw new Error("Failed to assign item code");
   }

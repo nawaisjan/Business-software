@@ -1,363 +1,196 @@
-import { ipcMain, shell } from "electron";
+import { ipcMain, shell, type IpcMainInvokeEvent } from "electron";
 import type { DbClient } from "@business-suite/db";
 import {
   getOnboardingStatus,
   completeOnboarding,
-  getDashboardSummary,
-  listPartiesWithBalance,
-  createParty,
-  recordPartyPayment,
-  editPartyPayment,
-  deletePartyPayment,
-  listItemsWithStock,
-  getItemBySku,
-  assignItemSku,
-  createItem,
-  updateItem,
-  bulkCreateItems,
-  bulkUpdateItems,
-  createWarehouse,
-  listWarehouses,
-  transferStock,
-  adjustItemStock,
-  getItemLedger,
-  getItemStockByWarehouse,
-  getItemProfitSummary,
-  createCategory,
-  listCategories,
-  createUnit,
-  listUnits,
-  setItemImage,
-  getItemImage,
-  createSale,
-  getSaleDetail,
-  recordSalePayment,
-  voidSale,
-  createPurchase,
-  getPurchaseDetail,
-  listAccountsWithBalance,
-  createAccount,
-  recordAccountTransaction,
-  updateBusinessProfile,
-  getSaleReport,
-  getDayBook,
-  getCashFlowReport,
-  getPartyStatement,
-  getStockSummary,
-  listUsers,
-  createUser,
-  verifyUserPin,
-  type AppContext,
+  withTransaction,
+  isWhatsAppLink,
   type CompleteOnboardingInput,
-  type CreatePartyInput,
-  type RecordPartyPaymentInput,
-  type EditPartyPaymentInput,
-  type CreateItemInput,
-  type UpdateItemInput,
-  type CreateSaleInput,
-  type RecordSalePaymentInput,
-  type GetSaleReportInput,
-  type CreatePurchaseInput,
-  type CreateAccountInput,
-  type RecordAccountTransactionInput,
-  type UpdateBusinessProfileInput,
-  type CreateUserInput,
-  type VerifyUserPinInput,
-  type BulkItemUpdate,
-  type CreateWarehouseInput,
-  type TransferStockInput,
-  type AdjustItemStockInput,
-  type CreateCategoryInput,
-  type CreateUnitInput,
+  type DeviceSettingsInput,
 } from "@business-suite/core";
-import { IPC_CHANNELS } from "./ipc-contract";
-import { backupNow, restoreFromBackup } from "./settings";
+import {
+  API_CHANNELS,
+  type ChannelName,
+  type GoOnlineInput,
+  type JoinShopInput,
+  type PairingCodeInput,
+  type SilentPrintOptions,
+} from "@business-suite/api";
+import { createService, type PlatformHandlers, type Session } from "@business-suite/api/service";
+import { backupNow, restoreFromBackup, takeRestoreMarker } from "./settings";
+import { getBackupStatus, openBackupsFolder } from "./backups";
 import { printToPdfAndSave } from "./pdf";
-import { pickItemImage } from "./item-image";
-
-function requireContext(ctx: AppContext | null): AppContext {
-  if (!ctx) {
-    throw new Error("Onboarding hasn't been completed yet — the renderer should never call this before then.");
-  }
-  return ctx;
-}
+import { listPrinters, printSilently, openDrawerOverNetwork } from "./printing";
+import { readDeviceSettings, writeDeviceSettings } from "./device-settings";
+import { getThisDevice, registerThisDevice } from "./this-device";
+import { pickImage } from "./image-picker";
+import { createSync } from "./sync";
 
 /**
- * `ctx` starts out possibly null (first run, before onboarding) and is reassigned
- * once by the onboarding:complete handler. Every other handler reads the live
- * variable at call-time — via the same closure — so nothing here needs to be
- * re-registered when onboarding finishes.
+ * The desktop transport: every API channel over IPC to the shared service (@business-suite/api/service),
+ * plus this computer's own calls (files, printers, cash drawer, backups, first-run setup).
+ *
+ * One session for the whole app: the business (null before setup), this till, and whoever logged
+ * in with their PIN. The main process trusts only this session — never what the renderer says.
  */
 export async function registerIpcHandlers(db: DbClient) {
-  let ctx: AppContext | null = await getOnboardingStatus(db);
+  const device = await getThisDevice(db);
+  const session: Session = {
+    context: await getOnboardingStatus(db, device?.id),
+    user: null,
+    device: device && { id: device.id, code: device.code },
+  };
 
-  ipcMain.handle(IPC_CHANNELS.onboardingGetStatus, async () => ctx);
-
-  ipcMain.handle(IPC_CHANNELS.onboardingComplete, async (_event, input: CompleteOnboardingInput) => {
-    ctx = await completeOnboarding(db, input);
-    return ctx;
-  });
-
-  ipcMain.handle(IPC_CHANNELS.dashboardSummary, async () => {
-    const activeCtx = requireContext(ctx);
-    const now = new Date();
-    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    const todayEnd = todayStart + 24 * 60 * 60 * 1000;
-    return getDashboardSummary(db, { businessId: activeCtx.business.id, todayStart, todayEnd });
-  });
-
-  ipcMain.handle(IPC_CHANNELS.partiesList, async (_event, search?: string) => {
-    return listPartiesWithBalance(db, { businessId: requireContext(ctx).business.id, search });
-  });
-
-  ipcMain.handle(IPC_CHANNELS.partiesCreate, async (_event, input: CreatePartyInput) => {
-    return createParty(db, { businessId: requireContext(ctx).business.id }, input);
-  });
-
-  ipcMain.handle(IPC_CHANNELS.partiesRecordPayment, async (_event, input: RecordPartyPaymentInput) => {
-    return recordPartyPayment(db, { businessId: requireContext(ctx).business.id }, input);
-  });
-
-  ipcMain.handle(IPC_CHANNELS.partiesEditPayment, async (_event, input: EditPartyPaymentInput) => {
-    return editPartyPayment(db, { businessId: requireContext(ctx).business.id }, input);
-  });
-
-  ipcMain.handle(IPC_CHANNELS.partiesDeletePayment, async (_event, entryId: string) => {
-    return deletePartyPayment(db, { businessId: requireContext(ctx).business.id }, entryId);
-  });
-
-  ipcMain.handle(IPC_CHANNELS.itemsList, async (_event, search?: string) => {
-    return listItemsWithStock(db, { businessId: requireContext(ctx).business.id, search });
-  });
-
-  ipcMain.handle(IPC_CHANNELS.itemsGetBySku, async (_event, sku: string) => {
-    return getItemBySku(db, { businessId: requireContext(ctx).business.id, sku });
-  });
-
-  ipcMain.handle(IPC_CHANNELS.itemsAssignSku, async (_event, itemId: string) => {
-    return assignItemSku(db, { businessId: requireContext(ctx).business.id, itemId });
-  });
-
-  ipcMain.handle(IPC_CHANNELS.itemsCreate, async (_event, input: CreateItemInput) => {
-    const activeCtx = requireContext(ctx);
-    return createItem(db, { businessId: activeCtx.business.id, warehouseId: activeCtx.warehouseId }, input);
-  });
-
-  ipcMain.handle(IPC_CHANNELS.itemsUpdate, async (_event, itemId: string, input: UpdateItemInput) => {
-    return updateItem(db, { businessId: requireContext(ctx).business.id }, itemId, input);
-  });
-
-  ipcMain.handle(IPC_CHANNELS.itemsBulkCreate, async (_event, rows: unknown[]) => {
-    const activeCtx = requireContext(ctx);
-    return bulkCreateItems(db, { businessId: activeCtx.business.id, warehouseId: activeCtx.warehouseId }, rows);
-  });
-
-  ipcMain.handle(IPC_CHANNELS.itemsBulkUpdate, async (_event, updates: BulkItemUpdate[]) => {
-    const activeCtx = requireContext(ctx);
-    return bulkUpdateItems(db, { businessId: activeCtx.business.id, warehouseId: activeCtx.warehouseId }, updates);
-  });
-
-  ipcMain.handle(IPC_CHANNELS.itemsGetLedger, async (_event, itemId: string) => {
-    return getItemLedger(db, { businessId: requireContext(ctx).business.id, itemId });
-  });
-
-  ipcMain.handle(IPC_CHANNELS.itemsGetStockByWarehouse, async (_event, itemId: string) => {
-    return getItemStockByWarehouse(db, { businessId: requireContext(ctx).business.id, itemId });
-  });
-
-  ipcMain.handle(
-    IPC_CHANNELS.itemsGetProfitSummary,
-    async (_event, itemId: string, dateStart: number, dateEnd: number) => {
-      return getItemProfitSummary(db, { businessId: requireContext(ctx).business.id, itemId, dateStart, dateEnd });
+  /** Reloads the shop's details (after changes arrived from elsewhere, or a new till joined). */
+  async function reloadContext(deviceId: string) {
+    session.context = await getOnboardingStatus(db, deviceId);
+    // A till moved to another branch: staff of the old branch can't keep working on it.
+    if (session.user?.branchId && session.user.branchId !== session.context?.branchId) session.user = null;
+  }
+  const sync = createSync(db, {
+    onReceived: async () => {
+      if (session.device) await reloadContext(session.device.id);
     },
-  );
-
-  ipcMain.handle(IPC_CHANNELS.warehousesList, async () => {
-    return listWarehouses(db, { businessId: requireContext(ctx).business.id });
+    onJoined: async () => {
+      const joined = await getThisDevice(db);
+      if (!joined) return;
+      session.device = { id: joined.id, code: joined.code };
+      await reloadContext(joined.id);
+    },
   });
 
-  ipcMain.handle(IPC_CHANNELS.warehousesCreate, async (_event, input: CreateWarehouseInput) => {
-    return createWarehouse(db, { businessId: requireContext(ctx).business.id }, input);
-  });
+  const platform: PlatformHandlers<IpcMainInvokeEvent> = {
+    onboardingComplete: async (s, _event, input: CompleteOnboardingInput) => {
+      // Onboarding creates the business exactly once; a replayed call must not add a second one.
+      if (s.context) throw new Error("This business is already set up.");
+      const { result, registered } = await withTransaction(db, async (tx) => {
+        const result = await completeOnboarding(tx, input);
+        return { result, registered: await registerThisDevice(tx, result.context.business.id) };
+      });
+      s.context = { ...result.context, deviceId: registered.id };
+      s.device = { id: registered.id, code: registered.code };
+      await service.audit(s, {
+        action: "business.create",
+        entityType: "business",
+        entityId: result.context.business.id,
+        summary: `Set up ${result.context.business.name}`,
+        details: { businessType: input.businessType, owner: result.owner.name },
+      });
+      return result;
+    },
 
-  ipcMain.handle(IPC_CHANNELS.inventoryTransferStock, async (_event, input: TransferStockInput) => {
-    return transferStock(db, { businessId: requireContext(ctx).business.id }, input);
-  });
+    imagesPick: async () => pickImage(),
+    documentSavePdf: async (_s, event, defaultFileName: string) => printToPdfAndSave(event.sender, defaultFileName),
+    shellOpenExternal: async (_s, _event, url: string) => {
+      if (!isWhatsAppLink(url)) {
+        throw new Error("Only WhatsApp share links may be opened from the renderer.");
+      }
+      return shell.openExternal(url);
+    },
 
-  ipcMain.handle(IPC_CHANNELS.inventoryAdjustStock, async (_event, input: AdjustItemStockInput) => {
-    return adjustItemStock(db, { businessId: requireContext(ctx).business.id }, input);
-  });
+    settingsBackupNow: async (s) => {
+      if (!s.context) throw new Error("This business isn't set up yet.");
+      const result = await backupNow(db);
+      if (!("cancelled" in result))
+        await service.audit(s, { action: "backup.manual", summary: "Saved a backup copy", details: { path: result.path } });
+      return result;
+    },
+    settingsRestoreBackup: async (s) => {
+      if (!s.context) throw new Error("This business isn't set up yet.");
+      return restoreFromBackup(s.user ? { id: s.user.id, name: s.user.name } : null);
+    },
+    settingsBackupStatus: async () => getBackupStatus(),
+    settingsOpenBackupsFolder: async () => openBackupsFolder(),
 
-  ipcMain.handle(IPC_CHANNELS.categoriesList, async () => {
-    return listCategories(db, { businessId: requireContext(ctx).business.id });
-  });
+    // This computer's printers, cash drawer and scanner (plans/research/hardware.md).
+    devicesListPrinters: async (_s, event) => listPrinters(event.sender),
+    devicesGetSettings: async () => readDeviceSettings(),
+    devicesSaveSettings: async (s, _event, input: DeviceSettingsInput) => {
+      const saved = writeDeviceSettings(input);
+      await service.audit(s, {
+        action: "devices.update",
+        summary: "Changed this computer's printer and drawer settings",
+        details: saved,
+      });
+      return saved;
+    },
+    devicesPrint: async (_s, event, options: SilentPrintOptions) =>
+      printSilently(event.sender, {
+        deviceName: String(options.deviceName),
+        widthMm: Number(options.widthMm),
+        heightMm: Number(options.heightMm),
+        copies: Number(options.copies) || 1,
+      }),
+    /** Uses the saved settings (never an address from the screen). A manual "no sale" opening is logged. */
+    devicesOpenDrawer: async (s, _event, reason: "sale" | "manual") => {
+      const settings = readDeviceSettings();
+      if (settings.drawer !== "network") throw new Error("No network cash drawer is set up on this computer.");
+      await openDrawerOverNetwork(settings.drawerHost, settings.drawerPort);
+      if (reason !== "sale") await service.audit(s, { action: "drawer.open", summary: "Cash drawer opened (no sale)" });
+    },
 
-  ipcMain.handle(IPC_CHANNELS.categoriesCreate, async (_event, input: CreateCategoryInput) => {
-    return createCategory(db, { businessId: requireContext(ctx).business.id }, input);
-  });
+    // This computer's link to the shop online (plans/research/sync-engine.md, B5).
+    syncStatus: async () => sync.status(),
+    syncNow: async () => sync.syncNow(),
+    syncGoOnline: async (s, _event, input: GoOnlineInput) => {
+      if (!s.context || !s.device || !s.user) throw new Error("This business isn't set up yet.");
+      // The server logs it (and the entry comes down with the shop's other changes).
+      return sync.goOnline(input, s.user, s.device.id);
+    },
+    syncStop: async (s) => {
+      if (!s.user) throw new Error("Log in first.");
+      // The server logs it while it can still be reached.
+      return sync.stop(s.user);
+    },
+    syncJoin: async (s, _event, input: JoinShopInput) => {
+      if (s.context) throw new Error("This computer already has a shop.");
+      return sync.join(input);
+    },
+    syncLinkStart: async (s) => {
+      if (s.context) throw new Error("This computer already has a shop.");
+      return sync.startLink();
+    },
+    syncLinkCheck: async (s) => {
+      if (s.context) throw new Error("This computer already has a shop.");
+      return sync.checkLink();
+    },
+    // The QR code is approved on the owner's phone, in the web app.
+    syncLinkApprove: async () => {
+      throw new Error("Open the QR code's link on your phone to approve a computer.");
+    },
+    // A phone as this till's scanner (online shops); the phone's own page runs in the web app.
+    scannerStart: async () => sync.startPhoneScanner(),
+    scannerReceive: async (_s, _event, id: string) => sync.receivePhoneScans(id),
+    scannerStop: async (_s, _event, id: string) => sync.stopPhoneScanner(id),
+    scannerPush: async () => {
+      throw new Error("Open the QR code's link on your phone to use it as a scanner.");
+    },
+    syncCreatePairingCode: async (s, _event, input: PairingCodeInput) => {
+      if (!s.user) throw new Error("Log in first.");
+      // Logged by the server, with the branch's name.
+      return sync.createPairingCode(input, s.user);
+    },
+  };
 
-  ipcMain.handle(IPC_CHANNELS.unitsList, async () => {
-    return listUnits(db, { businessId: requireContext(ctx).business.id });
-  });
+  const service = createService(db, platform);
 
-  ipcMain.handle(IPC_CHANNELS.unitsCreate, async (_event, input: CreateUnitInput) => {
-    return createUnit(db, { businessId: requireContext(ctx).business.id }, input);
-  });
-
-  ipcMain.handle(IPC_CHANNELS.itemsPickImage, async () => {
-    return pickItemImage();
-  });
-
-  ipcMain.handle(IPC_CHANNELS.itemsSetImage, async (_event, itemId: string, imageBase64: string | null) => {
-    await setItemImage(
-      db,
-      { businessId: requireContext(ctx).business.id },
-      { itemId, image: imageBase64 ? Buffer.from(imageBase64, "base64") : null },
+  // A restore relaunches the app with the restored database, so it is recorded here, in
+  // that database, from the note settings.ts left behind.
+  const restored = takeRestoreMarker();
+  if (restored) {
+    await service.audit(
+      session,
+      {
+        action: "backup.restore",
+        summary: `Restored business data from backup ${restored.fileName}`,
+        details: { file: restored.filePath, restoredAt: restored.at },
+      },
+      restored.actor,
     );
-  });
+  }
 
-  ipcMain.handle(IPC_CHANNELS.itemsGetImage, async (_event, itemId: string) => {
-    const image = await getItemImage(db, { businessId: requireContext(ctx).business.id, itemId });
-    return image ? image.toString("base64") : null;
-  });
-
-  ipcMain.handle(
-    IPC_CHANNELS.salesCreate,
-    async (_event, input: CreateSaleInput & { amountReceived?: number }) => {
-      const activeCtx = requireContext(ctx);
-      const invoiceNumber = String(Date.now());
-      return createSale(
-        db,
-        {
-          businessId: activeCtx.business.id,
-          branchId: activeCtx.branchId,
-          warehouseId: activeCtx.warehouseId,
-          invoiceNumber,
-          amountReceived: input.amountReceived,
-          receivingAccountId: activeCtx.cashAccountId,
-        },
-        input,
-      );
-    },
-  );
-
-  ipcMain.handle(IPC_CHANNELS.salesGetDetail, async (_event, saleId: string) => {
-    return getSaleDetail(db, { businessId: requireContext(ctx).business.id, saleId });
-  });
-
-  ipcMain.handle(IPC_CHANNELS.salesRecordPayment, async (_event, input: RecordSalePaymentInput) => {
-    return recordSalePayment(db, { businessId: requireContext(ctx).business.id }, input);
-  });
-
-  ipcMain.handle(IPC_CHANNELS.salesVoid, async (_event, saleId: string) => {
-    return voidSale(db, { businessId: requireContext(ctx).business.id }, saleId);
-  });
-
-  ipcMain.handle(
-    IPC_CHANNELS.purchasesCreate,
-    async (_event, input: CreatePurchaseInput & { amountPaid?: number }) => {
-      const activeCtx = requireContext(ctx);
-      return createPurchase(
-        db,
-        {
-          businessId: activeCtx.business.id,
-          branchId: activeCtx.branchId,
-          warehouseId: activeCtx.warehouseId,
-          amountPaid: input.amountPaid,
-          payingAccountId: activeCtx.cashAccountId,
-        },
-        input,
-      );
-    },
-  );
-
-  ipcMain.handle(IPC_CHANNELS.purchasesGetDetail, async (_event, purchaseId: string) => {
-    return getPurchaseDetail(db, { businessId: requireContext(ctx).business.id, purchaseId });
-  });
-
-  ipcMain.handle(IPC_CHANNELS.accountsList, async () => {
-    return listAccountsWithBalance(db, { businessId: requireContext(ctx).business.id });
-  });
-
-  ipcMain.handle(IPC_CHANNELS.accountsCreate, async (_event, input: CreateAccountInput) => {
-    const activeCtx = requireContext(ctx);
-    return createAccount(db, { businessId: activeCtx.business.id, branchId: activeCtx.branchId }, input);
-  });
-
-  ipcMain.handle(
-    IPC_CHANNELS.accountsRecordTransaction,
-    async (_event, input: RecordAccountTransactionInput) => {
-      return recordAccountTransaction(db, { businessId: requireContext(ctx).business.id }, input);
-    },
-  );
-
-  ipcMain.handle(IPC_CHANNELS.settingsUpdateProfile, async (_event, input: UpdateBusinessProfileInput) => {
-    const activeCtx = requireContext(ctx);
-    const business = await updateBusinessProfile(db, activeCtx.business.id, input);
-    ctx = { ...activeCtx, business };
-    return business;
-  });
-
-  ipcMain.handle(IPC_CHANNELS.settingsBackupNow, async () => {
-    requireContext(ctx);
-    return backupNow(db);
-  });
-
-  ipcMain.handle(IPC_CHANNELS.settingsRestoreBackup, async () => {
-    requireContext(ctx);
-    return restoreFromBackup();
-  });
-
-  ipcMain.handle(
-    IPC_CHANNELS.reportsSale,
-    async (_event, dateStart: number, dateEnd: number, filters?: Omit<GetSaleReportInput, "businessId" | "dateStart" | "dateEnd">) => {
-      return getSaleReport(db, { businessId: requireContext(ctx).business.id, dateStart, dateEnd, ...filters });
-    },
-  );
-
-  ipcMain.handle(IPC_CHANNELS.reportsDayBook, async (_event, dateStart: number, dateEnd: number) => {
-    return getDayBook(db, { businessId: requireContext(ctx).business.id, dateStart, dateEnd });
-  });
-
-  ipcMain.handle(
-    IPC_CHANNELS.reportsCashFlow,
-    async (_event, accountId: string, dateStart: number, dateEnd: number) => {
-      return getCashFlowReport(db, { businessId: requireContext(ctx).business.id, accountId, dateStart, dateEnd });
-    },
-  );
-
-  ipcMain.handle(
-    IPC_CHANNELS.reportsPartyStatement,
-    async (_event, partyId: string, dateStart: number, dateEnd: number) => {
-      return getPartyStatement(db, { businessId: requireContext(ctx).business.id, partyId, dateStart, dateEnd });
-    },
-  );
-
-  ipcMain.handle(IPC_CHANNELS.reportsStockSummary, async () => {
-    return getStockSummary(db, requireContext(ctx).business.id);
-  });
-
-  ipcMain.handle(IPC_CHANNELS.usersList, async () => {
-    return listUsers(db, requireContext(ctx).business.id);
-  });
-
-  ipcMain.handle(IPC_CHANNELS.usersCreate, async (_event, input: CreateUserInput) => {
-    return createUser(db, { businessId: requireContext(ctx).business.id }, input);
-  });
-
-  ipcMain.handle(IPC_CHANNELS.usersVerifyPin, async (_event, input: VerifyUserPinInput) => {
-    requireContext(ctx);
-    return verifyUserPin(db, input);
-  });
-
-  ipcMain.handle(IPC_CHANNELS.invoiceSavePdf, async (event, defaultFileName: string) => {
-    return printToPdfAndSave(event.sender, defaultFileName);
-  });
-
-  ipcMain.handle(IPC_CHANNELS.shellOpenExternal, async (_event, url: string) => {
-    if (!/^https:\/\/(wa\.me|api\.whatsapp\.com)\//.test(url)) {
-      throw new Error("Only WhatsApp share links may be opened from the renderer.");
-    }
-    return shell.openExternal(url);
-  });
+  for (const channel of Object.keys(API_CHANNELS) as ChannelName[]) {
+    ipcMain.handle(API_CHANNELS[channel], (event, ...args) => service.call(channel, session, event, args));
+  }
+  sync.start();
 }

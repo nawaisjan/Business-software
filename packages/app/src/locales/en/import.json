@@ -1,0 +1,46 @@
+{
+  "start": {
+    "title": "Choose an Excel or CSV file",
+    "description": "The first row should have column names. Up to {{max}} rows. Not sure where to start? Download the template."
+  },
+  "choose": "Choose file",
+  "chooseOther": "Choose another file",
+  "template": "Download template",
+  "map": {
+    "title": "Match your columns",
+    "description": "{{file}} · {{count}} rows. We matched the columns we recognised; check them below.",
+    "notInFile": "Not in my file",
+    "missing": "Choose a column for: {{fields}}"
+  },
+  "duplicates": {
+    "title": "If it's already in your shop",
+    "skip": "Skip it",
+    "skipHint": "Keep what you have and import only new ones.",
+    "update": "Update its details",
+    "updateHint": "Use the file's details for matching ones. Stock and khata balances never change here."
+  },
+  "preview": {
+    "counts": "{{valid}} of {{count}} rows are ready to import.",
+    "showing": "showing the first {{count}}"
+  },
+  "submit_one": "Import {{count}} row",
+  "submit_other": "Import {{count}} rows",
+  "row": "Row",
+  "problem": "Problem",
+  "ok": "Ready",
+  "invalidRow": "This row can't be imported",
+  "done": "Import finished",
+  "counts": "{{created}} added, {{updated}} updated, {{skipped}} skipped (already there).",
+  "problemsCount_one": "{{count}} row wasn't imported",
+  "problemsCount_other": "{{count}} rows weren't imported",
+  "rowProblem": "Row {{row}}: {{problem}}",
+  "downloadProblems": "Download these rows to fix",
+  "another": "Import another file",
+  "failed": "Couldn't import the file",
+  "fileError": {
+    "tooBig": "This file is larger than 10 MB. Split it into smaller files.",
+    "empty": "This file has no rows to import. The first row should have column names.",
+    "tooManyRows": "This file has more than {{max}} rows. Split it into smaller files.",
+    "unreadable": "Couldn't read this file. Use an Excel (.xlsx, .xls) or CSV file."
+  }
+}

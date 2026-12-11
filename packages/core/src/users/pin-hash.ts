@@ -1,21 +1,42 @@
-import { scryptSync, randomBytes, timingSafeEqual } from "node:crypto";
+import { scrypt, randomBytes, timingSafeEqual, type ScryptOptions } from "node:crypto";
 
 /**
- * scrypt (Node's built-in, no extra native dependency) rather than bcrypt — this repo
- * already fought through one native-module ABI saga (better-sqlite3) and doesn't need
- * a second. The threat model here is a shared shop terminal, not an internet-facing
- * login, so a built-in KDF is a reasonable, deliberate choice, not a corner cut.
+ * Salted scrypt (Node's built-in KDF, no native dependency), run asynchronously so hashing never
+ * blocks other requests on the server. Stored as "salt:hash" for PINs (default cost) and
+ * "scrypt:N:salt:hash" for passwords, which face the internet and get a higher cost.
  */
-export function hashPin(pin: string): string {
-  const salt = randomBytes(16).toString("hex");
-  const hash = scryptSync(pin, salt, 64).toString("hex");
-  return `${salt}:${hash}`;
+const KEY_LENGTH = 64;
+const PASSWORD_COST = 2 ** 15;
+
+function derive(secret: string, salt: string, options: ScryptOptions = {}): Promise<Buffer> {
+  return new Promise((resolve, reject) =>
+    scrypt(secret, salt, KEY_LENGTH, { ...options, maxmem: 256 * 1024 * 1024 }, (err, key) => (err ? reject(err) : resolve(key))),
+  );
 }
 
-export function verifyPin(pin: string, stored: string): boolean {
-  const [salt, hash] = stored.split(":");
-  if (!salt || !hash) return false;
-  const candidate = scryptSync(pin, salt, 64);
+async function verify(secret: string, salt: string, hash: string, options?: ScryptOptions): Promise<boolean> {
   const expected = Buffer.from(hash, "hex");
-  return candidate.length === expected.length && timingSafeEqual(candidate, expected);
+  if (expected.length !== KEY_LENGTH) return false;
+  return timingSafeEqual(await derive(secret, salt, options), expected);
+}
+
+export async function hashPin(pin: string): Promise<string> {
+  const salt = randomBytes(16).toString("hex");
+  return `${salt}:${(await derive(pin, salt)).toString("hex")}`;
+}
+
+export async function verifyPin(pin: string, stored: string): Promise<boolean> {
+  const [salt, hash, extra] = stored.split(":");
+  return !!salt && !!hash && extra === undefined && verify(pin, salt, hash);
+}
+
+export async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(16).toString("hex");
+  return `scrypt:${PASSWORD_COST}:${salt}:${(await derive(password, salt, { N: PASSWORD_COST })).toString("hex")}`;
+}
+
+export async function verifyPassword(password: string, stored: string): Promise<boolean> {
+  const [scheme, cost, salt, hash] = stored.split(":");
+  const N = Number(cost);
+  return scheme === "scrypt" && Number.isInteger(N) && N > 1 && !!salt && !!hash && verify(password, salt, hash, { N });
 }

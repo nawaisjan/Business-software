@@ -1,15 +1,21 @@
 import { eq, and } from "drizzle-orm";
 import { ledgerEvents, accountLedger, type DbClient } from "@business-suite/db";
-import { toPaisa } from "@business-suite/types";
+import { formatMoney, toPaisa } from "@business-suite/types";
 import {
   recordPartyPaymentSchema,
   editPartyPaymentSchema,
   type RecordPartyPaymentInput,
   type EditPartyPaymentInput,
 } from "../validation/party.schema";
+import { withTransaction, insertRow } from "../lib/db";
+import { postJournal, reverseJournal } from "../books/post-journal";
+import { getPartyBalance } from "./get-party-balance";
+import { openAccount } from "../lib/owned";
 
 export interface RecordPartyPaymentContext {
   businessId: string;
+  /** The till's branch: cash goes only into its own drawer. */
+  branchId?: string;
 }
 
 interface PaymentPairInput {
@@ -19,34 +25,68 @@ interface PaymentPairInput {
   accountDelta: number;
   reason: string;
   date: number;
+  note?: string;
+  /** Paisa, > 0 when settled with a discount; same sign as ledgerDelta when posted. */
+  discount?: number;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function insertPaymentPair(tx: any, businessId: string, input: PaymentPairInput) {
-  const entry = tx
-    .insert(ledgerEvents)
-    .values({
+async function insertPaymentPair(tx: any, businessId: string, input: PaymentPairInput, branchId?: string) {
+  await openAccount(tx, businessId, input.accountId, branchId);
+  const entry = await insertRow(tx, ledgerEvents, {
+    businessId,
+    partyId: input.partyId,
+    amountDelta: input.ledgerDelta,
+    refType: "payment",
+    note: input.note || null,
+    createdAt: input.date,
+  });
+
+  await tx.insert(accountLedger).values({
+    businessId,
+    accountId: input.accountId,
+    amountDelta: input.accountDelta,
+    reason: input.reason,
+    refType: "payment",
+    refId: entry.id,
+    createdAt: input.date,
+  });
+
+  if (input.discount) {
+    // Checked after the payment is on the khata: the discount may clear what's left, not more.
+    const balance = await getPartyBalance(tx, { businessId, partyId: input.partyId });
+    const stillOwed = input.ledgerDelta < 0 ? balance : -balance;
+    if (input.discount > Math.max(0, stillOwed)) {
+      throw new Error(`The discount can't be more than ${formatMoney(Math.max(0, stillOwed))} still owed after this payment.`);
+    }
+    await tx.insert(ledgerEvents).values({
       businessId,
       partyId: input.partyId,
-      amountDelta: input.ledgerDelta,
-      refType: "payment",
-      createdAt: input.date,
-    })
-    .returning()
-    .get();
-
-  tx.insert(accountLedger)
-    .values({
-      businessId,
-      accountId: input.accountId,
-      amountDelta: input.accountDelta,
-      reason: input.reason,
-      refType: "payment",
+      amountDelta: Math.sign(input.ledgerDelta) * input.discount,
+      refType: "settlement_discount",
       refId: entry.id,
       createdAt: input.date,
-    })
-    .run();
-
+    });
+  }
+  // The books: the money and the khata as written; a discount given is a cost, one received is income.
+  await postJournal(tx, {
+    businessId,
+    date: input.date,
+    refType: "party_payment",
+    refId: entry.id,
+    fromLedgers: [
+      { rowIds: [entry.id] },
+      { refType: "payment", refIds: [entry.id] },
+      { refType: "settlement_discount", refIds: [entry.id] },
+    ],
+    lines: input.discount
+      ? [
+          input.ledgerDelta < 0
+            ? { account: "discount_allowed", amount: input.discount }
+            : { account: "discount_received", amount: -input.discount },
+        ]
+      : [],
+  });
   return entry;
 }
 
@@ -68,11 +108,11 @@ function paymentReason(direction: "in" | "out") {
  * ledger / negative account direction as the payment sub-entry inside createPurchase.
  * Both ledgers move together in one transaction, exactly like createSale/createPurchase.
  */
-export function recordPartyPayment(db: DbClient, ctx: RecordPartyPaymentContext, rawInput: RecordPartyPaymentInput) {
+export async function recordPartyPayment(db: DbClient, ctx: RecordPartyPaymentContext, rawInput: RecordPartyPaymentInput) {
   const input = recordPartyPaymentSchema.parse(rawInput);
   const { ledgerDelta, accountDelta } = directionToDeltas(input.direction, toPaisa(input.amount));
 
-  return db.transaction((tx) =>
+  return withTransaction(db, async (tx) =>
     insertPaymentPair(tx, ctx.businessId, {
       partyId: input.partyId,
       accountId: input.accountId,
@@ -80,7 +120,9 @@ export function recordPartyPayment(db: DbClient, ctx: RecordPartyPaymentContext,
       accountDelta,
       reason: paymentReason(input.direction),
       date: input.date,
-    }),
+      note: input.notes,
+      discount: input.discount ? toPaisa(input.discount) : undefined,
+    }, ctx.branchId),
   );
 }
 
@@ -92,75 +134,97 @@ export function recordPartyPayment(db: DbClient, ctx: RecordPartyPaymentContext,
  * This is the only way to correct a mistake without breaking the append-only /
  * offline-sync-safety guarantee the whole ledger design depends on.
  */
-function reverseEntry(
+export async function reverseEntry(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   tx: any,
   businessId: string,
   original: { id: string; partyId: string; amountDelta: number },
   originalAccountRow: { id: string; accountId: string; amountDelta: number },
   date: number,
+  /** The document the books posted it under, when not the khata row itself (a cheque). */
+  journalRefId?: string,
 ) {
-  tx.insert(ledgerEvents)
-    .values({
-      businessId,
-      partyId: original.partyId,
-      amountDelta: -original.amountDelta,
-      refType: "reversal",
-      refId: original.id,
-      createdAt: date,
-    })
-    .run();
+  await tx.insert(ledgerEvents).values({
+    businessId,
+    partyId: original.partyId,
+    amountDelta: -original.amountDelta,
+    refType: "reversal",
+    refId: original.id,
+    createdAt: date,
+  });
 
-  tx.insert(accountLedger)
-    .values({
-      businessId,
-      accountId: originalAccountRow.accountId,
-      amountDelta: -originalAccountRow.amountDelta,
-      reason: "Correction reversal",
-      refType: "reversal",
-      refId: originalAccountRow.id,
-      createdAt: date,
-    })
-    .run();
+  await tx.insert(accountLedger).values({
+    businessId,
+    accountId: originalAccountRow.accountId,
+    amountDelta: -originalAccountRow.amountDelta,
+    reason: "Correction reversal",
+    refType: "reversal",
+    refId: originalAccountRow.id,
+    createdAt: date,
+  });
+
+  // A settlement discount belongs to its payment: undoing the payment undoes the discount.
+  const discounts = await tx
+    .select()
+    .from(ledgerEvents)
+    .where(
+      and(
+        eq(ledgerEvents.businessId, businessId),
+        eq(ledgerEvents.refType, "settlement_discount"),
+        eq(ledgerEvents.refId, original.id),
+      ),
+    );
+  for (const d of discounts) {
+    await tx
+      .insert(ledgerEvents)
+      .values({ businessId, partyId: d.partyId, amountDelta: -d.amountDelta, refType: "reversal", refId: d.id, createdAt: date });
+  }
+  // The books: undo what the payment (or the cheque clearing) posted.
+  await reverseJournal(tx, { businessId, date, refTypes: ["party_payment", "cheque"], refId: journalRefId ?? original.id });
 }
 
-function findPaymentPair(
+async function findPaymentPair(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   tx: any,
   businessId: string,
   entryId: string,
 ) {
-  const original = tx
-    .select()
-    .from(ledgerEvents)
-    .where(and(eq(ledgerEvents.id, entryId), eq(ledgerEvents.businessId, businessId)))
-    .get();
+  const original = (
+    await tx
+      .select()
+      .from(ledgerEvents)
+      .where(and(eq(ledgerEvents.id, entryId), eq(ledgerEvents.businessId, businessId)))
+  )[0];
 
   if (!original) {
     throw new Error("Ledger entry not found.");
   }
   if (original.refType !== "payment") {
-    throw new Error("Only standalone payments (You Gave / You Got) can be edited or deleted, not sale/purchase/opening-balance entries.");
+    throw new Error(
+      "Only standalone payments (You Gave / You Got) can be edited or deleted, not sale/purchase/opening-balance entries.",
+    );
   }
 
   // Server-side enforcement of the same rule the UI already hides already-reversed
   // rows behind: without this, calling edit/delete twice on the same entry would
   // reverse it a second time, silently un-reversing the first correction.
-  const existingReversal = tx
-    .select()
-    .from(ledgerEvents)
-    .where(and(eq(ledgerEvents.refType, "reversal"), eq(ledgerEvents.refId, entryId)))
-    .get();
+  const existingReversal = (
+    await tx
+      .select()
+      .from(ledgerEvents)
+      .where(and(eq(ledgerEvents.refType, "reversal"), eq(ledgerEvents.refId, entryId)))
+  )[0];
 
   if (existingReversal) {
     throw new Error("This payment has already been edited or deleted.");
   }
 
-  const originalAccountRow = tx
-    .select()
-    .from(accountLedger)
-    .where(and(eq(accountLedger.refType, "payment"), eq(accountLedger.refId, entryId)))
-    .get();
+  const originalAccountRow = (
+    await tx
+      .select()
+      .from(accountLedger)
+      .where(and(eq(accountLedger.refType, "payment"), eq(accountLedger.refId, entryId)))
+  )[0];
 
   if (!originalAccountRow) {
     throw new Error("Could not find the matching account entry for this payment.");
@@ -169,13 +233,13 @@ function findPaymentPair(
   return { original, originalAccountRow };
 }
 
-export function editPartyPayment(db: DbClient, ctx: RecordPartyPaymentContext, rawInput: EditPartyPaymentInput) {
+export async function editPartyPayment(db: DbClient, ctx: RecordPartyPaymentContext, rawInput: EditPartyPaymentInput) {
   const { entryId, ...rest } = editPartyPaymentSchema.parse(rawInput);
   const { ledgerDelta, accountDelta } = directionToDeltas(rest.direction, toPaisa(rest.amount));
 
-  return db.transaction((tx) => {
-    const { original, originalAccountRow } = findPaymentPair(tx, ctx.businessId, entryId);
-    reverseEntry(tx, ctx.businessId, original, originalAccountRow, rest.date);
+  return withTransaction(db, async (tx) => {
+    const { original, originalAccountRow } = await findPaymentPair(tx, ctx.businessId, entryId);
+    await reverseEntry(tx, ctx.businessId, original, originalAccountRow, rest.date);
 
     return insertPaymentPair(tx, ctx.businessId, {
       partyId: rest.partyId,
@@ -184,14 +248,16 @@ export function editPartyPayment(db: DbClient, ctx: RecordPartyPaymentContext, r
       accountDelta,
       reason: paymentReason(rest.direction),
       date: rest.date,
-    });
+      note: rest.notes,
+      discount: rest.discount ? toPaisa(rest.discount) : undefined,
+    }, ctx.branchId);
   });
 }
 
-export function deletePartyPayment(db: DbClient, ctx: RecordPartyPaymentContext, entryId: string) {
-  return db.transaction((tx) => {
-    const { original, originalAccountRow } = findPaymentPair(tx, ctx.businessId, entryId);
-    reverseEntry(tx, ctx.businessId, original, originalAccountRow, Date.now());
+export async function deletePartyPayment(db: DbClient, ctx: RecordPartyPaymentContext, entryId: string) {
+  return withTransaction(db, async (tx) => {
+    const { original, originalAccountRow } = await findPaymentPair(tx, ctx.businessId, entryId);
+    await reverseEntry(tx, ctx.businessId, original, originalAccountRow, Date.now());
     return { reversed: true };
   });
 }

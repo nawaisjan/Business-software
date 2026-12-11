@@ -1,0 +1,101 @@
+{
+  "group": "Breakdowns",
+  "total": "Total",
+  "empty": {
+    "title": "Nothing in this period",
+    "description": "Choose another period."
+  },
+  "transactions": {
+    "title": "All transactions",
+    "description": "Every entry: bills, payments, money in and out, stock changes.",
+    "date": "Date",
+    "what": "What",
+    "number": "Number",
+    "party": "Party",
+    "amount": "Amount",
+    "undone": "Undone",
+    "more": "Showing the newest {{count}}. Choose a shorter period to see them all."
+  },
+  "expenses": {
+    "title": "Expenses by category",
+    "description": "What running the shop cost, by category.",
+    "section": "Expenses"
+  },
+  "otherIncome": {
+    "title": "Other income by category",
+    "description": "Money made besides sales, by category.",
+    "section": "Other income"
+  },
+  "customers": {
+    "title": "Sales by customer",
+    "description": "Who bought the most, after returns.",
+    "section": "Sales",
+    "hint": "Without sales tax, after returns",
+    "walkIn": "Walk-in customers"
+  },
+  "suppliers": {
+    "title": "Purchases by supplier",
+    "description": "Who you bought the most from, after returns.",
+    "section": "Purchases",
+    "hint": "Without sales tax, after returns",
+    "noSupplier": "No supplier"
+  },
+  "discounts": {
+    "title": "Discounts",
+    "description": "Discounts you gave customers and got from suppliers.",
+    "given": "Discounts you gave",
+    "onBills": "On bills",
+    "onSettling": "When settling khata",
+    "fromSuppliers": "Discounts from suppliers"
+  },
+  "voids": {
+    "title": "Voids and returns",
+    "description": "Cancelled bills and goods returned, with who did it.",
+    "date": "Date",
+    "kind": "What",
+    "number": "Number",
+    "against": "Against bill",
+    "party": "Party",
+    "amount": "Amount",
+    "by": "By",
+    "reason": "Reason",
+    "kinds": {
+      "void": "Cancelled sale",
+      "saleReturn": "Sale return",
+      "purchaseReturn": "Purchase return"
+    }
+  },
+  "stock": {
+    "title": "Stock movement",
+    "description": "Stock at the start, in, out and at the end, by item.",
+    "item": "Item",
+    "openingQty": "Qty at start",
+    "inQty": "Qty in",
+    "outQty": "Qty out",
+    "closingQty": "Qty at end",
+    "openingValue": "Value at start",
+    "inValue": "Value in",
+    "outValue": "Value out",
+    "closingValue": "Value at end"
+  },
+  "loans": {
+    "title": "Loan statement",
+    "description": "What you borrowed, repaid and still owe, by lender.",
+    "name": "Loan",
+    "opening": "Owed at start",
+    "increase": "Borrowed",
+    "decrease": "Repaid",
+    "closing": "Owed at end",
+    "interest": "Interest paid"
+  },
+  "owner": {
+    "title": "Owner's money",
+    "description": "What the owner put in and took out.",
+    "name": "Account",
+    "opening": "At start",
+    "increase": "Put in",
+    "decrease": "Taken out",
+    "closing": "At end",
+    "note": "Profit kept in the business shows in What you own and owe."
+  }
+}

@@ -16,6 +16,8 @@ import { closeTransfer, createTransfer, receiveTransfer } from "../inventory/sto
 import { listItemsWithStock } from "../inventory/list-items-with-stock";
 import { setItemBranch } from "../inventory/item-branches";
 import { getHomeOverview } from "../dashboard/get-home-overview";
+import { getDashboardSummary } from "../dashboard/get-dashboard-summary";
+import { createSaleReturn } from "../returns/create-sale-return";
 import { getProfitAndLoss } from "./statements";
 
 /** Books per branch (plans/research/branches.md, B4): every entry knows its branch. */
@@ -184,5 +186,27 @@ describe("books per branch (integration)", () => {
     expect(all.sales[0]).toBe(200_000);
     expect(all.stockValue).toBe(16 * 20_000);
     expect(all.cashBank).toHaveLength(2);
+  });
+
+  it("a cashier's today's sales are their till's branch only, less that branch's returns", async () => {
+    await sell(lahore, 3);
+    const karachiSale = await sell(karachi, 2);
+    const [line] = await db.query.saleItems.findMany({ where: (t, { eq }) => eq(t.saleId, karachiSale.id) });
+    await createSaleReturn(
+      db,
+      {
+        businessId: biz(),
+        branchId: karachi.branchId,
+        warehouseId: karachi.warehouseId,
+        cashAccountId: karachi.cashAccountId,
+        allowWithoutReceipt: false,
+      },
+      { saleId: karachiSale.id, date: day, refundMethod: "cash", lines: [{ saleItemId: line!.id, qty: 1, restock: true }] },
+    );
+    const today = (branchId?: string) =>
+      getDashboardSummary(db, { businessId: biz(), todayStart: day, todayEnd: day + 86_400_000, branchId });
+    expect((await today(karachi.branchId)).todaySales).toBe(50_000);
+    expect((await today(lahore.branchId)).todaySales).toBe(150_000);
+    expect((await today()).todaySales).toBe(200_000);
   });
 });

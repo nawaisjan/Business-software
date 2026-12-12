@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { Repeat } from "lucide-react";
 import { Button, Card, ConfirmDialog, Input, SkeletonRows, cn, useToast } from "@business-suite/ui";
-import { formatMoney, type RefundMethod } from "@business-suite/types";
+import { formatMoney, type RefundMethod, type TaxKind } from "@business-suite/types";
 import { InvoiceScreen } from "../../components/InvoiceScreen";
 import { QueryView } from "../../components/QueryStates";
 import { invalidateBusinessData } from "../../lib/invalidate";
@@ -202,8 +202,11 @@ interface NoteDetail {
   partyPhone: string | null;
   branchId: string | null;
   total: number;
+  /** Paisa of tax inside total, and how the original bill charged it (null: no sales tax or no bill). */
+  tax: number;
+  pricesIncludeTax: boolean | null;
   reason: string | null;
-  lines: { itemName: string; qty: number; amount: number }[];
+  lines: { itemName: string; qty: number; amount: number; tax: number; taxRate: number | null; taxKind: TaxKind | null }[];
 }
 
 async function loadNote(kind: ReturnKind, returnId: string): Promise<NoteDetail | null> {
@@ -213,7 +216,7 @@ async function loadNote(kind: ReturnKind, returnId: string): Promise<NoteDetail 
       d && {
         ...d,
         reference: d.invoiceNumber,
-        lines: d.lines.map((l) => ({ itemName: l.itemName, qty: l.qty, amount: l.refund })),
+        lines: d.lines.map(({ refund, ...l }) => ({ ...l, amount: refund })),
       }
     );
   }
@@ -230,15 +233,22 @@ function noteBill(kind: ReturnKind, detail: NoteDetail): Bill {
     against: detail.reference,
     date: detail.date,
     party: detail.partyName ? { name: detail.partyName, phone: detail.partyPhone } : null,
-    lines: detail.lines.map((l) => ({
-      name: l.itemName,
-      qty: l.qty,
-      unitPrice: Math.round(l.amount / l.qty),
-      amount: l.amount,
-    })),
-    subtotal: detail.total,
+    // Returned against a taxed bill: each line's tax at the bill's rate, printed like the bill (plans/research/sales-tax.md).
+    lines: detail.lines.map((l) => {
+      const taxable = l.amount - l.tax;
+      const tax = detail.pricesIncludeTax != null && l.taxKind ? { rate: l.taxRate, kind: l.taxKind, taxable, tax: l.tax } : null;
+      return {
+        name: l.itemName,
+        qty: l.qty,
+        unitPrice: Math.round((detail.pricesIncludeTax === false ? taxable : l.amount) / l.qty),
+        amount: l.amount,
+        tax,
+      };
+    }),
+    pricesIncludeTax: detail.pricesIncludeTax,
+    subtotal: detail.total - detail.tax,
     discount: 0,
-    tax: 0,
+    tax: detail.tax,
     total: detail.total,
     payments: [],
     exchangeCredit: 0,

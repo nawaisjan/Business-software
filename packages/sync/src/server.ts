@@ -231,8 +231,12 @@ export async function applyPush(db: MysqlDbClient, device: SyncDevice, request: 
     const tx = handle as unknown as MysqlDbClient;
     const { businessId, deviceId } = device;
     // The business's counter lock: this push's changes get consecutive numbers, and a second
-    // push from the same till waits here, then sees what the first applied.
-    await tx.execute(sql`INSERT IGNORE INTO sync_counters (business_id, seq) VALUES (${businessId}, 0)`);
+    // push from the same till waits here, then sees what the first applied. Taken exclusive at
+    // once: INSERT IGNORE on an existing row takes a shared lock, and two pushes each holding it
+    // while asking for the exclusive one below deadlocked (one failed with a server error).
+    await tx.execute(
+      sql`INSERT INTO sync_counters (business_id, seq) VALUES (${businessId}, 0) ON DUPLICATE KEY UPDATE seq = seq`,
+    );
     const [{ seq: start }] = (await query<{ seq: number }>(
       tx,
       sql`SELECT seq FROM sync_counters WHERE business_id = ${businessId} FOR UPDATE`,

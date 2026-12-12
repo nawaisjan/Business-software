@@ -27,7 +27,8 @@ describe("sync (integration, MariaDB)", () => {
     expect(res.statusCode, res.body).toBe(200);
     return res.json();
   };
-  const push = (token: string, entries: PushEntry[], deviceTime = Date.now()) => call("/sync/push", { deviceTime, entries }, token);
+  const push = (token: string, entries: PushEntry[], deviceTime = Date.now()) =>
+    call("/sync/push", { deviceTime, entries }, token);
   const pushed = async (token: string, entries: PushEntry[], deviceTime?: number): Promise<PushResponse> => {
     const res = await push(token, entries, deviceTime);
     expect(res.statusCode, res.body).toBe(200);
@@ -40,7 +41,11 @@ describe("sync (integration, MariaDB)", () => {
     const owner = await signUp();
     const o = { device: owner.deviceToken, session: owner.sessionToken };
     const till = await pairTill(o);
-    const party = await result("partiesCreate", [{ name: "Ali", type: "customer", phone: "0300 1111111", openingBalance: 500 }], o);
+    const party = await result(
+      "partiesCreate",
+      [{ name: "Ali", type: "customer", phone: "0300 1111111", openingBalance: 500 }],
+      o,
+    );
     const partyRow = (await pull(till.deviceToken)).changes.find((c) => c.table === "parties" && c.rowId === party.id)!.data;
     return { owner, o, till, party, partyRow, businessId: owner.context.business.id };
   }
@@ -48,7 +53,16 @@ describe("sync (integration, MariaDB)", () => {
   /** A till's outbox entry for a new customer, shaped like the SQLite trigger writes it. */
   const newParty = (base: RowData, seq: number, name: string): PushEntry => {
     const rowId = crypto.randomUUID();
-    return { seq, table: "parties", rowId, op: "insert", changed: null, data: { ...base, id: rowId, name, version: 1 }, at: Date.now(), seen: 0 };
+    return {
+      seq,
+      table: "parties",
+      rowId,
+      op: "insert",
+      changed: null,
+      data: { ...base, id: rowId, name, version: 1 },
+      at: Date.now(),
+      seen: 0,
+    };
   };
   const edit = (rowId: string, seq: number, fields: RowData, at: number, seen: number): PushEntry => ({
     seq,
@@ -80,7 +94,13 @@ describe("sync (integration, MariaDB)", () => {
       const { changes } = await pull(till.deviceToken, after);
       const edits = changes.filter((c) => c.table === "parties");
       expect(edits).toEqual([
-        { seq: after + 1, table: "parties", rowId: party.id, op: "update", data: { name: "Ali Raza", version: 2, updated_at: expect.any(Number), updated_by: expect.any(String) } },
+        {
+          seq: after + 1,
+          table: "parties",
+          rowId: party.id,
+          op: "update",
+          data: { name: "Ali Raza", version: 2, updated_at: expect.any(Number), updated_by: expect.any(String) },
+        },
       ]);
     });
 
@@ -113,7 +133,10 @@ describe("sync (integration, MariaDB)", () => {
       const [edited] = await db.select().from(parties).where(eq(parties.id, party.id));
       expect(edited!.phone).toBe("0300 2222222");
       const changes = await db.execute(sql`SELECT device_id FROM sync_changes WHERE seq > ${seen}`);
-      expect((changes[0] as unknown as { device_id: string }[]).map((c) => c.device_id)).toEqual([till.device.id, till.device.id]);
+      expect((changes[0] as unknown as { device_id: string }[]).map((c) => c.device_id)).toEqual([
+        till.device.id,
+        till.device.id,
+      ]);
       const [state] = await db.select().from(syncDevices).where(eq(syncDevices.deviceId, till.device.id));
       expect(state!.lastPushedSeq).toBe(2);
     });
@@ -131,12 +154,26 @@ describe("sync (integration, MariaDB)", () => {
     it("refuses edits to another shop's rows, moving a row to another shop, and bill lines under another shop's bill", async () => {
       const { till, party } = await shopWithTill();
       const other = await signUp("0300-7654321", "Other Shop");
-      const theirParty = await result("partiesCreate", [{ name: "Theirs", type: "customer" }], { device: other.deviceToken, session: other.sessionToken });
+      const theirParty = await result("partiesCreate", [{ name: "Theirs", type: "customer" }], {
+        device: other.deviceToken,
+        session: other.sessionToken,
+      });
       const seen = await lastSeq(till.deviceToken);
       for (const entries of [
         [edit(theirParty.id, 1, { name: "Hacked" }, Date.now(), seen)],
         [edit(party.id, 1, { business_id: other.context.business.id }, Date.now(), seen)],
-        [{ seq: 1, table: "sale_items", rowId: crypto.randomUUID(), op: "insert", changed: null, data: { sale_id: crypto.randomUUID() }, at: Date.now(), seen } as PushEntry],
+        [
+          {
+            seq: 1,
+            table: "sale_items",
+            rowId: crypto.randomUUID(),
+            op: "insert",
+            changed: null,
+            data: { sale_id: crypto.randomUUID() },
+            at: Date.now(),
+            seen,
+          } as PushEntry,
+        ],
       ]) {
         entries[0]!.data.id ??= entries[0]!.rowId;
         expect((await push(till.deviceToken, entries)).statusCode).toBe(400);
@@ -150,7 +187,19 @@ describe("sync (integration, MariaDB)", () => {
       const cases: [PushEntry, RegExp][] = [
         [newParty({ ...partyRow, loyalty_tier: "gold" }, 1, "New"), /newer version than the server \(parties\.loyalty_tier\)/],
         [{ ...newParty(partyRow, 1, "X"), table: "pin_lockouts" }, /isn't a synced table/],
-        [{ seq: 1, table: "ledger_events", rowId: ledger.rowId, op: "update", changed: ["created_at"], data: { created_at: 0 }, at: Date.now(), seen: 0 }, /can't be changed/],
+        [
+          {
+            seq: 1,
+            table: "ledger_events",
+            rowId: ledger.rowId,
+            op: "update",
+            changed: ["created_at"],
+            data: { created_at: 0 },
+            at: Date.now(),
+            seen: 0,
+          },
+          /can't be changed/,
+        ],
       ];
       for (const [entry, message] of cases) {
         const res = await push(till.deviceToken, [entry]);
@@ -170,7 +219,26 @@ describe("sync (integration, MariaDB)", () => {
       expect(replies.slice(0, 2).map((r) => r.statusCode)).toEqual([200, 200]);
       const { changes } = await pull(till.deviceToken);
       expect(changes.map((c) => c.seq)).toEqual(changes.map((_, i) => i + 1));
-      expect(changes.filter((c) => c.table === "parties").map((c) => c.data.name)).toEqual(expect.arrayContaining(["From B", "From B too", "From C", "From the web"]));
+      expect(changes.filter((c) => c.table === "parties").map((c) => c.data.name)).toEqual(
+        expect.arrayContaining(["From B", "From B too", "From C", "From the web"]),
+      );
+    });
+
+    it("never fails when two tills push at the same moment, round after round", async () => {
+      const { o, till, partyRow } = await shopWithTill();
+      const third = await pairTill(o, "Counter 3");
+      for (let round = 1; round <= 20; round++) {
+        const replies = await Promise.all([
+          push(till.deviceToken, [newParty(partyRow, round, `B${round}`)]),
+          push(third.deviceToken, [newParty(partyRow, round, `C${round}`)]),
+        ]);
+        expect(replies.map((r) => [r.statusCode, r.statusCode === 200 ? "" : r.body])).toEqual([
+          [200, ""],
+          [200, ""],
+        ]);
+      }
+      const { changes } = await pull(till.deviceToken);
+      expect(changes.map((c) => c.seq)).toEqual(changes.map((_, i) => i + 1));
     });
 
     it("refuses a till that isn't paired", async () => {
@@ -191,7 +259,9 @@ describe("sync (integration, MariaDB)", () => {
       expect(reply.rejected).toEqual([{ table: "parties", rowId: party.id, values: { name: "Ali (web)" } }]);
       expect((await db.select().from(parties).where(eq(parties.id, party.id)))[0]!.name).toBe("Ali (web)");
       const [log] = await conflicts();
-      expect(JSON.parse(log!.details!).fields).toEqual([{ field: "name", kept: "Ali (web)", discarded: "Ali (till)", keptFrom: "an edit made elsewhere" }]);
+      expect(JSON.parse(log!.details!).fields).toEqual([
+        { field: "name", kept: "Ali (web)", discarded: "Ali (till)", keptFrom: "an edit made elsewhere" },
+      ]);
       expect(log).toMatchObject({ entityType: "parties", entityId: party.id, deviceCode: "B" });
     });
 
@@ -209,8 +279,13 @@ describe("sync (integration, MariaDB)", () => {
       const { o, till, party } = await shopWithTill();
       const seen = await lastSeq(till.deviceToken);
       await result("partiesUpdate", [{ partyId: party.id, name: "Ali", phone: "0300 9999999" }], o);
-      expect((await pushed(till.deviceToken, [edit(party.id, 1, { name: "Ali Raza" }, Date.now() - 60_000, seen)])).rejected).toEqual([]);
-      expect((await db.select().from(parties).where(eq(parties.id, party.id)))[0]).toMatchObject({ name: "Ali Raza", phone: "0300 9999999" });
+      expect(
+        (await pushed(till.deviceToken, [edit(party.id, 1, { name: "Ali Raza" }, Date.now() - 60_000, seen)])).rejected,
+      ).toEqual([]);
+      expect((await db.select().from(parties).where(eq(parties.id, party.id)))[0]).toMatchObject({
+        name: "Ali Raza",
+        phone: "0300 9999999",
+      });
       expect(await conflicts()).toHaveLength(0);
     });
 
@@ -251,9 +326,22 @@ describe("sync (integration, MariaDB)", () => {
       await signUp("0300-7654321", "Other Shop");
       await result("partiesCreate", [{ name: "Bilal", type: "supplier" }], o);
       const item = await result("itemsCreate", [{ name: "Panadol", salePrice: 35, openingStock: 10 }], o);
-      await result("salesCreate", [{ partyId: null, date: Date.now(), items: [{ itemId: item.id, qty: 1, unitPrice: 35 }], payments: [{ accountId: owner.context.cashAccountId, amount: 35 }], channel: "pos" }], o);
+      await result(
+        "salesCreate",
+        [
+          {
+            partyId: null,
+            date: Date.now(),
+            items: [{ itemId: item.id, qty: 1, unitPrice: 35 }],
+            payments: [{ accountId: owner.context.cashAccountId, amount: 35 }],
+            channel: "pos",
+          },
+        ],
+        o,
+      );
 
-      const snap = async (table: string, afterId?: string, limit = 1000) => (await call("/sync/snapshot", { table, afterId, limit }, till.deviceToken)).json();
+      const snap = async (table: string, afterId?: string, limit = 1000) =>
+        (await call("/sync/snapshot", { table, afterId, limit }, till.deviceToken)).json();
       expect((await snap("businesses")).rows.map((r: RowData) => r.id)).toEqual([businessId]);
       const page1 = await snap("parties", undefined, 1);
       expect(page1.more).toBe(true);

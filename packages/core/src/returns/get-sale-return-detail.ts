@@ -1,4 +1,5 @@
 import { and, eq, asc, sql } from "drizzle-orm";
+import type { TaxKind } from "@business-suite/types";
 import { saleReturns, saleReturnItems, saleItems, sales, parties, items, type DbClient } from "@business-suite/db";
 
 export interface SaleReturnDetail {
@@ -11,9 +12,22 @@ export interface SaleReturnDetail {
   partyName: string | null;
   partyPhone: string | null;
   total: number;
+  /** Paisa of sales tax inside total. */
+  tax: number;
+  /** How the original bill charged tax (null = no sales tax, or no bill): the note prints its tax the same way. */
+  pricesIncludeTax: boolean | null;
   refundMethod: string;
   reason: string | null;
-  lines: { itemName: string; qty: number; refund: number; restock: boolean }[];
+  /** tax: paisa inside refund; taxRate/taxKind: the sale line's (null without the bill or sales tax). */
+  lines: {
+    itemName: string;
+    qty: number;
+    refund: number;
+    restock: boolean;
+    tax: number;
+    taxRate: number | null;
+    taxKind: TaxKind | null;
+  }[];
 }
 
 /** A posted return, for printing its credit note. */
@@ -32,6 +46,8 @@ export async function getSaleReturnDetail(
         partyName: parties.name,
         partyPhone: parties.phone,
         total: saleReturns.total,
+        tax: saleReturns.tax,
+        pricesIncludeTax: sales.pricesIncludeTax,
         refundMethod: saleReturns.refundMethod,
         reason: saleReturns.reason,
       })
@@ -47,6 +63,9 @@ export async function getSaleReturnDetail(
       qty: saleReturnItems.qty,
       refund: saleReturnItems.refund,
       restock: saleReturnItems.restock,
+      tax: saleReturnItems.tax,
+      taxRate: saleItems.taxRate,
+      taxKind: saleItems.taxKind,
     })
     .from(saleReturnItems)
     .innerJoin(items, eq(items.id, saleReturnItems.itemId))

@@ -466,7 +466,8 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
       const now = new Date();
       const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
       const todayEnd = todayStart + 24 * 60 * 60 * 1000;
-      return getDashboardSummary(db, { businessId: activeCtx.business.id, todayStart, todayEnd });
+      // Today's sales are the till's branch (the cashier's Home); people who see every branch view the one they picked.
+      return getDashboardSummary(db, { businessId: activeCtx.business.id, todayStart, todayEnd, branchId: activeCtx.branchId });
     },
 
     partiesList: async (s, search?: string, options?: { deleted?: boolean }) => {

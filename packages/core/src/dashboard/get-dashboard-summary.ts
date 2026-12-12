@@ -7,6 +7,8 @@ export interface GetDashboardSummaryInput {
   todayStart: number;
   /** Unix ms for the start of tomorrow — the exclusive upper bound. */
   todayEnd: number;
+  /** Only this branch's sales and returns (a till's cashier sees their own branch). */
+  branchId?: string;
 }
 
 export interface DashboardSummary {
@@ -21,10 +23,7 @@ export interface DashboardSummary {
  * the single most-viewed screen in the app (project brief §5), so it stays one call
  * instead of four separate round trips from the renderer.
  */
-export async function getDashboardSummary(
-  db: DbClient,
-  input: GetDashboardSummaryInput,
-): Promise<DashboardSummary> {
+export async function getDashboardSummary(db: DbClient, input: GetDashboardSummaryInput): Promise<DashboardSummary> {
   const [todaySalesRow] = await db
     .select({ total: sql<number>`COALESCE(SUM(${sales.total}), 0)` })
     .from(sales)
@@ -35,6 +34,7 @@ export async function getDashboardSummary(
         lt(sales.date, input.todayEnd),
         // A voided sale was reversed in every ledger — it must not count as revenue.
         isNull(sales.voidedAt),
+        input.branchId ? eq(sales.branchId, input.branchId) : undefined,
       ),
     );
 
@@ -43,7 +43,12 @@ export async function getDashboardSummary(
     .select({ total: sql<number>`COALESCE(SUM(${saleReturns.total}), 0)` })
     .from(saleReturns)
     .where(
-      and(eq(saleReturns.businessId, input.businessId), gte(saleReturns.date, input.todayStart), lt(saleReturns.date, input.todayEnd)),
+      and(
+        eq(saleReturns.businessId, input.businessId),
+        gte(saleReturns.date, input.todayStart),
+        lt(saleReturns.date, input.todayEnd),
+        input.branchId ? eq(saleReturns.branchId, input.branchId) : undefined,
+      ),
     );
 
   const partyBalances = await db

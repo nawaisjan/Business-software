@@ -1,5 +1,8 @@
 {
   "name": "@business-suite/desktop",
+  "productName": "Business Suite",
+  "description": "Billing, stock and khata for your shop",
+  "author": "Business Suite",
   "version": "0.1.0",
   "private": true,
   "main": "dist-electron/main.js",
@@ -51,8 +54,8 @@
   },
   "build": {
     "appId": "com.businesssuite.desktop",
-    "productName": "Business Suite",
     "directories": {
+      "buildResources": "build",
       "output": "release"
     },
     "asar": true,

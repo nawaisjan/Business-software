@@ -13,6 +13,13 @@ const require = createRequire(import.meta.url);
 const { app, BrowserWindow } = require("electron") as typeof import("electron");
 const { autoUpdater } = require("electron-updater") as typeof import("electron-updater");
 
+// The installed app keeps its data in "Business Suite" (package.json productName). A development
+// run keeps its own folder, so it never opens or changes an installed copy's shop on the same
+// computer. An explicit --user-data-dir (tests, driven runs) always wins.
+if (!app.isPackaged && !app.commandLine.hasSwitch("user-data-dir")) {
+  app.setPath("userData", path.join(app.getPath("appData"), "@business-suite", "desktop"));
+}
+
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const VITE_DEV_SERVER_URL = process.env["VITE_DEV_SERVER_URL"];

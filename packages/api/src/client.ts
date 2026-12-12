@@ -140,6 +140,8 @@ import type {
   DeviceSettingsInput,
   ImportResult,
   BulkItemUpdate,
+  DeleteItemsResult,
+  SetItemsCategoryInput,
   CreateWarehouseInput,
   ListTransfersInput,
   TransferListRow,
@@ -243,6 +245,9 @@ export function createApi(invoke: Invoke) {
     assignItemSku: (itemId: string): Promise<Item> => call("itemsAssignSku", itemId),
     importItems: (rows: unknown[], duplicates: DuplicateMode): Promise<ImportResult> => call("itemsImport", rows, duplicates),
     bulkUpdateItems: (updates: BulkItemUpdate[]): Promise<number> => call("itemsBulkUpdate", updates),
+    deleteItems: (itemIds: string[]): Promise<DeleteItemsResult> => call("itemsDelete", itemIds),
+    restoreItems: (itemIds: string[]): Promise<number> => call("itemsRestore", itemIds),
+    setItemsCategory: (input: SetItemsCategoryInput): Promise<number> => call("itemsSetCategory", input),
     getItemLedger: (itemId: string): Promise<ItemLedgerRow[]> => call("itemsGetLedger", itemId),
     /** Every item's active packs (Carton = 12), for bill lines and scanning. */
     listItemPacks: (): Promise<ItemPack[]> => call("itemsPacks"),

@@ -10,14 +10,16 @@
   "emptyDescription": "Add your first product to start tracking stock and pricing.",
   "columns": {
     "name": "Item name",
-    "stock": "Current stock",
+    "stock": "Stock",
     "salePrice": "Sale price",
     "sku": "SKU",
     "availableStock": "Available stock",
     "unit": "Unit",
     "costPrice": "Cost price",
     "sellPrice": "Sell price",
-    "actions": "Actions"
+    "actions": "Actions",
+    "item": "Item",
+    "category": "Category"
   },
   "sort": {
     "label": "Sort",
@@ -221,5 +223,67 @@
     "saved": "Saved for {{branch}}",
     "newBranches": "New branches sell it too",
     "newBranchesHint": "Off: a branch added later starts without it."
+  },
+  "skuLine": "SKU {{sku}}",
+  "stockStatus": {
+    "out": "Out of stock",
+    "low": "Running low"
+  },
+  "selection": {
+    "selected_one": "{{count}} selected",
+    "selected_other": "{{count}} selected",
+    "selectAll_one": "Select all {{count}} item",
+    "selectAll_other": "Select all {{count}} items",
+    "selectPage": "Select all on this page",
+    "selectRow": "Select item",
+    "clear": "Clear selection",
+    "setCategory": "Set category",
+    "restore": "Restore"
+  },
+  "table": {
+    "showing": "Showing {{from}}–{{to}} of {{total}}",
+    "perPage_one": "{{count}} per page",
+    "perPage_other": "{{count}} per page",
+    "previous": "Previous page",
+    "next": "Next page"
+  },
+  "view": {
+    "label": "Show",
+    "active": "Active items",
+    "deleted": "Deleted items",
+    "deletedNote": "Showing deleted items. Restore one to sell it again.",
+    "backToActive": "Back to items",
+    "deletedEmptyTitle": "No deleted items",
+    "deletedEmptyDescription": "Items you delete show here, so you can restore them later."
+  },
+  "delete": {
+    "titleOne": "Delete {{name}}?",
+    "titleMany": "Delete {{count}} items?",
+    "description": "Deleted items leave the till, search and lists. Old bills and reports keep them, and you can restore them from Filters → Deleted items.",
+    "someHaveStock_one": "{{count}} item still has stock, so it will be kept. Set its stock to 0 first.",
+    "someHaveStock_other": "{{count}} items still have stock, so they will be kept. Set their stock to 0 first.",
+    "allHaveStock_one": "This item still has stock. Set its stock to 0 before deleting it.",
+    "allHaveStock_other": "These items all still have stock. Set their stock to 0 before deleting them.",
+    "confirm": "Delete",
+    "confirmSome_one": "Delete {{count}} item",
+    "confirmSome_other": "Delete {{count}} items",
+    "gotIt": "OK",
+    "done_one": "Item deleted",
+    "done_other": "{{count}} items deleted",
+    "kept_one": "{{count}} kept because it still has stock",
+    "kept_other": "{{count}} kept because they still have stock",
+    "restored_one": "Item restored",
+    "restored_other": "{{count}} items restored",
+    "noneDeleted_one": "Not deleted: the item still has stock",
+    "noneDeleted_other": "Nothing deleted: these items still have stock"
+  },
+  "setCategory": {
+    "title_one": "Set category for {{count}} item",
+    "title_other": "Set category for {{count}} items",
+    "description": "The category you pick replaces the current one on every selected item.",
+    "placeholder": "Choose a category",
+    "save": "Save",
+    "done_one": "Category set on {{count}} item",
+    "done_other": "Category set on {{count}} items"
   }
 }

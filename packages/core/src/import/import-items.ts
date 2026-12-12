@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { items, type DbClient, type TaxType } from "@business-suite/db";
 import { toPaisa } from "@business-suite/types";
 import { recordStockMovement } from "../costing/stock-cost";
@@ -25,7 +25,11 @@ export async function importItems(db: DbClient, ctx: ImportItemsContext, rows: u
   const result: ImportResult = { created: 0, updated: 0, skipped: 0, errors: [] };
 
   await withTransaction(db, async (tx) => {
-    const existing = await tx.select({ id: items.id, name: items.name, sku: items.sku }).from(items).where(eq(items.businessId, ctx.businessId));
+    // Deleted items aren't matched: importing one again adds it as a new item.
+    const existing = await tx
+      .select({ id: items.id, name: items.name, sku: items.sku })
+      .from(items)
+      .where(and(eq(items.businessId, ctx.businessId), isNull(items.deletedAt)));
     const bySku = new Map(existing.filter((i) => i.sku).map((i) => [textKey(i.sku), i.id]));
     const byName = new Map(existing.map((i) => [textKey(i.name), i.id]));
     const seen = new Set<string>();

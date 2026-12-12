@@ -63,3 +63,14 @@ export const updateItemSchema = z.object({
 });
 
 export type UpdateItemInput = z.infer<typeof updateItemSchema>;
+
+/** The items a bulk action (Items → select → Delete, Restore, Set category) works on. */
+export const itemIdsSchema = z.array(z.string().min(1)).min(1, "Select at least one item").max(10_000);
+
+export const setItemsCategorySchema = z.object({
+  itemIds: itemIdsSchema,
+  /** null = no category. */
+  categoryId: z.string().min(1).nullable(),
+});
+
+export type SetItemsCategoryInput = z.infer<typeof setItemsCategorySchema>;

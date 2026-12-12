@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, isNull, ne, or, sql, getTableColumns, asc, desc } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, ne, or, sql, getTableColumns, asc, desc } from "drizzle-orm";
 import { branches, itemBranches, items, stockLedger, warehouses, type DbClient, type Item } from "@business-suite/db";
 import { branchesDiffer } from "./item-branches";
 import { searchItemIds } from "../search/full-text";
@@ -40,6 +40,8 @@ export interface ListItemsWithStockInput {
    * its own shop and godowns. Without it: every item, its own price, the business's stock.
    */
   branchId?: string | null;
+  /** Only the deleted items (Items → Deleted), to restore them. Without it they're left out everywhere. */
+  deleted?: boolean;
 }
 
 /** Excludes items.image from the select — the full-size blob has no business being
@@ -51,6 +53,7 @@ export interface ItemsListOptions {
   sellHere?: boolean;
   branchView?: boolean;
   branchId?: string;
+  deleted?: boolean;
 }
 
 export async function listItemsWithStock(db: DbClient, input: ListItemsWithStockInput): Promise<ItemWithStock[]> {
@@ -85,6 +88,7 @@ export async function listItemsWithStock(db: DbClient, input: ListItemsWithStock
         eq(items.businessId, input.businessId),
         // The "Other item" behind custom bill lines isn't something to pick, stock or edit.
         ne(items.id, customItemId(input.businessId)),
+        input.deleted ? isNotNull(items.deletedAt) : isNull(items.deletedAt),
         matchIds ? inArray(items.id, matchIds) : undefined,
         differ ? or(eq(itemBranches.sold, true), and(isNull(itemBranches.sold), eq(items.allBranches, true))) : undefined,
       ),

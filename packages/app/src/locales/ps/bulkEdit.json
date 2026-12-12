@@ -12,5 +12,8 @@
   "emptyTitle": "No items to edit",
   "emptyDescription": "Add items first, then come back here to change prices and stock in one go.",
   "addItem": "Add Item",
-  "importFromExcel": "Import from Excel"
+  "importFromExcel": "Import from Excel",
+  "editingSelected_one": "Editing {{count}} selected item.",
+  "editingSelected_other": "Editing {{count}} selected items.",
+  "showAll": "Show all items"
 }

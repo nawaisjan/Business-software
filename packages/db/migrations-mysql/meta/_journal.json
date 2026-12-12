@@ -288,6 +288,13 @@
       "when": 1796970775285,
       "tag": "0040_majestic_sabra",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "5",
+      "when": 1797074018940,
+      "tag": "0041_massive_daredevil",
+      "breakpoints": true
     }
   ]
 }

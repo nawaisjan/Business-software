@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Package, Save } from "lucide-react";
 import { Button, Input, DataTable, EmptyState, SkeletonRows } from "@business-suite/ui";
 import { toRupees } from "@business-suite/types";
@@ -28,6 +28,8 @@ export function BulkEditScreen() {
   const queryClient = useQueryClient();
   const showError = useErrorToast();
   const navigate = useNavigate();
+  // Opened from Items with rows ticked: only those items (Items → select → Bulk edit).
+  const picked = (useLocation().state as { itemIds?: string[] } | null)?.itemIds;
   const [edits, setEdits] = React.useState<Record<string, RowEdits>>({});
   const [savedCount, setSavedCount] = React.useState<number | null>(null);
 
@@ -83,11 +85,20 @@ export function BulkEditScreen() {
         }
       />
 
+      {picked && (
+        <p className="-mt-3 text-body text-neutral-600">
+          {t("bulkEdit:editingSelected", { count: picked.length })}{" "}
+          <button type="button" className="font-medium text-accent-700 hover:underline" onClick={() => navigate("/items/bulk-edit", { replace: true })}>
+            {t("bulkEdit:showAll")}
+          </button>
+        </p>
+      )}
       {savedCount != null && <p className="text-body text-success-600">{t("bulkEdit:updatedCount", { count: savedCount })}</p>}
 
       <QueryView query={itemsQuery} loading={<SkeletonRows rows={8} columns={5} />}>
-        {(items) =>
-          items.length === 0 ? (
+        {(all) => {
+          const items = picked ? all.filter((i) => picked.includes(i.id)) : all;
+          return items.length === 0 ? (
             <EmptyState
               icon={Package}
               title={t("bulkEdit:emptyTitle")}
@@ -161,8 +172,8 @@ export function BulkEditScreen() {
                 },
               ]}
             />
-          )
-        }
+          );
+        }}
       </QueryView>
     </div>
   );

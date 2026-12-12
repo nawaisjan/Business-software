@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useQuery, keepPreviousData } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -12,6 +12,9 @@ import {
   MoreHorizontal,
   Tags,
   BadgeCheck,
+  Trash2,
+  RotateCcw,
+  ChevronDown,
 } from "lucide-react";
 import {
   Button,
@@ -25,11 +28,15 @@ import {
   SkeletonRows,
   Skeleton,
   Stat,
+  STAT_CELL,
   StatCard,
+  cn,
   useIsPhone,
+  useToast,
 } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
 import type { ItemWithStock } from "@business-suite/core";
+import { packBreakdown, stockStatus } from "@business-suite/core/client";
 import { csvMoney } from "../lib/csv";
 import { downloadTable, type TableFormat } from "../lib/spreadsheet";
 import { ExportMenu } from "../components/ExportMenu";
@@ -37,12 +44,15 @@ import { MoreMenu, PageHeader } from "../components/PageHeader";
 import { ChoiceFilter, RadioChoices, SearchBox, ToolbarFilter } from "../components/ListToolbar";
 import { categoryPath, pickerOptions, useItemList } from "../lib/item-lists";
 import { useItemPacks } from "../lib/line-packs";
-import { packBreakdown } from "@business-suite/core/client";
 import { StockAdjustModal } from "../components/StockAdjustModal";
 import { TransferStockModal } from "../components/TransferStockModal";
 import { AddItemModal } from "../components/AddItemModal";
+import { DeleteItemsDialog, SetCategoryModal } from "../components/ItemBulkDialogs";
 import { useSearchParamAction } from "../lib/use-search-param-action";
 import { useCan } from "../lib/use-can";
+import { useErrorToast } from "../lib/use-error-toast";
+import { invalidateBusinessData } from "../lib/invalidate";
+import { ItemThumb } from "../components/ItemThumb";
 import { useItemsTabs } from "../components/ItemsTabs";
 import { QueryView } from "../components/QueryStates";
 import { MutedTag, ServiceTag } from "../components/ServiceTag";
@@ -52,32 +62,46 @@ import { BranchFilter, useBranchView } from "../components/BranchFilter";
 const ANY = " any";
 const NONE = " none";
 
-type SortKey = "name" | "stockDesc" | "stockAsc" | "priceDesc" | "priceAsc";
+type SortKey = "name" | "stock" | "cost" | "price";
+type Sort = { key: SortKey; direction: "asc" | "desc" };
+type StockFilter = "all" | "low" | "out";
+type View = "active" | "deleted";
 
-function sortItems(items: ItemWithStock[], sortKey: SortKey): ItemWithStock[] {
-  const sorted = [...items];
-  switch (sortKey) {
-    case "stockDesc":
-      return sorted.sort((a, b) => b.currentStock - a.currentStock);
-    case "stockAsc":
-      return sorted.sort((a, b) => a.currentStock - b.currentStock);
-    case "priceDesc":
-      return sorted.sort((a, b) => b.salePrice - a.salePrice);
-    case "priceAsc":
-      return sorted.sort((a, b) => a.salePrice - b.salePrice);
-    default:
-      return sorted.sort((a, b) => a.name.localeCompare(b.name));
-  }
+const PAGE_SIZES = [25, 50, 100] as const;
+
+const SORT_VALUE: Record<SortKey, (i: ItemWithStock) => number> = {
+  name: () => 0,
+  stock: (i) => i.currentStock,
+  cost: (i) => i.purchasePrice ?? 0,
+  price: (i) => i.salePrice,
+};
+
+function sortItems(items: ItemWithStock[], { key, direction }: Sort): ItemWithStock[] {
+  const sign = direction === "asc" ? 1 : -1;
+  return [...items].sort(
+    (a, b) =>
+      sign * (key === "name" ? a.name.localeCompare(b.name) : SORT_VALUE[key](a) - SORT_VALUE[key](b)) ||
+      a.name.localeCompare(b.name),
+  );
 }
 
 export function ItemsScreen() {
   const { t } = useTranslation(["items", "common"]);
   const canManageItems = useCan("items.manage");
   const canAdjustStock = useCan("inventory.adjust");
+  const canSeeCosts = useCan("costs.view");
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const showError = useErrorToast();
   const tabs = useItemsTabs();
   const [search, setSearch] = React.useState("");
-  const [sortKey, setSortKey] = React.useState<SortKey>("name");
+  const [sort, setSort] = React.useState<Sort>({ key: "name", direction: "asc" });
+  const [stockFilter, setStockFilter] = React.useState<StockFilter>("all");
+  const [view, setView] = React.useState<View>("active");
+  const [page, setPage] = React.useState(1);
+  const [pageSize, setPageSize] = React.useState<number>(50);
+  const [selected, setSelected] = React.useState<ReadonlySet<string>>(new Set());
   const [addOpen, setAddOpen] = React.useState(false);
   // Opened from the command palette ("Add item"): /items?new=1
   useSearchParamAction("new", () => {
@@ -86,11 +110,14 @@ export function ItemsScreen() {
   const [globalStockAdjustOpen, setGlobalStockAdjustOpen] = React.useState(false);
   const [rowStockAdjustItemId, setRowStockAdjustItemId] = React.useState<string | null>(null);
   const [transferItemId, setTransferItemId] = React.useState<string | null>(null);
+  const [deleting, setDeleting] = React.useState<ItemWithStock[]>([]);
+  const [categorising, setCategorising] = React.useState<string[]>([]);
+  const deletedView = view === "deleted";
 
   const { branchId } = useBranchView();
   const itemsQuery = useQuery({
-    queryKey: ["items", search, branchId],
-    queryFn: () => window.api.listItems(search || undefined, { branchView: true, branchId }),
+    queryKey: ["items", search, branchId, view],
+    queryFn: () => window.api.listItems(search || undefined, { branchView: true, branchId, deleted: deletedView }),
     // Keep the current rows while the next search loads, so typing doesn't flash a skeleton.
     placeholderData: keepPreviousData,
   });
@@ -105,8 +132,23 @@ export function ItemsScreen() {
       ? !item.categoryId
       : item.categoryId === categoryId || categories.some((c) => c.id === item.categoryId && c.parentId === categoryId));
   const inBrand = (item: ItemWithStock) => brandId === ANY || (brandId === NONE ? !item.brandId : item.brandId === brandId);
-  const items = (itemsQuery.data ?? []).filter((i) => inCategory(i) && inBrand(i));
-  const sortedItems = sortItems(items, sortKey);
+  const inStock = (item: ItemWithStock) =>
+    stockFilter === "all" || stockStatus(item.currentStock, item.minStockAlert, item.isService) === stockFilter;
+  const items = sortItems(
+    (itemsQuery.data ?? []).filter((i) => inCategory(i) && inBrand(i) && inStock(i)),
+    sort,
+  );
+  const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const pageRows = items.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  // Ticked items still in the list (a refresh can drop some).
+  const selectedItems = items.filter((i) => selected.has(i.id));
+
+  // A different list: back to page 1, nothing ticked (so an action never hits rows you can't see).
+  React.useEffect(() => {
+    setPage(1);
+    setSelected(new Set());
+  }, [search, branchId, view, categoryId, brandId, stockFilter, pageSize]);
 
   const summaryQuery = useQuery({
     queryKey: ["reports", "stock-summary", branchId],
@@ -118,41 +160,64 @@ export function ItemsScreen() {
     queryKey: ["units"],
     queryFn: () => window.api.listUnits(),
   });
+  const unitName = (r: ItemWithStock) => units.find((u) => u.id === r.unitId)?.name ?? null;
+  const categoryName = (r: ItemWithStock) => {
+    const category = categories.find((c) => c.id === r.categoryId);
+    return category ? categoryPath(category, categories) : null;
+  };
 
-  function handleExport(format: TableFormat) {
+  const restore = useMutation({
+    mutationFn: (ids: string[]) => window.api.restoreItems(ids),
+    onSuccess: (count) => {
+      invalidateBusinessData(queryClient);
+      toast.success(t("items:delete.restored", { count }));
+      setSelected(new Set());
+    },
+    onError: (e) => showError(e),
+  });
+
+  function handleExport(format: TableFormat, rows: ItemWithStock[]) {
     downloadTable(
       "items",
       [
         { header: t("items:columns.name"), get: (r: ItemWithStock) => r.name },
-        {
-          header: t("items:columns.sku"),
-          get: (r: ItemWithStock) => r.sku ?? "",
-        },
-        {
-          header: t("items:columns.availableStock"),
-          get: (r: ItemWithStock) => r.currentStock,
-        },
-        {
-          header: t("items:columns.costPrice"),
-          get: (r: ItemWithStock) => csvMoney(r.purchasePrice),
-        },
-        {
-          header: t("items:columns.sellPrice"),
-          get: (r: ItemWithStock) => csvMoney(r.salePrice),
-        },
+        { header: t("items:columns.sku"), get: (r: ItemWithStock) => r.sku ?? "" },
+        { header: t("items:columns.category"), get: (r: ItemWithStock) => categoryName(r) ?? "" },
+        { header: t("items:columns.unit"), get: (r: ItemWithStock) => unitName(r) ?? "" },
+        { header: t("items:columns.availableStock"), get: (r: ItemWithStock) => r.currentStock },
+        ...(canSeeCosts ? [{ header: t("items:columns.costPrice"), get: (r: ItemWithStock) => csvMoney(r.purchasePrice) }] : []),
+        { header: t("items:columns.sellPrice"), get: (r: ItemWithStock) => csvMoney(r.salePrice) },
       ],
-      sortedItems,
+      rows,
       format,
     );
   }
 
-  const sortOptions: { value: SortKey; label: string }[] = [
-    { value: "name", label: t("items:sort.name") },
-    { value: "stockDesc", label: t("items:sort.stockHighLow") },
-    { value: "stockAsc", label: t("items:sort.stockLowHigh") },
-    { value: "priceDesc", label: t("items:sort.priceHighLow") },
-    { value: "priceAsc", label: t("items:sort.priceLowHigh") },
+  // The Filters menu's sort choices: phones have no column headers to click.
+  const sortOptions = [
+    { value: "name:asc", label: t("items:sort.name") },
+    { value: "stock:desc", label: t("items:sort.stockHighLow") },
+    { value: "stock:asc", label: t("items:sort.stockLowHigh") },
+    { value: "price:desc", label: t("items:sort.priceHighLow") },
+    { value: "price:asc", label: t("items:sort.priceLowHigh") },
   ];
+  const changeSort = (key: SortKey, direction: Sort["direction"]) => {
+    setSort({ key, direction });
+    setPage(1);
+  };
+  const filterCount = (sort.key !== "name" || sort.direction !== "asc" ? 1 : 0) + (deletedView ? 1 : 0);
+
+  // The two problem figures are also filters: click "Out of stock" to see those items.
+  const stockCell = (filter: Exclude<StockFilter, "all">, label: string, count: number) => (
+    <button
+      type="button"
+      aria-pressed={stockFilter === filter}
+      onClick={() => setStockFilter(stockFilter === filter ? "all" : filter)}
+      className={cn(STAT_CELL, stockFilter === filter && "bg-accent-50 hover:bg-accent-50")}
+    >
+      <Stat tile label={label} value={count} tone={count > 0 ? "negative" : "neutral"} />
+    </button>
+  );
 
   // Phones: on the coloured band, two figures a row (Stat tiles).
   const isPhone = useIsPhone();
@@ -162,21 +227,80 @@ export function ItemsScreen() {
         <StatCard className="max-sm:grid-cols-2 sm:grid-cols-2 lg:grid-cols-4">
           <Stat tile label={t("items:summary.totalItems")} value={summary.totalItems} />
           <Stat tile label={t("items:summary.inventoryValue")} value={formatMoney(summary.totalStockValue)} />
-          <Stat
-            tile
-            label={t("items:summary.lowStockAlerts")}
-            value={summary.lowStockCount}
-            tone={summary.lowStockCount > 0 ? "negative" : "neutral"}
-          />
-          <Stat
-            tile
-            label={t("items:summary.criticalStock")}
-            value={summary.criticalStockCount}
-            tone={summary.criticalStockCount > 0 ? "negative" : "neutral"}
-          />
+          {stockCell("low", t("items:summary.lowStockAlerts"), summary.lowStockCount)}
+          {stockCell("out", t("items:summary.criticalStock"), summary.criticalStockCount)}
         </StatCard>
       )}
     </QueryView>
+  );
+
+  const clearFilters = () => {
+    setCategoryId(ANY);
+    setBrandId(ANY);
+    setStockFilter("all");
+  };
+
+  const selectionBar = (
+    <>
+      <span className="font-medium">{t("items:selection.selected", { count: selectedItems.length })}</span>
+      {/* Gmail-style: once the whole page is ticked, offer every item in the list. */}
+      {selectedItems.length < items.length && pageRows.every((r) => selected.has(r.id)) && (
+        <Button variant="ghost" size="sm" onClick={() => setSelected(new Set(items.map((i) => i.id)))}>
+          {t("items:selection.selectAll", { count: items.length })}
+        </Button>
+      )}
+      <span className="ms-auto flex flex-wrap items-center gap-2">
+        {deletedView ? (
+          <Button
+            size="sm"
+            variant="outline"
+            isLoading={restore.isPending}
+            onClick={() => restore.mutate(selectedItems.map((i) => i.id))}
+          >
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            <span className="max-sm:sr-only">{t("items:selection.restore")}</span>
+          </Button>
+        ) : (
+          <>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => navigate("/items/bulk-edit", { state: { itemIds: selectedItems.map((i) => i.id) } })}
+            >
+              <Pencil className="h-4 w-4" aria-hidden="true" />
+              <span className="max-sm:sr-only">{t("items:bulkEdit")}</span>
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setCategorising(selectedItems.map((i) => i.id))}>
+              <Tags className="h-4 w-4" aria-hidden="true" />
+              <span className="max-sm:sr-only">{t("items:selection.setCategory")}</span>
+            </Button>
+            <ExportMenu onExport={(format) => handleExport(format, selectedItems)} />
+            <Button size="sm" variant="destructive" onClick={() => setDeleting(selectedItems)}>
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              <span className="max-sm:sr-only">{t("common:delete")}</span>
+            </Button>
+          </>
+        )}
+      </span>
+    </>
+  );
+
+  const pageSizeMenu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="sm">
+          {t("items:table.perPage", { count: pageSize })}
+          <ChevronDown className="h-4 w-4" aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>
+        {PAGE_SIZES.map((size) => (
+          <DropdownMenuItem key={size} onSelect={() => setPageSize(size)}>
+            {t("items:table.perPage", { count: size })}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 
   return (
@@ -216,31 +340,38 @@ export function ItemsScreen() {
                 ]}
               />
             )}
-            <ToolbarFilter label={t("common:list.filters")} count={sortKey !== "name" ? 1 : 0}>
-              <RadioChoices label={t("items:sort.label")} options={sortOptions} value={sortKey} onChange={setSortKey} />
+            <ToolbarFilter label={t("common:list.filters")} count={filterCount}>
+              <RadioChoices
+                label={t("items:sort.label")}
+                options={sortOptions}
+                value={`${sort.key}:${sort.direction}`}
+                onChange={(value) => {
+                  const [key, direction] = value.split(":") as [SortKey, Sort["direction"]];
+                  changeSort(key, direction);
+                }}
+              />
+              {canManageItems && (
+                <RadioChoices<View>
+                  label={t("items:view.label")}
+                  options={[
+                    { value: "active", label: t("items:view.active") },
+                    { value: "deleted", label: t("items:view.deleted") },
+                  ]}
+                  value={view}
+                  onChange={setView}
+                />
+              )}
             </ToolbarFilter>
           </>
         }
         actions={
           <>
-            <ExportMenu onExport={handleExport} />
+            <ExportMenu onExport={(format) => handleExport(format, items)} />
             <MoreMenu
               items={[
-                canManageItems && {
-                  label: t("items:bulkImport"),
-                  icon: FileSpreadsheet,
-                  to: "/items/bulk-import",
-                },
-                canManageItems && {
-                  label: t("items:bulkEdit"),
-                  icon: Pencil,
-                  to: "/items/bulk-edit",
-                },
-                canManageItems && {
-                  label: t("items:barcodeLabels"),
-                  icon: Barcode,
-                  to: "/items/barcode",
-                },
+                canManageItems && { label: t("items:bulkImport"), icon: FileSpreadsheet, to: "/items/bulk-import" },
+                canManageItems && { label: t("items:bulkEdit"), icon: Pencil, to: "/items/bulk-edit" },
+                canManageItems && { label: t("items:barcodeLabels"), icon: Barcode, to: "/items/barcode" },
               ]}
             />
             {canAdjustStock && (
@@ -256,10 +387,19 @@ export function ItemsScreen() {
 
       {!isPhone && summaryCard}
 
+      {deletedView && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-neutral-100 px-4 py-2.5 text-body text-neutral-700">
+          {t("items:view.deletedNote")}
+          <Button variant="ghost" size="sm" onClick={() => setView("active")}>
+            {t("items:view.backToActive")}
+          </Button>
+        </div>
+      )}
+
       <Card className="p-0">
         <QueryView query={itemsQuery} loading={<SkeletonRows rows={8} columns={6} className="shadow-none ring-0" />}>
           {(data) =>
-            sortedItems.length === 0 ? (
+            items.length === 0 ? (
               <div className="px-4 pb-6">
                 {data.length > 0 ? (
                   <EmptyState
@@ -268,13 +408,7 @@ export function ItemsScreen() {
                     title={t("items:filters.noMatchTitle")}
                     description={t("items:filters.noMatchDescription")}
                     action={
-                      <Button
-                        variant="outline"
-                        onClick={() => {
-                          setCategoryId(ANY);
-                          setBrandId(ANY);
-                        }}
-                      >
+                      <Button variant="outline" onClick={clearFilters}>
                         {t("items:filters.clear")}
                       </Button>
                     }
@@ -290,6 +424,13 @@ export function ItemsScreen() {
                         {t("items:clearSearch")}
                       </Button>
                     }
+                  />
+                ) : deletedView ? (
+                  <EmptyState
+                    icon={Trash2}
+                    compact
+                    title={t("items:view.deletedEmptyTitle")}
+                    description={t("items:view.deletedEmptyDescription")}
                   />
                 ) : (
                   <EmptyState
@@ -311,93 +452,161 @@ export function ItemsScreen() {
             ) : (
               <DataTable<ItemWithStock>
                 className="shadow-none ring-0"
-                rows={sortedItems}
+                stickyHeader
+                rows={pageRows}
                 getRowId={(r) => r.id}
                 onRowClick={(r) => navigate(`/items/${r.id}`)}
+                sort={{
+                  key: sort.key,
+                  direction: sort.direction,
+                  onChange: (key, direction) => changeSort(key as SortKey, direction),
+                }}
+                selection={
+                  canManageItems
+                    ? {
+                        selected,
+                        onChange: setSelected,
+                        bar: selectionBar,
+                        selectPageLabel: t("items:selection.selectPage"),
+                        selectRowLabel: t("items:selection.selectRow"),
+                        clearLabel: t("items:selection.clear"),
+                      }
+                    : undefined
+                }
+                pagination={{
+                  page: currentPage,
+                  pageCount,
+                  onPageChange: setPage,
+                  summary: t("items:table.showing", {
+                    from: (currentPage - 1) * pageSize + 1,
+                    to: (currentPage - 1) * pageSize + pageRows.length,
+                    total: items.length,
+                  }),
+                  pageSize: pageSizeMenu,
+                  previousLabel: t("items:table.previous"),
+                  nextLabel: t("items:table.next"),
+                }}
                 columns={[
                   {
                     key: "name",
-                    header: t("items:columns.name"),
-                    render: (r) =>
-                      r.variesByBranch ? (
-                        <span className="flex items-center gap-2">
-                          {r.name}
-                          <MutedTag>{t("items:variesByBranch")}</MutedTag>
+                    sortable: true,
+                    header: t("items:columns.item"),
+                    render: (r) => (
+                      <span className="flex min-w-0 items-center gap-3">
+                        <ItemThumb item={r} className="h-9 w-9 rounded-lg text-caption" />
+                        <span className="flex min-w-0 flex-col">
+                          <span className="flex items-center gap-2 font-medium">
+                            <span className="truncate">{r.name}</span>
+                            {r.variesByBranch && <MutedTag>{t("items:variesByBranch")}</MutedTag>}
+                          </span>
+                          {r.sku && (
+                            <span className="truncate text-caption text-neutral-500">{t("items:skuLine", { sku: r.sku })}</span>
+                          )}
                         </span>
-                      ) : (
-                        r.name
-                      ),
+                      </span>
+                    ),
+                    mobileRender: (r) => r.name,
                   },
                   {
-                    key: "availableStock",
+                    key: "category",
+                    mobile: "hidden",
+                    header: t("items:columns.category"),
+                    render: (r) => categoryName(r) ?? <span className="text-neutral-400">—</span>,
+                  },
+                  {
+                    key: "stock",
+                    sortable: true,
                     mobile: "labelled",
-                    mobileRender: (r) => (r.isService ? <ServiceTag /> : r.currentStock),
-                    header: t("items:columns.availableStock"),
+                    header: t("items:columns.stock"),
                     align: "end",
+                    mobileRender: (r) => (r.isService ? <ServiceTag /> : <StockQty item={r} unit={unitName(r)} />),
                     render: (r) => {
                       if (r.isService) return <ServiceTag />;
-                      const packed = packBreakdown(
-                        r.currentStock,
-                        r.id,
-                        units.find((u) => u.id === r.unitId)?.name ?? null,
-                        packs,
-                      );
+                      const packed = packBreakdown(r.currentStock, r.id, unitName(r), packs);
                       return (
                         <span className="flex flex-col items-end">
-                          {r.currentStock}
+                          <StockQty item={r} unit={unitName(r)} />
                           {packed && <span className="text-caption text-neutral-500">{packed}</span>}
                         </span>
                       );
                     },
                   },
+                  ...(canSeeCosts
+                    ? [
+                        {
+                          key: "cost",
+                          sortable: true,
+                          mobile: "hidden" as const,
+                          header: t("items:columns.costPrice"),
+                          align: "end" as const,
+                          render: (r: ItemWithStock) => (
+                            <span className="tabular-nums text-neutral-600">
+                              {r.purchasePrice != null ? formatMoney(r.purchasePrice) : "—"}
+                            </span>
+                          ),
+                        },
+                      ]
+                    : []),
                   {
-                    key: "unit",
-                    mobile: "hidden",
-                    header: t("items:columns.unit"),
-                    render: (r) => units.find((u) => u.id === r.unitId)?.name ?? "—",
-                  },
-                  {
-                    key: "costPrice",
-                    mobile: "labelled",
-                    header: t("items:columns.costPrice"),
-                    align: "end",
-                    render: (r) => formatMoney(r.purchasePrice ?? 0),
-                  },
-                  {
-                    key: "sellPrice",
+                    key: "price",
+                    sortable: true,
                     mobile: "value",
                     header: t("items:columns.sellPrice"),
                     align: "end",
-                    render: (r) => formatMoney(r.salePrice),
+                    render: (r) => <span className="tabular-nums">{formatMoney(r.salePrice)}</span>,
                   },
                   {
                     key: "actions",
                     header: t("items:columns.actions"),
                     align: "end",
-                    render: (r) =>
-                      !canAdjustStock ? null : (
+                    render: (r) => {
+                      const menu = deletedView
+                        ? canManageItems && (
+                            <DropdownMenuItem onSelect={() => restore.mutate([r.id])}>
+                              <RotateCcw className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                              {t("items:selection.restore")}
+                            </DropdownMenuItem>
+                          )
+                        : (canAdjustStock || canManageItems) && (
+                            <>
+                              {canAdjustStock && (
+                                <>
+                                  <DropdownMenuItem onSelect={() => setRowStockAdjustItemId(r.id)}>
+                                    {t("items:stockInOut")}
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onSelect={() => setTransferItemId(r.id)}>
+                                    <ArrowLeftRight className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                                    {t("items:transferStock")}
+                                  </DropdownMenuItem>
+                                </>
+                              )}
+                              {canManageItems && (
+                                <DropdownMenuItem
+                                  onSelect={() => setDeleting([r])}
+                                  className="text-danger-600 data-[highlighted]:text-danger-700"
+                                >
+                                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                                  {t("common:delete")}
+                                </DropdownMenuItem>
+                              )}
+                            </>
+                          );
+                      return !menu ? null : (
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <button
                               type="button"
                               onClick={(e) => e.stopPropagation()}
                               className="rounded-full p-1.5 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
-                              aria-label={t("items:columns.actions")}
+                              aria-label={t("common:list.actionsFor", { name: r.name })}
                             >
                               <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
                             </button>
                           </DropdownMenuTrigger>
-                          <DropdownMenuContent>
-                            <DropdownMenuItem onSelect={() => setRowStockAdjustItemId(r.id)}>
-                              {t("items:stockInOut")}
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => setTransferItemId(r.id)}>
-                              <ArrowLeftRight className="h-4 w-4 text-neutral-400" aria-hidden="true" />
-                              {t("items:transferStock")}
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
+                          <DropdownMenuContent>{menu}</DropdownMenuContent>
                         </DropdownMenu>
-                      ),
+                      );
+                    },
                   },
                 ]}
               />
@@ -415,6 +624,39 @@ export function ItemsScreen() {
         onClose={() => setRowStockAdjustItemId(null)}
       />
       <TransferStockModal open={transferItemId !== null} itemId={transferItemId} onClose={() => setTransferItemId(null)} />
+      <DeleteItemsDialog
+        items={deleting}
+        onClose={() => setDeleting([])}
+        onDone={() => (setDeleting([]), setSelected(new Set()))}
+      />
+      <SetCategoryModal
+        itemIds={categorising}
+        onClose={() => setCategorising([])}
+        onDone={() => (setCategorising([]), setSelected(new Set()))}
+      />
     </div>
+  );
+}
+
+/** "72 pcs" with a red dot when out of stock and an amber one when running low (the word is read out too). */
+function StockQty({ item, unit }: { item: ItemWithStock; unit: string | null }) {
+  const { t } = useTranslation("items");
+  const status = stockStatus(item.currentStock, item.minStockAlert, item.isService);
+  return (
+    <span className={cn("inline-flex items-center gap-2 tabular-nums", status === "out" && "text-danger-700")}>
+      {status !== "ok" && (
+        <>
+          <span
+            aria-hidden="true"
+            className={cn("h-2 w-2 rounded-full", status === "out" ? "bg-danger-500" : "bg-warning-500")}
+          />
+          <span className="sr-only">{t(`stockStatus.${status}`)}</span>
+        </>
+      )}
+      <span dir="ltr">
+        {item.currentStock}
+        {unit && <span className="ms-1 text-neutral-500">{unit}</span>}
+      </span>
+    </span>
   );
 }

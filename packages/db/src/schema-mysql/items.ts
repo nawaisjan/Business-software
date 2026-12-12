@@ -49,6 +49,11 @@ export const items = mysqlTable("items", {
   posFavourite: boolean("pos_favourite").notNull().default(false),
   /** Sold at every branch, new ones included, unless a branch says otherwise (item_branches). */
   allBranches: boolean("all_branches").notNull().default(true),
+  /**
+   * Deleted by the owner (Items → Delete): hidden from lists, the till, scanning and pickers, kept for
+   * old bills and history. Never a real delete (synced rows are never deleted); Restore clears it.
+   */
+  deletedAt: bigint("deleted_at", { mode: "number" }),
   createdAt: createdAt(),
   ...editStamps(),
 });

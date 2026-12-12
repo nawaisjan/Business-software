@@ -54,6 +54,9 @@ import {
   importParties,
   MAX_IMPORT_ROWS,
   bulkUpdateItems,
+  deleteItems,
+  restoreItems,
+  setItemsCategory,
   createWarehouse,
   listWarehouses,
   listTransfers,
@@ -254,6 +257,7 @@ import {
   type ResetPinInput,
   type RecoverPinInput,
   type BulkItemUpdate,
+  type SetItemsCategoryInput,
   type CreateWarehouseInput,
   type ListTransfersInput,
   type CreateTransferInput,
@@ -625,6 +629,7 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
         businessId: ctx.business.id,
         search,
         branchId: options?.sellHere ? ctx.branchId : options?.branchView ? viewBranch(s, options.branchId) : undefined,
+        deleted: options?.deleted,
       });
       return canSeeCosts(s) ? rows : rows.map(withoutCosts);
     },
@@ -743,6 +748,32 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
         summary: `Bulk-edited ${changed} items`,
         details: { before, changes: updates },
       });
+      return changed;
+    },
+
+    itemsDelete: async (s, itemIds: string[]) => {
+      const result = await deleteItems(db, { businessId: requireContext(s).business.id }, itemIds);
+      if (result.deleted.length > 0)
+        await audit(s, {
+          action: "items.delete",
+          summary: `Deleted ${result.deleted.length} item${result.deleted.length === 1 ? "" : "s"}`,
+          details: { deleted: result.deleted, keptWithStock: result.withStock },
+        });
+      return result;
+    },
+
+    itemsRestore: async (s, itemIds: string[]) => {
+      const restored = await restoreItems(db, { businessId: requireContext(s).business.id }, itemIds);
+      if (restored > 0)
+        await audit(s, { action: "items.restore", summary: `Restored ${restored} deleted item${restored === 1 ? "" : "s"}`, details: { itemIds } });
+      return restored;
+    },
+
+    itemsSetCategory: async (s, input: SetItemsCategoryInput) => {
+      const ctx = requireContext(s);
+      const before = await Promise.all(input.itemIds.map(async (itemId) => ({ itemId, ...(await getItemSnapshot(db, ctx.business.id, itemId)) })));
+      const changed = await setItemsCategory(db, { businessId: ctx.business.id }, input);
+      await audit(s, { action: "items.setCategory", summary: `Set the category of ${changed} items`, details: { before, categoryId: input.categoryId } });
       return changed;
     },
 

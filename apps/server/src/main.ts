@@ -13,7 +13,7 @@ import { buildServer } from "./app";
  * - TZ: the shops' time zone for "today" in reports (default Asia/Karachi)
  *
  * The built server (`pnpm build:online` → apps/server/dist, see scripts/build.mjs) is one folder:
- * main.js, the database migrations and the web app, which it serves at "/". In development the
+ * main.js (CommonJS), the database migrations and the web app, which it serves at "/". In development the
  * web app runs on its own (Vite) and the migrations are read from packages/db.
  */
 process.env.TZ ??= "Asia/Karachi";
@@ -27,13 +27,21 @@ if (!url) {
 const here = path.dirname(fileURLToPath(import.meta.url));
 const built = existsSync(path.join(here, "migrations-mysql"));
 
-const db = createMysqlDbClient({ uri: url });
-await migrateMysql(db, built ? path.join(here, "migrations-mysql") : undefined);
-const app = await buildServer({
-  db,
-  trustProxy: process.env.TRUST_PROXY === "true",
-  webUrl: process.env.WEB_URL,
-  webRoot: built ? path.join(here, "web") : undefined,
-  logger: true,
+// No top-level await: the built file is CommonJS, which a host may load with require() (Hostinger does).
+async function start() {
+  const db = createMysqlDbClient({ uri: url! });
+  await migrateMysql(db, built ? path.join(here, "migrations-mysql") : undefined);
+  const app = await buildServer({
+    db,
+    trustProxy: process.env.TRUST_PROXY === "true",
+    webUrl: process.env.WEB_URL,
+    webRoot: built ? path.join(here, "web") : undefined,
+    logger: true,
+  });
+  await app.listen({ port: Number(process.env.PORT ?? 3000), host: process.env.HOST ?? "0.0.0.0" });
+}
+
+start().catch((error: unknown) => {
+  console.error("The server could not start:", error);
+  process.exit(1);
 });
-await app.listen({ port: Number(process.env.PORT ?? 3000), host: process.env.HOST ?? "0.0.0.0" });

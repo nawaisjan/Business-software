@@ -281,7 +281,7 @@ async function checkOwnerPassword(
   const [record] = login ? await db.select().from(ownerLogins).where(loginWhere(login)).limit(1) : [];
   if (!record) {
     // Same work as a real check, so timing doesn't reveal which logins exist.
-    await verifyPassword(password, DUMMY_HASH);
+    await verifyPassword(password, await DUMMY_HASH);
     throw new AuthError(WRONG_LOGIN);
   }
   if (record.lockedUntil != null && record.lockedUntil > now) {
@@ -718,5 +718,5 @@ function deviceName(input: unknown, fallback: string): string {
   return name || fallback;
 }
 
-/** A real hash of nothing, for constant-time misses. */
-const DUMMY_HASH = await hashPassword(newToken());
+/** A real hash of nothing, for constant-time misses (made once at start; no top-level await, see main.ts). */
+const DUMMY_HASH = hashPassword(newToken());

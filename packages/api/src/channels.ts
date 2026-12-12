@@ -27,6 +27,8 @@ export const API_CHANNELS = {
   chequesRecord: "cheques:record",
   chequesClear: "cheques:clear",
   chequesBounce: "cheques:bounce",
+  chequesClearMany: "cheques:clear-many",
+  chequesBounceMany: "cheques:bounce-many",
   chequesRedeposit: "cheques:redeposit",
   chequesCancel: "cheques:cancel",
   itemsList: "items:list",

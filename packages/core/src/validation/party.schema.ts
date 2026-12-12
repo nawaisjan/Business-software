@@ -112,3 +112,15 @@ export const bounceChequeSchema = z.object({
 });
 
 export type BounceChequeInput = z.infer<typeof bounceChequeSchema>;
+
+const chequeIdsSchema = z.array(z.string().min(1)).min(1, "Select at least one cheque").max(1000);
+
+/** Cheques → select → Mark cleared: one account and day for all of them (one deposit slip). */
+export const clearChequesSchema = clearChequeSchema.omit({ chequeId: true }).extend({ chequeIds: chequeIdsSchema });
+export type ClearChequesInput = z.infer<typeof clearChequesSchema>;
+
+/** Cheques → select → Mark bounced. A bank charge is added one cheque at a time (it differs per cheque). */
+export const bounceChequesSchema = bounceChequeSchema
+  .omit({ chequeId: true, charge: true })
+  .extend({ chequeIds: chequeIdsSchema });
+export type BounceChequesInput = z.infer<typeof bounceChequesSchema>;

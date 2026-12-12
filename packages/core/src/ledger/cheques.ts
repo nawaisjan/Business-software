@@ -4,10 +4,14 @@ import type { ChequeStatus, PaymentDirection } from "@business-suite/types";
 import { toPaisa } from "@business-suite/types";
 import {
   bounceChequeSchema,
+  bounceChequesSchema,
   clearChequeSchema,
+  clearChequesSchema,
   recordChequeSchema,
   type BounceChequeInput,
+  type BounceChequesInput,
   type ClearChequeInput,
+  type ClearChequesInput,
   type RecordChequeInput,
 } from "../validation/party.schema";
 import { insertRow, updateRow, withTransaction, type Db } from "../lib/db";
@@ -239,4 +243,55 @@ export async function pendingChequesByParty(db: DbClient, businessId: string): P
     .where(and(eq(cheques.businessId, businessId), eq(cheques.direction, "in"), eq(cheques.status, "pending")))
     .groupBy(cheques.partyId);
   return new Map(rows.map((r) => [r.partyId, Number(r.total)]));
+}
+
+export interface ChequeBatchResult {
+  done: Cheque[];
+  /** Left as they were, with the reason (e.g. dated after the chosen day, already cleared). */
+  skipped: { id: string; number: string; reason: string }[];
+}
+
+/**
+ * Many cheques at once: each one is tried in its own savepoint, so one that can't change (a later
+ * date, already cleared) is skipped with its reason and the rest still go through.
+ */
+async function eachCheque(
+  db: DbClient,
+  businessId: string,
+  chequeIds: string[],
+  change: (tx: Db, chequeId: string) => Promise<Cheque>,
+): Promise<ChequeBatchResult> {
+  return withTransaction(db, async (tx) => {
+    const own = await tx
+      .select({ id: cheques.id, number: cheques.number })
+      .from(cheques)
+      .where(and(eq(cheques.businessId, businessId), inArray(cheques.id, chequeIds)));
+    const result: ChequeBatchResult = { done: [], skipped: [] };
+    for (const { id, number } of own) {
+      try {
+        result.done.push(await change(tx, id));
+      } catch (e) {
+        result.skipped.push({ id, number, reason: e instanceof Error ? e.message : String(e) });
+      }
+    }
+    return result;
+  });
+}
+
+export async function clearCheques(
+  db: DbClient,
+  ctx: { businessId: string },
+  rawInput: ClearChequesInput,
+): Promise<ChequeBatchResult> {
+  const { chequeIds, ...rest } = clearChequesSchema.parse(rawInput);
+  return eachCheque(db, ctx.businessId, chequeIds, (tx, chequeId) => clearCheque(tx, ctx, { chequeId, ...rest }));
+}
+
+export async function bounceCheques(
+  db: DbClient,
+  ctx: { businessId: string },
+  rawInput: BounceChequesInput,
+): Promise<ChequeBatchResult> {
+  const { chequeIds, ...rest } = bounceChequesSchema.parse(rawInput);
+  return eachCheque(db, ctx.businessId, chequeIds, (tx, chequeId) => bounceCheque(tx, ctx, { chequeId, ...rest }));
 }

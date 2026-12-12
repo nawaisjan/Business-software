@@ -10,6 +10,7 @@ import { QueryView } from "../../components/QueryStates";
 import { invalidateBusinessData } from "../../lib/invalidate";
 import { ipcErrorMessage } from "../../lib/errors";
 import { useDraftStore } from "../../lib/draft-store";
+import type { Bill } from "../../lib/bill";
 
 /** Sale returns refund a customer; purchase returns get money back from a supplier. */
 export type ReturnKind = "sale" | "purchase";
@@ -220,6 +221,39 @@ async function loadNote(kind: ReturnKind, returnId: string): Promise<NoteDetail 
   return d && { ...d, reference: d.billNumber };
 }
 
+/** A return as its printed note: a credit note for a sale return, a debit note for a purchase return. */
+function noteBill(kind: ReturnKind, detail: NoteDetail): Bill {
+  return {
+    kind: kind === "sale" ? "creditNote" : "debitNote",
+    number: detail.returnNumber,
+    branchId: detail.branchId,
+    against: detail.reference,
+    date: detail.date,
+    party: detail.partyName ? { name: detail.partyName, phone: detail.partyPhone } : null,
+    lines: detail.lines.map((l) => ({
+      name: l.itemName,
+      qty: l.qty,
+      unitPrice: Math.round(l.amount / l.qty),
+      amount: l.amount,
+    })),
+    subtotal: detail.total,
+    discount: 0,
+    tax: 0,
+    total: detail.total,
+    payments: [],
+    exchangeCredit: 0,
+    balanceDue: 0,
+    notes: detail.reason,
+  };
+}
+
+/** A saved return's note, fetched fresh (for printing several from a list). */
+export async function loadReturnBill(kind: ReturnKind, returnId: string): Promise<Bill> {
+  const detail = await loadNote(kind, returnId);
+  if (!detail) throw new Error("This return couldn't be found.");
+  return noteBill(kind, detail);
+}
+
 /** After saving: the printable credit note (sale) or debit note (purchase). */
 export function ReturnNote({
   kind,
@@ -265,28 +299,7 @@ export function ReturnNote({
                 </Button>
               )
             }
-            invoice={{
-              kind: kind === "sale" ? "creditNote" : "debitNote",
-              number: detail.returnNumber,
-              branchId: detail.branchId,
-              against: detail.reference,
-              date: detail.date,
-              party: detail.partyName ? { name: detail.partyName, phone: detail.partyPhone } : null,
-              lines: detail.lines.map((l) => ({
-                name: l.itemName,
-                qty: l.qty,
-                unitPrice: Math.round(l.amount / l.qty),
-                amount: l.amount,
-              })),
-              subtotal: detail.total,
-              discount: 0,
-              tax: 0,
-              total: detail.total,
-              payments: [],
-              exchangeCredit: 0,
-              balanceDue: 0,
-              notes: detail.reason,
-            }}
+            invoice={noteBill(kind, detail)}
           />
         )
       }

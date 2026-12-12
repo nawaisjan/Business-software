@@ -99,7 +99,18 @@
     "actionsFor": "{{name}} ke ikhtiyarat",
     "clearSearch": "Clear search",
     "filters": "Filters",
-    "showMore": "Show more"
+    "showMore": "Show more",
+    "selected": "{{count}} selected · {{amount}}",
+    "selectAll": "Select all",
+    "selectRow": "Select row",
+    "clearSelection": "Clear selection",
+    "printBills_one": "Print {{count}} bill",
+    "printBills_other": "Print {{count}} bills",
+    "printTooMany": "Print up to {{max}} bills at a time. Tick fewer and try again.",
+    "billsFailed": "Couldn't load the bills to print",
+    "printList": "Print list",
+    "printedOn_one": "{{date}} · {{count}} entry",
+    "printedOn_other": "{{date}} · {{count}} entries"
   },
   "paymentStatus": {
     "paid": "Ada Shuda",

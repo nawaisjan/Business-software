@@ -37,6 +37,8 @@ export const CHANNEL_PERMISSIONS: Record<ChannelName, ChannelAccess> = {
   // Clearing, bouncing or cancelling moves (or stops) real money: not cashiers.
   chequesClear: "accounts.manage",
   chequesBounce: "accounts.manage",
+  chequesClearMany: "accounts.manage",
+  chequesBounceMany: "accounts.manage",
   chequesRedeposit: "accounts.manage",
   chequesCancel: "accounts.manage",
 

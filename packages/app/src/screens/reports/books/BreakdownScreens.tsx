@@ -15,7 +15,12 @@ import type {
 } from "@business-suite/core";
 import { DataTable, EmptyState, type DataTableColumn } from "@business-suite/ui";
 import { ReportShell } from "../../../components/ReportShell";
-import { downloadTable } from "../../../lib/spreadsheet";
+import { downloadTable, type TableFormat } from "../../../lib/spreadsheet";
+import { ExportMenu } from "../../../components/ExportMenu";
+import { PrintBills, PrintBillsButton, useDocumentSelection } from "../../../components/DocumentSelection";
+import { loadSaleBill, type Bill } from "../../../lib/bill";
+import { loadReturnBill } from "../../returns/RefundPanel";
+import { useCan } from "../../../lib/use-can";
 import { csvMoney } from "../../../lib/csv";
 import { formatDateLabel } from "../../../lib/date-range";
 import { BooksLinesDrawer, PeriodControls, entryKindLabel, money, toPeriod, type StatementBlock } from "./BooksReportParts";
@@ -131,6 +136,7 @@ function ListReport<T>({
   columns,
   rowId,
   note,
+  bulk,
 }: {
   title: string;
   exportName: string;
@@ -140,6 +146,8 @@ function ListReport<T>({
   columns: (period: Period) => ListColumn<T>[];
   rowId: (row: T) => string;
   note?: string;
+  /** Tick rows → print their bills (one per page) or export just those rows. */
+  bulk?: { amountOf: (row: T) => number; load: (row: T) => Promise<Bill>; fileName: string };
 }) {
   const { t } = useTranslation("moreReports");
   const [period, setPeriod] = usePeriodChoice();
@@ -149,21 +157,44 @@ function ListReport<T>({
     queryFn: () => fetch(range),
   });
   const cols = columns(range);
+  const exportRows = (rows: T[], format: TableFormat) =>
+    downloadTable(
+      exportName,
+      cols.map((c) => ({ header: c.header, get: c.csv })),
+      rows,
+      format,
+    );
+  const [printing, setPrinting] = React.useState<T[] | null>(null);
+  const selection = useDocumentSelection({
+    rows: query.data?.rows ?? [],
+    getId: rowId,
+    amountOf: bulk?.amountOf ?? (() => 0),
+    actions: (ticked) => (
+      <>
+        <PrintBillsButton count={ticked.length} onPrint={() => setPrinting(ticked)} />
+        <ExportMenu onExport={(format) => exportRows(ticked, format)} />
+      </>
+    ),
+  });
+  if (bulk && printing) {
+    const byId = new Map(printing.map((r) => [rowId(r), r]));
+    return (
+      <PrintBills
+        ids={[...byId.keys()]}
+        load={(id) => bulk.load(byId.get(id)!)}
+        fileName={bulk.fileName}
+        onDone={() => setPrinting(null)}
+        backLabel={title}
+      />
+    );
+  }
   return (
     <ReportShell
       title={title}
       query={query}
       skeleton={{ cards: 0, columns: cols.length }}
       filters={<PeriodControls value={period} onChange={setPeriod} columns={false} />}
-      onExport={(format) =>
-        query.data &&
-        downloadTable(
-          exportName,
-          cols.map((c) => ({ header: c.header, get: c.csv })),
-          query.data.rows,
-          format,
-        )
-      }
+      onExport={(format) => query.data && exportRows(query.data.rows, format)}
     >
       {query.data && (
         <div className="flex flex-col gap-3">
@@ -171,6 +202,7 @@ function ListReport<T>({
           <DataTable<T>
             rows={query.data.rows}
             getRowId={rowId}
+            selection={bulk ? selection : undefined}
             columns={cols}
             emptyState={<EmptyState icon={History} title={t("empty.title")} description={t("empty.description")} />}
           />
@@ -247,6 +279,8 @@ export function AllTransactionsScreen() {
 /** Cancelled sales and returns, with who did it and why. */
 export function VoidsAndReturnsScreen() {
   const { t } = useTranslation("moreReports");
+  // Printing opens each bill or note, which needs what opening one needs.
+  const canPrint = [useCan("parties.view"), useCan("sales.return"), useCan("purchases.create")].every(Boolean);
   return (
     <ListReport<VoidOrReturnRow>
       title={t("voids.title")}
@@ -254,6 +288,19 @@ export function VoidsAndReturnsScreen() {
       queryKey="books-voids-returns"
       fetch={async (p) => ({ rows: await window.api.getVoidsAndReturns(p) })}
       rowId={(r) => `${r.kind}:${r.id}`}
+      bulk={
+        canPrint
+          ? {
+              amountOf: (r) => r.amount,
+              // A void prints the cancelled bill (marked voided); a return its credit or debit note.
+              load: (r) =>
+                r.kind === "void"
+                  ? loadSaleBill(r.id, { duplicate: true })
+                  : loadReturnBill(r.kind === "saleReturn" ? "sale" : "purchase", r.id),
+              fileName: "Voids-and-returns.pdf",
+            }
+          : undefined
+      }
       columns={() => [
         {
           key: "date",

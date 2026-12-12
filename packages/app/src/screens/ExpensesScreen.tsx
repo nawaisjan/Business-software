@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Ban, HandCoins } from "lucide-react";
+import { Ban, HandCoins, Printer } from "lucide-react";
 import {
   Button,
   ConfirmDialog,
@@ -17,6 +17,7 @@ import {
   cn,
   useToast,
   useIsPhone,
+  type DataTableSelection,
 } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
 import type { ExpenseList, ExpenseRow } from "@business-suite/core";
@@ -31,8 +32,7 @@ import { ipcErrorMessage } from "../lib/errors";
 import { useCan } from "../lib/use-can";
 import { useSearchParamAction } from "../lib/use-search-param-action";
 import { ExportMenu } from "../components/ExportMenu";
-import { csvMoney } from "../lib/csv";
-import { downloadTable } from "../lib/spreadsheet";
+import { exportList, PrintList, useDocumentSelection, type ListColumn } from "../components/DocumentSelection";
 
 /**
  * Money paid out to run the shop (plans/research/expenses.md): the period's expenses with their
@@ -51,6 +51,49 @@ export function ExpensesScreen() {
   useSearchParamAction("new", () => setAdding(true));
   const isPhone = useIsPhone();
 
+  const columns: ListColumn<ExpenseRow>[] = [
+    { header: t("common:date"), get: (r) => formatDateLabel(r.date) },
+    { header: t("expenses:category"), get: (r) => r.category },
+    { header: t("expenses:paidFrom"), get: (r) => r.accountName ?? "" },
+    { header: t("expenses:paidTo"), get: (r) => r.partyName ?? "" },
+    { header: t("common:notes"), get: (r) => r.note ?? "" },
+    { header: t("expenses:amount"), get: (r) => r.amount, money: true },
+    { header: t("expenses:voidedBadge"), get: (r) => (r.voidedAt ? t("expenses:voidedBadge") : "") },
+  ];
+  // Tick expenses → a printed list of them with their total (voided ones left out), or export just those rows.
+  const [printing, setPrinting] = React.useState<ExpenseRow[] | null>(null);
+  const selection = useDocumentSelection({
+    rows: query.data?.rows ?? [],
+    getId: (r) => r.id,
+    amountOf: (r) => (r.voidedAt ? 0 : r.amount),
+    actions: (ticked) => {
+      const live = ticked.filter((r) => !r.voidedAt);
+      return (
+        <>
+          <Button size="sm" disabled={live.length === 0} onClick={() => setPrinting(live)}>
+            <Printer className="h-4 w-4" aria-hidden="true" />
+            {t("common:list.printList")}
+          </Button>
+          <ExportMenu onExport={(format) => exportList("expenses", columns, ticked, format)} />
+        </>
+      );
+    },
+  });
+  if (printing) {
+    return (
+      <PrintList
+        title={t("expenses:title")}
+        // Up to the amount, which the list adds up.
+        columns={columns.slice(0, 6)}
+        rows={printing}
+        getId={(r) => r.id}
+        total={printing.reduce((s, r) => s + r.amount, 0)}
+        onDone={() => setPrinting(null)}
+        backLabel={t("expenses:title")}
+      />
+    );
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
@@ -65,44 +108,7 @@ export function ExpensesScreen() {
           <>
             <ExportMenu
               disabled={!query.data?.rows.length}
-              onExport={(format) =>
-                query.data &&
-                downloadTable(
-                  "expenses",
-                  [
-                    {
-                      header: t("common:date"),
-                      get: (r: ExpenseRow) => formatDateLabel(r.date),
-                    },
-                    {
-                      header: t("expenses:category"),
-                      get: (r: ExpenseRow) => r.category,
-                    },
-                    {
-                      header: t("expenses:amount"),
-                      get: (r: ExpenseRow) => csvMoney(r.amount),
-                    },
-                    {
-                      header: t("expenses:paidFrom"),
-                      get: (r: ExpenseRow) => r.accountName ?? "",
-                    },
-                    {
-                      header: t("expenses:paidTo"),
-                      get: (r: ExpenseRow) => r.partyName ?? "",
-                    },
-                    {
-                      header: t("common:notes"),
-                      get: (r: ExpenseRow) => r.note ?? "",
-                    },
-                    {
-                      header: t("expenses:voidedBadge"),
-                      get: (r: ExpenseRow) => (r.voidedAt ? t("expenses:voidedBadge") : ""),
-                    },
-                  ],
-                  query.data.rows,
-                  format,
-                )
-              }
+              onExport={(format) => query.data && exportList("expenses", columns, query.data.rows, format)}
             />
           </>
         }
@@ -130,7 +136,7 @@ export function ExpensesScreen() {
           ) : (
             <>
               {!isPhone && <ExpenseSummary list={list} />}
-              <ExpenseTable rows={list.rows} total={list.total} />
+              <ExpenseTable rows={list.rows} total={list.total} selection={selection} />
             </>
           )
         }
@@ -291,7 +297,7 @@ function ExpenseSummary({ list }: { list: ExpenseList }) {
   );
 }
 
-function ExpenseTable({ rows, total }: { rows: ExpenseRow[]; total: number }) {
+function ExpenseTable({ rows, total, selection }: { rows: ExpenseRow[]; total: number; selection: DataTableSelection }) {
   const { t } = useTranslation(["expenses", "common"]);
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -317,6 +323,7 @@ function ExpenseTable({ rows, total }: { rows: ExpenseRow[]; total: number }) {
       <DataTable<ExpenseRow>
         rows={rows}
         getRowId={(r) => r.id}
+        selection={selection}
         totals={{
           label: t("expenses:total"),
           values: { amount: formatMoney(total) },

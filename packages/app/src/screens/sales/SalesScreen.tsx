@@ -34,7 +34,7 @@ import {
 import type { SaleReportRow } from "@business-suite/core";
 import { getThisMonthRange, formatDateLabel, type DateRange } from "../../lib/date-range";
 import { csvMoney } from "../../lib/csv";
-import { downloadTable } from "../../lib/spreadsheet";
+import { downloadTable, type TableFormat } from "../../lib/spreadsheet";
 import { ExportMenu } from "../../components/ExportMenu";
 import { PageHeader } from "../../components/PageHeader";
 import { InvoiceScreen } from "../../components/InvoiceScreen";
@@ -50,7 +50,8 @@ import {
   ToolbarFilter,
   type ListSort,
 } from "../../components/ListToolbar";
-import { billFromSale } from "../../lib/bill";
+import { billFromSale, loadSaleBill } from "../../lib/bill";
+import { PrintBills, PrintBillsButton, useDocumentSelection } from "../../components/DocumentSelection";
 import type { SalePrefill } from "../SaleScreen";
 import { useOpenParam } from "../../lib/use-open-param";
 import { useReportBack } from "../../lib/page-bar";
@@ -197,7 +198,11 @@ export function SalesScreen() {
   const reprint = billQuery.data
     ? { bill: billFromSale(billQuery.data, { duplicate: true }), onReceipt: billQuery.data.channel === "pos" }
     : null;
-  useReportBack(opened.openId ? { label: t("sales:backToList"), onClick: opened.close } : undefined);
+  // Tick bills → print them all (one per page) or export just those rows.
+  const [printIds, setPrintIds] = React.useState<string[] | null>(null);
+  const stopPrinting = () => setPrintIds(null);
+  const backTo = opened.openId ? opened.close : printIds ? stopPrinting : null;
+  useReportBack(backTo ? { label: t("sales:backToList"), onClick: backTo } : undefined);
   const billFailed = billQuery.isError || (billQuery.isSuccess && !billQuery.data);
   React.useEffect(() => {
     if (!billFailed) return;
@@ -302,6 +307,59 @@ export function SalesScreen() {
   const hasFilters =
     channels.size > 0 || statuses.size > 0 || paymentModes.size > 0 || amountMin != null || amountMax != null || !!search;
 
+  const channelLabel = (channel: string) => (channel === "pos" ? t("reports:sale.channelPos") : t("reports:sale.channelInvoice"));
+  const modeLabel = (mode: string) => t(`reports:sale.filters.method${capitalized(mode)}`);
+  const statusLabel = (r: SaleReportRow) =>
+    [t(`common:paymentStatus.${r.paymentStatus}`), r.paymentMode && modeLabel(r.paymentMode)].filter(Boolean).join(" · ");
+
+  const exportSales = (rows: SaleReportRow[], format: TableFormat) =>
+    downloadTable(
+      "sales",
+      [
+        {
+          header: t("common:date"),
+          get: (r: SaleReportRow) => formatDateLabel(r.date),
+        },
+        {
+          header: t("reports:sale.invoiceNumber"),
+          get: (r: SaleReportRow) => r.invoiceNumber,
+        },
+        {
+          header: t("reports:sale.channel"),
+          get: (r: SaleReportRow) => channelLabel(r.channel),
+        },
+        {
+          header: t("reports:sale.party"),
+          get: (r: SaleReportRow) => r.partyName ?? t("common:walkInCustomer"),
+        },
+        {
+          header: t("reports:sale.status"),
+          get: (r: SaleReportRow) => (r.voidedAt ? t("reports:sale.voided") : statusLabel(r)),
+        },
+        {
+          header: t("common:total"),
+          get: (r: SaleReportRow) => csvMoney(r.total),
+        },
+        {
+          header: t("reports:sale.balance"),
+          get: (r: SaleReportRow) => csvMoney(r.balance),
+        },
+      ],
+      rows,
+      format,
+    );
+  const selection = useDocumentSelection({
+    rows: data?.rows ?? [],
+    getId: (r) => r.id,
+    amountOf: (r) => (r.voidedAt ? 0 : r.total),
+    actions: (ticked) => (
+      <>
+        <PrintBillsButton count={ticked.length} onPrint={() => setPrintIds(ticked.map((r) => r.id))} />
+        <ExportMenu onExport={(format) => exportSales(ticked, format)} />
+      </>
+    ),
+  });
+
   if (reprint) {
     const done = opened.close;
     return reprint.onReceipt ? (
@@ -311,10 +369,16 @@ export function SalesScreen() {
     );
   }
 
-  const channelLabel = (channel: string) => (channel === "pos" ? t("reports:sale.channelPos") : t("reports:sale.channelInvoice"));
-  const modeLabel = (mode: string) => t(`reports:sale.filters.method${capitalized(mode)}`);
-  const statusLabel = (r: SaleReportRow) =>
-    [t(`common:paymentStatus.${r.paymentStatus}`), r.paymentMode && modeLabel(r.paymentMode)].filter(Boolean).join(" · ");
+  if (printIds) {
+    return (
+      <PrintBills
+        ids={printIds}
+        load={(id) => loadSaleBill(id, { duplicate: true })}
+        fileName="Sale-bills.pdf"
+        onDone={stopPrinting}
+      />
+    );
+  }
 
   const moreFilters =
     (channels.size > 0 ? 1 : 0) + (sortBy !== "newest" ? 1 : 0) + (amountMin != null || amountMax != null ? 1 : 0);
@@ -392,47 +456,7 @@ export function SalesScreen() {
         }
         actions={
           <>
-            <ExportMenu
-              disabled={!data}
-              onExport={(format) =>
-                data &&
-                downloadTable(
-                  "sales",
-                  [
-                    {
-                      header: t("common:date"),
-                      get: (r: SaleReportRow) => formatDateLabel(r.date),
-                    },
-                    {
-                      header: t("reports:sale.invoiceNumber"),
-                      get: (r: SaleReportRow) => r.invoiceNumber,
-                    },
-                    {
-                      header: t("reports:sale.channel"),
-                      get: (r: SaleReportRow) => channelLabel(r.channel),
-                    },
-                    {
-                      header: t("reports:sale.party"),
-                      get: (r: SaleReportRow) => r.partyName ?? t("common:walkInCustomer"),
-                    },
-                    {
-                      header: t("reports:sale.status"),
-                      get: (r: SaleReportRow) => (r.voidedAt ? t("reports:sale.voided") : statusLabel(r)),
-                    },
-                    {
-                      header: t("common:total"),
-                      get: (r: SaleReportRow) => csvMoney(r.total),
-                    },
-                    {
-                      header: t("reports:sale.balance"),
-                      get: (r: SaleReportRow) => csvMoney(r.balance),
-                    },
-                  ],
-                  data.rows,
-                  format,
-                )
-              }
-            />
+            <ExportMenu disabled={!data} onExport={(format) => data && exportSales(data.rows, format)} />
             <Button asChild variant="outline" size="sm">
               <Link to="/pos">{t("reports:sale.quickSale")}</Link>
             </Button>
@@ -476,6 +500,7 @@ export function SalesScreen() {
                   },
                 }}
                 getRowId={(r) => r.id}
+                selection={selection}
                 onRowClick={(r) => openBill(r.id)}
                 emptyState={
                   <EmptyState

@@ -16,7 +16,7 @@ import {
   useToast,
 } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
-import type { ChequeWithParty } from "@business-suite/core";
+import type { ChequeBatchResult, ChequeWithParty } from "@business-suite/core";
 import { dateInputValue, formatDateLabel, parseDateInputStart } from "../lib/date-range";
 import { toOptionalNumber } from "../lib/form-number";
 import { invalidateBusinessData } from "../lib/invalidate";
@@ -83,8 +83,8 @@ export function ChequeActions({ cheque }: { cheque: ChequeWithParty }) {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <ClearChequeModal cheque={dialog === "clear" ? cheque : null} onClose={() => setDialog(null)} />
-      <BounceChequeModal cheque={dialog === "bounce" ? cheque : null} onClose={() => setDialog(null)} />
+      <ClearChequeModal cheques={dialog === "clear" ? [cheque] : []} onClose={() => setDialog(null)} />
+      <BounceChequeModal cheques={dialog === "bounce" ? [cheque] : []} onClose={() => setDialog(null)} />
       <ConfirmDialog
         open={dialog === "cancel"}
         onOpenChange={(open) => {
@@ -110,114 +110,134 @@ export function ChequeActions({ cheque }: { cheque: ChequeWithParty }) {
 }
 
 type ChequeChange =
-  | { kind: "clear"; cheque: ChequeWithParty; accountId: string; date: number }
-  | {
-      kind: "bounce";
-      cheque: ChequeWithParty;
-      reason?: string;
-      charge?: number;
-      date: number;
-    }
+  | { kind: "clear"; cheques: ChequeWithParty[]; accountId: string; date: number }
+  | { kind: "bounce"; cheques: ChequeWithParty[]; reason?: string; charge?: number; date: number }
   | { kind: "redeposit" | "cancel"; cheque: ChequeWithParty };
 
-/** One mutation for every status change: same refresh and toast wording everywhere. */
+const total = (list: ChequeWithParty[]) => formatMoney(list.reduce((sum, c) => sum + c.amount, 0));
+
+/**
+ * One mutation for every status change: same refresh and toast wording everywhere. Clearing or
+ * bouncing several (Cheques → select) goes as one call; ones that can't change are named after.
+ */
 function useChequeMutation() {
   const { t } = useTranslation("cheques");
   const queryClient = useQueryClient();
   const toast = useToast();
   const showError = useErrorToast();
   return useMutation({
-    mutationFn: (change: ChequeChange) => {
-      switch (change.kind) {
-        case "clear":
-          return window.api.clearCheque({
-            chequeId: change.cheque.id,
-            accountId: change.accountId,
-            date: change.date,
-          });
-        case "bounce":
-          return window.api.bounceCheque({
-            chequeId: change.cheque.id,
-            reason: change.reason,
-            charge: change.charge,
-            date: change.date,
-          });
-        case "redeposit":
-          return window.api.redepositCheque(change.cheque.id);
-        case "cancel":
-          return window.api.cancelCheque(change.cheque.id);
+    mutationFn: async (change: ChequeChange): Promise<ChequeBatchResult | null> => {
+      if ("cheque" in change) {
+        await (change.kind === "redeposit" ? window.api.redepositCheque : window.api.cancelCheque)(change.cheque.id);
+        return null;
       }
+      const [one] = change.cheques;
+      if (change.cheques.length === 1 && one) {
+        if (change.kind === "clear")
+          await window.api.clearCheque({ chequeId: one.id, accountId: change.accountId, date: change.date });
+        else await window.api.bounceCheque({ chequeId: one.id, reason: change.reason, charge: change.charge, date: change.date });
+        return null;
+      }
+      const chequeIds = change.cheques.map((c) => c.id);
+      return change.kind === "clear"
+        ? window.api.clearCheques({ chequeIds, accountId: change.accountId, date: change.date })
+        : window.api.bounceCheques({ chequeIds, reason: change.reason, date: change.date });
     },
-    onSuccess: (_saved, change) => {
+    onSuccess: (batch, change) => {
       // Clearing and bouncing move the khata and the bank; every screen showing either refreshes.
       invalidateBusinessData(queryClient);
       void queryClient.invalidateQueries({ queryKey: ["cheques"] });
-      toast.success(
-        t(`toast.${change.kind}`, {
-          number: change.cheque.number,
-          amount: formatMoney(change.cheque.amount),
-        }),
-      );
+      if (!batch || "cheque" in change) {
+        const cheque = "cheque" in change ? change.cheque : change.cheques[0]!;
+        toast.success(t(`toast.${change.kind}`, { number: cheque.number, amount: formatMoney(cheque.amount) }));
+        return;
+      }
+      const done = change.cheques.filter((c) => batch.done.some((d) => d.id === c.id));
+      const first = batch.skipped[0];
+      const skipped = first && t("toast.skipped", { count: batch.skipped.length, number: first.number, reason: first.reason });
+      if (done.length === 0) toast.error(skipped || t("toast.noneChanged"));
+      else
+        toast.success(t(`toast.${change.kind}Many`, { count: done.length, amount: total(done) }), {
+          description: skipped || undefined,
+        });
     },
     // The cancel dialog shows its own error; the others toast it.
     onError: (e, change) => change.kind !== "cancel" && showError(e),
   });
 }
 
-function ClearChequeModal({ cheque, onClose }: { cheque: ChequeWithParty | null; onClose: () => void }) {
+/** Clear one cheque, or many into the same account on the same day (one deposit slip). Empty = closed. */
+export function ClearChequeModal({
+  cheques,
+  onClose,
+  onDone = onClose,
+}: {
+  cheques: ChequeWithParty[];
+  onClose: () => void;
+  /** After it went through (e.g. also clear the ticks). */
+  onDone?: () => void;
+}) {
   const { t } = useTranslation(["cheques", "common"]);
+  const open = cheques.length > 0;
+  const [one] = cheques;
+  const many = cheques.length > 1;
   const { data: accounts = [] } = useQuery({
     queryKey: ["accounts"],
     queryFn: () => window.api.listAccounts({ forPayments: true }),
-    enabled: !!cheque,
+    enabled: open,
   });
   const [accountId, setAccountId] = React.useState("");
   const [date, setDate] = React.useState("");
   const run = useChequeMutation();
 
   React.useEffect(() => {
-    if (!cheque) return;
+    if (!open) return;
     // A cheque normally clears through the bank; cash only if the shop has no bank account.
     setAccountId((accounts.find((a) => a.type !== "cash") ?? accounts[0])?.id ?? "");
     setDate(dateInputValue(Date.now()));
     run.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cheque?.id, accounts.length]);
+  }, [open, one?.id, accounts.length]);
 
   const parsed = parseDateInputStart(date);
   const todayStart = new Date().setHours(0, 0, 0, 0);
-  // A cheque clears when the bank pays it: not before its date, and not in the future.
+  // A cheque clears when the bank pays it: not before its date, and not in the future. With many,
+  // the ones dated later are skipped (said here, before anything happens).
+  const tooEarly = parsed == null ? [] : cheques.filter((c) => parsed < c.chequeDate);
   const dateError =
-    !cheque || parsed == null
+    parsed == null
       ? undefined
-      : parsed < cheque.chequeDate
-        ? t("cheques:tooEarly", { date: formatDateLabel(cheque.chequeDate) })
-        : parsed > todayStart
-          ? t("cheques:futureDate")
-          : undefined;
+      : parsed > todayStart
+        ? t("cheques:futureDate")
+        : one && !many && tooEarly.length > 0
+          ? t("cheques:tooEarly", { date: formatDateLabel(one.chequeDate) })
+          : many && tooEarly.length === cheques.length
+            ? t("cheques:allTooEarly")
+            : undefined;
   const submit = () => {
-    if (!cheque || parsed == null || dateError || !accountId) return;
+    if (!open || parsed == null || dateError || !accountId) return;
     // Today's entry keeps its time of day; a chosen past day posts at its start.
     const at = parsed === todayStart ? Date.now() : parsed;
-    run.mutate({ kind: "clear", cheque, accountId, date: at }, { onSuccess: onClose });
+    run.mutate({ kind: "clear", cheques, accountId, date: at }, { onSuccess: onDone });
   };
 
   return (
     <Modal
-      open={!!cheque}
-      onOpenChange={(open) => !open && onClose()}
+      open={open}
+      onOpenChange={(o) => !o && onClose()}
       title={
-        cheque
-          ? t("cheques:clearTitle", {
-              number: cheque.number,
-              amount: formatMoney(cheque.amount),
-            })
-          : ""
+        !one
+          ? ""
+          : many
+            ? t("cheques:clearManyTitle", { count: cheques.length, amount: total(cheques) })
+            : t("cheques:clearTitle", { number: one.number, amount: formatMoney(one.amount) })
       }
       description={
-        cheque
-          ? t(cheque.direction === "in" ? "cheques:clearInHint" : "cheques:clearOutHint", { name: cheque.partyName })
-          : undefined
+        !one
+          ? undefined
+          : many
+            ? t("cheques:clearManyHint")
+            : t(one.direction === "in" ? "cheques:clearInHint" : "cheques:clearOutHint", { name: one.partyName })
       }
       footer={
         <>
@@ -225,7 +245,7 @@ function ClearChequeModal({ cheque, onClose }: { cheque: ChequeWithParty | null;
             {t("common:cancel")}
           </Button>
           <Button onClick={submit} isLoading={run.isPending} disabled={!!dateError || parsed == null || !accountId}>
-            {t("cheques:clear")}
+            {many ? t("cheques:clearMany", { count: cheques.length - tooEarly.length }) : t("cheques:clear")}
           </Button>
         </>
       }
@@ -238,7 +258,7 @@ function ClearChequeModal({ cheque, onClose }: { cheque: ChequeWithParty | null;
         }}
       >
         <Select
-          label={t(cheque?.direction === "out" ? "cheques:paidFrom" : "cheques:depositedTo")}
+          label={t(cheques.every((c) => c.direction === "out") ? "cheques:paidFrom" : "cheques:depositedTo")}
           required
           value={accountId}
           onValueChange={setAccountId}
@@ -249,59 +269,78 @@ function ClearChequeModal({ cheque, onClose }: { cheque: ChequeWithParty | null;
           label={t("cheques:clearedOn")}
           required
           value={date}
-          min={cheque ? dateInputValue(cheque.chequeDate) : undefined}
+          min={one && !many ? dateInputValue(one.chequeDate) : undefined}
           max={dateInputValue(Date.now())}
           onChange={(e) => setDate(e.target.value)}
           error={dateError}
+          hint={many && !dateError && tooEarly.length > 0 ? t("cheques:someTooEarly", { count: tooEarly.length }) : undefined}
         />
       </form>
     </Modal>
   );
 }
 
-function BounceChequeModal({ cheque, onClose }: { cheque: ChequeWithParty | null; onClose: () => void }) {
+/** Mark one cheque bounced (with an optional bank charge for a received one), or many with one reason. Empty = closed. */
+export function BounceChequeModal({
+  cheques,
+  onClose,
+  onDone = onClose,
+}: {
+  cheques: ChequeWithParty[];
+  onClose: () => void;
+  /** After it went through (e.g. also clear the ticks). */
+  onDone?: () => void;
+}) {
   const { t } = useTranslation(["cheques", "common"]);
+  const open = cheques.length > 0;
+  const [one] = cheques;
+  const many = cheques.length > 1;
   const [reason, setReason] = React.useState("");
   const [charge, setCharge] = React.useState("");
   const run = useChequeMutation();
 
   React.useEffect(() => {
-    if (!cheque) return;
+    if (!open) return;
     setReason("");
     setCharge("");
     run.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cheque?.id]);
+  }, [open, one?.id]);
 
   const chargeValue = toOptionalNumber(charge);
   const submit = () => {
-    if (!cheque) return;
+    if (!open) return;
     run.mutate(
       {
         kind: "bounce",
-        cheque,
+        cheques,
         reason: reason.trim() || undefined,
-        charge: chargeValue || undefined,
+        charge: many ? undefined : chargeValue || undefined,
         date: Date.now(),
       },
-      { onSuccess: onClose },
+      { onSuccess: onDone },
     );
   };
 
   return (
     <Modal
-      open={!!cheque}
-      onOpenChange={(open) => !open && onClose()}
+      open={open}
+      onOpenChange={(o) => !o && onClose()}
       title={
-        cheque
-          ? t("cheques:bounceTitle", {
-              number: cheque.number,
-              amount: formatMoney(cheque.amount),
-            })
-          : ""
+        !one
+          ? ""
+          : many
+            ? t("cheques:bounceManyTitle", { count: cheques.length, amount: total(cheques) })
+            : t("cheques:bounceTitle", { number: one.number, amount: formatMoney(one.amount) })
       }
       description={
-        cheque?.status === "cleared" ? t("cheques:bounceClearedHint", { name: cheque.partyName }) : t("cheques:bouncePendingHint")
+        !one
+          ? undefined
+          : many
+            ? t("cheques:bounceManyHint")
+            : one.status === "cleared"
+              ? t("cheques:bounceClearedHint", { name: one.partyName })
+              : t("cheques:bouncePendingHint")
       }
       footer={
         <>
@@ -309,7 +348,7 @@ function BounceChequeModal({ cheque, onClose }: { cheque: ChequeWithParty | null
             {t("common:cancel")}
           </Button>
           <Button variant="destructive" onClick={submit} isLoading={run.isPending}>
-            {t("cheques:bounce")}
+            {many ? t("cheques:bounceMany", { count: cheques.length }) : t("cheques:bounce")}
           </Button>
         </>
       }
@@ -328,13 +367,13 @@ function BounceChequeModal({ cheque, onClose }: { cheque: ChequeWithParty | null
           value={reason}
           onChange={(e) => setReason(e.target.value)}
         />
-        {cheque?.direction === "in" && (
+        {!many && one?.direction === "in" && (
           <Input
             label={t("cheques:bounceCharge")}
             type="number"
             min={0}
             step="any"
-            hint={t("cheques:bounceChargeHint", { name: cheque.partyName })}
+            hint={t("cheques:bounceChargeHint", { name: one.partyName })}
             value={charge}
             onChange={(e) => setCharge(e.target.value)}
           />

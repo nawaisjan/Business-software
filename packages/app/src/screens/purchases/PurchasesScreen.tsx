@@ -2,7 +2,7 @@ import * as React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { FileText, MoreHorizontal, Plus, ShoppingCart, Undo2 } from "lucide-react";
+import { FileText, MoreHorizontal, Plus, Printer, ShoppingCart, Undo2 } from "lucide-react";
 import {
   Button,
   Card,
@@ -21,8 +21,7 @@ import {
 import { formatMoney, type PaymentStatus } from "@business-suite/types";
 import type { PurchaseListRow } from "@business-suite/core";
 import { getThisMonthRange, formatDateLabel, type DateRange } from "../../lib/date-range";
-import { csvMoney } from "../../lib/csv";
-import { downloadTable } from "../../lib/spreadsheet";
+import { exportList, PrintList, useDocumentSelection, type ListColumn } from "../../components/DocumentSelection";
 import { useCan } from "../../lib/use-can";
 import { ExportMenu } from "../../components/ExportMenu";
 import { QueryView } from "../../components/QueryStates";
@@ -68,6 +67,45 @@ export function PurchasesScreen() {
   });
   const hasFilters = statuses.size > 0 || !!search;
   const supplierName = (r: PurchaseListRow) => r.partyName ?? t("purchases:cashPurchase");
+  const columns: ListColumn<PurchaseListRow>[] = [
+    { header: t("common:date"), get: (r) => formatDateLabel(r.date) },
+    { header: t("purchases:billNumber"), get: (r) => r.billNumber ?? "" },
+    { header: t("purchases:supplier"), get: supplierName },
+    { header: t("common:list.status"), get: (r) => t(`common:paymentStatus.${r.paymentStatus}`) },
+    { header: t("common:total"), get: (r) => r.total, money: true },
+    { header: t("purchases:list.paid"), get: (r) => r.paid, money: true },
+    { header: t("purchases:list.onCredit"), get: (r) => r.onCredit, money: true },
+  ];
+  // Tick bills → a printed list of them with their total, or export just those rows.
+  const [printing, setPrinting] = React.useState<PurchaseListRow[] | null>(null);
+  const selection = useDocumentSelection({
+    rows: listQuery.data?.rows ?? [],
+    getId: (r) => r.id,
+    amountOf: (r) => r.total,
+    actions: (ticked) => (
+      <>
+        <Button size="sm" onClick={() => setPrinting(ticked)}>
+          <Printer className="h-4 w-4" aria-hidden="true" />
+          {t("common:list.printList")}
+        </Button>
+        <ExportMenu onExport={(format) => exportList("purchases", columns, ticked, format)} />
+      </>
+    ),
+  });
+  if (printing) {
+    return (
+      <PrintList
+        title={t("purchases:list.title")}
+        // Up to the total, which the list adds up.
+        columns={columns.slice(0, 5)}
+        rows={printing}
+        getId={(r) => r.id}
+        total={printing.reduce((s, r) => s + r.total, 0)}
+        onDone={() => setPrinting(null)}
+        backLabel={t("purchases:list.title")}
+      />
+    );
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -89,44 +127,7 @@ export function PurchasesScreen() {
           <>
             <ExportMenu
               disabled={!listQuery.data}
-              onExport={(format) =>
-                listQuery.data &&
-                downloadTable(
-                  "purchases",
-                  [
-                    {
-                      header: t("common:date"),
-                      get: (r: PurchaseListRow) => formatDateLabel(r.date),
-                    },
-                    {
-                      header: t("purchases:billNumber"),
-                      get: (r: PurchaseListRow) => r.billNumber ?? "",
-                    },
-                    {
-                      header: t("purchases:supplier"),
-                      get: (r: PurchaseListRow) => supplierName(r),
-                    },
-                    {
-                      header: t("common:list.status"),
-                      get: (r: PurchaseListRow) => t(`common:paymentStatus.${r.paymentStatus}`),
-                    },
-                    {
-                      header: t("common:total"),
-                      get: (r: PurchaseListRow) => csvMoney(r.total),
-                    },
-                    {
-                      header: t("purchases:list.paid"),
-                      get: (r: PurchaseListRow) => csvMoney(r.paid),
-                    },
-                    {
-                      header: t("purchases:list.onCredit"),
-                      get: (r: PurchaseListRow) => csvMoney(r.onCredit),
-                    },
-                  ],
-                  listQuery.data.rows,
-                  format,
-                )
-              }
+              onExport={(format) => listQuery.data && exportList("purchases", columns, listQuery.data.rows, format)}
             />
             {canCreate && (
               <>
@@ -175,6 +176,7 @@ export function PurchasesScreen() {
                   },
                 }}
                 getRowId={(r) => r.id}
+                selection={selection}
                 onRowClick={(r) => setViewing(r.id)}
                 emptyState={
                   <EmptyState

@@ -162,12 +162,16 @@ import {
   recordCheque,
   clearCheque,
   bounceCheque,
+  clearCheques,
+  bounceCheques,
   redepositCheque,
   cancelCheque,
   listCheques,
   type ListChequesInput,
   type RecordChequeInput,
   type ClearChequeInput,
+  type ClearChequesInput,
+  type BounceChequesInput,
   type BounceChequeInput,
   getSaleReport,
   getDayBook,
@@ -466,7 +470,11 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
     },
 
     partiesList: async (s, search?: string, options?: { deleted?: boolean }) => {
-      return listPartiesWithBalance(db, { businessId: requireContext(s).business.id, search, deleted: options?.deleted === true });
+      return listPartiesWithBalance(db, {
+        businessId: requireContext(s).business.id,
+        search,
+        deleted: options?.deleted === true,
+      });
     },
 
     partiesDelete: async (s, partyIds: string[]) => {
@@ -637,6 +645,38 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
         details: { reason: input.reason ?? null, charge: input.charge ?? 0, date: input.date },
       });
       return cheque;
+    },
+
+    chequesClearMany: async (s, input: ClearChequesInput) => {
+      const result = await clearCheques(db, { businessId: requireContext(s).business.id }, input);
+      if (result.done.length > 0)
+        await audit(s, {
+          action: "cheque.clear",
+          summary: `${result.done.length} cheques cleared: ${formatMoney(result.done.reduce((sum, c) => sum + c.amount, 0))}`,
+          details: {
+            numbers: result.done.map((c) => c.number),
+            accountId: input.accountId,
+            date: input.date,
+            skipped: result.skipped,
+          },
+        });
+      return result;
+    },
+
+    chequesBounceMany: async (s, input: BounceChequesInput) => {
+      const result = await bounceCheques(db, { businessId: requireContext(s).business.id }, input);
+      if (result.done.length > 0)
+        await audit(s, {
+          action: "cheque.bounce",
+          summary: `${result.done.length} cheques bounced${input.reason ? ` (${input.reason})` : ""}`,
+          details: {
+            numbers: result.done.map((c) => c.number),
+            reason: input.reason ?? null,
+            date: input.date,
+            skipped: result.skipped,
+          },
+        });
+      return result;
     },
 
     chequesRedeposit: async (s, chequeId: string) => {

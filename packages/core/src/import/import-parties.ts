@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { parties, type DbClient } from "@business-suite/db";
 import { toPaisa, type PartyType } from "@business-suite/types";
 import { blankToNull } from "../lib/image";
@@ -26,7 +26,8 @@ export async function importParties(
     const existing = await tx
       .select({ id: parties.id, name: parties.name, phone: parties.phone, type: parties.type })
       .from(parties)
-      .where(eq(parties.businessId, businessId));
+      // A deleted party isn't matched: the row makes a new one (as Items import does).
+      .where(and(eq(parties.businessId, businessId), isNull(parties.deletedAt)));
     const byPhone = new Map(existing.filter((p) => phoneKey(p.phone)).map((p) => [phoneKey(p.phone), p.id]));
     const byName = new Map(existing.map((p) => [`${p.type}:${textKey(p.name)}`, p.id]));
     const seen = new Set<string>();

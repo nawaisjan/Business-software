@@ -29,6 +29,9 @@ export const CHANNEL_PERMISSIONS: Record<ChannelName, ChannelAccess> = {
   partiesDeletePayment: "parties.correctPayments",
   partiesAreas: "parties.view",
   partiesMarkReminded: "parties.view", // anyone who can send the reminder can note that it went
+  partiesDelete: "parties.manage",
+  partiesRestore: "parties.manage",
+  partiesSetDetails: "parties.manage",
   chequesList: "parties.view",
   chequesRecord: "parties.payments", // a cheque taken or given is a payment waiting to clear
   // Clearing, bouncing or cancelling moves (or stops) real money: not cashiers.

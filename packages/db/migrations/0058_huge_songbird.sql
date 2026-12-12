@@ -1,0 +1,1 @@
+ALTER TABLE `parties` ADD `deleted_at` integer;

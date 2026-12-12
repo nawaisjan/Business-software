@@ -39,6 +39,20 @@ export const updatePartySchema = partyDetailsSchema.extend({ partyId: z.string()
 
 export type UpdatePartyInput = z.infer<typeof updatePartySchema>;
 
+export const partyIdsSchema = z.array(z.string().min(1)).min(1, "Select at least one customer or supplier").max(10_000);
+
+/** Customers/Suppliers → select → Set area / Reminders on or off: what's given changes for all of them. */
+export const setPartiesDetailsSchema = z
+  .object({
+    partyIds: partyIdsSchema,
+    /** Blank or null = no area. */
+    area: z.string().trim().max(60).nullable().optional(),
+    remindersOff: z.boolean().optional(),
+  })
+  .refine((v) => v.area !== undefined || v.remindersOff !== undefined, "Nothing to change");
+
+export type SetPartiesDetailsInput = z.infer<typeof setPartiesDetailsSchema>;
+
 /**
  * A standalone payment against a party's khata balance — not tied to any specific
  * sale/purchase invoice (e.g. the customer settling part of what they owe, or the

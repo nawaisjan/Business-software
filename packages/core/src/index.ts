@@ -34,6 +34,7 @@ export * from "./ledger/get-party-balance";
 export * from "./ledger/record-ledger-event";
 export * from "./ledger/create-party";
 export * from "./ledger/list-parties-with-balance";
+export * from "./ledger/party-bulk-actions";
 export * from "./ledger/record-party-payment";
 export * from "./ledger/cheques";
 export * from "./ledger/party-areas";

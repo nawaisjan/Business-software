@@ -236,9 +236,9 @@ export function DataTable<T>({
   );
 }
 
-type TickState = "on" | "off" | "some";
+export type TickState = "on" | "off" | "some";
 
-interface Ticking {
+export interface Ticking {
   pageState: TickState;
   togglePage: () => void;
   /** Ticks or unticks one row; with Shift, every row from the last one clicked, to match it. */
@@ -246,7 +246,8 @@ interface Ticking {
   clear: () => void;
 }
 
-function useTicking<T>(rows: T[], getRowId: (row: T) => string, selection?: DataTableSelection): Ticking {
+/** Ticking for lists that aren't a DataTable (e.g. the khata's party list): the same keys and rules. */
+export function useTicking<T>(rows: T[], getRowId: (row: T) => string, selection?: DataTableSelection): Ticking {
   const anchor = React.useRef<number | null>(null);
   const selected = selection?.selected;
   const onChange = selection?.onChange;
@@ -293,7 +294,7 @@ function useTicking<T>(rows: T[], getRowId: (row: T) => string, selection?: Data
   };
 }
 
-function TickBox({ state, label, onChange }: { state: TickState; label: string; onChange: (shift: boolean) => void }) {
+export function TickBox({ state, label, onChange }: { state: TickState; label: string; onChange: (shift: boolean) => void }) {
   const ref = React.useRef<HTMLInputElement>(null);
   React.useEffect(() => {
     if (ref.current) ref.current.indeterminate = state === "some";
@@ -315,7 +316,7 @@ function TickBox({ state, label, onChange }: { state: TickState; label: string; 
 }
 
 /** The header while rows are ticked: the page tick box, the screen's count and actions, and ✕ to clear. */
-function SelectionBar({ selection, tick }: { selection: DataTableSelection; tick: Ticking }) {
+export function SelectionBar({ selection, tick }: { selection: DataTableSelection; tick: Ticking }) {
   return (
     <div className="flex min-h-[44px] flex-1 items-center gap-3 bg-accent-50/60 py-1.5 pe-2 ps-4 text-body text-neutral-900">
       <TickBox state={tick.pageState} label={selection.selectPageLabel} onChange={tick.togglePage} />
@@ -439,6 +440,38 @@ function DetailLine<T>({ columns, cell }: { columns: DataTableColumn<T>[]; cell:
 /** Press and hold a card this long to start ticking (phones have no Shift or hover). */
 const HOLD_MS = 450;
 
+/** Phones: press and hold a row to start ticking; the tap that ends the hold is then ignored. */
+export function useHoldToTick(onHold: (index: number) => void) {
+  const hold = React.useRef<{ timer: number; fired: boolean } | null>(null);
+  const end = () => {
+    if (hold.current) window.clearTimeout(hold.current.timer);
+  };
+  return {
+    handlers: (index: number) => ({
+      onPointerDown: () => {
+        end();
+        hold.current = {
+          fired: false,
+          timer: window.setTimeout(() => {
+            hold.current = { timer: 0, fired: true };
+            onHold(index);
+          }, HOLD_MS),
+        };
+      },
+      onPointerUp: end,
+      onPointerLeave: end,
+      onPointerCancel: end,
+      onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+    }),
+    /** True once, for the click that ends a hold. */
+    consumeHold: () => {
+      if (!hold.current?.fired) return false;
+      hold.current = null;
+      return true;
+    },
+  };
+}
+
 function CardList<T>({
   columns,
   rows,
@@ -451,7 +484,7 @@ function CardList<T>({
 }: Pick<DataTableProps<T>, "columns" | "rows" | "getRowId" | "onRowClick" | "isRowClickable" | "totals" | "selection"> & {
   tick: Ticking;
 }) {
-  const hold = React.useRef<{ timer: number; fired: boolean } | null>(null);
+  const hold = useHoldToTick((index) => tick.toggle(index, false));
   const ticking = !!selection && selection.selected.size > 0;
   const { title, values, details, actions } = slotsFor(columns);
   const totalDetails = totals
@@ -466,37 +499,14 @@ function CardList<T>({
         const ticked = !!selection?.selected.has(id);
         const cell = (c: DataTableColumn<T>) => (c.mobileRender ?? c.render)(row);
         const shownValues = valueLine(cell);
-        const endHold = () => {
-          if (hold.current) window.clearTimeout(hold.current.timer);
-        };
         return (
           <li
             key={id}
             aria-selected={selection ? ticked : undefined}
-            onPointerDown={
-              selection
-                ? () => {
-                    endHold();
-                    hold.current = {
-                      fired: false,
-                      timer: window.setTimeout(() => {
-                        hold.current = { timer: 0, fired: true };
-                        tick.toggle(index, false);
-                      }, HOLD_MS),
-                    };
-                  }
-                : undefined
-            }
-            onPointerUp={selection ? endHold : undefined}
-            onPointerLeave={selection ? endHold : undefined}
-            onPointerCancel={selection ? endHold : undefined}
-            onContextMenu={selection ? (e) => e.preventDefault() : undefined}
+            {...(selection && hold.handlers(index))}
             onClick={() => {
               // The hold already ticked it; while ticking, a tap ticks instead of opening.
-              if (hold.current?.fired) {
-                hold.current = null;
-                return;
-              }
+              if (hold.consumeHold()) return;
               if (ticking) tick.toggle(index, false);
               else if (clickable) onRowClick!(row);
             }}

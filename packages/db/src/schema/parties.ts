@@ -30,6 +30,12 @@ export const parties = sqliteTable("parties", {
   remindersOff: integer("reminders_off", { mode: "boolean" }).notNull().default(false),
   /** When a payment reminder was last sent (WhatsApp or copied); null = never. */
   lastRemindedAt: integer("last_reminded_at"),
+  /**
+   * When the party was deleted (Customers/Suppliers → select → Delete; only at a zero balance): hidden from
+   * the lists, pickers and import matching, kept on old bills and history. Never a real delete (synced
+   * rows are never deleted); Restore clears it.
+   */
+  deletedAt: integer("deleted_at"),
   createdAt: createdAt(),
   ...editStamps(),
 });

@@ -141,6 +141,8 @@ import type {
   ImportResult,
   BulkItemUpdate,
   DeleteItemsResult,
+  DeletePartiesResult,
+  SetPartiesDetailsInput,
   SetItemsCategoryInput,
   CreateWarehouseInput,
   ListTransfersInput,
@@ -217,7 +219,8 @@ export function createApi(invoke: Invoke) {
     /** The owner's Home: sales, profit, balances and what needs attention (plans/research/home-dashboard.md). */
     getHomeOverview: (query: HomeOverviewQuery): Promise<HomeOverview> => call("dashboardOverview", query),
     getAlerts: (): Promise<Alerts> => call("alertsList"),
-    listParties: (search?: string): Promise<PartyWithBalance[]> => call("partiesList", search),
+    listParties: (search?: string, options?: { deleted?: boolean }): Promise<PartyWithBalance[]> =>
+      call("partiesList", search, options),
     createParty: (input: CreatePartyInput): Promise<Party> => call("partiesCreate", input),
     importParties: (rows: unknown[], options: { duplicates: DuplicateMode; defaultType: PartyType }): Promise<ImportResult> =>
       call("partiesImport", rows, options),
@@ -228,6 +231,9 @@ export function createApi(invoke: Invoke) {
     editPartyPayment: (input: EditPartyPaymentInput): Promise<LedgerEvent> => call("partiesEditPayment", input),
     listPartyAreas: (): Promise<string[]> => call("partiesAreas"),
     markPartyReminded: (partyId: string): Promise<Party> => call("partiesMarkReminded", partyId),
+    deleteParties: (partyIds: string[]): Promise<DeletePartiesResult> => call("partiesDelete", partyIds),
+    restoreParties: (partyIds: string[]): Promise<number> => call("partiesRestore", partyIds),
+    setPartiesDetails: (input: SetPartiesDetailsInput): Promise<number> => call("partiesSetDetails", input),
     listCheques: (input?: ListChequesInput): Promise<ChequeWithParty[]> => call("chequesList", input),
     recordCheque: (input: RecordChequeInput): Promise<Cheque> => call("chequesRecord", input),
     clearCheque: (input: ClearChequeInput): Promise<Cheque> => call("chequesClear", input),

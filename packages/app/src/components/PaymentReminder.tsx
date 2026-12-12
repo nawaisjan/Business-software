@@ -22,12 +22,12 @@ export interface ReminderFor {
 }
 
 /**
- * A polite payment reminder (plans/research/credit-control.md): WhatsApp opens the
- * customer's chat with the message ready to review and send; "Copy" is for SMS or anything
- * else. Nothing is sent automatically (plans/research/khata.md). Either one notes the date, which
- * takes the customer off "Reminders to send" for a week.
+ * A polite payment reminder (plans/research/credit-control.md): the message, and the two ways to
+ * send it. WhatsApp opens the customer's chat with the message ready to review and send; "Copy" is
+ * for SMS or anything else. Nothing is sent automatically (plans/research/khata.md). Either one notes
+ * the date, which takes the customer off "Reminders to send" for a week. Resolves true once sent.
  */
-export function PaymentReminder({ reminder, compact = false }: { reminder: ReminderFor; compact?: boolean }) {
+export function useReminder(reminder: ReminderFor) {
   const { t } = useTranslation("parties");
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -70,8 +70,10 @@ export function PaymentReminder({ reminder, compact = false }: { reminder: Remin
     try {
       await window.api.openExternal(whatsAppUrl(message, reminder.phone));
       await noteSent();
+      return true;
     } catch (e) {
       showError(e, t("reminder.whatsappFailed"));
+      return false;
     }
   }
 
@@ -80,14 +82,24 @@ export function PaymentReminder({ reminder, compact = false }: { reminder: Remin
       await navigator.clipboard.writeText(message);
       toast.success(t("reminder.copied"));
       await noteSent();
+      return true;
     } catch (e) {
       showError(e, t("reminder.copyFailed"));
+      return false;
     }
   }
 
+  /** Why WhatsApp can't be used, if it can't. */
+  const whatsAppBlocked = off ? t("reminder.optedOut") : hasWhatsApp ? null : t("reminder.noNumber");
+  return { message, off, whatsAppBlocked, sendWhatsApp, copy };
+}
+
+/** The WhatsApp and Copy buttons for one customer. */
+export function PaymentReminder({ reminder, compact = false }: { reminder: ReminderFor; compact?: boolean }) {
+  const { t } = useTranslation("parties");
+  const { off, whatsAppBlocked, sendWhatsApp, copy } = useReminder(reminder);
   const whatsAppLabel = t("reminder.whatsappFor", { name: reminder.name });
   const copyLabel = t("reminder.copyFor", { name: reminder.name });
-  const whatsAppTitle = off ? t("reminder.optedOut") : hasWhatsApp ? whatsAppLabel : t("reminder.noNumber");
 
   return (
     <div className="flex gap-2">
@@ -95,8 +107,8 @@ export function PaymentReminder({ reminder, compact = false }: { reminder: Remin
         size={compact ? "icon" : "sm"}
         variant={compact ? "ghost" : "success"}
         onClick={sendWhatsApp}
-        disabled={off || !hasWhatsApp}
-        title={whatsAppTitle}
+        disabled={!!whatsAppBlocked}
+        title={whatsAppBlocked ?? whatsAppLabel}
         aria-label={whatsAppLabel}
       >
         <MessageCircle className="h-4 w-4" aria-hidden="true" />

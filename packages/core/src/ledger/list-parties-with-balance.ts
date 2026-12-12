@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql, asc } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, sql, asc } from "drizzle-orm";
 import { searchPartyIds } from "../search/full-text";
 import { byRank } from "../search/rank";
 import { parties, ledgerEvents, type DbClient, type Party } from "@business-suite/db";
@@ -10,6 +10,8 @@ export interface PartyWithBalance extends Party {
 export interface ListPartiesWithBalanceInput {
   businessId: string;
   search?: string;
+  /** true: only the deleted ones (to restore them); otherwise they're left out. */
+  deleted?: boolean;
 }
 
 /**
@@ -27,7 +29,13 @@ export async function listPartiesWithBalance(db: DbClient, input: ListPartiesWit
     })
     .from(parties)
     .leftJoin(ledgerEvents, eq(ledgerEvents.partyId, parties.id))
-    .where(and(eq(parties.businessId, input.businessId), matchIds ? inArray(parties.id, matchIds) : undefined))
+    .where(
+      and(
+        eq(parties.businessId, input.businessId),
+        input.deleted ? isNotNull(parties.deletedAt) : isNull(parties.deletedAt),
+        matchIds ? inArray(parties.id, matchIds) : undefined,
+      ),
+    )
     .groupBy(parties.id)
     .orderBy(asc(parties.name));
 

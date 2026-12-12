@@ -31,6 +31,12 @@ export const parties = mysqlTable("parties", {
   remindersOff: boolean("reminders_off").notNull().default(false),
   /** When a payment reminder was last sent (WhatsApp or copied); null = never. */
   lastRemindedAt: bigint("last_reminded_at", { mode: "number" }),
+  /**
+   * When the party was deleted (Customers/Suppliers → select → Delete; only at a zero balance): hidden from
+   * the lists, pickers and import matching, kept on old bills and history. Never a real delete (synced
+   * rows are never deleted); Restore clears it.
+   */
+  deletedAt: bigint("deleted_at", { mode: "number" }),
   createdAt: createdAt(),
   ...editStamps(),
 });

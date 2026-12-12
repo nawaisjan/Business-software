@@ -2,12 +2,13 @@ import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { ClipboardList, HandCoins } from "lucide-react";
+import { ClipboardList, HandCoins, MessageCircle } from "lucide-react";
 import { Button, DataTable, EmptyState, cn, Stat, StatCard } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
 import type { AgeingRow } from "@business-suite/core";
 import { ReportShell } from "../../components/ReportShell";
-import { PaymentReminder } from "../../components/PaymentReminder";
+import { PaymentReminder, type ReminderFor } from "../../components/PaymentReminder";
+import { ReminderQueue } from "../../components/ReminderQueue";
 import { ToggleGroup } from "../../components/ToggleGroup";
 import { AreaFilter, useAreaFilter } from "../../components/AreaFilter";
 import { DocumentShell } from "../../components/DocumentShell";
@@ -17,6 +18,16 @@ import { formatDateLabel } from "../../lib/date-range";
 import { downloadTable } from "../../lib/spreadsheet";
 
 const BUCKET_KEYS = ["days0", "days31", "days61", "days90"] as const;
+
+const toReminder = (r: AgeingRow): ReminderFor => ({
+  partyId: r.partyId,
+  name: r.name,
+  phone: r.phone,
+  balance: r.balance,
+  overdue: r.overdue,
+  oldestOpenAt: r.oldestOpenAt,
+  remindersOff: r.remindersOff,
+});
 
 /**
  * Who owes the shop and for how long (plans/research/credit-control.md): payments clear
@@ -39,6 +50,10 @@ export function AgeingScreen() {
   const inArea = (data?.rows ?? []).filter(areaFilter.matches);
   const rows = view === "remind" ? inArea.filter((r) => r.dueForReminder) : inArea;
   const toRemind = inArea.filter((r) => r.dueForReminder).length;
+  // Tick customers → "Send reminders": one after another (WhatsApp opens one chat at a time).
+  const [selected, setSelected] = React.useState<ReadonlySet<string>>(new Set());
+  const ticked = rows.filter((r) => selected.has(r.partyId));
+  const [sending, setSending] = React.useState<ReminderFor[] | null>(null);
   if (collectionList) {
     return (
       <CollectionList
@@ -129,6 +144,22 @@ export function AgeingScreen() {
         rows={rows}
         getRowId={(r) => r.partyId}
         onRowClick={(r) => navigate(`/parties?party=${r.partyId}`)}
+        selection={{
+          selected,
+          onChange: setSelected,
+          bar: (
+            <>
+              <span className="font-medium">{t("reports:ageing.selected", { count: ticked.length })}</span>
+              <Button size="sm" variant="success" className="ms-auto" onClick={() => setSending(ticked.map(toReminder))}>
+                <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                {t("reports:ageing.sendReminders", { count: ticked.length })}
+              </Button>
+            </>
+          ),
+          selectPageLabel: t("reports:ageing.selectAll"),
+          selectRowLabel: t("reports:ageing.selectRow"),
+          clearLabel: t("reports:ageing.clearSelection"),
+        }}
         emptyState={
           view === "remind" ? (
             <EmptyState
@@ -191,22 +222,18 @@ export function AgeingScreen() {
             render: (r) => (
               // The row opens the khata; the reminder buttons must not.
               <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
-                <PaymentReminder
-                  compact
-                  reminder={{
-                    partyId: r.partyId,
-                    name: r.name,
-                    phone: r.phone,
-                    balance: r.balance,
-                    overdue: r.overdue,
-                    oldestOpenAt: r.oldestOpenAt,
-                    remindersOff: r.remindersOff,
-                  }}
-                />
+                <PaymentReminder compact reminder={toReminder(r)} />
               </div>
             ),
           },
         ]}
+      />
+      <ReminderQueue
+        reminders={sending}
+        onClose={() => {
+          setSending(null);
+          setSelected(new Set());
+        }}
       />
     </ReportShell>
   );

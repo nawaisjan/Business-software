@@ -14,6 +14,12 @@ import {
   FileCheck2,
   ChevronRight,
   Phone,
+  MapPin,
+  MessageCircle,
+  BellOff,
+  Bell,
+  RotateCcw,
+  FileSpreadsheet,
   type LucideIcon,
 } from "lucide-react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
@@ -35,6 +41,11 @@ import {
   AmountDisplay,
   AmountKeys,
   useAmountPad,
+  SelectionBar,
+  TickBox,
+  useHoldToTick,
+  useTicking,
+  type DataTableSelection,
 } from "@business-suite/ui";
 import { formatMoney, toPaisa, toRupees, type PartyType } from "@business-suite/types";
 import type { PartyWithBalance, PartyStatementRow } from "@business-suite/core";
@@ -63,6 +74,9 @@ import { ChequeTable } from "./ChequesScreen";
 import { PurchaseDetailDrawer, SaleDetailDrawer } from "../components/DocumentDrawers";
 import { ledgerTypeLabel } from "../lib/ledger-labels";
 import { NameAvatar } from "../components/NameAvatar";
+import { DeletePartiesDialog, SetPartiesAreaModal } from "../components/PartyBulkDialogs";
+import { ReminderQueue } from "../components/ReminderQueue";
+import type { ReminderFor } from "../components/PaymentReminder";
 
 // A practical "no upper bound" sentinel — the Khata ledger always shows full history,
 // not a date-range slice the way the Reports tab's Party Statement does.
@@ -844,54 +858,93 @@ function CardTile({
   );
 }
 
-/** The left-hand party list; balances are green when they owe us, red when we owe them. */
+/**
+ * The left-hand party list; balances are green when they owe us, red when we owe them. With `selection`,
+ * a tick box per row (phones: press and hold to start ticking), and the bar on top while some are ticked.
+ */
 function PartyList({
   parties,
   selectedPartyId,
   onSelect,
+  selection,
 }: {
   parties: PartyWithBalance[];
   selectedPartyId: string | null;
   onSelect: (id: string) => void;
+  selection?: DataTableSelection;
 }) {
   const { t } = useTranslation("parties");
+  const isPhone = useIsPhone();
+  const tick = useTicking(parties, (p) => p.id, selection);
+  const hold = useHoldToTick((index) => tick.toggle(index, false));
+  const ticking = !!selection && selection.selected.size > 0;
   return (
     <div className="flex-1 rounded-lg border border-neutral-200 bg-white shadow-sm max-md:rounded-2xl md:overflow-y-auto">
-      {parties.map((party) => (
-        <button
-          key={party.id}
-          type="button"
-          onClick={() => onSelect(party.id)}
-          className={cn(
-            "flex w-full items-center justify-between gap-3 border-b border-neutral-100 px-4 py-3 text-start transition-colors last:border-0 hover:bg-neutral-50 max-md:py-3.5",
-            selectedPartyId === party.id && "bg-accent-50 hover:bg-accent-50",
-          )}
-        >
-          <NameAvatar name={party.name} className="md:hidden" />
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-body font-medium text-neutral-900">{party.name}</div>
-            <div className="truncate text-caption text-neutral-500">
-              {[party.phone, party.area].filter(Boolean).join(" · ") || "—"}
-            </div>
-          </div>
-          <div className="shrink-0 text-end">
-            <span
-              className={cn(
-                "text-body font-medium tabular-nums max-md:font-semibold",
-                party.balance === 0 ? "text-neutral-400" : party.balance > 0 ? "text-success-600" : "text-danger-600",
-              )}
-            >
-              {formatMoney(Math.abs(party.balance))}
-            </span>
-            {/* Phones: which way it goes, under the amount (khata apps). */}
-            {party.balance !== 0 && (
-              <span className="block text-micro text-neutral-500 md:hidden">
-                {party.balance > 0 ? t("youWillGet") : t("youWillGive")}
+      {ticking && (
+        <div className="sticky top-0 z-10 flex overflow-hidden rounded-t-[inherit] border-b border-neutral-100 bg-white">
+          <SelectionBar selection={selection} tick={tick} />
+        </div>
+      )}
+      {parties.map((party, index) => {
+        const ticked = !!selection?.selected.has(party.id);
+        return (
+          <div
+            key={party.id}
+            className={cn(
+              "flex items-center border-b border-neutral-100 transition-colors last:rounded-b-[inherit] last:border-0 hover:bg-neutral-50",
+              (selectedPartyId === party.id || ticked) && "bg-accent-50 hover:bg-accent-50",
+            )}
+          >
+            {selection && (!isPhone || ticking) && (
+              <span className="flex shrink-0 items-center ps-4">
+                <TickBox
+                  state={ticked ? "on" : "off"}
+                  label={t("bulk.selectRow", { name: party.name })}
+                  onChange={(shift) => tick.toggle(index, shift)}
+                />
               </span>
             )}
+            <button
+              type="button"
+              {...(selection && isPhone && hold.handlers(index))}
+              onClick={() => {
+                if (hold.consumeHold()) return;
+                // Phones: while ticking, a tap ticks instead of opening.
+                if (isPhone && ticking) tick.toggle(index, false);
+                else onSelect(party.id);
+              }}
+              className={cn(
+                "flex min-w-0 flex-1 items-center justify-between gap-3 px-4 py-3 text-start max-md:py-3.5",
+                selection && "select-none",
+              )}
+            >
+              <NameAvatar name={party.name} className="md:hidden" />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-body font-medium text-neutral-900">{party.name}</div>
+                <div className="truncate text-caption text-neutral-500">
+                  {[party.phone, party.area].filter(Boolean).join(" · ") || "—"}
+                </div>
+              </div>
+              <div className="shrink-0 text-end">
+                <span
+                  className={cn(
+                    "text-body font-medium tabular-nums max-md:font-semibold",
+                    party.balance === 0 ? "text-neutral-400" : party.balance > 0 ? "text-success-600" : "text-danger-600",
+                  )}
+                >
+                  {formatMoney(Math.abs(party.balance))}
+                </span>
+                {/* Phones: which way it goes, under the amount (khata apps). */}
+                {party.balance !== 0 && (
+                  <span className="block text-micro text-neutral-500 md:hidden">
+                    {party.balance > 0 ? t("youWillGet") : t("youWillGive")}
+                  </span>
+                )}
+              </div>
+            </button>
           </div>
-        </button>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -1022,6 +1075,125 @@ export function PartiesScreen({ page }: { page: PartyPage }) {
   const selectedParty = allParties.find((p) => p.id === selectedPartyId) ?? null;
   const areaFilter = useAreaFilter(allParties);
 
+  // Ticking for bulk actions (plans/research/khata.md); ⋯ → Deleted shows the deleted ones to restore.
+  const [deletedView, setDeletedView] = React.useState(false);
+  const deletedQuery = useQuery({
+    queryKey: ["parties", "deleted"],
+    queryFn: () => window.api.listParties(undefined, { deleted: true }),
+    enabled: deletedView,
+  });
+  const [ticked, setTicked] = React.useState<ReadonlySet<string>>(new Set());
+  React.useEffect(() => setTicked(new Set()), [page, deletedView]);
+  const shownParties = deletedView
+    ? (deletedQuery.data ?? []).filter(onPage(page))
+    : (partiesQuery.data ?? []).filter(onPage(page)).filter(areaFilter.matches);
+  const tickedParties = shownParties.filter((p) => ticked.has(p.id));
+  const tickedIds = tickedParties.map((p) => p.id);
+  const clearTicks = () => setTicked(new Set());
+  const [deleting, setDeleting] = React.useState<PartyWithBalance[]>([]);
+  const [settingArea, setSettingArea] = React.useState<string[]>([]);
+  const [sending, setSending] = React.useState<ReminderFor[] | null>(null);
+  const bulkToast = useToast();
+  const showBulkError = useErrorToast();
+  const queryClient = useQueryClient();
+  const bulkDone = (message: string) => {
+    invalidateBusinessData(queryClient);
+    bulkToast.success(message);
+    clearTicks();
+  };
+  const restore = useMutation({
+    mutationFn: (ids: string[]) => window.api.restoreParties(ids),
+    onSuccess: (count) => bulkDone(k("restored", { count })),
+    onError: (e) => showBulkError(e),
+  });
+  const setReminders = useMutation({
+    mutationFn: (remindersOff: boolean) => window.api.setPartiesDetails({ partyIds: tickedIds, remindersOff }),
+    onSuccess: (count, off) => bulkDone(t(off ? "parties:bulk.remindersOffDone" : "parties:bulk.remindersOnDone", { count })),
+    onError: (e) => showBulkError(e),
+  });
+  /** One after another (WhatsApp opens one chat at a time), to those who owe; overdue figures from the ageing. */
+  async function sendReminders() {
+    const owing = tickedParties.filter((p) => p.balance > 0);
+    if (owing.length === 0) return bulkToast.error(t("parties:bulk.noneOwe"));
+    const ageing = await queryClient
+      .fetchQuery({ queryKey: ["reports", "ageing"], queryFn: () => window.api.getReceivablesAgeing() })
+      .catch(() => null);
+    const byId = new Map((ageing?.rows ?? []).map((r) => [r.partyId, r]));
+    setSending(
+      owing.map((p) => ({
+        partyId: p.id,
+        name: p.name,
+        phone: p.phone,
+        balance: p.balance,
+        overdue: byId.get(p.id)?.overdue ?? 0,
+        oldestOpenAt: byId.get(p.id)?.oldestOpenAt ?? Date.now(),
+        remindersOff: p.remindersOff,
+      })),
+    );
+  }
+  const iconAction = (label: string, Icon: LucideIcon, onClick: () => void, pending?: boolean) => (
+    <Button
+      size="sm"
+      variant="ghost"
+      className="h-8 w-8 px-0"
+      title={label}
+      aria-label={label}
+      onClick={onClick}
+      isLoading={pending}
+    >
+      <Icon className="h-4 w-4" aria-hidden="true" />
+    </Button>
+  );
+  const selection: DataTableSelection | undefined = canManage
+    ? {
+        selected: ticked,
+        onChange: setTicked,
+        bar: (
+          <>
+            <span className="font-medium">{t("parties:bulk.selected", { count: tickedParties.length })}</span>
+            <span className="ms-auto flex items-center gap-1">
+              {deletedView ? (
+                <Button size="sm" variant="outline" isLoading={restore.isPending} onClick={() => restore.mutate(tickedIds)}>
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                  {t("parties:bulk.restore")}
+                </Button>
+              ) : (
+                <>
+                  {page === "customer" && iconAction(t("parties:bulk.sendReminders"), MessageCircle, () => void sendReminders())}
+                  {iconAction(t("parties:bulk.setArea"), MapPin, () => setSettingArea(tickedIds))}
+                  <MoreMenu
+                    quiet
+                    items={[
+                      {
+                        label: t("common:exportExcel"),
+                        icon: FileSpreadsheet,
+                        onSelect: () => exportParties(tickedParties, "xlsx"),
+                      },
+                      { label: t("common:exportCsv"), icon: FileText, onSelect: () => exportParties(tickedParties, "csv") },
+                      page === "customer" && {
+                        label: t("parties:bulk.remindersOff"),
+                        icon: BellOff,
+                        onSelect: () => setReminders.mutate(true),
+                      },
+                      page === "customer" && {
+                        label: t("parties:bulk.remindersOn"),
+                        icon: Bell,
+                        onSelect: () => setReminders.mutate(false),
+                      },
+                      { label: t("parties:bulk.delete"), icon: Trash2, onSelect: () => setDeleting(tickedParties) },
+                    ]}
+                  />
+                </>
+              )}
+            </span>
+          </>
+        ),
+        selectPageLabel: k("selectAll"),
+        selectRowLabel: t("parties:bulk.selectRow", { name: "" }),
+        clearLabel: t("parties:bulk.clear"),
+      }
+    : undefined;
+
   // The totals follow the area filter: "how much is out in Saddar" before a collection round.
   const totals = allParties.filter(areaFilter.matches).reduce(
     (acc, p) => {
@@ -1048,6 +1220,14 @@ export function PartiesScreen({ page }: { page: PartyPage }) {
             label: t("parties:importParties"),
             icon: Upload,
             to: "/parties/import",
+          },
+          canManage && {
+            label: k("deleted"),
+            icon: Trash2,
+            onSelect: () => {
+              closeParty();
+              setDeletedView(true);
+            },
           },
         ]}
       />
@@ -1121,35 +1301,63 @@ export function PartiesScreen({ page }: { page: PartyPage }) {
             </Link>
           )}
 
-          {/* "No parties at all" needs the unfiltered list; the rows come from the searched one. */}
-          <QueryView query={allPartiesQuery} compact loading={PARTY_LIST_SKELETON}>
-            {() =>
-              allParties.length === 0 ? (
-                <EmptyState
-                  icon={Users}
-                  title={k("emptyTitle")}
-                  description={k("emptyDescription")}
-                  action={canManage ? <Button onClick={() => setModalOpen(true)}>{k("add")}</Button> : undefined}
-                />
-              ) : (
-                <QueryView query={partiesQuery} compact loading={PARTY_LIST_SKELETON}>
-                  {(found) => {
-                    const parties = found.filter(onPage(page)).filter(areaFilter.matches);
-                    return parties.length === 0 ? (
-                      <EmptyState
-                        compact
-                        icon={Search}
-                        title={search ? t("parties:noSearchResults", { search }) : t("parties:noneInArea")}
-                        description={search ? t("parties:noSearchResultsHint") : t("parties:noneInAreaHint")}
-                      />
-                    ) : (
-                      <PartyList parties={parties} selectedPartyId={selectedPartyId} onSelect={pick} />
-                    );
-                  }}
-                </QueryView>
-              )
-            }
-          </QueryView>
+          {deletedView ? (
+            <>
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-neutral-200 bg-neutral-50 px-4 py-2.5">
+                <p className="text-body font-medium text-neutral-900">{k("deleted")}</p>
+                <Button variant="ghost" size="sm" onClick={() => setDeletedView(false)}>
+                  {t("parties:bulk.backToList")}
+                </Button>
+              </div>
+              <QueryView query={deletedQuery} compact loading={PARTY_LIST_SKELETON}>
+                {() =>
+                  shownParties.length === 0 ? (
+                    <EmptyState compact icon={Trash2} title={k("noDeleted")} description={t("parties:bulk.noDeletedHint")} />
+                  ) : (
+                    <PartyList
+                      parties={shownParties}
+                      selectedPartyId={null}
+                      // Nothing to open here: a click ticks the row.
+                      onSelect={(id) =>
+                        setTicked(new Set(ticked.has(id) ? [...ticked].filter((x) => x !== id) : [...ticked, id]))
+                      }
+                      selection={selection}
+                    />
+                  )
+                }
+              </QueryView>
+            </>
+          ) : (
+            /* "No parties at all" needs the unfiltered list; the rows come from the searched one. */
+            <QueryView query={allPartiesQuery} compact loading={PARTY_LIST_SKELETON}>
+              {() =>
+                allParties.length === 0 ? (
+                  <EmptyState
+                    icon={Users}
+                    title={k("emptyTitle")}
+                    description={k("emptyDescription")}
+                    action={canManage ? <Button onClick={() => setModalOpen(true)}>{k("add")}</Button> : undefined}
+                  />
+                ) : (
+                  <QueryView query={partiesQuery} compact loading={PARTY_LIST_SKELETON}>
+                    {(found) => {
+                      const parties = found.filter(onPage(page)).filter(areaFilter.matches);
+                      return parties.length === 0 ? (
+                        <EmptyState
+                          compact
+                          icon={Search}
+                          title={search ? t("parties:noSearchResults", { search }) : t("parties:noneInArea")}
+                          description={search ? t("parties:noSearchResultsHint") : t("parties:noneInAreaHint")}
+                        />
+                      ) : (
+                        <PartyList parties={parties} selectedPartyId={selectedPartyId} onSelect={pick} selection={selection} />
+                      );
+                    }}
+                  </QueryView>
+                )
+              }
+            </QueryView>
+          )}
         </div>
 
         <div className={cn("min-w-0 flex-1 md:overflow-y-auto", !selectedPartyId && "max-md:hidden")}>
@@ -1209,6 +1417,24 @@ export function PartiesScreen({ page }: { page: PartyPage }) {
         partyId={selectedPartyId}
         partyName={selectedParty?.name ?? ""}
         onClose={() => setEditingEntry(null)}
+      />
+      <DeletePartiesDialog
+        parties={deleting}
+        page={page}
+        onClose={() => setDeleting([])}
+        onDone={() => (setDeleting([]), clearTicks())}
+      />
+      <SetPartiesAreaModal
+        partyIds={settingArea}
+        onClose={() => setSettingArea([])}
+        onDone={() => (setSettingArea([]), clearTicks())}
+      />
+      <ReminderQueue
+        reminders={sending}
+        onClose={() => {
+          setSending(null);
+          clearTicks();
+        }}
       />
       <SaleDetailDrawer saleId={viewingSaleId} onClose={() => setViewingSaleId(null)} />
       <PurchaseDetailDrawer purchaseId={viewingPurchaseId} onClose={() => setViewingPurchaseId(null)} />

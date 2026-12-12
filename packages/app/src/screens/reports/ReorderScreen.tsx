@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { PackageCheck, ShoppingCart } from "lucide-react";
-import { Button, Card, ConfirmDialog, DataTable, EmptyState, cn, Stat, StatCard } from "@business-suite/ui";
+import { Button, Card, ConfirmDialog, DataTable, EmptyState, Input, cn, Stat, StatCard } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
 import type { ReorderRow } from "@business-suite/core";
 import { ReportShell } from "../../components/ReportShell";
@@ -41,7 +41,8 @@ function bySupplier(rows: ReorderRow[]): SupplierGroup[] {
 
 /**
  * Items → Reorder: what's running out and what to buy (plans/research/insights.md), grouped by the supplier
- * it was last bought from. "Create purchase" fills a purchase draft — nothing is saved here.
+ * it was last bought from. "Create purchase" fills a purchase draft with the group's items (or only the
+ * ticked ones) at the order quantities, which can be changed here first — nothing is saved here.
  */
 export function ReorderScreen() {
   const { t } = useTranslation(["reports", "items", "common"]);
@@ -55,12 +56,21 @@ export function ReorderScreen() {
   const { data: units = [] } = useItemList("units");
   const packs = useItemPacks();
   const [pending, setPending] = React.useState<SupplierGroup | null>(null);
+  const [selected, setSelected] = React.useState<ReadonlySet<string>>(new Set());
+  // Order quantities typed over the suggestion, by item.
+  const [orderQty, setOrderQty] = React.useState<Record<string, number>>({});
   const rows = query.data ?? [];
+  const qtyOf = (r: ReorderRow) => orderQty[r.itemId] ?? r.suggestedQty;
+  /** What "Create purchase" buys from a group: the ticked items, or all of them; never a zero quantity. */
+  const toBuy = (group: SupplierGroup) => {
+    const ticked = group.rows.filter((r) => selected.has(r.itemId));
+    return (ticked.length > 0 ? ticked : group.rows).filter((r) => qtyOf(r) > 0);
+  };
   const groups = bySupplier(rows);
 
   function startPurchase(group: SupplierGroup) {
     const draft = useDraftStore.getState();
-    const lines: PurchaseLine[] = group.rows.map((r) =>
+    const lines: PurchaseLine[] = toBuy(group).map((r) =>
       newPurchaseLine(
         toPickedItem(
           {
@@ -75,7 +85,7 @@ export function ReorderScreen() {
           units,
           packs,
         ),
-        r.suggestedQty,
+        qtyOf(r),
       ),
     );
     draft.clear("purchase");
@@ -88,6 +98,29 @@ export function ReorderScreen() {
     const existing = useDraftStore.getState().values["purchase.lines"];
     if (Array.isArray(existing) && existing.length > 0) setPending(group);
     else startPurchase(group);
+  }
+
+  /** Ticking within one supplier's table; the bar's button buys just the ticked items. */
+  function groupSelection(group: SupplierGroup) {
+    const ids = new Set(group.rows.map((r) => r.itemId));
+    const ticked = group.rows.filter((r) => selected.has(r.itemId)).length;
+    return {
+      selected,
+      onChange: (next: Set<string>) =>
+        setSelected(new Set([...selected].filter((id) => !ids.has(id)).concat([...next].filter((id) => ids.has(id))))),
+      bar: (
+        <>
+          <span className="font-medium">{t("reports:reorder.selected", { count: ticked })}</span>
+          <Button size="sm" className="ms-auto" onClick={() => requestPurchase(group)} disabled={toBuy(group).length === 0}>
+            <ShoppingCart className="h-4 w-4" aria-hidden="true" />
+            {t("reports:reorder.createPurchaseCount", { count: toBuy(group).length })}
+          </Button>
+        </>
+      ),
+      selectPageLabel: t("reports:reorder.selectAll"),
+      selectRowLabel: t("reports:reorder.selectRow"),
+      clearLabel: t("reports:reorder.clearSelection"),
+    };
   }
 
   return (
@@ -162,12 +195,12 @@ export function ReorderScreen() {
                   <p className="text-caption text-neutral-500">
                     {t("reports:reorder.groupMeta", {
                       count: group.rows.length,
-                      cost: formatMoney(group.rows.reduce((s, r) => s + (r.lastCost ?? 0) * r.suggestedQty, 0)),
+                      cost: formatMoney(group.rows.reduce((s, r) => s + (r.lastCost ?? 0) * qtyOf(r), 0)),
                     })}
                   </p>
                 </div>
                 {canBuy && (
-                  <Button onClick={() => requestPurchase(group)}>
+                  <Button onClick={() => requestPurchase(group)} disabled={toBuy(group).length === 0}>
                     <ShoppingCart className="h-4 w-4" aria-hidden="true" />
                     {t("reports:reorder.createPurchase")}
                   </Button>
@@ -176,6 +209,7 @@ export function ReorderScreen() {
               <DataTable<ReorderRow>
                 rows={group.rows}
                 getRowId={(r) => r.itemId}
+                selection={canBuy ? groupSelection(group) : undefined}
                 columns={[
                   {
                     key: "item",
@@ -217,7 +251,22 @@ export function ReorderScreen() {
                     key: "order",
                     header: t("reports:reorder.order"),
                     align: "end",
-                    render: (r) => <span className="font-medium">{r.suggestedQty}</span>,
+                    render: (r) =>
+                      canBuy ? (
+                        <Input
+                          type="number"
+                          inputMode="decimal"
+                          min={0}
+                          step="any"
+                          value={qtyOf(r)}
+                          onChange={(e) => setOrderQty((q) => ({ ...q, [r.itemId]: Math.max(0, Number(e.target.value) || 0) }))}
+                          onFocus={(e) => e.currentTarget.select()}
+                          aria-label={t("reports:reorder.orderFor", { name: r.name })}
+                          className="ms-auto w-24 text-end"
+                        />
+                      ) : (
+                        <span className="font-medium">{r.suggestedQty}</span>
+                      ),
                   },
                   {
                     key: "lastCost",

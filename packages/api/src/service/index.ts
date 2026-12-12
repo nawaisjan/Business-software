@@ -56,6 +56,9 @@ import {
   MAX_IMPORT_ROWS,
   bulkUpdateItems,
   deleteItems,
+  deleteParties,
+  restoreParties,
+  setPartiesDetails,
   restoreItems,
   setItemsCategory,
   createWarehouse,
@@ -259,6 +262,7 @@ import {
   type RecoverPinInput,
   type BulkItemUpdate,
   type SetItemsCategoryInput,
+  type SetPartiesDetailsInput,
   type CreateWarehouseInput,
   type ListTransfersInput,
   type CreateTransferInput,
@@ -461,8 +465,41 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
       return getDashboardSummary(db, { businessId: activeCtx.business.id, todayStart, todayEnd });
     },
 
-    partiesList: async (s, search?: string) => {
-      return listPartiesWithBalance(db, { businessId: requireContext(s).business.id, search });
+    partiesList: async (s, search?: string, options?: { deleted?: boolean }) => {
+      return listPartiesWithBalance(db, { businessId: requireContext(s).business.id, search, deleted: options?.deleted === true });
+    },
+
+    partiesDelete: async (s, partyIds: string[]) => {
+      const result = await deleteParties(db, { businessId: requireContext(s).business.id }, partyIds);
+      if (result.deleted.length > 0)
+        await audit(s, {
+          action: "parties.delete",
+          summary: `Deleted ${result.deleted.length} customer${result.deleted.length === 1 ? "" : "s"}/supplier${result.deleted.length === 1 ? "" : "s"}`,
+          details: { deleted: result.deleted, keptWithBalance: result.withBalance },
+        });
+      return result;
+    },
+
+    partiesRestore: async (s, partyIds: string[]) => {
+      const restored = await restoreParties(db, { businessId: requireContext(s).business.id }, partyIds);
+      if (restored > 0)
+        await audit(s, {
+          action: "parties.restore",
+          summary: `Restored ${restored} deleted customer${restored === 1 ? "" : "s"}/supplier${restored === 1 ? "" : "s"}`,
+          details: { partyIds },
+        });
+      return restored;
+    },
+
+    partiesSetDetails: async (s, input: SetPartiesDetailsInput) => {
+      const changed = await setPartiesDetails(db, { businessId: requireContext(s).business.id }, input);
+      if (changed > 0)
+        await audit(s, {
+          action: "parties.setDetails",
+          summary: `Changed ${changed} customer${changed === 1 ? "" : "s"}/supplier${changed === 1 ? "" : "s"}`,
+          details: input,
+        });
+      return changed;
     },
 
     partiesCreate: async (s, input: CreatePartyInput) => {

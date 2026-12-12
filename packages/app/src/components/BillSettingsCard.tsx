@@ -28,6 +28,8 @@ function formValues(business: BusinessProfile): UpdateBillSettingsInput {
     billAmountInWords: business.billAmountInWords,
     billSignatureLines: business.billSignatureLines,
     showSaleProfit: business.showSaleProfit,
+    costHintOnSale: business.costHintOnSale,
+    costHintOnPos: business.costHintOnPos,
   };
 }
 
@@ -166,6 +168,14 @@ export function BillSettingsCard({ business }: { business: BusinessProfile }) {
             hint={t("settings:bills.showProfitHint")}
             {...register("showSaleProfit")}
           />
+          <fieldset className="flex flex-col gap-2">
+            <legend className="text-body text-neutral-700">{t("settings:bills.costHint")}</legend>
+            <p className="text-caption text-neutral-500">{t("settings:bills.costHintHint")}</p>
+            <div className="flex flex-wrap gap-x-6 gap-y-2 ps-1">
+              <Checkbox label={t("settings:bills.costHintSale")} {...register("costHintOnSale")} />
+              <Checkbox label={t("settings:bills.costHintPos")} {...register("costHintOnPos")} />
+            </div>
+          </fieldset>
           <div className="flex justify-end">
             <Button type="submit" disabled={!isDirty} isLoading={save.isPending}>
               <Save className="h-4 w-4" aria-hidden="true" />

@@ -23,6 +23,7 @@ export function BillLineRow({
   onRemove,
   labels,
   priceLocked,
+  costTip,
 }: {
   line: PackedLine;
   name: string;
@@ -36,6 +37,8 @@ export function BillLineRow({
   labels: { qty: string; price: string; remove: string };
   /** Why the price can't be changed (a cashier without the discount permission). */
   priceLocked?: string;
+  /** The ⓘ cost tip shown beside the name (Sale only, when switched on). */
+  costTip?: React.ReactNode;
 }) {
   const { t } = useTranslation("pos");
   const isPhone = useIsPhone();
@@ -51,7 +54,10 @@ export function BillLineRow({
     return (
       <div className="flex flex-col gap-2.5 rounded-xl border border-neutral-200 bg-white p-3">
         <div className="flex items-start gap-2">
-          <p className="min-w-0 flex-1 pt-1 text-body font-medium text-neutral-900">{name}</p>
+          <p className="min-w-0 flex-1 pt-1 text-body font-medium text-neutral-900">
+            {name}
+            {costTip && <span className="ms-1.5 inline-flex align-middle">{costTip}</span>}
+          </p>
           <p className="pt-1 text-body font-semibold tabular-nums text-neutral-900">{formatMoney(amount)}</p>
           <span className="-me-1.5 -mt-0.5">{remove}</span>
         </div>
@@ -91,7 +97,10 @@ export function BillLineRow({
   }
   return (
     <div className="flex items-center gap-3 rounded border border-neutral-200 p-3">
-      <span className="flex-1 text-body text-neutral-900">{name}</span>
+      <span className="flex flex-1 items-center gap-1.5 text-body text-neutral-900">
+        {name}
+        {costTip}
+      </span>
       <Input
         type="number"
         inputMode="numeric"

@@ -9,6 +9,7 @@ import { useItemList } from "../../lib/item-lists";
 import { LinePackSwitch, linePacksOf, useItemPacks } from "../../lib/line-packs";
 import { pricedPerPack, type BillProfit } from "@business-suite/core/client";
 import { BillProfitRow } from "../../components/BillTotals";
+import { LineCostText, LineCostTip, useCostTip } from "../../components/LineCostTip";
 import { useSellHereItems } from "./ProductBrowser";
 import { BillChargesField, NO_CHARGES, type BillChargesValue } from "../../components/BillFields";
 
@@ -238,6 +239,8 @@ function CartLine({
   const { data: units = [] } = useItemList("units");
   const packs = linePacksOf(line.itemId, units.find((u) => u.id === line.unitId)?.name ?? null, useItemPacks());
   const factor = line.pack?.factor ?? 1;
+  const showCostTip = useCostTip("pos");
+  const lineCost = { cost: line.cost, factor, baseQty: baseQty(line), amount: lineAmount(line) };
 
   return (
     <li data-row={line.rowId} className={cn("relative", selected && "bg-accent-50/60")}>
@@ -274,6 +277,11 @@ function CartLine({
               <span className="me-1 tabular-nums text-neutral-400 line-through">{formatMoney(toPaisa(listPrice))}</span>
             )}
             <span className="tabular-nums">{t("pos:cart.each", { price: formatMoney(toPaisa(line.unitPrice * factor)) })}</span>
+            {showCostTip && (
+              <span className="ms-1.5 inline-flex align-middle">
+                <LineCostTip name={line.name} interactive={false} {...lineCost} />
+              </span>
+            )}
           </span>
           {shortBy > 0 && (
             <span className="mt-0.5 flex items-center gap-1 text-caption text-warning-800">
@@ -340,6 +348,11 @@ function CartLine({
           >
             <Trash2 className="h-4 w-4" aria-hidden="true" />
           </button>
+          {showCostTip && (
+            <p className="w-full text-caption text-neutral-600">
+              <LineCostText inline {...lineCost} />
+            </p>
+          )}
           {belowCost && (
             <p role="status" className="flex w-full items-center gap-1.5 text-caption text-warning-800">
               <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

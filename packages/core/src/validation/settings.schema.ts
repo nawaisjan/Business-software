@@ -30,6 +30,9 @@ export const updateBillSettingsSchema = z.object({
   billSignatureLines: z.boolean().optional(),
   /** Show the bill's profit while billing (owner's view, never printed). Left out: unchanged. */
   showSaleProfit: z.boolean().optional(),
+  /** An ⓘ with the purchase price on each line, on the Sale invoice / POS (owner's view). Left out: unchanged. */
+  costHintOnSale: z.boolean().optional(),
+  costHintOnPos: z.boolean().optional(),
 });
 
 export type UpdateBillSettingsInput = z.infer<typeof updateBillSettingsSchema>;

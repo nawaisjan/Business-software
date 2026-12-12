@@ -55,6 +55,8 @@ export async function updateBillSettings(
     billShowLogo: input.billShowLogo,
     billShowBalance: input.billShowBalance,
     ...(input.showSaleProfit !== undefined && { showSaleProfit: input.showSaleProfit }),
+    ...(input.costHintOnSale !== undefined && { costHintOnSale: input.costHintOnSale }),
+    ...(input.costHintOnPos !== undefined && { costHintOnPos: input.costHintOnPos }),
     ...(input.billShowSaved !== undefined && { billShowSaved: input.billShowSaved }),
     ...(input.billAmountInWords !== undefined && { billAmountInWords: input.billAmountInWords }),
     ...(input.billSignatureLines !== undefined && { billSignatureLines: input.billSignatureLines }),

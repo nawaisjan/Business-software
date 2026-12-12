@@ -221,5 +221,12 @@
     "ready": "Version {{version}} is ready. It installs when you close the app.",
     "restart": "Restart now",
     "restartFailed": "Couldn't restart to update"
+  },
+  "costTip": {
+    "label": "Cost price of {{name}}",
+    "cost": "Cost price {{amount}}",
+    "profit": "Profit on this line {{amount}}",
+    "loss": "Loss on this line {{amount}}",
+    "unknown": "No cost price yet: add a purchase price to this item."
   }
 }

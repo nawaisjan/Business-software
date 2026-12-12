@@ -1541,6 +1541,8 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
         billAmountInWords: b.billAmountInWords,
         billSignatureLines: b.billSignatureLines,
         showSaleProfit: b.showSaleProfit,
+        costHintOnSale: b.costHintOnSale,
+        costHintOnPos: b.costHintOnPos,
       });
       await audit(s, {
         action: "settings.update",

@@ -48,6 +48,13 @@ export const businesses = mysqlTable("businesses", {
   billSignatureLines: boolean("bill_signature_lines").notNull().default(false),
   /** Owner's view while billing: the bill's profit under its total (never printed; only for people who can see costs). Off by default. */
   showSaleProfit: boolean("show_sale_profit").notNull().default(false),
+  /**
+   * Owner's view while billing: an ⓘ on each line that shows its purchase price (and the line's
+   * profit) on hover or tap, on the Sale invoice and/or POS. Never printed; only for people who can
+   * see costs. Off by default.
+   */
+  costHintOnSale: boolean("cost_hint_on_sale").notNull().default(false),
+  costHintOnPos: boolean("cost_hint_on_pos").notNull().default(false),
   /** Refuse a sale that would take an item's stock below zero in that warehouse. Off by default (selling into minus is allowed). */
   stopSaleBelowZero: boolean("stop_sale_below_zero").notNull().default(false),
   // Sales tax (plans/research/sales-tax.md). Off: nothing about tax shows anywhere.

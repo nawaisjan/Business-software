@@ -184,7 +184,11 @@
     "amountInWordsHint": "On A4 bills, e.g. “Rupees Two Thousand Only”. English and Roman Urdu bills.",
     "signatureLines": "Signature lines",
     "signatureLinesHint": "“Received by” and “Delivered by” lines at the bottom of A4 bills.",
-    "sampleCharge": "Delivery"
+    "sampleCharge": "Delivery",
+    "costHint": "Show the purchase price on each line while billing",
+    "costHintHint": "An ⓘ next to each item: point at it (or tap it) to see what you paid and the line's profit. Only for people allowed to see costs. Never printed.",
+    "costHintSale": "Sale invoice",
+    "costHintPos": "POS"
   },
   "tax": {
     "title": "Sales tax",

@@ -14,6 +14,7 @@ export * from "./components/EmptyState";
 export * from "./components/MetricCard";
 export * from "./components/DataTable";
 export * from "./components/DropdownMenu";
+export * from "./components/InfoTip";
 export * from "./components/Skeleton";
 export * from "./components/ProgressBar";
 export * from "./components/ErrorState";

@@ -9,6 +9,7 @@ import { Button, Input, Card } from "@business-suite/ui";
 import { toPaisa } from "@business-suite/types";
 import { billProfit, calculateInvoiceTotals, pricedPerPack, type CreateSaleInput } from "@business-suite/core/client";
 import { BillLineRow } from "../components/BillLineRow";
+import { LineCostTip, useCostTip } from "../components/LineCostTip";
 import { PhoneSaveBar } from "../components/PhoneActionBar";
 import { ItemPicker, type PickedItem } from "../components/ItemPicker";
 import { PartyPicker, type PickedParty } from "../components/PartyPicker";
@@ -138,6 +139,7 @@ export function SaleScreen() {
   );
   const payment = usePaymentTenders("sale", totals.total, !!party);
   const showProfit = useShowBillProfit();
+  const showCostTip = useCostTip("sale");
 
   const saveMutation = useMutation({
     mutationFn: (input: CreateSaleInput & { replacesSaleId?: string }) => window.api.createSale(input),
@@ -347,6 +349,17 @@ export function SaleScreen() {
                 remove: t("sales:removeItem", { name: line.name }),
               }}
               priceLocked={canDiscount ? undefined : t("sales:priceLocked")}
+              costTip={
+                showCostTip && (
+                  <LineCostTip
+                    name={line.name}
+                    cost={line.cost}
+                    factor={factorOf(line)}
+                    baseQty={line.qty}
+                    amount={totals.lines[index]!.gross}
+                  />
+                )
+              }
             />
           ))}
           <ItemPicker sellHere price="sale" onSelect={addLine} />

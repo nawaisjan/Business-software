@@ -168,6 +168,8 @@ export const API_CHANNELS = {
   reportsStockSummary: "reports:stock-summary",
   reportsReorder: "reports:reorder",
   reportsProfit: "reports:profit",
+  reportsPartyItems: "reports:party-items",
+  reportsPartyItemBills: "reports:party-item-bills",
   reportsSalesAnalytics: "reports:sales-analytics",
   usersList: "users:list",
   usersCreate: "users:create",

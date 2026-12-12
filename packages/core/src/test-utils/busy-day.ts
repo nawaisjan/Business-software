@@ -199,5 +199,6 @@ export async function busyDay() {
     { ...ctx, amountReceived: 12, receivingAccountId: cashId },
     { partyId: null, date, channel: "pos", items: [{ itemId: sample.id, qty: 1, unitPrice: 10 }] },
   );
-  return { db, businessId };
+  // khataSale: the credit sale paid later, on another day.
+  return { db, businessId, khataSale };
 }

@@ -163,6 +163,10 @@ import type {
   ItemProfitSummary,
   ReorderRow,
   ProfitReport,
+  PartyItemsQuery,
+  PartyItemRow,
+  PartyItemBillsQuery,
+  PartyItemBillRow,
   SalesAnalytics,
   ItemListKind,
   SaveItemListEntryInput,
@@ -465,7 +469,10 @@ export function createApi(invoke: Invoke) {
     getReceivablesAgeing: (): Promise<ReceivablesAgeing> => call("reportsAgeing"),
     getStockSummary: (branchId?: string): Promise<StockSummaryResult> => call("reportsStockSummary", branchId),
     getReorderList: (): Promise<ReorderRow[]> => call("reportsReorder"),
-    getProfitReport: (dateStart: number, dateEnd: number): Promise<ProfitReport> => call("reportsProfit", dateStart, dateEnd),
+    getProfitReport: (dateStart: number, dateEnd: number, branchId?: string): Promise<ProfitReport> =>
+      call("reportsProfit", dateStart, dateEnd, branchId),
+    getPartyItems: (query: PartyItemsQuery): Promise<PartyItemRow[]> => call("reportsPartyItems", query),
+    getPartyItemBills: (query: PartyItemBillsQuery): Promise<PartyItemBillRow[]> => call("reportsPartyItemBills", query),
     /** Hours and weekdays come back in this computer's local time. */
     getSalesAnalytics: (dateStart: number, dateEnd: number): Promise<SalesAnalytics> =>
       call("reportsSalesAnalytics", dateStart, dateEnd, -new Date().getTimezoneOffset()),

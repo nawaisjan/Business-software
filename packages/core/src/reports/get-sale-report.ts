@@ -43,7 +43,7 @@ export interface GetSaleReportInput {
   amountMax?: number;
   /** The bill number (contains) or the customer by name or phone. */
   search?: string;
-  /** Only sales this user rang up (a cashier's own list). */
+  /** Only sales this user rang up (the owner's Staff filter, or a cashier's own list). */
   createdBy?: string;
   /** Only this branch's sales (plans/research/branches.md, B4). */
   branchId?: string;
@@ -51,7 +51,7 @@ export interface GetSaleReportInput {
 }
 
 /** What a screen may ask for; the shop, and a cashier's own-sales limit, come from the session. */
-export type SaleListFilters = Omit<GetSaleReportInput, "businessId" | "dateStart" | "dateEnd" | "createdBy">;
+export type SaleListFilters = Omit<GetSaleReportInput, "businessId" | "dateStart" | "dateEnd">;
 
 /**
  * "Balance" is derived from account_ledger, not party ledger_events — account_ledger is

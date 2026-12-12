@@ -22,7 +22,7 @@
       "description": "How sales are going: trends, busiest hours, best sellers and customers."
     },
     "profit": {
-      "description": "What you earned after the cost of goods and expenses, by item and by bill."
+      "description": "What you earned after the cost of goods and expenses, by item, bill and customer."
     },
     "reorder": {
       "description": "Items running low or out, what to order and from whom."
@@ -59,7 +59,9 @@
       "methodWallet": "Wallet",
       "methodCheque": "Cheque",
       "methodOther": "Deegar",
-      "methodSplit": "Mukhtalif tareeqon se"
+      "methodSplit": "Mukhtalif tareeqon se",
+      "staff": "Staff",
+      "allStaff": "All staff"
     },
     "actions": {
       "downloadInvoice": "Invoice Download Karein",
@@ -95,7 +97,7 @@
     "bills": "Bills"
   },
   "dayBook": {
-    "title": "Day Book",
+    "title": "Day book",
     "totalTransactions": "Kul Transactions",
     "type": "Qisam",
     "refNumber": "Ref #",
@@ -113,7 +115,7 @@
     "title": "Cash book"
   },
   "partyStatement": {
-    "title": "Party Statement",
+    "title": "Party statement",
     "openingBalance": "Ibtidai Balance",
     "closingBalance": "Ikhtitami Balance",
     "partyLabel": "Party",
@@ -121,13 +123,12 @@
     "emptyTitle": "Party Muntakhib Karein",
     "emptyDescription": "Statement dekhne ke liye koi gahak ya supplier muntakhib karein.",
     "type": "Qisam",
-    "amount": "Raqam",
     "balance": "Balance",
     "noEntriesTitle": "No entries in this period",
     "noEntriesDescription": "This party has no sales, purchases or payments between these dates. Try a wider date range."
   },
   "stockSummary": {
-    "title": "Stock Summary",
+    "title": "Stock summary",
     "totalStockValue": "Kul Stock Value",
     "item": "Item",
     "stockQty": "Stock Miqdar",
@@ -138,7 +139,7 @@
     "goToItems": "Go to Items"
   },
   "ageing": {
-    "title": "Receivables Ageing",
+    "title": "Receivables ageing",
     "totalReceivable": "Total to receive",
     "totalOverdue": "Overdue",
     "customer": "Customer",
@@ -175,7 +176,7 @@
     "clearSelection": "Clear selection"
   },
   "reorder": {
-    "title": "Low Stock & Reorder",
+    "title": "Low stock and reorder",
     "outCount": "Out of stock",
     "lowCount": "Running low",
     "supplier": "Supplier",
@@ -210,7 +211,7 @@
     "replace": "Replace and continue"
   },
   "profit": {
-    "title": "Profit by item and bill",
+    "title": "Profit",
     "netSales": "Net sales",
     "cost": "Cost of goods sold",
     "grossProfit": "Gross profit · {{margin}}",
@@ -221,7 +222,8 @@
     "viewLabel": "Show profit by",
     "view": {
       "items": "By item",
-      "bills": "By bill"
+      "bills": "By bill",
+      "customers": "By customer"
     },
     "item": "Item",
     "units": "Units",
@@ -233,10 +235,12 @@
     "customer": "Customer",
     "partlyReturned": "Partly returned",
     "emptyTitle": "No sales in this period",
-    "emptyDescription": "Profit appears here once you make sales between these dates."
+    "emptyDescription": "Profit appears here once you make sales between these dates.",
+    "walkIns": "Walk-in customers",
+    "bills": "Bills"
   },
   "analytics": {
-    "title": "Sales Analytics",
+    "title": "Sales analytics",
     "netSales": "Net sales",
     "bills": "Bills",
     "avgBill": "Average bill",
@@ -267,6 +271,57 @@
       "sat": "Saturday"
     },
     "up": "up",
-    "down": "down"
-  }
+    "down": "down",
+    "byStaff": "Sales by staff",
+    "staffMeta": "{{bills}} · average {{avg}}"
+  },
+  "groups": {
+    "money": "Money and books",
+    "sales": "Sales",
+    "parties": "Customers and suppliers",
+    "stock": "Stock",
+    "cash": "Cash and expenses"
+  },
+  "findReport": "Find a report",
+  "noReportFound": "No report found",
+  "noReportFoundHint": "Try another word, such as \"profit\" or \"stock\".",
+  "partyItems": {
+    "title": "Items a customer bought",
+    "description": "What one customer bought from you (or a supplier sold you), item by item.",
+    "partyLabel": "Customer or supplier",
+    "selectParty": "Customer or supplier",
+    "pickTitle": "Choose a customer",
+    "pickDescription": "See every item they bought in this period, with returns taken off.",
+    "sideLabel": "Show",
+    "side": {
+      "sold": "Sold to them",
+      "bought": "Bought from them"
+    },
+    "item": "Item",
+    "units": "Qty",
+    "sold": "Sales",
+    "paid": "Amount paid",
+    "cost": "Cost",
+    "profit": "Profit",
+    "emptyTitle": "Nothing for {{name}} in this period",
+    "emptyDescription": "Try a longer period, or check the branch.",
+    "billsWith": {
+      "sold": "Sold to {{name}}, {{from}} – {{to}}",
+      "bought": "Bought from {{name}}, {{from}} – {{to}}"
+    },
+    "kind": {
+      "sale": "Bill",
+      "saleReturn": "Return",
+      "purchase": "Purchase bill",
+      "purchaseReturn": "Return to supplier"
+    },
+    "qty_one": "Qty {{count}}",
+    "qty_other": "Qty {{count}}",
+    "billsTotal_one": "Total · {{count}} unit",
+    "billsTotal_other": "Total · {{count}} units",
+    "noBills": "No bills for this item in the period",
+    "noBillsHint": "It may have changed since the list loaded. Refresh the report."
+  },
+  "staffLeft": "{{name}} (left)",
+  "staffUnknown": "Not recorded"
 }

@@ -3,7 +3,7 @@ import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Check, UserPlus, UserRound } from "lucide-react";
 import { Button, Input, Skeleton, cn, useDebouncedValue, useIsPhone } from "@business-suite/ui";
-import { formatMoney } from "@business-suite/types";
+import { formatMoney, type PartyType } from "@business-suite/types";
 import { LoadingBlock, QueryErrorState } from "./QueryStates";
 import { NameAvatar } from "./NameAvatar";
 import { PickerField, PickerNote, PickerRow, PickerSheet } from "./PickerSheet";
@@ -15,6 +15,8 @@ export interface PickedParty {
   address?: string | null;
   /** Days a khata bill may stay unpaid; null = the shop's default. */
   creditDays?: number | null;
+  /** Customer, supplier or both (reports pick what to show by it). */
+  type?: PartyType;
 }
 
 interface PartyPickerProps {
@@ -49,6 +51,7 @@ const toPicked = (party: PartyRow): PickedParty => ({
   phone: party.phone,
   address: party.address,
   creditDays: party.creditDays,
+  type: party.type,
 });
 
 /** Shared by New Sale and Purchases — the "none selected" option's label is the only thing that differs. */

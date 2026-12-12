@@ -196,6 +196,9 @@ describe("server (integration, MariaDB)", () => {
       const own = await result("salesList", [...all, { createdBy: owner.user!.id, businessId: "another-shop" }], c);
       expect(own.rows.map((r: { id: string }) => r.id)).toContain(rung.id);
       expect(own.count).toBe(2);
+      // The owner's Staff filter: only what that person rang up, on any day.
+      expect((await result("salesList", [...all, { createdBy: cashier.id }], o)).count).toBe(3);
+      expect((await result("salesList", [...all, { createdBy: owner.user!.id }], o)).count).toBe(1);
     });
 
     it("a stock keeper records a supplier's bill on credit and returns stock to the khata, but can't pay or take cash back", async () => {

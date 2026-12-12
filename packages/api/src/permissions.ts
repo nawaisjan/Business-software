@@ -194,6 +194,8 @@ export const CHANNEL_PERMISSIONS: Record<ChannelName, ChannelAccess> = {
   reportsStockSummary: "reports.view",
   reportsReorder: "reports.view",
   reportsProfit: "costs.view",
+  reportsPartyItems: "reports.view", // the bought side needs purchases.view, checked in the handler
+  reportsPartyItemBills: "reports.view", // same as reportsPartyItems
   reportsSalesAnalytics: "reports.view",
 
   usersList: "public", // login screen lists staff names (no secrets: toSafeUser)

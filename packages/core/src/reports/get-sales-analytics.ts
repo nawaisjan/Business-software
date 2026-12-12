@@ -1,5 +1,5 @@
 import { and, eq, gte, isNull, lt, sql, type SQL } from "drizzle-orm";
-import { accountLedger, accounts, items, parties, saleItems, saleReturns, sales, type DbClient } from "@business-suite/db";
+import { accountLedger, accounts, items, parties, saleItems, saleReturns, sales, users, type DbClient } from "@business-suite/db";
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
@@ -26,6 +26,8 @@ export interface SalesAnalytics {
   byWeekday: number[];
   topItems: { itemId: string; name: string; qty: number; sales: number }[];
   topCustomers: { partyId: string; name: string; bills: number; sales: number }[];
+  /** Bills each person rang up (bill totals; staff who have left keep their rows), most sales first. */
+  byStaff: { userId: string | null; name: string | null; left: boolean; bills: number; sales: number; avgBill: number }[];
   /** Received per account on sales, plus what went on khata. */
   payments: { accountName: string; amount: number }[];
   onKhata: number;
@@ -33,14 +35,26 @@ export interface SalesAnalytics {
 
 async function totals(db: DbClient, businessId: string, start: number, end: number): Promise<SalesTotals> {
   const inRange = salesBetween(businessId, start, end);
-  const s = (await db.select({ total: sql<number>`COALESCE(SUM(${sales.total}), 0)`, bills: sql<number>`COUNT(*)` }).from(sales).where(inRange))[0];
-  const qty = (await db.select({ qty: sql<number>`COALESCE(SUM(${saleItems.qty}), 0)` }).from(saleItems).innerJoin(sales, eq(sales.id, saleItems.saleId)).where(inRange))[0];
+  const s = (
+    await db
+      .select({ total: sql<number>`COALESCE(SUM(${sales.total}), 0)`, bills: sql<number>`COUNT(*)` })
+      .from(sales)
+      .where(inRange)
+  )[0];
+  const qty = (
+    await db
+      .select({ qty: sql<number>`COALESCE(SUM(${saleItems.qty}), 0)` })
+      .from(saleItems)
+      .innerJoin(sales, eq(sales.id, saleItems.saleId))
+      .where(inRange)
+  )[0];
   const returns =
-    (await db
-      .select({ total: sql<number>`COALESCE(SUM(${saleReturns.total}), 0)` })
-      .from(saleReturns)
-      .where(and(eq(saleReturns.businessId, businessId), gte(saleReturns.date, start), lt(saleReturns.date, end)))
-      )[0]?.total ?? 0;
+    (
+      await db
+        .select({ total: sql<number>`COALESCE(SUM(${saleReturns.total}), 0)` })
+        .from(saleReturns)
+        .where(and(eq(saleReturns.businessId, businessId), gte(saleReturns.date, start), lt(saleReturns.date, end)))
+    )[0]?.total ?? 0;
   const bills = s?.bills ?? 0;
   const netSales = (s?.total ?? 0) - returns;
   return { netSales, bills, avgBill: bills ? Math.round(netSales / bills) : 0, itemsSold: qty?.qty ?? 0, returns };
@@ -53,7 +67,12 @@ async function totals(db: DbClient, businessId: string, start: number, end: numb
 /** The items that sold most (by amount) among the sales `inRange` picks: Sales analytics and Home. */
 export async function topSellingItems(db: DbClient, inRange: SQL, limit: number): Promise<SalesAnalytics["topItems"]> {
   return db
-    .select({ itemId: saleItems.itemId, name: items.name, qty: sql<number>`SUM(${saleItems.qty})`, sales: sql<number>`SUM(${saleItems.lineTotal})` })
+    .select({
+      itemId: saleItems.itemId,
+      name: items.name,
+      qty: sql<number>`SUM(${saleItems.qty})`,
+      sales: sql<number>`SUM(${saleItems.lineTotal})`,
+    })
     .from(saleItems)
     .innerJoin(sales, eq(sales.id, saleItems.saleId))
     .innerJoin(items, eq(items.id, saleItems.itemId))
@@ -81,45 +100,64 @@ export async function getSalesAnalytics(
   const daily = Array.from({ length: days }, (_, i) => ({ day: dateStart + i * DAY, netSales: 0 }));
   const byHour = Array<number>(24).fill(0);
   const byWeekday = Array<number>(7).fill(0);
-  for (const s of (await db.select({ date: sales.date, total: sales.total }).from(sales).where(inRange))) {
+  for (const s of await db.select({ date: sales.date, total: sales.total }).from(sales).where(inRange)) {
     daily[Math.min(days - 1, Math.floor((s.date - dateStart) / DAY))]!.netSales += s.total;
     const local = new Date(s.date + offset);
     byHour[Math.floor(((s.date + offset) % DAY) / HOUR)]! += s.total;
     byWeekday[local.getUTCDay()]! += s.total;
   }
-  for (const r of (await db
+  for (const r of await db
     .select({ date: saleReturns.date, total: saleReturns.total })
     .from(saleReturns)
-    .where(and(eq(saleReturns.businessId, businessId), gte(saleReturns.date, dateStart), lt(saleReturns.date, dateEnd)))
-    )) {
+    .where(and(eq(saleReturns.businessId, businessId), gte(saleReturns.date, dateStart), lt(saleReturns.date, dateEnd)))) {
     daily[Math.min(days - 1, Math.floor((r.date - dateStart) / DAY))]!.netSales -= r.total;
   }
 
   const topItems = await topSellingItems(db, inRange, TOP);
 
-  const topCustomers = (await db
+  const topCustomers = await db
     .select({ partyId: parties.id, name: parties.name, bills: sql<number>`COUNT(*)`, sales: sql<number>`SUM(${sales.total})` })
     .from(sales)
     .innerJoin(parties, eq(parties.id, sales.partyId))
     .where(inRange)
     .groupBy(parties.id)
     .orderBy(sql`SUM(${sales.total}) DESC`)
-    .limit(TOP)
-    );
+    .limit(TOP);
+
+  const byStaff = (
+    await db
+      .select({
+        userId: users.id,
+        name: users.name,
+        archivedAt: users.archivedAt,
+        bills: sql<number>`COUNT(*)`,
+        sales: sql<number>`SUM(${sales.total})`,
+      })
+      .from(sales)
+      .leftJoin(users, eq(users.id, sales.createdBy))
+      .where(inRange)
+      .groupBy(users.id, users.name, users.archivedAt)
+      .orderBy(sql`SUM(${sales.total}) DESC`, users.name)
+  ).map(({ archivedAt, ...r }) => ({ ...r, left: archivedAt != null, avgBill: Math.round(r.sales / r.bills) }));
 
   // Money received on bills of this period, by the account it went into.
-  const payments = (await db
+  const payments = await db
     .select({ accountName: accounts.name, amount: sql<number>`SUM(${accountLedger.amountDelta})` })
     .from(accountLedger)
     .innerJoin(accounts, eq(accounts.id, accountLedger.accountId))
     .innerJoin(sales, eq(sales.id, accountLedger.refId))
     .where(and(eq(accountLedger.refType, "sale"), inRange))
     .groupBy(accounts.id)
-    .orderBy(sql`SUM(${accountLedger.amountDelta}) DESC`)
-    );
+    .orderBy(sql`SUM(${accountLedger.amountDelta}) DESC`);
 
   const current = await totals(db, businessId, dateStart, dateEnd);
-  const billed = (await db.select({ total: sql<number>`COALESCE(SUM(${sales.total}), 0)` }).from(sales).where(inRange))[0]?.total ?? 0;
+  const billed =
+    (
+      await db
+        .select({ total: sql<number>`COALESCE(SUM(${sales.total}), 0)` })
+        .from(sales)
+        .where(inRange)
+    )[0]?.total ?? 0;
   const received = payments.reduce((s, p) => s + p.amount, 0);
 
   return {
@@ -130,6 +168,7 @@ export async function getSalesAnalytics(
     byWeekday,
     topItems,
     topCustomers,
+    byStaff,
     payments,
     onKhata: Math.max(0, billed - received),
   };

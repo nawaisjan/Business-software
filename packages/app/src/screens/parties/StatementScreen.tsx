@@ -81,7 +81,11 @@ function Statement({ party, onDone }: { party: PartyWithBalance; onDone: () => v
       if (!path) return; // save dialog cancelled
       const message = [
         t("parties:reminder.greeting", { name: party.name }),
-        t("parties:statement.whatsappMessage", { shop: shop.name, from: formatDateLabel(range.start), to: formatDateLabel(range.end - 1) }),
+        t("parties:statement.whatsappMessage", {
+          shop: shop.name,
+          from: formatDateLabel(range.start),
+          to: formatDateLabel(range.end - 1),
+        }),
         closing > 0 ? t("parties:reminder.balance", { shop: shop.name, amount: formatMoney(closing) }) : null,
         closing > 0 && shop.paymentDetails ? t("parties:reminder.howToPay", { details: shop.paymentDetails }) : null,
       ]
@@ -120,15 +124,30 @@ function Statement({ party, onDone }: { party: PartyWithBalance; onDone: () => v
 }
 
 /** Who owes whom, in words that read the same on paper (no colour). */
-function balanceLine(t: (key: string, o?: Record<string, unknown>) => string, paisa: number) {
+export function balanceLine(t: (key: string, o?: Record<string, unknown>) => string, paisa: number) {
   if (paisa === 0) return t("parties:settled");
   return t(paisa > 0 ? "parties:statement.theyOwe" : "parties:statement.youOwe", { amount: formatMoney(Math.abs(paisa)) });
 }
 
-export function StatementView({ party, range, statement }: { party: PartyWithBalance; range: DateRange; statement: PartyStatementResult }) {
+/** What the shop gave (credit, + rows) and got (payments, − rows) over a statement's rows. */
+export function statementTotals(rows: readonly { amountDelta: number }[]) {
+  return rows.reduce(
+    (sum, r) => (r.amountDelta > 0 ? { ...sum, gave: sum.gave + r.amountDelta } : { ...sum, got: sum.got - r.amountDelta }),
+    { gave: 0, got: 0 },
+  );
+}
+
+export function StatementView({
+  party,
+  range,
+  statement,
+}: {
+  party: PartyWithBalance;
+  range: DateRange;
+  statement: PartyStatementResult;
+}) {
   const { t } = useTranslation(["parties", "common"]);
-  const gave = statement.rows.reduce((s, r) => s + Math.max(0, r.amountDelta), 0);
-  const got = statement.rows.reduce((s, r) => s + Math.max(0, -r.amountDelta), 0);
+  const { gave, got } = statementTotals(statement.rows);
   const cell = "py-2 text-end tabular-nums";
 
   return (
@@ -136,7 +155,9 @@ export function StatementView({ party, range, statement }: { party: PartyWithBal
       <style>{"@page { size: A4; margin: 16mm; }"}</style>
       <DocumentHeader>
         <p className="text-headline text-neutral-900">{t("parties:statement.heading")}</p>
-        <p className="text-caption text-neutral-500">{t("parties:statement.period", { from: formatDateLabel(range.start), to: formatDateLabel(range.end - 1) })}</p>
+        <p className="text-caption text-neutral-500">
+          {t("parties:statement.period", { from: formatDateLabel(range.start), to: formatDateLabel(range.end - 1) })}
+        </p>
       </DocumentHeader>
 
       <div className="flex flex-wrap items-start justify-between gap-6">
@@ -159,7 +180,9 @@ export function StatementView({ party, range, statement }: { party: PartyWithBal
           <dt className="text-neutral-500">{t("parties:youGot")}</dt>
           <dd className="text-end tabular-nums">{formatMoney(got)}</dd>
           <dt className="border-t border-neutral-300 pt-1 font-semibold">{t("parties:statement.closing")}</dt>
-          <dd className="border-t border-neutral-300 pt-1 text-end font-semibold tabular-nums">{balanceLine(t, statement.closingBalance)}</dd>
+          <dd className="border-t border-neutral-300 pt-1 text-end font-semibold tabular-nums">
+            {balanceLine(t, statement.closingBalance)}
+          </dd>
         </dl>
       </div>
 
@@ -197,9 +220,21 @@ export function StatementView({ party, range, statement }: { party: PartyWithBal
               <td className={cell}>{formatMoney(r.runningBalance)}</td>
             </tr>
           ))}
+          {statement.rows.length > 0 && (
+            <tr className="border-t-2 border-neutral-300 font-semibold [break-inside:avoid]">
+              <td className="py-2" colSpan={2}>
+                {t("common:total")}
+              </td>
+              <td className={cell}>{formatMoney(gave)}</td>
+              <td className={cell}>{formatMoney(got)}</td>
+              <td className={cell}>{formatMoney(statement.closingBalance)}</td>
+            </tr>
+          )}
         </tbody>
       </table>
-      {statement.rows.length === 0 && <p className="text-center text-caption text-neutral-500">{t("parties:statement.noEntries")}</p>}
+      {statement.rows.length === 0 && (
+        <p className="text-center text-caption text-neutral-500">{t("parties:statement.noEntries")}</p>
+      )}
 
       {statement.closingBalance > 0 && <PaymentDetailsBlock />}
 

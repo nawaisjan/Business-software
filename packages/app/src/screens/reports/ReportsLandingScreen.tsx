@@ -1,4 +1,5 @@
-import { Link } from "react-router-dom";
+import * as React from "react";
+import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
@@ -28,12 +29,15 @@ import {
   BookText,
   Notebook,
   ListTree,
+  ChevronRight,
+  ShoppingBag,
   type LucideIcon,
 } from "lucide-react";
 import { hasPermission, type Permission } from "@business-suite/core/client";
+import { EmptyState, cn, useMediaQuery } from "@business-suite/ui";
 import { useSessionStore } from "../../lib/session-store";
-import { STAT_CELL, StatCard, cn } from "@business-suite/ui";
 import { PageHeader } from "../../components/PageHeader";
+import { SearchBox } from "../../components/ListToolbar";
 
 type ReportLink = {
   to: string;
@@ -129,6 +133,12 @@ const REPORTS: ReportLink[] = [
     labelKey: "reports:ageing.title",
     descriptionKey: "reports:landing.ageing.description",
     icon: Hourglass,
+  },
+  {
+    to: "/reports/party-items",
+    labelKey: "reports:partyItems.title",
+    descriptionKey: "reports:partyItems.description",
+    icon: ShoppingBag,
   },
   {
     to: "/reports/stock-summary",
@@ -244,73 +254,173 @@ const ACCOUNTANT_REPORTS: ReportLink[] = [
   accountant: true,
 }));
 
-export function ReportsLandingScreen() {
+/** The list's groups (plans/research/reports.md): what the report is about, as Vyapar and QuickBooks group them. */
+const GROUPS: { id: string; labelKey: string; reports: string[] }[] = [
+  {
+    id: "money",
+    labelKey: "reports:groups.money",
+    reports: [
+      "/reports/money-you-made",
+      "/reports/own-and-owe",
+      "/reports/cash-in-out",
+      "/reports/sales-tax",
+      "/reports/all-transactions",
+    ],
+  },
+  {
+    id: "sales",
+    labelKey: "reports:groups.sales",
+    reports: [
+      "/sales",
+      "/reports/analytics",
+      "/reports/profit",
+      "/reports/sales-by-customer",
+      "/reports/party-items",
+      "/reports/discounts",
+      "/reports/voids-and-returns",
+    ],
+  },
+  {
+    id: "parties",
+    labelKey: "reports:groups.parties",
+    reports: ["/reports/party-statement", "/reports/ageing", "/reports/purchases-by-supplier"],
+  },
+  {
+    id: "stock",
+    labelKey: "reports:groups.stock",
+    reports: ["/reports/stock-summary", "/reports/stock-movement", "/items/reorder"],
+  },
+  {
+    id: "cash",
+    labelKey: "reports:groups.cash",
+    reports: [
+      "/reports/day-book",
+      "/reports/cash-flow",
+      "/reports/expenses-by-category",
+      "/reports/other-income",
+      "/reports/loans",
+      "/reports/owners-money",
+    ],
+  },
+  { id: "accountant", labelKey: "accountant:group", reports: ACCOUNTANT_REPORTS.map((r) => r.to) },
+];
+const BY_PATH = new Map([...BUSINESS_REPORTS, ...REPORTS, ...BREAKDOWN_REPORTS, ...ACCOUNTANT_REPORTS].map((r) => [r.to, r]));
+
+/** Wide enough for the list beside a report's table; narrower screens open each report as a page. */
+const SIDE_BY_SIDE = "(min-width: 1024px)";
+
+/** The groups this person may see, with what they typed in the search box. */
+function useReportGroups(search: string) {
   const { t } = useTranslation(["reports", "nav", "books", "salesTax", "moreReports", "accountant"]);
   const role = useSessionStore((s) => s.user?.role);
-  const { data: status } = useQuery({
-    queryKey: ["onboarding-status"],
-    queryFn: () => window.api.getOnboardingStatus(),
-  });
+  const { data: status } = useQuery({ queryKey: ["onboarding-status"], queryFn: () => window.api.getOnboardingStatus() });
   const salesTax = status?.business?.salesTaxEnabled ?? false;
   const accountantTools = status?.business?.accountantTools ?? false;
-  const allowed = (list: ReportLink[]) =>
-    list.filter(
-      (r) =>
-        (!r.permission || hasPermission(role, r.permission)) && (!r.salesTax || salesTax) && (!r.accountant || accountantTools),
-    );
-  const business = allowed(BUSINESS_REPORTS);
-  const breakdowns = allowed(BREAKDOWN_REPORTS);
-  const accountant = allowed(ACCOUNTANT_REPORTS);
-  // One card per group: each report a row (icon, name, what it answers), hairlines between.
-  const grid = (list: ReportLink[]) => (
-    <StatCard className="sm:grid-cols-2 lg:grid-cols-3">
-      {list.map((report) => (
-        <Link key={report.to} to={report.to} className={cn(STAT_CELL, "flex-row gap-3 p-4 sm:p-5")}>
-          <report.icon className="mt-0.5 h-5 w-5 shrink-0 text-neutral-400" aria-hidden="true" />
-          <span className="flex min-w-0 flex-col gap-0.5">
-            <span className="text-body font-medium text-neutral-900">{t(report.labelKey)}</span>
-            <span className="text-caption text-neutral-500">{t(report.descriptionKey)}</span>
-          </span>
-        </Link>
-      ))}
-    </StatCard>
-  );
+  const words = search.trim().toLowerCase();
+  return GROUPS.map((g) => ({
+    id: g.id,
+    label: t(g.labelKey),
+    reports: g.reports
+      .map((to) => BY_PATH.get(to)!)
+      .filter(
+        (r) =>
+          (!r.permission || hasPermission(role, r.permission)) &&
+          (!r.salesTax || salesTax) &&
+          (!r.accountant || accountantTools) &&
+          (!words || `${t(r.labelKey)} ${t(r.descriptionKey)}`.toLowerCase().includes(words)),
+      )
+      .map((r) => ({ ...r, label: t(r.labelKey), description: t(r.descriptionKey) })),
+  })).filter((g) => g.reports.length > 0);
+}
 
+/** The grouped list of reports with a search box: beside the report on wide screens, a page of its own on phones. */
+function ReportsList({ beside }: { beside?: boolean }) {
+  const { t } = useTranslation(["reports", "nav"]);
+  const [search, setSearch] = React.useState("");
+  const groups = useReportGroups(search);
+  const { pathname } = useLocation();
   return (
-    <div className="flex flex-col gap-8">
-      <PageHeader title={t("nav:reports")} />
-      {business.length > 0 && (
-        <section className="flex flex-col gap-3" aria-labelledby="reports-business">
-          <h2 id="reports-business" className="text-body font-semibold text-neutral-900">
-            {t("books:group.title")}
-          </h2>
-          {grid(business)}
-        </section>
+    <nav aria-label={t("nav:reports")} className="flex flex-col gap-4">
+      <SearchBox value={search} placeholder={t("reports:findReport")} onSearch={setSearch} />
+      {groups.length === 0 && (
+        <EmptyState compact icon={List} title={t("reports:noReportFound")} description={t("reports:noReportFoundHint")} />
       )}
-      {breakdowns.length > 0 && (
-        <section className="flex flex-col gap-3" aria-labelledby="reports-breakdowns">
-          <h2 id="reports-breakdowns" className="text-body font-semibold text-neutral-900">
-            {t("moreReports:group")}
-          </h2>
-          {grid(breakdowns)}
-        </section>
-      )}
-      {accountant.length > 0 && (
-        <section className="flex flex-col gap-3" aria-labelledby="reports-accountant">
-          <h2 id="reports-accountant" className="text-body font-semibold text-neutral-900">
-            {t("accountant:group")}
-          </h2>
-          {grid(accountant)}
-        </section>
-      )}
-      <section className="flex flex-col gap-3" aria-labelledby={business.length > 0 ? "reports-more" : undefined}>
-        {business.length > 0 && (
-          <h2 id="reports-more" className="text-body font-semibold text-neutral-900">
-            {t("books:group.more")}
-          </h2>
-        )}
-        {grid(allowed(REPORTS))}
-      </section>
+      {groups.map((group) => (
+        <div key={group.id} className="flex flex-col gap-0.5">
+          <p className="px-3 pb-1 text-micro font-semibold uppercase tracking-wide text-neutral-500 max-lg:px-1 max-lg:pb-2">
+            {group.label}
+          </p>
+          {/* Narrow screens: each group a card of rows, as on Settings and More. */}
+          <div
+            className={cn(
+              !beside &&
+                "flex flex-col divide-y divide-neutral-100 overflow-hidden rounded-2xl border border-neutral-200 bg-white",
+              beside && "contents",
+            )}
+          >
+            {group.reports.map((r) => {
+              const current = pathname === r.to || pathname.startsWith(`${r.to}/`);
+              return beside ? (
+                <Link
+                  key={r.to}
+                  to={r.to}
+                  aria-current={current ? "page" : undefined}
+                  className={cn(
+                    "rounded-lg px-3 py-1.5 text-body text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900",
+                    current && "bg-white font-medium text-neutral-900 shadow-sm ring-1 ring-neutral-200 hover:bg-white",
+                  )}
+                >
+                  {r.label}
+                </Link>
+              ) : (
+                <Link key={r.to} to={r.to} className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-neutral-50">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-50 text-accent-700">
+                    <r.icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="text-body text-neutral-900">{r.label}</span>
+                    <span className="text-caption text-neutral-500">{r.description}</span>
+                  </span>
+                  <ChevronRight className="h-5 w-5 shrink-0 text-neutral-400 rtl:rotate-180" aria-hidden="true" />
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+/**
+ * Every /reports page (plans/research/reports.md): on wide screens the grouped list stays on the
+ * left and the report opens beside it (no back arrow needed); narrower screens show the report alone.
+ */
+export function ReportsLayout() {
+  const beside = useMediaQuery(SIDE_BY_SIDE);
+  if (!beside) return <Outlet />;
+  return (
+    <div className="flex items-start gap-6">
+      <aside className="sticky top-0 max-h-[calc(100dvh-3rem)] w-64 shrink-0 overflow-y-auto pb-6 [scrollbar-width:thin]">
+        <ReportsList beside />
+      </aside>
+      <div className="min-w-0 flex-1 [&_[data-page-back]]:hidden">
+        <Outlet />
+      </div>
+    </div>
+  );
+}
+
+/** /reports itself: the list as a page; on wide screens straight to the first report, the list beside it. */
+export function ReportsLandingScreen() {
+  const { t } = useTranslation("nav");
+  const beside = useMediaQuery(SIDE_BY_SIDE);
+  const first = useReportGroups("")[0]?.reports[0];
+  if (beside && first) return <Navigate to={first.to} replace />;
+  return (
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
+      <PageHeader title={t("reports")} />
+      <ReportsList />
     </div>
   );
 }

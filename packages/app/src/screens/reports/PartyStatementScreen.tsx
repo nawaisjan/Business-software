@@ -11,6 +11,7 @@ import { getThisMonthRange, formatDateLabel } from "../../lib/date-range";
 import { csvMoney } from "../../lib/csv";
 import { downloadTable } from "../../lib/spreadsheet";
 import { ledgerTypeLabel } from "../../lib/ledger-labels";
+import { balanceLine, statementTotals } from "../parties/StatementScreen";
 
 export function PartyStatementScreen() {
   const { t } = useTranslation(["reports", "parties", "common"]);
@@ -23,6 +24,10 @@ export function PartyStatementScreen() {
     enabled: !!party,
   });
   const { data } = statementQuery;
+  const totals = statementTotals(data?.rows ?? []);
+  const gave = (r: PartyStatementRow) => Math.max(0, r.amountDelta);
+  const got = (r: PartyStatementRow) => Math.max(0, -r.amountDelta);
+  const moneyOrBlank = (v: number) => (v ? formatMoney(v) : "");
 
   return (
     <ReportShell
@@ -33,7 +38,7 @@ export function PartyStatementScreen() {
       query={party ? statementQuery : undefined}
       skeleton={{ cards: 2, columns: 4 }}
       filters={
-        <div className="w-72">
+        <div className="w-72 max-md:w-52">
           <PartyPicker
             label={t("reports:partyStatement.partyLabel")}
             hideLabel
@@ -68,10 +73,8 @@ export function PartyStatementScreen() {
               header: t("reports:partyStatement.type"),
               get: (r: PartyStatementRow) => ledgerTypeLabel(t, r),
             },
-            {
-              header: t("reports:partyStatement.amount"),
-              get: (r: PartyStatementRow) => csvMoney(r.amountDelta),
-            },
+            { header: t("parties:youGave"), get: (r: PartyStatementRow) => csvMoney(gave(r)) },
+            { header: t("parties:youGot"), get: (r: PartyStatementRow) => csvMoney(got(r)) },
             {
               header: t("reports:partyStatement.balance"),
               get: (r: PartyStatementRow) => csvMoney(r.runningBalance),
@@ -110,23 +113,23 @@ export function PartyStatementScreen() {
               header: t("reports:partyStatement.type"),
               render: (r) => ledgerTypeLabel(t, r),
             },
-            {
-              key: "amount",
-              header: t("reports:partyStatement.amount"),
-              align: "end",
-              render: (r) => (
-                <span className={r.amountDelta >= 0 ? "text-success-600" : "text-danger-600"}>
-                  {formatMoney(Math.abs(r.amountDelta))}
-                </span>
-              ),
-            },
+            { key: "gave", header: t("parties:youGave"), align: "end", render: (r) => moneyOrBlank(gave(r)) },
+            { key: "got", header: t("parties:youGot"), align: "end", render: (r) => moneyOrBlank(got(r)) },
             {
               key: "balance",
               header: t("reports:partyStatement.balance"),
               align: "end",
-              render: (r) => formatMoney(Math.abs(r.runningBalance)),
+              render: (r) => balanceLine(t, r.runningBalance),
             },
           ]}
+          totals={{
+            label: t("common:total"),
+            values: {
+              gave: formatMoney(totals.gave),
+              got: formatMoney(totals.got),
+              balance: balanceLine(t, data?.closingBalance ?? 0),
+            },
+          }}
         />
       )}
     </ReportShell>

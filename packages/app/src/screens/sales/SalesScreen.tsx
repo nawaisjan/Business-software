@@ -2,7 +2,7 @@ import * as React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { History, MoreHorizontal, FileDown, HandCoins, Pencil, Plus, Receipt, Trash2, Undo2 } from "lucide-react";
+import { History, MoreHorizontal, FileDown, HandCoins, Pencil, Plus, Receipt, Trash2, Undo2, UserRound } from "lucide-react";
 import {
   Button,
   Input,
@@ -41,6 +41,7 @@ import { InvoiceScreen } from "../../components/InvoiceScreen";
 import { ReceiptScreen } from "../../components/ReceiptScreen";
 import {
   CheckboxChoices,
+  ChoiceFilter,
   ContactAvatar,
   DateRangeButton,
   FilterSection,
@@ -177,6 +178,10 @@ export function SalesScreen() {
   const [channels, setChannels] = React.useState<Set<SaleChannel>>(new Set());
   const [statuses, setStatuses] = React.useState<Set<PaymentStatus>>(new Set());
   const [paymentModes, setPaymentModes] = React.useState<Set<PaymentMode>>(new Set());
+  // "" = everyone. Staff who have left stay listed (after the others) so their old sales can be found.
+  const [staffId, setStaffId] = React.useState("");
+  const staffQuery = useQuery({ queryKey: ["users"], queryFn: () => window.api.listUsers(), enabled: canSeeAll });
+  const staff = [...(staffQuery.data ?? [])].sort((a, b) => Number(a.archivedAt != null) - Number(b.archivedAt != null));
   const [sortBy, setSortBy] = React.useState<ListSort>("newest");
   const [amountMin, setAmountMin] = React.useState<number | undefined>(undefined);
   const [amountMax, setAmountMax] = React.useState<number | undefined>(undefined);
@@ -292,6 +297,7 @@ export function SalesScreen() {
     channels: channels.size > 0 ? [...channels] : undefined,
     statuses: statuses.size > 0 ? [...statuses] : undefined,
     paymentModes: paymentModes.size > 0 ? [...paymentModes] : undefined,
+    createdBy: staffId || undefined,
     amountMin,
     amountMax,
     search: search || undefined,
@@ -305,7 +311,13 @@ export function SalesScreen() {
   });
   const { data } = saleQuery;
   const hasFilters =
-    channels.size > 0 || statuses.size > 0 || paymentModes.size > 0 || amountMin != null || amountMax != null || !!search;
+    channels.size > 0 ||
+    statuses.size > 0 ||
+    paymentModes.size > 0 ||
+    !!staffId ||
+    amountMin != null ||
+    amountMax != null ||
+    !!search;
 
   const channelLabel = (channel: string) => (channel === "pos" ? t("reports:sale.channelPos") : t("reports:sale.channelInvoice"));
   const modeLabel = (mode: string) => t(`reports:sale.filters.method${capitalized(mode)}`);
@@ -404,6 +416,19 @@ export function SalesScreen() {
                 onChange={setPaymentModes}
               />
             </ToolbarFilter>
+            {staff.length > 1 && (
+              <ChoiceFilter
+                label={t("reports:sale.filters.staff")}
+                icon={UserRound}
+                active={!!staffId}
+                value={staffId}
+                onChange={setStaffId}
+                options={[
+                  { value: "", label: t("reports:sale.filters.allStaff") },
+                  ...staff.map((u) => ({ value: u.id, label: u.archivedAt ? t("reports:staffLeft", { name: u.name }) : u.name })),
+                ]}
+              />
+            )}
             <ToolbarFilter label={t("common:list.filters")} count={moreFilters}>
               <FilterSection label={t("reports:sale.filters.view")}>
                 <CheckboxChoices

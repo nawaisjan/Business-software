@@ -187,6 +187,21 @@ function Body({ a }: { a: SalesAnalytics }) {
           }))}
         />
       </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <RankedList
+          title={t("reports:analytics.byStaff")}
+          rows={a.byStaff.map((p) => ({
+            key: p.userId ?? "unknown",
+            name: p.name == null ? t("reports:staffUnknown") : p.left ? t("reports:staffLeft", { name: p.name }) : p.name,
+            meta: t("reports:analytics.staffMeta", {
+              bills: t("reports:analytics.billCount", { count: p.bills }),
+              avg: formatMoney(p.avgBill),
+            }),
+            amount: p.sales,
+          }))}
+        />
+      </div>
     </div>
   );
 }

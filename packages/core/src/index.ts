@@ -129,6 +129,7 @@ export * from "./validation/owner-login.schema";
 export * from "./inventory/stock-status";
 export * from "./inventory/get-reorder-list";
 export * from "./reports/get-profit-report";
+export * from "./reports/get-party-items";
 export * from "./reports/get-sales-analytics";
 export * from "./search/full-text";
 export * from "./validation/device-settings.schema";

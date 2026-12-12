@@ -181,6 +181,10 @@ import {
   getReceivablesAgeing,
   getReorderList,
   getProfitReport,
+  getPartyItems,
+  getPartyItemBills,
+  type PartyItemsQuery,
+  type PartyItemBillsQuery,
   getSalesAnalytics,
   getStockSummary,
   listUsers,
@@ -386,6 +390,19 @@ const importSummary = (r: ImportResult) => ({
   failedRows: r.errors.length,
 });
 const canSeeCosts = (s: Session) => hasPermission(s.user?.role, "costs.view");
+/** Items a customer bought, and the bills behind one item: the bought side needs purchases.view. */
+const partyItemsInput = (s: Session, query: PartyItemsQuery) => {
+  if (query.side === "bought" && !hasPermission(s.user?.role, "purchases.view"))
+    throw new PermissionDeniedError("purchases.view");
+  return {
+    businessId: requireContext(s).business.id,
+    partyId: String(query.partyId),
+    side: query.side === "bought" ? ("bought" as const) : ("sold" as const),
+    dateStart: Number(query.dateStart),
+    dateEnd: Number(query.dateEnd),
+    branchId: viewBranch(s, query.branchId),
+  };
+};
 /** Shifts: blind count — the expected cash of an open shift is only for people with report access. */
 const shiftView = (s: Session, report: ShiftReport) =>
   hasPermission(s.user?.role, "reports.view") ? report : withoutExpectedCash(report);
@@ -1386,7 +1403,8 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
         dateStart: ownToday ? Math.max(Number(dateStart), new Date().setHours(0, 0, 0, 0)) : Number(dateStart),
         dateEnd: Number(dateEnd),
         // No user can't happen past the permission check; "" would match no sale rather than all.
-        createdBy: ownToday ? (s.user?.id ?? "") : undefined,
+        // A cashier's own-sales limit always wins over a Staff filter they might send.
+        createdBy: ownToday ? (s.user?.id ?? "") : filters?.createdBy,
         branchId: viewBranch(s, filters?.branchId),
       });
     },
@@ -1753,8 +1771,19 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
       return canSeeCosts(s) ? rows : rows.map((r) => ({ ...r, lastCost: null }));
     },
 
-    reportsProfit: async (s, dateStart: number, dateEnd: number) =>
-      getProfitReport(db, { businessId: requireContext(s).business.id, dateStart: Number(dateStart), dateEnd: Number(dateEnd) }),
+    reportsProfit: async (s, dateStart: number, dateEnd: number, branchId?: string) =>
+      getProfitReport(db, {
+        businessId: requireContext(s).business.id,
+        dateStart: Number(dateStart),
+        dateEnd: Number(dateEnd),
+        branchId: viewBranch(s, branchId),
+      }),
+
+    reportsPartyItems: async (s, query: PartyItemsQuery) =>
+      getPartyItems(db, { ...partyItemsInput(s, query), withCosts: canSeeCosts(s) }),
+
+    reportsPartyItemBills: async (s, query: PartyItemBillsQuery) =>
+      getPartyItemBills(db, { ...partyItemsInput(s, query), itemId: String(query.itemId) }),
 
     reportsSalesAnalytics: async (s, dateStart: number, dateEnd: number, utcOffsetMinutes: number) =>
       getSalesAnalytics(db, {

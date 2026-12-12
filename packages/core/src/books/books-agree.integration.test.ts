@@ -1,7 +1,5 @@
 import { describe, it, expect } from "vitest";
 import { busyDay } from "../test-utils/busy-day";
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
-import { sales } from "@business-suite/db/schema";
 import { booked, forgetBooks } from "../test-utils/books";
 import { checkBooks, postHistoryToBooks } from "./post-history";
 import { getTrialBalance } from "./trial-balance";
@@ -30,17 +28,12 @@ describe("the books agree with the khata, cash/bank and stock (integration)", ()
   });
 
   it("history: a payment collected on another day gets its own entry on that day", async () => {
-    const { db, businessId } = await busyDay();
-    const [sale] = await db
-      .select()
-      .from(sales)
-      .where(and(eq(sales.businessId, businessId), isNotNull(sales.partyId), isNull(sales.voidedAt)))
-      .limit(1);
-    const paidOn = (await booked(db, "sale_payment", sale!.id)).dates;
+    const { db, businessId, khataSale: sale } = await busyDay();
+    const paidOn = (await booked(db, "sale_payment", sale.id)).dates;
     expect(paidOn).toHaveLength(1);
     await forgetBooks(db);
     await postHistoryToBooks(db, businessId);
-    expect((await booked(db, "sale_payment", sale!.id)).dates).toEqual(paidOn);
-    expect((await booked(db, "sale", sale!.id)).dates).toEqual([sale!.date]);
+    expect((await booked(db, "sale_payment", sale.id)).dates).toEqual(paidOn);
+    expect((await booked(db, "sale", sale.id)).dates).toEqual([sale.date]);
   });
 });

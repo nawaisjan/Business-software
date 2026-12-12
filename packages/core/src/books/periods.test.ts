@@ -1,5 +1,14 @@
 import { describe, it, expect } from "vitest";
-import { comparisonRange, financialYearStart, homeRanges, percentChange, presetRange, reportColumns, splitRange } from "./periods";
+import {
+  chartBars,
+  comparisonRange,
+  financialYearStart,
+  homeRanges,
+  percentChange,
+  presetRange,
+  reportColumns,
+  splitRange,
+} from "./periods";
 
 const at = (y: number, m: number, d = 1) => new Date(y, m - 1, d).getTime();
 const range = (a: number, b: number) => ({ start: a, end: b });
@@ -100,5 +109,28 @@ describe("report periods", () => {
       const r = homeRanges("month", at(2027, 3, 31) + 20 * H, 7);
       expect(r.previous).toEqual(range(at(2027, 2, 1), at(2027, 3, 1)));
     });
+  });
+});
+
+describe("chartBars", () => {
+  const d = (y: number, m: number, day = 1) => new Date(y, m, day).getTime();
+  it("one bar per day for a month, cut at now", () => {
+    const r = chartBars({ start: d(2026, 11), end: d(2027, 0) }, d(2026, 11, 10) + 5000);
+    expect(r.barsBy).toBe("day");
+    expect(r.bars).toHaveLength(10);
+    expect(r.bars[0]).toEqual({ start: d(2026, 11), end: d(2026, 11, 2) });
+    expect(r.bars[9]!.end).toBe(d(2026, 11, 10) + 5001);
+  });
+  it("months for long ranges, at most the last 12, from the first sale", () => {
+    const now = d(2026, 11, 13);
+    const all = chartBars({ start: 0, end: d(2027, 0) }, now);
+    expect(all.barsBy).toBe("month");
+    expect(all.bars).toHaveLength(12);
+    expect(all.bars[0]!.start).toBe(d(2026, 0));
+    const fromFirst = chartBars({ start: 0, end: d(2027, 0) }, now, d(2026, 9, 20));
+    expect(fromFirst.bars.map((b) => b.start)).toEqual([d(2026, 9, 20), d(2026, 10), d(2026, 11)]);
+  });
+  it("nothing for a range in the future", () => {
+    expect(chartBars({ start: d(2027, 0), end: d(2027, 1) }, d(2026, 11, 13)).bars).toEqual([]);
   });
 });

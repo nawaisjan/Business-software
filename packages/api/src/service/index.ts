@@ -397,7 +397,7 @@ const partyItemsInput = (s: Session, query: PartyItemsQuery) => {
     throw new PermissionDeniedError("purchases.view");
   return {
     businessId: requireContext(s).business.id,
-    partyId: String(query.partyId),
+    partyId: query.partyId ? String(query.partyId) : undefined,
     side: query.side === "bought" ? ("bought" as const) : ("sold" as const),
     dateStart: Number(query.dateStart),
     dateEnd: Number(query.dateEnd),

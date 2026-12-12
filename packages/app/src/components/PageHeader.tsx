@@ -137,10 +137,9 @@ export function PageHeader({
                   end
                   className={({ isActive }) =>
                     cn(
-                      "-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 pb-2 text-body font-medium transition-colors max-md:flex-1 max-md:px-4 max-md:pb-3 max-md:text-center",
-                      isActive
-                        ? "border-accent-600 text-neutral-900 max-md:border-white max-md:text-white"
-                        : "border-transparent text-neutral-500 hover:text-neutral-800 max-md:text-white/75 max-md:hover:text-white",
+                      tabClass(isActive),
+                      "max-md:flex-1 max-md:px-4 max-md:pb-3 max-md:text-center",
+                      isActive ? "max-md:border-white max-md:text-white" : "max-md:text-white/75 max-md:hover:text-white",
                     )
                   }
                 >
@@ -157,6 +156,13 @@ export function PageHeader({
 }
 
 export type PrimaryAction = PhoneAction;
+
+/** One underlined tab (page tabs here; a page's own section tabs, e.g. an item's Sales). */
+export const tabClass = (active: boolean) =>
+  cn(
+    "-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 pb-2 text-body font-medium transition-colors",
+    active ? "border-accent-600 text-neutral-900" : "border-transparent text-neutral-500 hover:text-neutral-800",
+  );
 
 export interface PageTab {
   to: string;

@@ -1,5 +1,13 @@
 import { and, eq, gte, lt, sql } from "drizzle-orm";
-import { items, purchaseItems, purchaseReturnItems, purchaseReturns, purchases, type DbClient } from "@business-suite/db";
+import {
+  items,
+  parties,
+  purchaseItems,
+  purchaseReturnItems,
+  purchaseReturns,
+  purchases,
+  type DbClient,
+} from "@business-suite/db";
 import { getProfitReport, profitLines } from "./get-profit-report";
 
 /** One item bought from a supplier in the period: units and what was paid, less what went back. */
@@ -17,7 +25,7 @@ export interface PurchasedItemRow {
  */
 export async function getPurchasedItems(
   db: DbClient,
-  input: { businessId: string; partyId: string; dateStart: number; dateEnd: number; branchId?: string },
+  input: { businessId: string; partyId?: string; dateStart: number; dateEnd: number; branchId?: string },
 ): Promise<PurchasedItemRow[]> {
   const { businessId, partyId, dateStart, dateEnd, branchId } = input;
   const bought = await db
@@ -34,7 +42,7 @@ export async function getPurchasedItems(
     .where(
       and(
         eq(purchases.businessId, businessId),
-        eq(purchases.partyId, partyId),
+        partyId ? eq(purchases.partyId, partyId) : undefined,
         gte(purchases.date, dateStart),
         lt(purchases.date, dateEnd),
         branchId ? eq(purchases.branchId, branchId) : undefined,
@@ -54,7 +62,7 @@ export async function getPurchasedItems(
     .where(
       and(
         eq(purchaseReturns.businessId, businessId),
-        eq(purchaseReturns.partyId, partyId),
+        partyId ? eq(purchaseReturns.partyId, partyId) : undefined,
         gte(purchaseReturns.date, dateStart),
         lt(purchaseReturns.date, dateEnd),
         branchId ? eq(purchaseReturns.branchId, branchId) : undefined,
@@ -85,7 +93,8 @@ export interface PartyItemRow {
 
 export interface PartyItemsInput {
   businessId: string;
-  partyId: string;
+  /** One customer or supplier; left out = every party (an item's own Sales and Purchases tabs). */
+  partyId?: string;
   /** "sold": what the shop sold them; "bought": what the shop bought from them. */
   side: "sold" | "bought";
   dateStart: number;
@@ -121,6 +130,8 @@ export interface PartyItemBillRow {
   kind: "sale" | "saleReturn" | "purchase" | "purchaseReturn";
   number: string | null;
   date: number;
+  /** The customer or supplier (null: walk-in, or a return without one). */
+  partyName: string | null;
   units: number;
   amount: number;
   /** The sale or purchase bill to open (a return opens the bill it came from; none without one). */
@@ -132,7 +143,8 @@ export type PartyItemBillsQuery = PartyItemsQuery & { itemId: string };
 
 /**
  * The bills behind one item of "Items a customer bought": each bill's units and amount for that
- * item, and each return as a minus row, so they add up to the item's row exactly.
+ * item, and each return as a minus row, so they add up to the item's row exactly. Without a
+ * party: every bill that sold (or bought) the item, for the item's own page.
  */
 export async function getPartyItemBills(db: DbClient, input: PartyItemBillsInput): Promise<PartyItemBillRow[]> {
   const rows = new Map<string, PartyItemBillRow>();
@@ -146,13 +158,23 @@ export async function getPartyItemBills(db: DbClient, input: PartyItemBillsInput
   if (input.side === "sold") {
     const { soldLines, returnedLines } = await profitLines(db, input);
     for (const l of soldLines)
-      add({ id: l.saleId, kind: "sale", number: l.invoiceNumber, date: l.date, units: l.qty, amount: l.sales, billId: l.saleId });
+      add({
+        id: l.saleId,
+        kind: "sale",
+        number: l.invoiceNumber,
+        date: l.date,
+        partyName: l.partyName,
+        units: l.qty,
+        amount: l.sales,
+        billId: l.saleId,
+      });
     for (const r of returnedLines)
       add({
         id: r.returnId,
         kind: "saleReturn",
         number: r.returnNumber,
         date: r.date,
+        partyName: r.partyName,
         units: -r.qty,
         amount: -r.back,
         billId: r.saleId,
@@ -164,15 +186,17 @@ export async function getPartyItemBills(db: DbClient, input: PartyItemBillsInput
         id: purchases.id,
         number: purchases.billNumber,
         date: purchases.date,
+        partyName: parties.name,
         units: purchaseItems.qty,
         amount: sql<number>`COALESCE(${purchaseItems.amount}, ${purchaseItems.lineTotal})`,
       })
       .from(purchaseItems)
       .innerJoin(purchases, eq(purchases.id, purchaseItems.purchaseId))
+      .leftJoin(parties, eq(parties.id, purchases.partyId))
       .where(
         and(
           eq(purchases.businessId, businessId),
-          eq(purchases.partyId, partyId),
+          partyId ? eq(purchases.partyId, partyId) : undefined,
           eq(purchaseItems.itemId, itemId),
           gte(purchases.date, dateStart),
           lt(purchases.date, dateEnd),
@@ -185,16 +209,18 @@ export async function getPartyItemBills(db: DbClient, input: PartyItemBillsInput
         id: purchaseReturns.id,
         number: purchaseReturns.returnNumber,
         date: purchaseReturns.date,
+        partyName: parties.name,
         units: purchaseReturnItems.qty,
         amount: purchaseReturnItems.amount,
         billId: purchaseReturns.purchaseId,
       })
       .from(purchaseReturnItems)
       .innerJoin(purchaseReturns, eq(purchaseReturns.id, purchaseReturnItems.returnId))
+      .leftJoin(parties, eq(parties.id, purchaseReturns.partyId))
       .where(
         and(
           eq(purchaseReturns.businessId, businessId),
-          eq(purchaseReturns.partyId, partyId),
+          partyId ? eq(purchaseReturns.partyId, partyId) : undefined,
           eq(purchaseReturnItems.itemId, itemId),
           gte(purchaseReturns.date, dateStart),
           lt(purchaseReturns.date, dateEnd),

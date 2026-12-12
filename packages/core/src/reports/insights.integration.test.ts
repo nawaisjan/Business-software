@@ -242,6 +242,36 @@ describe("insights (integration)", () => {
     ).toEqual([]);
   });
 
+  it("an item's own page: every customer's and supplier's bills for it, with their names (walk-in has none)", async () => {
+    const other = (await insertRow(db, parties, { businessId, name: "Other", type: "supplier" }))!.id;
+    await sell([{ itemId: tea, qty: 2, unitPrice: 200 }]);
+    await sell([{ itemId: tea, qty: 1, unitPrice: 200 }], { partyId: null, payments: [{ accountId: cashId, amount: 200 }] });
+    await sell([{ itemId: sugar, qty: 1, unitPrice: 150 }]);
+    await createPurchase(
+      db,
+      { businessId, warehouseId },
+      { partyId: other, date: now, items: [{ itemId: tea, qty: 7, unitCost: 90 }] },
+    );
+
+    const sold = await getPartyItemBills(db, { businessId, side: "sold", itemId: tea, ...range });
+    expect(sold.map((b) => [b.partyName, b.units, b.amount]).sort()).toEqual([
+      // sort(): a walk-in (no name) comes first.
+      [null, 1, 20_000],
+      ["Ali", 2, 40_000],
+    ]);
+    const bought = await getPartyItemBills(db, { businessId, side: "bought", itemId: tea, ...range });
+    // The opening purchase (Wholesaler) and the one from another supplier, newest first.
+    expect(bought.map((b) => [b.kind, b.partyName, b.units])).toEqual([
+      ["purchase", "Other", 7],
+      ["purchase", "Wholesaler", 10],
+    ]);
+    // The same item rows add up whichever way they're asked for.
+    const [item] = (await getPartyItems(db, { businessId, side: "sold", ...range, withCosts: false })).filter(
+      (r) => r.itemId === tea,
+    );
+    expect(sold.reduce((s, b) => s + b.amount, 0)).toBe(item!.amount);
+  });
+
   it("reorder list: low and out items with speed, suggestion and last supplier; summary counts agree", async () => {
     await sell([{ itemId: tea, qty: 6, unitPrice: 200 }]); // 10 − 6 = 4 ≤ 5 → low
     const list = await getReorderList(db, businessId, now);

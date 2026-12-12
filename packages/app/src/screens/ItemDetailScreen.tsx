@@ -1,78 +1,58 @@
 import * as React from "react";
-import { useParams, Link } from "react-router-dom";
-import { BackLink } from "../components/BackLink";
-import { usePageTitle, useReportBack } from "../lib/page-bar";
+import { useParams, Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, ArrowLeftRight, FileText, ImagePlus, ImageOff, Package, Pencil } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowLeftRight,
+  Barcode,
+  FileText,
+  ImageOff,
+  ImagePlus,
+  Package,
+  PackagePlus,
+  Pencil,
+  Trash2,
+  TriangleAlert,
+} from "lucide-react";
 import {
   Button,
-  Card,
   DataTable,
   EmptyState,
-  Input,
   Skeleton,
   SkeletonCard,
   SkeletonRows,
+  Stat,
+  StatCard,
   cn,
   useToast,
-  CardTitle,
 } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
-import { updateItemSchema } from "@business-suite/core/client";
+import { packBreakdown, stockStatus, updateItemSchema, type StockStatus } from "@business-suite/core/client";
 import type { ItemLedgerRow, ItemWithStock } from "@business-suite/core";
-import {
-  formatDateLabel,
-  getThisMonthRange,
-  dateInputValue,
-  withRangeStart,
-  withRangeEnd,
-  type DateRange,
-} from "../lib/date-range";
+import { formatDateLabel, getThisMonthRange, type DateRange } from "../lib/date-range";
+import { usePageTitle, useReportBack } from "../lib/page-bar";
 import { dataUrlToBase64 } from "../lib/image";
-import { StockAdjustModal } from "../components/StockAdjustModal";
-import { TransferStockModal } from "../components/TransferStockModal";
-import { ItemFormModal, pickItemPhoto, type ItemFormValues } from "../components/ItemFormModal";
 import { useCan } from "../lib/use-can";
 import { useErrorToast } from "../lib/use-error-toast";
 import { useUndoAction } from "../lib/use-undo-action";
 import { invalidateBusinessData } from "../lib/invalidate";
-import { QueryView } from "../components/QueryStates";
-import { StockMoveType, StockQty } from "../components/StockMoveType";
 import { categoryPath, useItemList } from "../lib/item-lists";
 import { useItemPacks } from "../lib/line-packs";
-import { packBreakdown } from "@business-suite/core/client";
+import { BackLink } from "../components/BackLink";
+import { StockAdjustModal } from "../components/StockAdjustModal";
+import { TransferStockModal } from "../components/TransferStockModal";
+import { ItemFormModal, pickItemPhoto, type ItemFormValues } from "../components/ItemFormModal";
+import { QueryView } from "../components/QueryStates";
+import { StockMoveType, StockQty } from "../components/StockMoveType";
 import { ServiceTag } from "../components/ServiceTag";
-import { ItemBranchesCard } from "../components/ItemBranchesCard";
-import { useBranchCount } from "../lib/use-branch-count";
-
-/** One label / value line in the detail cards. */
-function DetailRow({ label, value, labelTitle }: { label: string; value: React.ReactNode; labelTitle?: string }) {
-  return (
-    <div className="flex items-center justify-between py-2">
-      <span className="text-body text-neutral-600" title={labelTitle}>
-        {label}
-      </span>
-      <span className="text-body font-medium text-neutral-900">{value}</span>
-    </div>
-  );
-}
-
-/** Placeholder for label / value lines while a card loads. */
-function DetailRowsSkeleton({ labelWidth }: { labelWidth: string }) {
-  return (
-    <>
-      {[0, 1, 2].map((i) => (
-        <div key={i} className="flex items-center justify-between">
-          <Skeleton className={cn("h-4", labelWidth)} />
-          <Skeleton className="h-4 w-16" />
-        </div>
-      ))}
-    </>
-  );
-}
+import { MoreMenu, tabClass } from "../components/PageHeader";
+import { DateRangeButton } from "../components/ListToolbar";
+import { DeleteItemsDialog } from "../components/ItemBulkDialogs";
+import { ItemOverview, itemCost } from "./item-detail/ItemOverview";
+import { ItemBills, billTotals, useItemBills } from "./item-detail/ItemBills";
 
 function ItemLedgerTable({ rows }: { rows: ItemLedgerRow[] }) {
   const { t } = useTranslation(["items", "common"]);
@@ -176,142 +156,6 @@ function EditItemModal({ open, item, onClose }: { open: boolean; item: ItemWithS
   );
 }
 
-function ProfitTrackerCard({ itemId }: { itemId: string }) {
-  const { t } = useTranslation(["items", "common"]);
-  const [range, setRange] = React.useState<DateRange>(getThisMonthRange());
-
-  const profitQuery = useQuery({
-    queryKey: ["items", "profit", itemId, range.start, range.end],
-    queryFn: () => window.api.getItemProfitSummary(itemId, range.start, range.end),
-  });
-
-  return (
-    <Card>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <CardTitle>{t("items:detail.profitTracker")}</CardTitle>
-        {/* Phones: the dates on a line of their own, side by side. */}
-        <div className="flex items-center gap-1 max-sm:grid max-sm:w-full max-sm:grid-cols-[1fr_auto_1fr]">
-          <Input
-            type="date"
-            value={dateInputValue(range.start)}
-            onChange={(e) => setRange((r) => withRangeStart(r, e.target.value))}
-            aria-label={t("items:detail.dateFrom")}
-            className="h-8 w-auto px-2 max-sm:w-full"
-          />
-          <span className="text-caption text-neutral-400">–</span>
-          <Input
-            type="date"
-            value={dateInputValue(range.end - 1)}
-            onChange={(e) => setRange((r) => withRangeEnd(r, e.target.value))}
-            aria-label={t("items:detail.dateTo")}
-            className="h-8 w-auto px-2 max-sm:w-full"
-          />
-        </div>
-      </div>
-      <div className="mt-3">
-        <QueryView
-          query={profitQuery}
-          compact
-          loading={
-            <div className="flex flex-col gap-3">
-              <Skeleton className="h-8 w-32" />
-              <Skeleton className="h-3 w-16" />
-              <DetailRowsSkeleton labelWidth="w-24" />
-            </div>
-          }
-        >
-          {(profit) => (
-            <>
-              <p
-                className={cn(
-                  "text-headline font-semibold tabular-nums",
-                  profit.profit >= 0 ? "text-neutral-900" : "text-danger-600",
-                )}
-              >
-                {formatMoney(profit.profit)}
-              </p>
-              <p className="text-caption text-neutral-500">{t("items:detail.profit")}</p>
-              <div className="mt-3 flex flex-col divide-y divide-neutral-100 border-t border-neutral-100">
-                <DetailRow label={t("items:detail.unitsSold")} value={profit.unitsSold} />
-                <DetailRow label={t("items:detail.totalCost")} value={formatMoney(profit.totalCost)} />
-                <DetailRow label={t("items:detail.totalSales")} value={formatMoney(profit.totalSales)} />
-              </div>
-              {profit.unitsWithEstimatedCost > 0 && (
-                <p
-                  className="mt-3 rounded-lg border border-warning-200 bg-warning-50 px-3 py-2 text-caption text-warning-800"
-                  role="note"
-                >
-                  {t("items:detail.estimatedCostNote", {
-                    count: profit.unitsWithEstimatedCost,
-                  })}
-                </p>
-              )}
-            </>
-          )}
-        </QueryView>
-      </div>
-    </Card>
-  );
-}
-
-function StockByWarehouseCard({ item }: { item: ItemWithStock }) {
-  const { t } = useTranslation(["items", "common"]);
-  const multiBranch = useBranchCount() > 1;
-  const stockQuery = useQuery({
-    queryKey: ["items", "stock-by-warehouse", item.id],
-    queryFn: () => window.api.getItemStockByWarehouse(item.id),
-  });
-
-  return (
-    <Card>
-      <CardTitle className="mb-3">{t("items:stockByWarehouse")}</CardTitle>
-      <QueryView
-        query={stockQuery}
-        compact
-        loading={
-          <div className="flex flex-col gap-3">
-            <DetailRowsSkeleton labelWidth="w-32" />
-          </div>
-        }
-      >
-        {(rows) => (
-          <div className="flex flex-col divide-y divide-neutral-100">
-            {rows.map((row) => (
-              <div key={row.warehouseId} className="flex items-center justify-between py-2">
-                <span className="text-body text-neutral-700">
-                  {multiBranch && row.branchName ? `${row.branchName} · ${row.warehouseName}` : row.warehouseName}
-                </span>
-                <span className="text-body font-medium text-neutral-900">{row.stock}</span>
-              </div>
-            ))}
-            <div className="flex items-center justify-between pt-2">
-              <span className="text-body font-semibold text-neutral-900">{t("common:total")}</span>
-              <span className="text-body font-semibold text-neutral-900">{item.currentStock}</span>
-            </div>
-          </div>
-        )}
-      </QueryView>
-    </Card>
-  );
-}
-
-function ItemLedgerSection({ itemId }: { itemId: string }) {
-  const { t } = useTranslation("items");
-  const ledgerQuery = useQuery({
-    queryKey: ["items", "ledger", itemId],
-    queryFn: () => window.api.getItemLedger(itemId),
-  });
-
-  return (
-    <div>
-      <h3 className="mb-2 text-body font-semibold text-neutral-900">{t("ledger.title")}</h3>
-      <QueryView query={ledgerQuery} loading={<SkeletonRows rows={5} columns={5} />}>
-        {(rows) => <ItemLedgerTable rows={rows} />}
-      </QueryView>
-    </div>
-  );
-}
-
 /**
  * The item's photo and its change / remove actions. The item id travels with the mutation,
  * so an Undo clicked after moving to another item still restores the right one.
@@ -357,30 +201,201 @@ function useItemPhoto(itemId: string) {
   };
 }
 
+type ItemTab = "overview" | "sales" | "purchases" | "stock";
+
+const STATUS_PILL = {
+  ok: "bg-success-50 text-success-700",
+  low: "bg-warning-50 text-warning-800",
+  out: "bg-danger-50 text-danger-700",
+} as const;
+
+/** "● In stock" / "Running low" / "Out of stock" beside the item's name. */
+function StockPill({ status }: { status: StockStatus }) {
+  const { t } = useTranslation("items");
+  return (
+    <span
+      className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-caption font-medium", STATUS_PILL[status])}
+    >
+      <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
+      {status === "ok" ? t("detail.inStockTag") : t(`stockStatus.${status}`)}
+    </span>
+  );
+}
+
+/** A problem with the item, in simple words, and the one thing to do about it. */
+function ItemAlert({
+  tone,
+  text,
+  action,
+}: {
+  tone: "warning" | "danger";
+  text: string;
+  action?: { label: string; onClick?: () => void; to?: string } | false;
+}) {
+  return (
+    <div
+      role="note"
+      className={cn(
+        "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border px-4 py-3 text-body",
+        tone === "danger"
+          ? "border-danger-200 bg-danger-50 text-danger-800"
+          : "border-warning-200 bg-warning-50 text-warning-900",
+      )}
+    >
+      <span className="flex items-center gap-2">
+        <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+        {text}
+      </span>
+      {action &&
+        (action.to ? (
+          <Button asChild size="sm" variant="outline" className="bg-white">
+            <Link to={action.to}>{action.label}</Link>
+          </Button>
+        ) : (
+          <Button size="sm" variant="outline" className="bg-white" onClick={action.onClick}>
+            {action.label}
+          </Button>
+        ))}
+    </div>
+  );
+}
+
+/** The period's headline figures: price, stock, sold and profit (each only for people who may see it). */
+function ItemStats({
+  item,
+  range,
+  unit,
+  packedStock,
+}: {
+  item: ItemWithStock;
+  range: DateRange;
+  unit: string;
+  packedStock: string | null;
+}) {
+  const { t } = useTranslation("items");
+  const canSeeCosts = useCan("costs.view");
+  const canSeeReports = useCan("reports.view");
+  const sold = useItemBills(item.id, "sold", range, canSeeReports);
+  const profit = useQuery({
+    queryKey: ["items", "profit", item.id, range.start, range.end],
+    queryFn: () => window.api.getItemProfitSummary(item.id, range.start, range.end),
+    enabled: canSeeCosts,
+  });
+  const cost = itemCost(item);
+  const soldTotal = sold.data && billTotals(sold.data);
+  const loading = <Skeleton className="h-7 w-24" />;
+  const p = profit.data;
+  const cells = [
+    <Stat
+      key="price"
+      tile
+      label={t("detail.sellingPrice")}
+      value={item.salePrice > 0 ? formatMoney(item.salePrice) : t("detail.notSet")}
+      detail={canSeeCosts && !item.isService && cost != null ? t("detail.costIs", { amount: formatMoney(cost) }) : undefined}
+    />,
+    !item.isService && (
+      <Stat
+        key="stock"
+        tile
+        label={t("detail.inStock")}
+        value={`${item.currentStock} ${unit}`}
+        tone={item.currentStock < 0 ? "negative" : "neutral"}
+        detail={
+          [packedStock, canSeeCosts && item.stockValue > 0 ? t("detail.worth", { amount: formatMoney(item.stockValue) }) : null]
+            .filter(Boolean)
+            .join(" · ") || undefined
+        }
+      />
+    ),
+    canSeeReports && (
+      <Stat
+        key="sold"
+        tile
+        label={t("detail.sold")}
+        value={soldTotal ? formatMoney(soldTotal.amount) : loading}
+        detail={
+          soldTotal
+            ? t("detail.qty", { count: soldTotal.units, unit: unit || t("detail.items", { count: soldTotal.units }) })
+            : undefined
+        }
+      />
+    ),
+    canSeeCosts && (
+      <Stat
+        key="profit"
+        tile
+        label={t("detail.profit")}
+        value={p ? formatMoney(p.profit) : loading}
+        tone={p && p.profit < 0 ? "negative" : "neutral"}
+        detail={
+          p && p.totalSales > 0 ? t("detail.marginPercent", { percent: Math.round((p.profit / p.totalSales) * 100) }) : undefined
+        }
+      />
+    ),
+  ].filter(Boolean);
+
+  return (
+    <div className="flex flex-col gap-2">
+      <StatCard className={cn("grid-cols-2", cells.length > 2 && "lg:grid-cols-4", cells.length === 3 && "lg:grid-cols-3")}>
+        {cells}
+      </StatCard>
+      {p && p.unitsWithEstimatedCost > 0 && (
+        <p className="text-caption text-neutral-500" role="note">
+          {t("detail.estimatedCostNote", { count: p.unitsWithEstimatedCost })}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function ItemDetail({ item }: { item: ItemWithStock }) {
   const { t } = useTranslation(["items", "common"]);
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const [range, setRange] = React.useState<DateRange>(getThisMonthRange());
   const [stockAdjustOpen, setStockAdjustOpen] = React.useState(false);
   const [transferOpen, setTransferOpen] = React.useState(false);
   const [editOpen, setEditOpen] = React.useState(false);
+  const [deleting, setDeleting] = React.useState<ItemWithStock[]>([]);
   const canManageItems = useCan("items.manage");
-  const multiBranch = useBranchCount() > 1;
   const canAdjustStock = useCan("inventory.adjust");
   const canSeeCosts = useCan("costs.view");
+  const canSeeReports = useCan("reports.view");
+  const canSeePurchases = useCan("purchases.view");
+  const canBuy = useCan("purchases.create");
 
   const { data: categories = [] } = useItemList("categories");
   const { data: brands = [] } = useItemList("brands");
   const { data: units = [] } = useItemList("units");
   const category = categories.find((c) => c.id === item.categoryId);
+  const brand = brands.find((b) => b.id === item.brandId);
   const itemPacks = useItemPacks().filter((p) => p.itemId === item.id);
-  const unitName = (id: string | null) => units.find((u) => u.id === id)?.name;
-  const packedStock = packBreakdown(item.currentStock, item.id, unitName(item.unitId) ?? null, itemPacks);
-  const unknownCost = t("items:detail.averageCostUnknown");
+  const unit = units.find((u) => u.id === item.unitId)?.name ?? "";
+  const packedStock = packBreakdown(item.currentStock, item.id, unit || null, itemPacks);
+  const status = stockStatus(item.currentStock, item.minStockAlert, item.isService);
   const photo = useItemPhoto(item.id);
 
+  const tabs: { value: ItemTab; label: string }[] = [
+    { value: "overview", label: t("detail.tabs.overview") },
+    canSeeReports && { value: "sales" as const, label: t("detail.tabs.sales") },
+    canSeeReports &&
+      canSeePurchases &&
+      canSeeCosts &&
+      !item.isService && { value: "purchases" as const, label: t("detail.tabs.purchases") },
+    // A service never moves stock: no stock history.
+    !item.isService && { value: "stock" as const, label: t("detail.tabs.stock") },
+  ].filter((tab): tab is { value: ItemTab; label: string } => !!tab);
+  const tab = tabs.find((x) => x.value === params.get("tab"))?.value ?? "overview";
+  // Replace, so Back leaves the item instead of walking back through its tabs.
+  const openTab = (value: ItemTab) => setParams(value === "overview" ? {} : { tab: value }, { replace: true });
+
+  const noCost = canSeeCosts && !item.isService && itemCost(item) == null;
+  const pill = "rounded-full bg-neutral-100 px-2 py-0.5 text-caption text-neutral-700";
+
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-4">
           {/* Phones: the top bar has the back arrow. */}
           <span className="max-md:hidden">
             <BackLink to="/items" label={t("items:detail.back")} />
@@ -389,162 +404,154 @@ function ItemDetail({ item }: { item: ItemWithStock }) {
             type="button"
             onClick={photo.change}
             disabled={!canManageItems}
-            className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-neutral-200 bg-neutral-50 text-neutral-400 hover:border-accent-400"
-            title={t("items:image.change")}
+            className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-neutral-200 bg-white text-neutral-400 enabled:hover:border-accent-400"
+            title={canManageItems ? t("items:image.change") : undefined}
+            aria-label={t("items:image.change")}
           >
             {photo.image ? (
               <img src={`data:image/jpeg;base64,${photo.image}`} alt="" className="h-full w-full object-cover" />
             ) : (
-              <ImagePlus className="h-5 w-5" aria-hidden="true" />
+              <ImagePlus className="h-6 w-6" aria-hidden="true" />
             )}
           </button>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-headline text-neutral-900">{item.name}</h1>
-              {canManageItems && (
-                <button
-                  type="button"
-                  onClick={() => setEditOpen(true)}
-                  aria-label={t("items:editItem")}
-                  className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
-                >
-                  <Pencil className="h-4 w-4" aria-hidden="true" />
-                </button>
-              )}
+          <div className="min-w-0">
+            <h1 className="break-words text-headline text-neutral-900">{item.name}</h1>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              {item.isService ? <ServiceTag /> : <StockPill status={status} />}
+              {item.sku && <span className={cn(pill, "font-mono")}>{item.sku}</span>}
+              {category && <span className={pill}>{categoryPath(category, categories)}</span>}
+              {brand && <span className={pill}>{brand.name}</span>}
             </div>
-            {item.sku && (
-              <p className="text-caption text-neutral-400">
-                <span>{t("items:columns.sku")}</span> <span className="font-mono text-neutral-500">{item.sku}</span>
-              </p>
-            )}
-            {photo.image && canManageItems && (
-              <button
-                type="button"
-                onClick={photo.remove}
-                className="mt-0.5 flex items-center gap-1 text-caption text-danger-600 hover:underline"
-              >
-                <ImageOff className="h-3 w-3" aria-hidden="true" />
-                {t("items:image.remove")}
-              </button>
-            )}
           </div>
         </div>
-        {canAdjustStock && !item.isService && (
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setStockAdjustOpen(true)}>
+        <div className="flex shrink-0 items-center gap-2 max-sm:w-full">
+          {canAdjustStock && !item.isService && (
+            <Button variant="outline" size="sm" className="max-sm:flex-1" onClick={() => setStockAdjustOpen(true)}>
+              <PackagePlus className="h-4 w-4" aria-hidden="true" />
               {t("items:stockInOut")}
             </Button>
-            <Button variant="outline" onClick={() => setTransferOpen(true)}>
-              <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
-              {t("items:transferStock")}
+          )}
+          {canManageItems && (
+            <Button size="sm" className="max-sm:flex-1" onClick={() => setEditOpen(true)}>
+              <Pencil className="h-4 w-4" aria-hidden="true" />
+              {t("items:editItem")}
             </Button>
-          </div>
-        )}
+          )}
+          <MoreMenu
+            items={[
+              canAdjustStock &&
+                !item.isService && {
+                  label: t("items:transferStock"),
+                  icon: ArrowLeftRight,
+                  onSelect: () => setTransferOpen(true),
+                },
+              canManageItems && {
+                label: t("items:detail.printLabel"),
+                icon: Barcode,
+                onSelect: () => navigate("/items/barcode", { state: { itemIds: [item.id] } }),
+              },
+              canManageItems && { label: t("items:image.change"), icon: ImagePlus, onSelect: photo.change },
+              canManageItems && !!photo.image && { label: t("items:image.remove"), icon: ImageOff, onSelect: photo.remove },
+              canManageItems && { label: t("items:detail.deleteItem"), icon: Trash2, onSelect: () => setDeleting([item]) },
+            ]}
+          />
+        </div>
       </div>
 
-      {(item.categoryId || item.brandId || item.unitId) && (
-        <div className="flex flex-wrap gap-x-6 gap-y-1 text-caption text-neutral-500">
-          {item.categoryId && (
-            <span>
-              {t("items:form.category")}:{" "}
-              <span className="text-neutral-800">{category ? categoryPath(category, categories) : "—"}</span>
-            </span>
+      {(item.salePrice === 0 || noCost || status !== "ok") && (
+        <div className="flex flex-col gap-2">
+          {item.salePrice === 0 && (
+            <ItemAlert
+              tone="warning"
+              text={t("items:detail.alerts.noPrice")}
+              action={canManageItems && { label: t("items:detail.alerts.addPrice"), onClick: () => setEditOpen(true) }}
+            />
           )}
-          {item.brandId && (
-            <span>
-              {t("items:form.brand")}:{" "}
-              <span className="text-neutral-800">{brands.find((b) => b.id === item.brandId)?.name ?? "—"}</span>
-            </span>
+          {noCost && (
+            <ItemAlert
+              tone="warning"
+              text={t("items:detail.alerts.noCost")}
+              action={canManageItems && { label: t("items:detail.alerts.addCost"), onClick: () => setEditOpen(true) }}
+            />
           )}
-          {item.unitId && (
-            <span>
-              {t("items:form.unit")}:{" "}
-              <span className="text-neutral-800">
-                {unitName(item.unitId) ?? "—"}
-                {itemPacks.map((p) => ` · 1 ${p.unitName} = ${p.factor} ${unitName(item.unitId) ?? ""}`).join("")}
-              </span>
-            </span>
+          {status !== "ok" && (
+            <ItemAlert
+              tone={status === "out" ? "danger" : "warning"}
+              text={
+                status === "out" ? t("items:detail.alerts.out") : t("items:detail.alerts.low", { count: item.currentStock, unit })
+              }
+              action={canBuy && canSeeReports && { label: t("items:detail.alerts.orderMore"), to: "/items/reorder" }}
+            />
           )}
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card>
-          <CardTitle>{t("items:detail.itemDetails")}</CardTitle>
-          <p className="mt-3 text-headline font-semibold tabular-nums text-neutral-900">{formatMoney(item.salePrice)}</p>
-          <p className="text-caption text-neutral-500">{t("items:detail.sellingPrice")}</p>
-          <div className="mt-3 flex flex-col divide-y divide-neutral-100 border-t border-neutral-100">
-            {canSeeCosts && !item.isService && (
-              <DetailRow
-                label={t("items:detail.averageCost")}
-                labelTitle={t("items:detail.averageCostHint")}
-                value={item.averageCost != null ? formatMoney(item.averageCost) : unknownCost}
-              />
-            )}
-            {canSeeCosts && !item.isService && (
-              <DetailRow
-                label={t("items:detail.lastPurchasePrice")}
-                value={item.purchasePrice != null ? formatMoney(item.purchasePrice) : unknownCost}
-              />
-            )}
-            <DetailRow
-              label={t("items:detail.availableStock")}
-              value={
-                item.isService ? (
-                  <ServiceTag />
-                ) : (
-                  <span className="flex flex-col items-end">
-                    {item.currentStock}
-                    {packedStock && <span className="text-caption font-normal text-neutral-500">{packedStock}</span>}
-                  </span>
-                )
-              }
-            />
-            {canSeeCosts && !item.isService && (
-              <DetailRow
-                label={t("items:detail.stockValue")}
-                // Stock on hand but no cost anywhere: unknown, not worth Rs 0.
-                value={
-                  item.currentStock > 0 && item.stockValue === 0 && item.averageCost == null
-                    ? unknownCost
-                    : formatMoney(item.stockValue)
-                }
-              />
-            )}
+      <div className="flex flex-col gap-4">
+        {/* The dates sit at the end of the tab line and set every figure below it. */}
+        <div className="flex flex-wrap items-end gap-x-4 gap-y-3 md:border-b md:border-neutral-200">
+          <nav
+            role="tablist"
+            className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none] max-md:basis-full max-md:border-b max-md:border-neutral-200"
+          >
+            {tabs.map((x) => (
+              <button
+                key={x.value}
+                type="button"
+                role="tab"
+                aria-selected={tab === x.value}
+                onClick={() => openTab(x.value)}
+                className={tabClass(tab === x.value)}
+              >
+                {x.label}
+              </button>
+            ))}
+          </nav>
+          <div className="ms-auto md:pb-2">
+            <DateRangeButton range={range} onChange={setRange} />
           </div>
-        </Card>
-
-        {canSeeCosts && <ProfitTrackerCard itemId={item.id} />}
+        </div>
+        <ItemStats item={item} range={range} unit={unit} packedStock={packedStock} />
+        {tab === "overview" && <ItemOverview item={item} range={range} unit={unit} packs={itemPacks} />}
+        {tab === "sales" && <ItemBills itemId={item.id} side="sold" range={range} unit={unit} />}
+        {tab === "purchases" && <ItemBills itemId={item.id} side="bought" range={range} unit={unit} />}
+        {tab === "stock" && <ItemLedgerSection itemId={item.id} />}
       </div>
-
-      {multiBranch && <ItemBranchesCard itemId={item.id} />}
-      {!item.isService && <StockByWarehouseCard item={item} />}
-      {/* A service never moves stock: no stock history to show. */}
-      {!item.isService && <ItemLedgerSection itemId={item.id} />}
 
       <StockAdjustModal open={stockAdjustOpen} itemId={item.id} itemName={item.name} onClose={() => setStockAdjustOpen(false)} />
       <TransferStockModal open={transferOpen} itemId={item.id} onClose={() => setTransferOpen(false)} />
       <EditItemModal open={editOpen} item={item} onClose={() => setEditOpen(false)} />
+      <DeleteItemsDialog items={deleting} onClose={() => setDeleting([])} onDone={() => navigate("/items")} />
     </div>
+  );
+}
+
+function ItemLedgerSection({ itemId }: { itemId: string }) {
+  const ledgerQuery = useQuery({
+    queryKey: ["items", "ledger", itemId],
+    queryFn: () => window.api.getItemLedger(itemId),
+  });
+  return (
+    <QueryView query={ledgerQuery} loading={<SkeletonRows rows={5} columns={5} />}>
+      {(rows) => <ItemLedgerTable rows={rows} />}
+    </QueryView>
   );
 }
 
 function ItemDetailSkeleton() {
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center gap-3">
-        <Skeleton className="h-9 w-9 rounded-full" />
-        <Skeleton className="h-12 w-12 rounded-lg" />
+    <div className="flex flex-col gap-5">
+      <div className="flex items-center gap-4">
+        <Skeleton className="h-16 w-16 rounded-xl" />
         <div className="flex flex-col gap-2">
           <Skeleton className="h-6 w-48" />
-          <Skeleton className="h-3 w-24" />
+          <Skeleton className="h-4 w-32" />
         </div>
       </div>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <SkeletonCard className="h-48" />
-        <SkeletonCard className="h-48" />
+      <SkeletonCard className="h-28" />
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[3fr_2fr]">
+        <SkeletonCard className="h-56" />
+        <SkeletonCard className="h-56" />
       </div>
-      <SkeletonCard className="h-32" />
     </div>
   );
 }

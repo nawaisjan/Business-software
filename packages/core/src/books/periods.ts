@@ -43,7 +43,17 @@ export function financialYearStart(t: number, startMonth: number): number {
 }
 
 /** The quick picks every report and list offers. Weeks start on Monday. */
-export const PERIOD_PRESETS = ["today", "yesterday", "thisWeek", "lastWeek", "thisMonth", "lastMonth", "thisQuarter", "thisYear", "lastYear"] as const;
+export const PERIOD_PRESETS = [
+  "today",
+  "yesterday",
+  "thisWeek",
+  "lastWeek",
+  "thisMonth",
+  "lastMonth",
+  "thisQuarter",
+  "thisYear",
+  "lastYear",
+] as const;
 export type PeriodPreset = (typeof PERIOD_PRESETS)[number];
 
 export function presetRange(preset: PeriodPreset, now: number, fyStartMonth: number): Range {
@@ -125,13 +135,16 @@ export function percentChange(now: number, before: number): number | null {
 export const HOME_PERIODS = ["today", "week", "month", "year"] as const;
 export type HomePeriod = (typeof HOME_PERIODS)[number];
 
-
 /**
  * Home's figures for a choice: the period so far, the one before up to the same point (a fair
  * comparison: today until now against yesterday until the same time), and the chart's bars
  * (days; months for the year), each cut at now. Weeks start on Monday.
  */
-export function homeRanges(choice: HomePeriod, now: number, fyStartMonth: number): { current: Range; previous: Range; bars: Range[]; barsBy: "day" | "month" } {
+export function homeRanges(
+  choice: HomePeriod,
+  now: number,
+  fyStartMonth: number,
+): { current: Range; previous: Range; bars: Range[]; barsBy: "day" | "month" } {
   const today = dayStart(now);
   const end = now + 1;
   let start: number;
@@ -160,6 +173,27 @@ export function homeRanges(choice: HomePeriod, now: number, fyStartMonth: number
   if (choice === "year") return { current, previous, bars: splitRange(current, "months", fyStartMonth), barsBy: "month" };
   const bars: Range[] = [];
   // Today shows the week up to it, for context.
-  for (let day = choice === "today" ? addDays(today, -6) : start; day < end; day = addDays(day, 1)) bars.push({ start: day, end: Math.min(addDays(day, 1), end) });
+  for (let day = choice === "today" ? addDays(today, -6) : start; day < end; day = addDays(day, 1))
+    bars.push({ start: day, end: Math.min(addDays(day, 1), end) });
   return { current, previous, bars, barsBy: "day" };
+}
+
+/**
+ * A chart's bars for any range (an item's sales): one per day up to two months, else one per
+ * month for at most the last 12 months; never past now, and never before `from` (the first sale),
+ * so "All time" doesn't draw empty years.
+ */
+export function chartBars(range: Range, now: number, from = range.start): { bars: Range[]; barsBy: "day" | "month" } {
+  const end = Math.min(range.end, now + 1);
+  const start = Math.max(range.start, from);
+  if (start >= end) return { bars: [], barsBy: "day" };
+  if (end - range.start <= 62 * 86_400_000) {
+    const bars: Range[] = [];
+    for (let day = dayStart(range.start); day < end; day = addDays(day, 1))
+      bars.push({ start: Math.max(day, range.start), end: Math.min(addDays(day, 1), end) });
+    return { bars, barsBy: "day" };
+  }
+  const last = new Date(end - 1);
+  const yearAgo = addMonths(monthStart(last.getFullYear(), last.getMonth()), -11);
+  return { bars: splitRange({ start: Math.max(start, yearAgo), end }, "months", 1), barsBy: "month" };
 }

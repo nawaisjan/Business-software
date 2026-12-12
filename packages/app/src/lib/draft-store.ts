@@ -78,6 +78,8 @@ export async function startDraftPersistence(): Promise<void> {
   } catch (err) {
     console.error("Couldn't load drafts:", err);
   }
+  // Changes to an old bill are never kept for later: after a restart or a new login, Sale starts empty.
+  if (values["sale.replacing"]) values = Object.fromEntries(Object.entries(values).filter(([key]) => !key.startsWith("sale.")));
   useDraftStore.setState({ values });
   persisting = true;
 }

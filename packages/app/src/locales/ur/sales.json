@@ -11,7 +11,7 @@
   "addItemBeforeSharing": "شیئر کرنے سے پہلے کم از کم ایک آئٹم شامل کریں۔",
   "whatsappInvoiceFor": "{{name}} کا انوائس",
   "whatsappTotal": "کل رقم: {{amount}}",
-  "editingBanner": "Editing invoice #{{invoiceNumber}}. When you save, the original invoice is cancelled and replaced by this one. If you leave without saving, the original stays unchanged.",
+  "editingBanner": "You are changing old bill {{invoiceNumber}}. Press Save to keep the changes. If you leave this page, the changes are thrown away.",
   "whatsappFailed": "Couldn't open WhatsApp",
   "held": {
     "hold": "Hold",
@@ -31,7 +31,7 @@
     "discardBody": "Its items won't be sold. This can't be undone.",
     "heldToast": "Bill of {{amount}} held",
     "swappedToast": "Your open bill was held so you can come back to it",
-    "editingBlocked": "A bill being edited can't be held. Save or clear the edit first."
+    "editingBlocked": "You can't hold a bill while changing it. Save it or cancel the changes first."
   },
   "payment": {
     "credit": "Exchange credit · {{number}}",
@@ -57,5 +57,9 @@
   "backToList": "فروخت پر واپس",
   "invoiceNo": "Invoice No.",
   "dueDate": "Due date",
-  "chargesExample": "Delivery"
+  "chargesExample": "Delivery",
+  "cancelChanges": "Cancel changes",
+  "editTitle": "Change bill {{invoiceNumber}}",
+  "editLeft": "Changes to bill {{invoiceNumber}} were not saved. The old bill is still the same.",
+  "editGoBack": "Open it again"
 }

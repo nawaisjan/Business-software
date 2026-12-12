@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslation } from "react-i18next";
@@ -33,12 +33,20 @@ function formValues(business: BusinessProfile): UpdateBillSettingsInput {
   };
 }
 
-/** A believable bill for the preview: one English and one Urdu item name, a khata customer who pays part. */
-function sampleBill(t: (key: string) => string): Bill {
-  const lines = [
-    { name: t("settings:bills.sampleItem"), qty: 1, unitPrice: 45_000 },
-    { name: t("settings:bills.sampleUrduItem"), qty: 2, unitPrice: 32_000 },
-  ].map((l) => ({ ...l, amount: l.qty * l.unitPrice }));
+/**
+ * A believable bill for the preview, a khata customer who pays part: the shop's own first two
+ * items (so a crockery shop sees crockery), else one English and one Urdu sample name.
+ */
+function sampleBill(t: (key: string) => string, own: { name: string; salePrice: number }[]): Bill {
+  const shopItems = own.filter((i) => i.salePrice > 0).slice(0, 2);
+  const lines = (
+    shopItems.length === 2
+      ? shopItems.map((i, n) => ({ name: i.name, qty: n + 1, unitPrice: i.salePrice }))
+      : [
+          { name: t("settings:bills.sampleItem"), qty: 1, unitPrice: 45_000 },
+          { name: t("settings:bills.sampleUrduItem"), qty: 2, unitPrice: 32_000 },
+        ]
+  ).map((l) => ({ ...l, amount: l.qty * l.unitPrice }));
   const subtotal = lines.reduce((s, l) => s + l.amount, 0);
   // A small discount and a delivery charge, so "You saved" and the charges row show.
   const discount = 5_000;
@@ -105,7 +113,8 @@ export function BillSettingsCard({ business }: { business: BusinessProfile }) {
   });
 
   const draft = watch();
-  const bill = React.useMemo(() => sampleBill(t), [t]);
+  const { data: items = [] } = useQuery({ queryKey: ["items"], queryFn: () => window.api.listItems() });
+  const bill = React.useMemo(() => sampleBill(t, items), [t, items]);
 
   return (
     <Card className="flex flex-col gap-4">

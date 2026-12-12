@@ -5,7 +5,7 @@ import { useCan } from "../lib/use-can";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { MessageCircle, Undo2 } from "lucide-react";
-import { Button, Input, Card } from "@business-suite/ui";
+import { Button, Input, Card, useToast } from "@business-suite/ui";
 import { toPaisa } from "@business-suite/types";
 import { billProfit, calculateInvoiceTotals, pricedPerPack, type CreateSaleInput } from "@business-suite/core/client";
 import { BillLineRow } from "../components/BillLineRow";
@@ -128,6 +128,7 @@ export function SaleScreen() {
   // Only the first save after "Edit" replaces the original; later sales on this screen are new.
   const [warehouseId, setWarehouseId] = useDraftState<string | undefined>("sale.warehouseId", undefined);
   const [replacing] = useDraftState<{ saleId: string; invoiceNumber?: string } | null>("sale.replacing", null);
+  useDropEditOnLeave();
 
   // In paisa, exactly as createSale works it out.
   const billTax = useBillTax();
@@ -272,7 +273,7 @@ export function SaleScreen() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title={t("sales:title")}
+        title={replacing ? t("sales:editTitle", { invoiceNumber: replacing.invoiceNumber ?? "" }) : t("sales:title")}
         back={{ to: "/sales", label: t("sales:backToList") }}
         actions={
           <>
@@ -297,8 +298,14 @@ export function SaleScreen() {
         }
       />
       {replacing && (
-        <div role="status" className="rounded-lg border border-warning-200 bg-warning-50 px-4 py-3 text-body text-warning-800">
-          {t("sales:editingBanner", { invoiceNumber: replacing.invoiceNumber ?? "" })}
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning-200 bg-warning-50 px-4 py-3 text-body text-warning-800"
+        >
+          <span>{t("sales:editingBanner", { invoiceNumber: replacing.invoiceNumber ?? "" })}</span>
+          <Button variant="outline" size="sm" className="shrink-0" onClick={() => useDraftStore.getState().clear("sale")}>
+            {t("sales:cancelChanges")}
+          </Button>
         </div>
       )}
 
@@ -397,4 +404,42 @@ export function SaleScreen() {
       <PhoneSaveBar total={totals.total} label={t("sales:saveSale")} onSave={handleSave} isLoading={saveMutation.isPending} />
     </div>
   );
+}
+
+/** How many Sale screens are open (StrictMode mounts one twice in development). */
+let openSaleScreens = 0;
+
+/**
+ * Changing an old bill is never kept for later (QuickBooks, Zoho, Vyapar): leaving the Sale
+ * screen throws the changes away, so "Add sale" always starts empty and the old bill stays as
+ * it was. A new bill in progress is kept as before (plans/research/drafts.md). A toast offers
+ * to go back, in case the user left by mistake.
+ */
+function useDropEditOnLeave() {
+  const { t } = useTranslation("sales");
+  const toast = useToast();
+  React.useEffect(() => {
+    openSaleScreens++;
+    return () => {
+      openSaleScreens--;
+      // After the moment: a StrictMode remount (or a quick way back) keeps the edit.
+      setTimeout(() => {
+        if (openSaleScreens > 0) return;
+        const { values, clear, setValue } = useDraftStore.getState();
+        const edit = values["sale.replacing"] as { invoiceNumber?: string } | undefined;
+        if (!edit) return;
+        const saved = Object.entries(values).filter(([key]) => key.startsWith("sale."));
+        clear("sale");
+        toast.info(t("editLeft", { invoiceNumber: edit.invoiceNumber ?? "" }), {
+          action: {
+            label: t("editGoBack"),
+            onClick: () => {
+              for (const [key, value] of saved) setValue(key, value);
+              window.location.hash = "#/sales/new";
+            },
+          },
+        });
+      }, 0);
+    };
+  }, [t, toast]);
 }

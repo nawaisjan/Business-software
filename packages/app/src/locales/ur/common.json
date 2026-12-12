@@ -216,5 +216,10 @@
     "iosShare": "In Safari, tap the Share button",
     "iosAdd": "Choose “Add to Home Screen”",
     "iosConfirm": "Tap Add"
+  },
+  "update": {
+    "ready": "Version {{version}} is ready. It installs when you close the app.",
+    "restart": "Restart now",
+    "restartFailed": "Couldn't restart to update"
   }
 }

@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { initDb } from "./db";
 import { registerIpcHandlers } from "./handlers";
 import { startAutomaticBackups } from "./backups";
+import { startAutomaticUpdates } from "./updates";
 
 // A plain `import ... from "electron"` goes through the bundler's ESM/CJS interop
 // wrapper, which doesn't reliably see Electron's real API object (Electron patches
@@ -11,7 +12,6 @@ import { startAutomaticBackups } from "./backups";
 // createRequire's real require() sidesteps that entirely.
 const require = createRequire(import.meta.url);
 const { app, BrowserWindow } = require("electron") as typeof import("electron");
-const { autoUpdater } = require("electron-updater") as typeof import("electron-updater");
 
 // The installed app keeps its data in "Business Suite" (package.json productName). A development
 // run keeps its own folder, so it never opens or changes an installed copy's shop on the same
@@ -67,16 +67,7 @@ async function createWindow() {
 
 app.whenReady().then(createWindow);
 
-// No publish provider is configured yet (build.publish is null) — this is wired up
-// ready for when one is, and stays a harmless no-op/log until then. Never run in
-// dev: there's no packaged app.asar to update, and electron-updater errors loudly
-// without one.
-app.whenReady().then(() => {
-  if (!app.isPackaged) return;
-  autoUpdater.checkForUpdatesAndNotify().catch((err) => {
-    console.error("Update check failed:", err);
-  });
-});
+app.whenReady().then(startAutomaticUpdates);
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") {

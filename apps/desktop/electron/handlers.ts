@@ -19,6 +19,7 @@ import {
 import { createService, type PlatformHandlers, type Session } from "@business-suite/api/service";
 import { backupNow, restoreFromBackup, takeRestoreMarker } from "./settings";
 import { getBackupStatus, openBackupsFolder } from "./backups";
+import { getUpdateStatus, installUpdate } from "./updates";
 import { printToPdfAndSave } from "./pdf";
 import { listPrinters, printSilently, openDrawerOverNetwork } from "./printing";
 import { readDeviceSettings, writeDeviceSettings } from "./device-settings";
@@ -101,6 +102,8 @@ export async function registerIpcHandlers(db: DbClient) {
     },
     settingsBackupStatus: async () => getBackupStatus(),
     settingsOpenBackupsFolder: async () => openBackupsFolder(),
+    appUpdateStatus: async () => getUpdateStatus(),
+    appUpdateInstall: async () => installUpdate(),
 
     // This computer's printers, cash drawer and scanner (plans/research/hardware.md).
     devicesListPrinters: async (_s, event) => listPrinters(event.sender),

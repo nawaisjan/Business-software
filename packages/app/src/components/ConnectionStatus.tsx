@@ -147,7 +147,7 @@ export function OfflineBanner() {
   return (
     <p
       role="alert"
-      className="mb-4 flex items-center gap-2 rounded-lg border border-danger-200 bg-danger-50 px-4 py-2.5 text-body text-danger-800 print:hidden"
+      className="mb-4 flex items-center gap-2 rounded-lg border border-danger-200 bg-danger-50 px-4 py-2.5 text-body text-danger-800 md:mb-6 print:hidden"
     >
       <CloudOff className="h-4 w-4 shrink-0" aria-hidden="true" />
       {t("connection.offlineBanner")}

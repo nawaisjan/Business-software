@@ -8,6 +8,7 @@ import { useSessionStore } from "../lib/session-store";
 import { AppCommandPalette, usePaletteHotkey } from "./AppCommandPalette";
 import { ConnectionBadge, OfflineBanner } from "./ConnectionStatus";
 import { AlertsBell } from "./Alerts";
+import { UpdateBanner } from "./UpdateBanner";
 import { ChangePinModal } from "./PinDialogs";
 import { useIsFullScreen } from "../lib/full-screen";
 import { NAV_ITEMS, SETTINGS_ITEM, type NavItem } from "../lib/nav-items";
@@ -121,6 +122,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
         >
           <OfflineBanner />
+          <UpdateBanner />
           {children}
         </main>
         {quickAddShown && <QuickAddButton />}

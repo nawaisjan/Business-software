@@ -147,6 +147,8 @@ export const API_CHANNELS = {
   settingsRestoreBackup: "settings:restore-backup",
   settingsBackupStatus: "settings:backup-status",
   settingsOpenBackupsFolder: "settings:open-backups-folder",
+  appUpdateStatus: "app:update-status",
+  appUpdateInstall: "app:update-install",
   auditList: "audit:list",
   draftsLoad: "drafts:load",
   draftsSave: "drafts:save",

@@ -180,6 +180,7 @@ import type { LinkApproveInput, ScannerPushInput, ScannerPushResult, ScannerRece
 import type {
   BackupResult,
   BackupStatus,
+  UpdateStatus,
   GoOnlineInput,
   JoinShopInput,
   LinkCode,
@@ -411,6 +412,8 @@ export function createApi(invoke: Invoke) {
     restoreBackup: (): Promise<RestoreResult> => call("settingsRestoreBackup"),
     getBackupStatus: (): Promise<BackupStatus> => call("settingsBackupStatus"),
     openBackupsFolder: (): Promise<void> => call("settingsOpenBackupsFolder"),
+    getUpdateStatus: (): Promise<UpdateStatus> => call("appUpdateStatus"),
+    installUpdate: (): Promise<void> => call("appUpdateInstall"),
     getSyncStatus: (): Promise<SyncStatus> => call("syncStatus"),
     syncNow: (): Promise<SyncStatus> => call("syncNow"),
     /** Puts the shop online; once stopped (or removed), puts this computer online again with the owner's login. */

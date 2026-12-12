@@ -55,6 +55,9 @@ export function createBrowserPlatform(account: {
     settingsRestoreBackup: onlyOnComputer,
     settingsBackupStatus: onlyOnComputer,
     settingsOpenBackupsFolder: onlyOnComputer,
+    // The browser always loads the newest web app.
+    appUpdateStatus: async () => ({ state: "none" }) as const,
+    appUpdateInstall: onlyOnComputer,
     // The browser works on the server itself: nothing to sync, so no badge.
     syncStatus: async () => BROWSER_SYNC,
     syncNow: async () => BROWSER_SYNC,

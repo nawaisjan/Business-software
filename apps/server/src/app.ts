@@ -99,6 +99,8 @@ const SERVER_PLATFORM: PlatformHandlers<FastifyRequest> = {
   settingsRestoreBackup: notOnTheWeb,
   settingsBackupStatus: notOnTheWeb,
   settingsOpenBackupsFolder: notOnTheWeb,
+  appUpdateStatus: notOnTheWeb,
+  appUpdateInstall: notOnTheWeb,
   devicesListPrinters: notOnTheWeb,
   devicesGetSettings: notOnTheWeb,
   devicesSaveSettings: notOnTheWeb,

@@ -3,7 +3,7 @@
   "productName": "Business Suite",
   "description": "Billing, stock and khata for your shop",
   "author": "Business Suite",
-  "version": "0.1.0",
+  "version": "0.7.0",
   "private": true,
   "main": "dist-electron/main.js",
   "scripts": {
@@ -88,8 +88,14 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true
+      "createDesktopShortcut": true,
+      "artifactName": "Business-Suite-Setup-${version}.${ext}"
     },
-    "publish": null
+    "publish": {
+      "provider": "github",
+      "owner": "nawaisjan",
+      "repo": "business-software-releases",
+      "channel": "stable"
+    }
   }
 }

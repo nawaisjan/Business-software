@@ -290,6 +290,8 @@ export const PLATFORM_CHANNELS = [
   "settingsRestoreBackup",
   "settingsBackupStatus",
   "settingsOpenBackupsFolder",
+  "appUpdateStatus",
+  "appUpdateInstall",
   "devicesListPrinters",
   "devicesGetSettings",
   "devicesSaveSettings",

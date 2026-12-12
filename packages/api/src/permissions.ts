@@ -170,6 +170,9 @@ export const CHANNEL_PERMISSIONS: Record<ChannelName, ChannelAccess> = {
   settingsRestoreBackup: "data.restore",
   settingsBackupStatus: "settings.manage",
   settingsOpenBackupsFolder: "settings.manage",
+  // Anyone at the till may restart into a downloaded update; it installs on close anyway.
+  appUpdateStatus: "authenticated",
+  appUpdateInstall: "authenticated",
   auditList: "audit.view",
   // Always the signed-in user's own drafts (user id from the main-process session).
   draftsLoad: "authenticated",

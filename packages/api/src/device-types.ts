@@ -7,6 +7,9 @@ export interface BackupStatus {
   lastError: string | null;
 }
 
+/** The desktop app's own update (apps/desktop/electron/updates.ts); the web is always "none". */
+export type UpdateStatus = { state: "none" } | { state: "downloading"; percent: number } | { state: "ready"; version: string };
+
 export type BackupResult = { path: string } | { cancelled: true };
 export type RestoreResult = { restored: true } | { cancelled: true };
 

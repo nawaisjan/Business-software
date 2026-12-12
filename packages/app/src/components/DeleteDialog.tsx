@@ -1,0 +1,127 @@
+import * as React from "react";
+import { useTranslation } from "react-i18next";
+import { ConfirmDialog, Input } from "@business-suite/ui";
+import { DELETE_REASONS, type DeleteReason } from "@business-suite/types";
+import type { DeleteReasonInput } from "@business-suite/core";
+
+/**
+ * Delete a bill or money entry (plans/research/bills.md "Deleted bills"): says in simple words what
+ * will change, asks why, and that it stays in Deleted. When it can't be deleted, says why instead.
+ */
+export function DeleteDialog({
+  open,
+  title,
+  changes,
+  blocked,
+  isLoading,
+  error,
+  onConfirm,
+  onClose,
+}: {
+  open: boolean;
+  title: string;
+  /** What deleting puts back ("3 items go back to stock"); shown as a list. */
+  changes?: string[];
+  /** Why it can't be deleted; the dialog then only explains. */
+  blocked?: string | null;
+  isLoading?: boolean;
+  error?: string | null;
+  onConfirm: (why: DeleteReasonInput) => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation("common");
+  const [reason, setReason] = React.useState<DeleteReason | null>(null);
+  const [note, setNote] = React.useState("");
+  const [missing, setMissing] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    if (!open) return;
+    setReason(null);
+    setNote("");
+    setMissing(null);
+  }, [open]);
+
+  if (blocked)
+    return (
+      <ConfirmDialog
+        open={open}
+        onOpenChange={(next) => !next && onClose()}
+        title={title}
+        description={blocked}
+        confirmLabel={t("deleteDialog.gotIt")}
+        cancelLabel={t("cancelAction")}
+        tone="default"
+        onConfirm={onClose}
+      />
+    );
+
+  function confirm() {
+    if (!reason) return setMissing(t("deleteDialog.pickReason"));
+    if (reason === "other" && !note.trim()) return setMissing(t("deleteDialog.writeNote"));
+    onConfirm({ reason, note: note.trim() || undefined });
+  }
+
+  return (
+    <ConfirmDialog
+      open={open}
+      onOpenChange={(next) => !next && onClose()}
+      title={title}
+      description={
+        changes && changes.length > 0 ? (
+          <div className="flex flex-col gap-1">
+            <span>{t("deleteDialog.whatHappens")}</span>
+            <ul className="list-disc ps-5 text-neutral-700">
+              {changes.map((c) => (
+                <li key={c}>{c}</li>
+              ))}
+            </ul>
+          </div>
+        ) : undefined
+      }
+      confirmLabel={t("delete")}
+      cancelLabel={t("cancelAction")}
+      tone="danger"
+      onConfirm={confirm}
+      isLoading={isLoading}
+      error={missing ?? error}
+    >
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-body font-medium text-neutral-900">{t("deleteDialog.why")}</legend>
+        {DELETE_REASONS.map((r) => (
+          <label key={r} className="flex items-center gap-2 text-body text-neutral-700">
+            <input
+              type="radio"
+              name="delete-reason"
+              className="accent-accent-600"
+              checked={reason === r}
+              onChange={() => {
+                setReason(r);
+                setMissing(null);
+              }}
+            />
+            {t(`deleteDialog.reasons.${r}`)}
+          </label>
+        ))}
+        {reason && (
+          <Input
+            value={note}
+            onChange={(e) => {
+              setNote(e.target.value);
+              setMissing(null);
+            }}
+            maxLength={200}
+            placeholder={t(reason === "other" ? "deleteDialog.noteNeeded" : "deleteDialog.noteOptional")}
+            aria-label={t("deleteDialog.note")}
+          />
+        )}
+        <p className="text-caption text-neutral-500">{t("deleteDialog.kept")}</p>
+      </fieldset>
+    </ConfirmDialog>
+  );
+}
+
+/** The reason as shown in lists and on the bill ("Made by mistake · wrong shop"). */
+export function useDeleteReasonText() {
+  const { t } = useTranslation("common");
+  return (reason: DeleteReason | null, note: string | null) =>
+    [reason && t(`deleteDialog.reasons.${reason}`), note].filter(Boolean).join(" · ") || "—";
+}

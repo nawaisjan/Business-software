@@ -6,7 +6,7 @@ import { branches } from "./branches";
 import { parties } from "./parties";
 import { items } from "./items";
 import { users } from "./users";
-import { PAYMENT_STATUSES, PAYMENT_MODES, SALE_CHANNELS, TAX_KINDS } from "@business-suite/types";
+import { DELETE_REASONS, PAYMENT_STATUSES, PAYMENT_MODES, SALE_CHANNELS, TAX_KINDS } from "@business-suite/types";
 
 export const sales = mysqlTable(
   "sales",
@@ -41,8 +41,15 @@ export const sales = mysqlTable(
     /** Set once, never cleared — a voided sale stays in the ledger forever (append-only),
      * this just marks it as reversed. See invoice/void-sale.ts. */
     voidedAt: bigint("voided_at", { mode: "number" }),
+    /** Who deleted (voided) it, why and a note (plans/research/bills.md "Deleted bills"). An edit's
+     * old bill has who but no reason: the new bill's replacesSaleId says why. */
+    voidedBy: foreignId("voided_by").references(() => users.id),
+    voidReason: varchar("void_reason", { length: 32, enum: DELETE_REASONS }),
+    voidNote: varchar("void_note", { length: 255 }),
     /** An edit's new bill points at the bill it replaced (voided in the same save); null otherwise. */
     replacesSaleId: varchar("replaces_sale_id", { length: 255 }),
+    /** "Bring back": the deleted bill this one was made again from; null otherwise. */
+    remadeFromSaleId: varchar("remade_from_sale_id", { length: 255 }),
     createdAt: createdAt(),
     ...editStamps(),
   },

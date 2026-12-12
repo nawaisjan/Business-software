@@ -39,6 +39,8 @@ export const createSaleSchema = z.object({
   warehouseId: z.string().min(1).optional(),
   /** A return refunded as exchange credit, applied in full to this sale. */
   exchangeReturnId: z.string().min(1).optional(),
+  /** "Bring back": the deleted bill this sale makes again (plans/research/bills.md "Deleted bills"). */
+  remadeFromSaleId: z.string().min(1).optional(),
 });
 
 export type CreateSaleInput = z.infer<typeof createSaleSchema>;

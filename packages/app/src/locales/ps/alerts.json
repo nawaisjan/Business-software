@@ -15,6 +15,8 @@
   "backupFailed": "The automatic backup didn't work. Open Settings to back up now.",
   "backupOld_one": "No automatic backup for {{count}} day",
   "backupOld_other": "No automatic backup for {{count}} days",
+  "deletedBills_one": "{{count}} bill deleted by staff this week",
+  "deletedBills_other": "{{count}} bills deleted by staff this week",
   "settings": {
     "title": "Notifications",
     "hint": "Choose what shows under the bell and in Needs attention, for everyone in this shop. Each person only sees what their role allows.",
@@ -23,6 +25,7 @@
       "overdue": "Customers who are overdue",
       "cheques": "Cheques due within a week",
       "transfers": "Stock transfers on the way to this branch",
+      "deleted_bills": "Bills deleted by staff",
       "backup": "Backup problems on this computer"
     },
     "save": "Save",

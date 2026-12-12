@@ -153,7 +153,7 @@ describe("books per branch (integration)", () => {
       receivingAccountId: ctx.cashAccountId,
     });
     const threePlates = { partyId: null, date: day, channel: "pos" as const, items: [{ itemId: plate, qty: 3, unitPrice: 500 }] };
-    const refusal = "This sale was made at Main Branch. Void or edit it at a Main Branch till, or take a return here.";
+    const refusal = "This bill was made at Main Branch. Delete or change it at a Main Branch till, or take a return here.";
     await expect(voidSale(db, { businessId: biz(), branchId: karachi.branchId }, lahoreSale.id)).rejects.toThrow(refusal);
     await expect(replaceSale(db, at(karachi), lahoreSale.id, threePlates)).rejects.toThrow(refusal);
     expect((await pl(lahore.branchId)).sales).toBe(100_000);

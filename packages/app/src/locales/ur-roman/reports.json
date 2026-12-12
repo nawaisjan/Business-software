@@ -74,12 +74,6 @@
       "amount": "Raqam",
       "account": "Account"
     },
-    "voided": "Cancel Shuda",
-    "confirmVoid": {
-      "deleteBody": "Is se is sale ke stock, party balance, aur cash ke asraat wapas ho jayenge. Yeh aapke records mein Voided ke tor par rahegi — kuch bhi mustaqil tor par nahi mitaya jata.",
-      "deleteTitleFor": "Delete sale #{{invoiceNumber}} ({{amount}})?",
-      "deleteConfirm": "Delete sale"
-    },
     "emptyTitle": "No sales in this period",
     "emptyDescription": "Sales made between these dates will show here. Try a wider date range, or make a sale.",
     "emptyFilteredTitle": "No sales match these filters",

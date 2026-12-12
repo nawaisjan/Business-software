@@ -74,12 +74,6 @@
       "amount": "رقم",
       "account": "اکاؤنٹ"
     },
-    "voided": "منسوخ شدہ",
-    "confirmVoid": {
-      "deleteBody": "اس سے اس فروخت کے اسٹاک، پارٹی بیلنس، اور نقدی کے اثرات واپس ہو جائیں گے۔ یہ آپ کے ریکارڈ میں منسوخ شدہ کے طور پر رہے گی — کچھ بھی مستقل طور پر نہیں مٹایا جاتا۔",
-      "deleteTitleFor": "Delete sale #{{invoiceNumber}} ({{amount}})?",
-      "deleteConfirm": "Delete sale"
-    },
     "emptyTitle": "No sales in this period",
     "emptyDescription": "Sales made between these dates will show here. Try a wider date range, or make a sale.",
     "emptyFilteredTitle": "No sales match these filters",

@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { linePack } from "../inventory/item-packings";
 import { sales, saleItems, saleReturns, ledgerEvents, accountLedger, type DbClient } from "@business-suite/db";
 import { toPaisa } from "@business-suite/types";
@@ -102,6 +102,14 @@ export async function createSaleInTx(tx: Db, ctx: CreateSaleContext, rawInput: C
       ? await billDueDate(tx, ctx.businessId, input.partyId, input.date, input.dueDate)
       : null;
 
+  if (input.remadeFromSaleId) {
+    const [deleted] = await tx
+      .select({ voidedAt: sales.voidedAt })
+      .from(sales)
+      .where(and(eq(sales.id, input.remadeFromSaleId), eq(sales.businessId, ctx.businessId)));
+    if (!deleted?.voidedAt) throw new Error("That deleted bill wasn't found.");
+  }
+
   const sale = await insertRow(tx, sales, {
     businessId: ctx.businessId,
     branchId: ctx.branchId,
@@ -121,6 +129,7 @@ export async function createSaleInTx(tx: Db, ctx: CreateSaleContext, rawInput: C
     channel: input.channel,
     createdBy: ctx.createdBy,
     replacesSaleId: ctx.replacesSaleId ?? null,
+    remadeFromSaleId: input.remadeFromSaleId ?? null,
   });
 
   let cogs = 0;

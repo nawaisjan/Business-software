@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { History, MoreHorizontal, FileDown, HandCoins, Pencil, Plus, Receipt, Trash2, Undo2, UserRound } from "lucide-react";
@@ -9,7 +9,6 @@ import {
   Select,
   Modal,
   Card,
-  ConfirmDialog,
   DataTable,
   EmptyState,
   Skeleton,
@@ -31,12 +30,12 @@ import {
   type PaymentStatus,
   type SaleChannel,
 } from "@business-suite/types";
-import type { SaleReportRow } from "@business-suite/core";
+import type { DeleteReasonInput, SaleReportRow } from "@business-suite/core";
 import { getThisMonthRange, formatDateLabel, type DateRange } from "../../lib/date-range";
 import { csvMoney } from "../../lib/csv";
 import { downloadTable, type TableFormat } from "../../lib/spreadsheet";
 import { ExportMenu } from "../../components/ExportMenu";
-import { PageHeader } from "../../components/PageHeader";
+import { MoreMenu, PageHeader } from "../../components/PageHeader";
 import { InvoiceScreen } from "../../components/InvoiceScreen";
 import { ReceiptScreen } from "../../components/ReceiptScreen";
 import {
@@ -63,7 +62,9 @@ import { SaleDetailDrawer } from "../../components/DocumentDrawers";
 import { QueryView } from "../../components/QueryStates";
 import { BranchFilter, useBranchName, useBranchView } from "../../components/BranchFilter";
 import { useHereBranchId } from "../../lib/use-branch-count";
-import { linePacksOf } from "../../lib/line-packs";
+import { loadSalePrefill } from "../../lib/sale-prefill";
+import { DeletedSales } from "./DeletedSales";
+import { SaleDeleteDialog } from "./SaleDeleteDialog";
 import { invalidateBusinessData } from "../../lib/invalidate";
 
 const capitalized = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -173,6 +174,10 @@ export function SalesScreen() {
   const canSeeHistory = useCan("parties.view");
   const [historyOf, setHistoryOf] = React.useState<string | null>(null);
   const canVoid = useCan("sales.void");
+  // Sales → ⋯ → Deleted bills (plans/research/bills.md "Deleted bills"); ?view=deleted from the bell.
+  const [params, setParams] = useSearchParams();
+  const deletedView = canSeeAll && params.get("view") === "deleted";
+  const showDeleted = (on: boolean) => setParams(on ? { view: "deleted" } : {}, { replace: true });
 
   const [range, setRange] = React.useState<DateRange>(getThisMonthRange);
   const [channels, setChannels] = React.useState<Set<SaleChannel>>(new Set());
@@ -227,63 +232,22 @@ export function SalesScreen() {
   // (see replaceSale in core). Abandoning the edit leaves the original untouched.
   const editMutation = useMutation({
     mutationFn: async (sale: SaleReportRow): Promise<SalePrefill> => {
-      const [detail, currentItems, units, allPacks] = await Promise.all([
-        window.api.getSaleDetail(sale.id),
-        window.api.listItems(),
-        window.api.listUnits(),
-        window.api.listItemPacks(),
-      ]);
-      if (!detail) throw new Error(t("reports:sale.toast.saleNotFound"));
-      const itemsById = new Map(currentItems.map((i) => [i.id, i]));
-      const unitNameById = new Map(units.map((u) => [u.id, u.name]));
-      return {
-        replacesSaleId: sale.id,
-        replacesInvoiceNumber: sale.invoiceNumber,
-        date: detail.date,
-        // The bill discount comes back as the rupees it was (a percent is kept as its amount).
-        discount: detail.discount > 0 ? { kind: "flat", value: toRupees(detail.discount) } : undefined,
-        charges: detail.charges > 0 ? { label: detail.chargesLabel ?? "", amount: toRupees(detail.charges) } : undefined,
-        dueDate: detail.dueDate,
-        party:
-          detail.partyId && detail.partyName
-            ? {
-                id: detail.partyId,
-                name: detail.partyName,
-                phone: detail.partyPhone,
-                address: detail.partyAddress,
-              }
-            : null,
-        lines: detail.lines.map((l) => {
-          const current = itemsById.get(l.itemId);
-          const unitName = current?.unitId ? (unitNameById.get(current.unitId) ?? null) : null;
-          const packs = linePacksOf(l.itemId, unitName, allPacks);
-          // The same pack again if the item still has it; otherwise the base unit.
-          const pack = packs.find((p) => p.factor === l.unitFactor && p.name === l.unitName && p.packingId);
-          return {
-            itemId: l.itemId,
-            name: l.itemName,
-            qty: l.qty,
-            displayQty: pack ? l.qty / pack.factor : l.qty,
-            unitPrice: toRupees(l.unitPrice),
-            unitId: current?.unitId ?? null,
-            unitName,
-            packs,
-            packingId: pack?.packingId ?? null,
-            taxTypeId: current?.taxTypeId ?? null,
-            custom: l.lineName != null,
-          };
-        }),
-      };
+      const prefill = await loadSalePrefill(sale, "edit");
+      if (!prefill) throw new Error(t("reports:sale.toast.saleNotFound"));
+      return prefill;
     },
     onSuccess: (prefill) => navigate("/sales/new", { state: { prefill } }),
     onError: (e) => showError(e, t("reports:sale.toast.openSaleFailed")),
   });
 
   const voidMutation = useMutation({
-    mutationFn: (sale: SaleReportRow) => window.api.voidSale(sale.id),
-    onSuccess: (_, sale) => {
+    mutationFn: ({ sale, why }: { sale: SaleReportRow; why: DeleteReasonInput }) => window.api.voidSale(sale.id, why),
+    onSuccess: (_, { sale }) => {
       invalidateBusinessData(queryClient);
-      toast.success(t("reports:sale.toast.voided", { invoiceNumber: sale.invoiceNumber }));
+      toast.success(t("reports:sale.toast.voided", { invoiceNumber: sale.invoiceNumber }), {
+        description: t("sales:deleted.toastHint"),
+        action: { label: t("sales:deleted.open"), onClick: () => showDeleted(true) },
+      });
       setVoidTarget(null);
     },
   });
@@ -302,6 +266,7 @@ export function SalesScreen() {
     amountMax,
     search: search || undefined,
     sortBy,
+    deleted: deletedView || undefined,
   };
 
   const saleQuery = useQuery({
@@ -346,7 +311,7 @@ export function SalesScreen() {
         },
         {
           header: t("reports:sale.status"),
-          get: (r: SaleReportRow) => (r.voidedAt ? t("reports:sale.voided") : statusLabel(r)),
+          get: statusLabel,
         },
         {
           header: t("common:total"),
@@ -363,7 +328,7 @@ export function SalesScreen() {
   const selection = useDocumentSelection({
     rows: data?.rows ?? [],
     getId: (r) => r.id,
-    amountOf: (r) => (r.voidedAt ? 0 : r.total),
+    amountOf: (r) => r.total,
     actions: (ticked) => (
       <>
         <PrintBillsButton count={ticked.length} onPrint={() => setPrintIds(ticked.map((r) => r.id))} />
@@ -481,7 +446,12 @@ export function SalesScreen() {
         }
         actions={
           <>
-            <ExportMenu disabled={!data} onExport={(format) => data && exportSales(data.rows, format)} />
+            {!deletedView && <ExportMenu disabled={!data} onExport={(format) => data && exportSales(data.rows, format)} />}
+            <MoreMenu
+              items={[
+                canSeeAll && !deletedView && { label: t("sales:deleted.title"), icon: Trash2, onSelect: () => showDeleted(true) },
+              ]}
+            />
             <Button asChild variant="outline" size="sm">
               <Link to="/pos">{t("reports:sale.quickSale")}</Link>
             </Button>
@@ -495,234 +465,229 @@ export function SalesScreen() {
         }
       />
 
-      <QueryView query={saleQuery} compact loading={<Skeleton className="h-28 w-full rounded-xl" />}>
-        {(report) => (
-          <StatCard className="sm:grid-cols-2 lg:grid-cols-4">
-            <Stat label={t("reports:sale.totalSales")} value={formatMoney(report.totalAmount)} size="lg" />
-            <Stat label={t("reports:sale.bills")} value={report.rows.filter((r) => !r.voidedAt).length} />
-            <Stat label={t("reports:sale.totalPaid")} value={formatMoney(report.totalPaid)} />
-            <Stat
-              label={t("reports:sale.totalUnpaid")}
-              value={formatMoney(report.totalUnpaid)}
-              tone={report.totalUnpaid > 0 ? "negative" : "neutral"}
-            />
-          </StatCard>
-        )}
-      </QueryView>
+      {deletedView ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-neutral-100 px-4 py-2.5 text-body text-neutral-700">
+          {t("sales:deleted.note")}
+          <Button variant="ghost" size="sm" onClick={() => showDeleted(false)}>
+            {t("sales:deleted.back")}
+          </Button>
+        </div>
+      ) : (
+        <QueryView query={saleQuery} compact loading={<Skeleton className="h-28 w-full rounded-xl" />}>
+          {(report) => (
+            <StatCard className="sm:grid-cols-2 lg:grid-cols-4">
+              <Stat label={t("reports:sale.totalSales")} value={formatMoney(report.totalAmount)} size="lg" />
+              <Stat label={t("reports:sale.bills")} value={report.rows.length} />
+              <Stat label={t("reports:sale.totalPaid")} value={formatMoney(report.totalPaid)} />
+              <Stat
+                label={t("reports:sale.totalUnpaid")}
+                value={formatMoney(report.totalUnpaid)}
+                tone={report.totalUnpaid > 0 ? "negative" : "neutral"}
+              />
+            </StatCard>
+          )}
+        </QueryView>
+      )}
 
       <Card className="p-0">
         <QueryView query={saleQuery} compact loading={<SkeletonRows columns={8} className="shadow-none ring-0" />}>
-          {(report) => (
-            <>
-              <DataTable<SaleReportRow>
-                className="shadow-none ring-0"
-                rows={report.rows}
-                totals={{
-                  label: t("common:total"),
-                  values: {
-                    total: formatMoney(report.totalAmount),
-                    balance: formatMoney(report.totalUnpaid),
-                  },
-                }}
-                getRowId={(r) => r.id}
-                selection={selection}
-                onRowClick={(r) => openBill(r.id)}
-                emptyState={
-                  <EmptyState
-                    icon={Receipt}
-                    title={hasFilters ? t("reports:sale.emptyFilteredTitle") : t("reports:sale.emptyTitle")}
-                    description={hasFilters ? t("reports:sale.emptyFilteredDescription") : t("reports:sale.emptyDescription")}
-                    action={
-                      !hasFilters && (
-                        <Button asChild>
-                          <Link to="/sales/new">{t("reports:sale.addSale")}</Link>
-                        </Button>
-                      )
-                    }
-                  />
-                }
-                columns={[
-                  {
-                    key: "date",
-                    header: t("common:date"),
-                    render: (r) => formatDateLabel(r.date),
-                  },
-                  {
-                    key: "number",
-                    header: t("reports:sale.invoiceNumber"),
-                    // A real button, so the bill opens from the keyboard too (the row click is mouse-only).
-                    render: (r) => (
-                      <button
-                        type="button"
-                        className="font-medium text-neutral-900 hover:text-accent-700 hover:underline"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openBill(r.id);
-                        }}
-                      >
-                        {r.invoiceNumber}
-                      </button>
-                    ),
-                  },
-                  ...(canPick && !branchId
-                    ? [
-                        {
-                          key: "branch",
-                          header: t("common:branchFilter.label"),
-                          render: (r: SaleReportRow) => branchName(r.branchId),
-                        },
-                      ]
-                    : []),
-                  {
-                    key: "channel",
-                    mobile: "hidden",
-                    header: t("reports:sale.channel"),
-                    render: (r) => channelLabel(r.channel),
-                  },
-                  {
-                    key: "party",
-                    mobile: "title",
-                    header: t("reports:sale.party"),
-                    render: (r) => (
-                      <span className="flex items-center gap-2">
-                        <ContactAvatar name={r.partyName} fallback={t("common:walkInCustomer")} />
-                        {r.partyName ?? t("common:walkInCustomer")}
-                      </span>
-                    ),
-                  },
-                  {
-                    key: "status",
-                    header: t("reports:sale.status"),
-                    render: (r) =>
-                      r.voidedAt ? (
-                        <span className="text-neutral-400 line-through">{t("reports:sale.voided")}</span>
-                      ) : (
-                        statusLabel(r)
+          {(report) =>
+            deletedView ? (
+              <DeletedSales rows={report.rows} filtered={hasFilters} />
+            ) : (
+              <>
+                <DataTable<SaleReportRow>
+                  className="shadow-none ring-0"
+                  rows={report.rows}
+                  totals={{
+                    label: t("common:total"),
+                    values: {
+                      total: formatMoney(report.totalAmount),
+                      balance: formatMoney(report.totalUnpaid),
+                    },
+                  }}
+                  getRowId={(r) => r.id}
+                  selection={selection}
+                  onRowClick={(r) => openBill(r.id)}
+                  emptyState={
+                    <EmptyState
+                      icon={Receipt}
+                      title={hasFilters ? t("reports:sale.emptyFilteredTitle") : t("reports:sale.emptyTitle")}
+                      description={hasFilters ? t("reports:sale.emptyFilteredDescription") : t("reports:sale.emptyDescription")}
+                      action={
+                        !hasFilters && (
+                          <Button asChild>
+                            <Link to="/sales/new">{t("reports:sale.addSale")}</Link>
+                          </Button>
+                        )
+                      }
+                    />
+                  }
+                  columns={[
+                    {
+                      key: "date",
+                      header: t("common:date"),
+                      render: (r) => formatDateLabel(r.date),
+                    },
+                    {
+                      key: "number",
+                      header: t("reports:sale.invoiceNumber"),
+                      // A real button, so the bill opens from the keyboard too (the row click is mouse-only).
+                      render: (r) => (
+                        <button
+                          type="button"
+                          className="font-medium text-neutral-900 hover:text-accent-700 hover:underline"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openBill(r.id);
+                          }}
+                        >
+                          {r.invoiceNumber}
+                        </button>
                       ),
-                  },
-                  {
-                    key: "total",
-                    mobile: "value",
-                    header: t("common:total"),
-                    align: "end",
-                    render: (r) => (
-                      <span className="flex flex-col items-end">
-                        {formatMoney(r.total)}
-                        {r.returned > 0 && (
-                          <span className="text-caption text-neutral-500">
-                            {t("reports:sale.returnedBadge", {
-                              amount: formatMoney(r.returned),
-                            })}
-                          </span>
-                        )}
-                      </span>
-                    ),
-                  },
-                  {
-                    key: "balance",
-                    mobile: "hidden",
-                    header: t("reports:sale.balance"),
-                    align: "end",
-                    render: (r) => (
-                      <span className={r.balance > 0 ? "font-medium text-danger-600" : "text-neutral-400"}>
-                        {formatMoney(r.balance)}
-                      </span>
-                    ),
-                  },
-                  {
-                    key: "actions",
-                    header: "",
-                    align: "end",
-                    render: (r) => (
-                      <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <button
-                              type="button"
-                              aria-label={t("common:list.actionsFor", {
-                                name: r.invoiceNumber,
+                    },
+                    ...(canPick && !branchId
+                      ? [
+                          {
+                            key: "branch",
+                            header: t("common:branchFilter.label"),
+                            render: (r: SaleReportRow) => branchName(r.branchId),
+                          },
+                        ]
+                      : []),
+                    {
+                      key: "channel",
+                      mobile: "hidden",
+                      header: t("reports:sale.channel"),
+                      render: (r) => channelLabel(r.channel),
+                    },
+                    {
+                      key: "party",
+                      mobile: "title",
+                      header: t("reports:sale.party"),
+                      render: (r) => (
+                        <span className="flex items-center gap-2">
+                          <ContactAvatar name={r.partyName} fallback={t("common:walkInCustomer")} />
+                          {r.partyName ?? t("common:walkInCustomer")}
+                        </span>
+                      ),
+                    },
+                    {
+                      key: "status",
+                      header: t("reports:sale.status"),
+                      render: statusLabel,
+                    },
+                    {
+                      key: "total",
+                      mobile: "value",
+                      header: t("common:total"),
+                      align: "end",
+                      render: (r) => (
+                        <span className="flex flex-col items-end">
+                          {formatMoney(r.total)}
+                          {r.returned > 0 && (
+                            <span className="text-caption text-neutral-500">
+                              {t("reports:sale.returnedBadge", {
+                                amount: formatMoney(r.returned),
                               })}
-                              className="rounded-full p-1.5 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
-                            >
-                              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-                            </button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent>
-                            <DropdownMenuItem onSelect={() => openBill(r.id)}>
-                              <FileDown className="h-4 w-4 text-neutral-400" aria-hidden="true" />
-                              {t("reports:sale.actions.downloadInvoice")}
-                            </DropdownMenuItem>
-                            {canSeeHistory && (
-                              <DropdownMenuItem onSelect={() => setHistoryOf(r.id)}>
-                                <History className="h-4 w-4 text-neutral-400" aria-hidden="true" />
-                                {t("common:billHistory.view")}
+                            </span>
+                          )}
+                        </span>
+                      ),
+                    },
+                    {
+                      key: "balance",
+                      mobile: "hidden",
+                      header: t("reports:sale.balance"),
+                      align: "end",
+                      render: (r) => (
+                        <span className={r.balance > 0 ? "font-medium text-danger-600" : "text-neutral-400"}>
+                          {formatMoney(r.balance)}
+                        </span>
+                      ),
+                    },
+                    {
+                      key: "actions",
+                      header: "",
+                      align: "end",
+                      render: (r) => (
+                        <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <button
+                                type="button"
+                                aria-label={t("common:list.actionsFor", {
+                                  name: r.invoiceNumber,
+                                })}
+                                className="rounded-full p-1.5 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
+                              >
+                                <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                              </button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent>
+                              <DropdownMenuItem onSelect={() => openBill(r.id)}>
+                                <FileDown className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                                {t("reports:sale.actions.downloadInvoice")}
                               </DropdownMenuItem>
-                            )}
-                            {!r.voidedAt && canReturn && (
-                              <DropdownMenuItem onSelect={() => navigate(`/returns?sale=${encodeURIComponent(r.id)}`)}>
-                                <Undo2 className="h-4 w-4 text-neutral-400" aria-hidden="true" />
-                                {t("reports:sale.actions.returnItems")}
-                              </DropdownMenuItem>
-                            )}
-                            {!r.voidedAt && r.balance > 0 && canCollect && (
-                              <DropdownMenuItem onSelect={() => setPaymentTarget(r)}>
-                                <HandCoins className="h-4 w-4 text-neutral-400" aria-hidden="true" />
-                                {t("reports:sale.actions.recordPayment")}
-                              </DropdownMenuItem>
-                            )}
-                            {!r.voidedAt && canVoid && r.branchId && here && r.branchId !== here && (
-                              <DropdownMenuItem disabled>
-                                <Pencil className="h-4 w-4 text-neutral-400" aria-hidden="true" />
-                                {t("reports:sale.actions.otherBranch", { branch: branchName(r.branchId) })}
-                              </DropdownMenuItem>
-                            )}
-                            {!r.voidedAt && canVoid && (!r.branchId || !here || r.branchId === here) && (
-                              <>
-                                <DropdownMenuItem onSelect={() => editMutation.mutate(r)}>
+                              {canSeeHistory && (
+                                <DropdownMenuItem onSelect={() => setHistoryOf(r.id)}>
+                                  <History className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                                  {t("common:billHistory.view")}
+                                </DropdownMenuItem>
+                              )}
+                              {canReturn && (
+                                <DropdownMenuItem onSelect={() => navigate(`/returns?sale=${encodeURIComponent(r.id)}`)}>
+                                  <Undo2 className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                                  {t("reports:sale.actions.returnItems")}
+                                </DropdownMenuItem>
+                              )}
+                              {r.balance > 0 && canCollect && (
+                                <DropdownMenuItem onSelect={() => setPaymentTarget(r)}>
+                                  <HandCoins className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                                  {t("reports:sale.actions.recordPayment")}
+                                </DropdownMenuItem>
+                              )}
+                              {canVoid && r.branchId && here && r.branchId !== here && (
+                                <DropdownMenuItem disabled>
                                   <Pencil className="h-4 w-4 text-neutral-400" aria-hidden="true" />
-                                  {t("common:edit")}
+                                  {t("reports:sale.actions.otherBranch", { branch: branchName(r.branchId) })}
                                 </DropdownMenuItem>
-                                <DropdownMenuItem onSelect={() => setVoidTarget(r)} className="text-danger-600">
-                                  <Trash2 className="h-4 w-4 text-danger-400" aria-hidden="true" />
-                                  {t("common:delete")}
-                                </DropdownMenuItem>
-                              </>
-                            )}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                    ),
-                  },
-                ]}
-              />
-            </>
-          )}
+                              )}
+                              {canVoid && (!r.branchId || !here || r.branchId === here) && (
+                                <>
+                                  {/* A bill with a return can't be changed (core refuses: the return would count twice). */}
+                                  <DropdownMenuItem disabled={r.returned > 0} onSelect={() => editMutation.mutate(r)}>
+                                    <Pencil className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                                    {r.returned > 0 ? t("sales:deleted.hasReturnEdit") : t("common:edit")}
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onSelect={() => setVoidTarget(r)} className="text-danger-600">
+                                    <Trash2 className="h-4 w-4 text-danger-400" aria-hidden="true" />
+                                    {t("common:delete")}
+                                  </DropdownMenuItem>
+                                </>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
+                      ),
+                    },
+                  ]}
+                />
+              </>
+            )
+          }
         </QueryView>
       </Card>
 
       <SaleDetailDrawer saleId={historyOf} historyOpen onClose={() => setHistoryOf(null)} />
       <RecordPaymentModal open={paymentTarget !== null} sale={paymentTarget} onClose={() => setPaymentTarget(null)} />
-      <ConfirmDialog
-        open={voidTarget !== null}
-        onOpenChange={(open) => {
-          if (!open) {
-            setVoidTarget(null);
-            voidMutation.reset();
-          }
+      <SaleDeleteDialog
+        sale={voidTarget}
+        onClose={() => {
+          setVoidTarget(null);
+          voidMutation.reset();
         }}
-        title={
-          voidTarget
-            ? t("reports:sale.confirmVoid.deleteTitleFor", {
-                invoiceNumber: voidTarget.invoiceNumber,
-                amount: formatMoney(voidTarget.total),
-              })
-            : ""
-        }
-        description={t("reports:sale.confirmVoid.deleteBody")}
-        confirmLabel={t("reports:sale.confirmVoid.deleteConfirm")}
-        cancelLabel={t("common:cancelAction")}
-        tone="danger"
-        onConfirm={() => voidTarget && voidMutation.mutate(voidTarget)}
+        onConfirm={(why) => voidTarget && voidMutation.mutate({ sale: voidTarget, why })}
         isLoading={voidMutation.isPending}
         error={voidMutation.error ? ipcErrorMessage(voidMutation.error) : null}
       />

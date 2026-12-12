@@ -1,10 +1,11 @@
-import { and, eq, gte, lt, lte, inArray, or, sql, type SQL } from "drizzle-orm";
-import { sales, parties, accountLedger, saleReturns, type DbClient } from "@business-suite/db";
+import { and, eq, gte, isNotNull, isNull, lt, lte, inArray, notExists, or, sql, type SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
+import { sales, parties, accountLedger, saleReturns, users, type DbClient } from "@business-suite/db";
 import { toPaisa } from "@business-suite/types";
 import { searchPartyIds } from "../search/full-text";
 import { billKey, billPaymentStatus, matchPartyBills, owedOnBill } from "../ledger/bill-matching";
 import { containsPattern, documentOrder, likeEscaped, type DocumentSort } from "../lib/sql";
-import type { PaymentStatus, PaymentMode, SaleChannel } from "@business-suite/types";
+import type { DeleteReason, PaymentStatus, PaymentMode, SaleChannel } from "@business-suite/types";
 
 export interface SaleReportRow {
   id: string;
@@ -20,6 +21,8 @@ export interface SaleReportRow {
   channel: string;
   voidedAt: number | null;
   branchId: string | null;
+  /** Deleted bills only: who deleted it, why, and the bill it was made again as ("Bring back"). */
+  deleted?: { byName: string | null; reason: DeleteReason | null; note: string | null; remadeAs: string | null };
 }
 
 export interface SaleReportResult {
@@ -48,6 +51,9 @@ export interface GetSaleReportInput {
   createdBy?: string;
   /** Only this branch's sales (plans/research/branches.md, B4). */
   branchId?: string;
+  /** The Deleted bills view (plans/research/bills.md "Deleted bills"): only bills a person deleted.
+   * Off: only live bills. An edit's old bill is in neither (its new bill's history shows it). */
+  deleted?: boolean;
   sortBy?: SaleReportSort;
 }
 
@@ -60,11 +66,21 @@ export type SaleListFilters = Omit<GetSaleReportInput, "businessId" | "dateStart
  * tagged refType "sale" / refId <saleId> (at the sale and any later "Collect payment").
  * The payment status is worked out from the balance, so the Status filter runs after it.
  */
+/** The bill an edit replaced a sale with. */
+const replacement = alias(sales, "replacement");
+const remade = alias(sales, "remade");
+
 export async function getSaleReport(db: DbClient, input: GetSaleReportInput): Promise<SaleReportResult> {
   const conditions: (SQL | undefined)[] = [
     eq(sales.businessId, input.businessId),
     gte(sales.date, input.dateStart),
     lt(sales.date, input.dateEnd),
+    input.deleted
+      ? and(
+          isNotNull(sales.voidedAt),
+          notExists(db.select({ id: replacement.id }).from(replacement).where(eq(replacement.replacesSaleId, sales.id))),
+        )
+      : isNull(sales.voidedAt),
   ];
 
   if (input.channels && input.channels.length > 0) {
@@ -108,9 +124,13 @@ export async function getSaleReport(db: DbClient, input: GetSaleReportInput): Pr
       voidedAt: sales.voidedAt,
       partyId: sales.partyId,
       partyName: parties.name,
+      voidedByName: users.name,
+      voidReason: sales.voidReason,
+      voidNote: sales.voidNote,
     })
     .from(sales)
     .leftJoin(parties, eq(parties.id, sales.partyId))
+    .leftJoin(users, eq(users.id, sales.voidedBy))
     .where(and(...conditions))
     .orderBy(
       ...documentOrder(input.sortBy, {
@@ -183,7 +203,26 @@ export async function getSaleReport(db: DbClient, input: GetSaleReportInput): Pr
   // A walk-in bill: still owed = total − paid + cash given back − everything returned (a cash
   // refund gave money back that had been paid; any return removes that much from what's owed).
   // A voided sale owes nothing.
-  const allRows: SaleReportRow[] = rows.map(({ partyId, ...r }) => {
+  // A deleted bill made again ("Bring back") names the live bill it became.
+  const remadeAs = new Map(
+    input.deleted && rows.length
+      ? (
+          await db
+            .select({ from: remade.remadeFromSaleId, number: remade.invoiceNumber })
+            .from(remade)
+            .where(
+              and(
+                inArray(
+                  remade.remadeFromSaleId,
+                  rows.map((r) => r.id),
+                ),
+                isNull(remade.voidedAt),
+              ),
+            )
+        ).map((r) => [r.from, r.number])
+      : [],
+  );
+  const allRows: SaleReportRow[] = rows.map(({ partyId, voidedByName, voidReason, voidNote, ...r }) => {
     const ret = returnsBySaleId.get(r.id);
     const returned = ret?.returned ?? 0;
     const balance = r.voidedAt
@@ -196,6 +235,9 @@ export async function getSaleReport(db: DbClient, input: GetSaleReportInput): Pr
       returned,
       balance,
       paymentStatus: r.voidedAt ? r.paymentStatus : billPaymentStatus(balance, r.total - returned),
+      ...(r.voidedAt && {
+        deleted: { byName: voidedByName, reason: voidReason, note: voidNote, remadeAs: remadeAs.get(r.id) ?? null },
+      }),
     };
   });
   const resultRows = input.statuses?.length

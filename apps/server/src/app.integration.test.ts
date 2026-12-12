@@ -771,12 +771,12 @@ describe("server (integration, MariaDB)", () => {
       expect(await plates(o)).toBe(8);
 
       // And can't void Lahore's sale from Karachi's till.
-      const refused = await api("salesVoid", [sale.id], m);
+      const refused = await api("salesVoid", [sale.id, { reason: "mistake" }], m);
       expect([refused.statusCode, refused.json().error]).toEqual([
         400,
-        "This sale was made at Lahore. Void or edit it at a Lahore till, or take a return here.",
+        "This bill was made at Lahore. Delete or change it at a Lahore till, or take a return here.",
       ]);
-      expect((await result("salesVoid", [sale.id], o)).voidedAt).toBeTruthy();
+      expect((await result("salesVoid", [sale.id, { reason: "mistake" }], o)).voidedAt).toBeTruthy();
     });
 
     it("moving a till logs its branch staff out; staff edits keep the business safe", async () => {

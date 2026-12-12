@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Printer, ReceiptText, Undo2 } from "lucide-react";
-import { Button, Drawer, EmptyState, SkeletonList, cn } from "@business-suite/ui";
+import { Button, Drawer, EmptyState, SkeletonList } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
 import type { SaleReportRow } from "@business-suite/core";
 import { QueryView } from "../../components/QueryStates";
@@ -75,7 +75,6 @@ export function RecentSales({
 
 function Row({ sale, onOpen, onReturn }: { sale: SaleReportRow; onOpen: () => void; onReturn?: () => void }) {
   const { t } = useTranslation(["pos", "common"]);
-  const voided = !!sale.voidedAt;
   return (
     <li className="flex items-center gap-2 px-5 py-3">
       <button
@@ -87,17 +86,9 @@ function Row({ sale, onOpen, onReturn }: { sale: SaleReportRow; onOpen: () => vo
           <span className="truncate text-body font-medium text-neutral-900">{sale.partyName ?? t("common:walkInCustomer")}</span>
           <span className="text-caption text-neutral-500">
             {sale.invoiceNumber} · {formatTimeLabel(sale.date)}
-            {voided && ` · ${t("pos:recent.voided")}`}
           </span>
         </span>
-        <span
-          className={cn(
-            "shrink-0 text-body font-semibold tabular-nums",
-            voided ? "text-neutral-400 line-through" : "text-neutral-900",
-          )}
-        >
-          {formatMoney(sale.total)}
-        </span>
+        <span className="shrink-0 text-body font-semibold tabular-nums text-neutral-900">{formatMoney(sale.total)}</span>
       </button>
       <Button
         variant="ghost"
@@ -113,7 +104,6 @@ function Row({ sale, onOpen, onReturn }: { sale: SaleReportRow; onOpen: () => vo
           variant="ghost"
           size="sm"
           className="h-9 w-9 shrink-0 px-0 text-neutral-500"
-          disabled={voided}
           onClick={onReturn}
           aria-label={t("pos:recent.return", { number: sale.invoiceNumber })}
         >

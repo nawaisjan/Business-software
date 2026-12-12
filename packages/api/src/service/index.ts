@@ -220,6 +220,7 @@ import {
   type CreateItemInput,
   type UpdateItemInput,
   type CreateSaleInput,
+  type DeleteReasonInput,
   type RecordSalePaymentInput,
   type SaleListFilters,
   type PurchaseListFilters,
@@ -474,9 +475,11 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
         ["overdue", "reports.view"],
         ["cheques", "parties.view"],
         ["transfers", "inventory.adjust"],
+        // Whoever may delete bills is told when staff do (plans/research/bills.md "Deleted bills").
+        ["deleted_bills", "sales.void"],
       ];
       const kinds = allowed.filter(([k, p]) => !off.includes(k) && hasPermission(s.user?.role, p)).map(([k]) => k);
-      return getAlerts(db, business.id, kinds, Date.now(), requireContext(s).branchId);
+      return getAlerts(db, business.id, kinds, Date.now(), requireContext(s).branchId, s.user?.id ?? null);
     },
 
     dashboardSummary: async (s) => {
@@ -1165,14 +1168,21 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
       return recordSalePayment(db, { ...branchCtx(s), createdBy: s.user?.id }, input);
     },
 
-    salesVoid: async (s, saleId: string) => {
-      const voided = await voidSale(db, branchCtx(s), saleId);
+    // A person's delete always says why (plans/research/bills.md "Deleted bills"); missing = refused in core.
+    salesVoid: async (s, saleId: string, why: DeleteReasonInput) => {
+      const voided = await voidSale(db, { ...branchCtx(s), userId: s.user?.id }, saleId, why ?? ({} as DeleteReasonInput));
       await audit(s, {
         action: "sale.void",
         entityType: "sale",
         entityId: saleId,
-        summary: `Voided sale #${voided.invoiceNumber} (Rs ${voided.total / 100})`,
-        details: { invoiceNumber: voided.invoiceNumber, total: voided.total, partyId: voided.partyId },
+        summary: `Deleted sale #${voided.invoiceNumber} (Rs ${voided.total / 100})`,
+        details: {
+          invoiceNumber: voided.invoiceNumber,
+          total: voided.total,
+          partyId: voided.partyId,
+          reason: voided.voidReason,
+          note: voided.voidNote,
+        },
       });
       return voided;
     },

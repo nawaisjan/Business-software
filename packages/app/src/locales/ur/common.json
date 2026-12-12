@@ -243,5 +243,22 @@
     "unknown": "No cost price yet: add a purchase price to this item."
   },
   "billOwed": "Still owed",
-  "billPaidInFull": "Paid in full"
+  "billPaidInFull": "Paid in full",
+  "deleteDialog": {
+    "gotIt": "Got it",
+    "pickReason": "Pick why you are deleting it",
+    "writeNote": "Write why you are deleting it",
+    "whatHappens": "If you delete it:",
+    "why": "Why are you deleting it?",
+    "reasons": {
+      "mistake": "Made by mistake",
+      "customer_cancelled": "Customer cancelled",
+      "test": "Test bill",
+      "other": "Other"
+    },
+    "noteNeeded": "Write the reason",
+    "noteOptional": "Note (if you want)",
+    "note": "Note",
+    "kept": "It is not erased. You can see it later in Deleted bills and bring it back."
+  }
 }

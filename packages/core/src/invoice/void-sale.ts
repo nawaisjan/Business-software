@@ -1,7 +1,9 @@
 import { eq, and } from "drizzle-orm";
 import { branches, sales, saleReturns, stockLedger, ledgerEvents, accountLedger, type DbClient } from "@business-suite/db";
+import { deleteReasonSchema, type DeleteReasonInput } from "../validation/delete.schema";
 import { withTransaction, updateRow, type Db } from "../lib/db";
 import { reverseJournal } from "../books/post-journal";
+import { assertBooksOpen } from "../books/month-lock";
 
 export interface VoidSaleContext {
   businessId: string;
@@ -10,6 +12,8 @@ export interface VoidSaleContext {
    * that branch's drawer, so taking it back anywhere else would leave both drawers wrong.
    */
   branchId?: string;
+  /** Who is deleting it (from the session). */
+  userId?: string;
 }
 
 /**
@@ -20,8 +24,11 @@ export interface VoidSaleContext {
  * three at once. voidedAt is a display flag (like paymentStatus), not a rewrite of
  * ledger history — the actual money/stock movements stay fully append-only.
  */
-/** voidSale's body, for use inside an existing transaction (see replaceSale). */
-export async function voidSaleInTx(tx: Db, ctx: VoidSaleContext, saleId: string) {
+/**
+ * voidSale's body, for use inside an existing transaction (see replaceSale). `why` is the
+ * reason a person gave for deleting it; an edit (replaceSale) has none: its new bill says why.
+ */
+export async function voidSaleInTx(tx: Db, ctx: VoidSaleContext, saleId: string, why: DeleteReasonInput | null = null) {
   const sale = (
     await tx
       .select()
@@ -34,11 +41,23 @@ export async function voidSaleInTx(tx: Db, ctx: VoidSaleContext, saleId: string)
   }
   if (ctx.branchId && sale.branchId && sale.branchId !== ctx.branchId) {
     const [made] = await tx.select({ name: branches.name }).from(branches).where(eq(branches.id, sale.branchId));
-    throw new Error(`This sale was made at ${made?.name}. Void or edit it at a ${made?.name} till, or take a return here.`);
+    throw new Error(`This bill was made at ${made?.name}. Delete or change it at a ${made?.name} till, or take a return here.`);
   }
   if (sale.voidedAt) {
-    throw new Error("This sale has already been voided.");
+    throw new Error("This bill is already deleted.");
   }
+  // A closed month stays as it was closed: its bills can't be deleted or changed (QuickBooks closing date, Xero lock date).
+  await assertBooksOpen(
+    tx,
+    ctx.businessId,
+    sale.date,
+    (day) =>
+      `The books are closed up to ${day}, so this bill can't be deleted or changed. The owner can reopen the month in Settings → Books.`,
+  );
+  // Its return already put goods back and money or khata right; undoing the whole bill on top
+  // would count them twice (plans/research/bills.md "Deleted bills").
+  const [returned] = await tx.select({ id: saleReturns.id }).from(saleReturns).where(eq(saleReturns.saleId, saleId)).limit(1);
+  if (returned) throw new Error("This bill has a return, so it can't be deleted or changed.");
 
   const originalStockEntries = await tx
     .select()
@@ -97,9 +116,16 @@ export async function voidSaleInTx(tx: Db, ctx: VoidSaleContext, saleId: string)
   // The books: the sale's entries (and payments on it) mirrored, dated the day of the void.
   const voidedAt = Date.now();
   await reverseJournal(tx, { businessId: ctx.businessId, date: voidedAt, refTypes: ["sale", "sale_payment"], refId: saleId });
-  return await updateRow(tx, sales, saleId, { voidedAt });
+  return await updateRow(tx, sales, saleId, {
+    voidedAt,
+    voidedBy: ctx.userId ?? null,
+    voidReason: why?.reason ?? null,
+    voidNote: why?.note || null,
+  });
 }
 
-export async function voidSale(db: DbClient, ctx: VoidSaleContext, saleId: string) {
-  return withTransaction(db, async (tx) => voidSaleInTx(tx, ctx, saleId));
+/** Delete a sale (plans/research/bills.md "Deleted bills"): reversed in every ledger and kept, with who and why. */
+export async function voidSale(db: DbClient, ctx: VoidSaleContext, saleId: string, why?: DeleteReasonInput) {
+  const reason = why === undefined ? null : deleteReasonSchema.parse(why);
+  return withTransaction(db, async (tx) => voidSaleInTx(tx, ctx, saleId, reason));
 }

@@ -131,7 +131,6 @@
     "findBill": "Return or exchange a bill",
     "emptyTitle": "No sales yet today",
     "emptyHint": "Bills you ring up today show here, to reprint or return.",
-    "voided": "Voided",
     "reprint": "View and reprint {{number}}",
     "return": "Return items from {{number}}"
   },

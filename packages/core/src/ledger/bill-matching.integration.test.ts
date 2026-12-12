@@ -204,7 +204,8 @@ describe("bill matching (integration)", () => {
 
     // Voided: the money goes back on the khata and settles the oldest bill.
     await voidSale(db, { businessId }, corrected.id);
-    expect(await bills()).toMatchObject({ "INV-1": [0, "paid"], "INV-2": [1000, "unpaid"], "INV-3B": [0, expect.any(String)] });
+    // The deleted bill leaves the Sales list.
+    expect(await bills()).toEqual({ "INV-1": [0, "paid"], "INV-2": [1000, "unpaid"] });
   });
 
   it("a return lowers what's owed on its own bill", async () => {

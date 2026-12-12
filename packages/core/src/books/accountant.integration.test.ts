@@ -36,58 +36,96 @@ describe("month lock and accountant tools (integration)", () => {
   let soapId: string;
   let cashId: string;
   const count = async (table: typeof sales | typeof stockLedger) =>
-    Number((await db.select({ n: sql<number>`COUNT(*)` }).from(table).where(eq(table.businessId, businessId)))[0]!.n);
+    Number(
+      (
+        await db
+          .select({ n: sql<number>`COUNT(*)` })
+          .from(table)
+          .where(eq(table.businessId, businessId))
+      )[0]!.n,
+    );
 
   beforeEach(async () => {
     db = await createTestDb();
     businessId = (await insertRow(db, businesses, { name: "Shop", businessType: "general_store" })).id;
     warehouseId = (await insertRow(db, warehouses, { businessId, name: "Main" })).id;
     cashId = (await insertRow(db, accounts, { businessId, name: "Cash", type: "cash" })).id;
-    soapId = (await createItem(db, { businessId, warehouseId }, { name: "Soap", salePrice: 150, purchasePrice: 100, openingStock: 20 })).id;
+    soapId = (
+      await createItem(db, { businessId, warehouseId }, { name: "Soap", salePrice: 150, purchasePrice: 100, openingStock: 20 })
+    ).id;
   });
 
   describe("month lock", () => {
-    const sell = (date: number) => createSale(db, { businessId, warehouseId, amountReceived: 150, receivingAccountId: cashId }, { partyId: null, date, channel: "pos", items: [{ itemId: soapId, qty: 1, unitPrice: 150 }] });
+    const sell = (date: number) =>
+      createSale(
+        db,
+        { businessId, warehouseId, amountReceived: 150, receivingAccountId: cashId },
+        { partyId: null, date, channel: "pos", items: [{ itemId: soapId, qty: 1, unitPrice: 150 }] },
+      );
 
     it("only a day that is over can be closed", async () => {
-      await expect(updateBooksSettings(db, businessId, { accountantTools: false, closedThrough: now + DAY })).rejects.toThrow(/days that are over/);
+      await expect(updateBooksSettings(db, businessId, { accountantTools: false, closedThrough: now + DAY })).rejects.toThrow(
+        /days that are over/,
+      );
       const profile = await updateBooksSettings(db, businessId, { accountantTools: false, closedThrough: yesterday });
       expect(profile).toMatchObject({ booksClosedThrough: yesterday, accountantTools: false });
       expect(profile.booksClosedAt).toBeGreaterThanOrEqual(now);
     });
 
-    it("refuses anything dated in a closed month and saves none of it; today and voids of old bills still work", async () => {
+    it("refuses anything dated in a closed month and saves none of it; today's bills can still be deleted", async () => {
       const old = await sell(now - 30 * DAY);
       await updateBooksSettings(db, businessId, { accountantTools: false, closedThrough: yesterday });
       const [salesBefore, stockBefore] = [await count(sales), await count(stockLedger)];
 
       await expect(sell(now - 2 * DAY)).rejects.toThrow(/books are closed up to/);
-      await expect(createExpense(db, { businessId }, { category: "Rent", amount: 500, accountId: cashId, date: now - 3 * DAY })).rejects.toThrow(/closed/);
+      await expect(
+        createExpense(db, { businessId }, { category: "Rent", amount: 500, accountId: cashId, date: now - 3 * DAY }),
+      ).rejects.toThrow(/closed/);
       expect([await count(sales), await count(stockLedger)]).toEqual([salesBefore, stockBefore]);
 
-      await sell(now); // today is open
-      await voidSale(db, { businessId }, old.id); // the undo is dated today
-      const undo = (await db.select().from(journalEntries).where(eq(journalEntries.businessId, businessId))).find((e) => e.reversesId);
+      const today = await sell(now); // today is open
+      // A closed month's bills can't be deleted either: its sales list would change (QuickBooks, Xero).
+      await expect(voidSale(db, { businessId }, old.id)).rejects.toThrow(
+        /books are closed up to .*, so this bill can't be deleted or changed/,
+      );
+      expect((await db.select().from(sales).where(eq(sales.id, old.id)))[0]!.voidedAt).toBeNull();
+      await voidSale(db, { businessId }, today.id); // the undo is dated today
+      const undo = (await db.select().from(journalEntries).where(eq(journalEntries.businessId, businessId))).find(
+        (e) => e.reversesId,
+      );
       expect(undo!.date).toBeGreaterThan(yesterday);
     });
 
     it("reopening needs a reason; clearing the lock opens everything again", async () => {
       await updateBooksSettings(db, businessId, { accountantTools: false, closedThrough: yesterday });
-      await expect(updateBooksSettings(db, businessId, { accountantTools: false, closedThrough: yesterday - 10 * DAY })).rejects.toThrow(/why/);
+      await expect(
+        updateBooksSettings(db, businessId, { accountantTools: false, closedThrough: yesterday - 10 * DAY }),
+      ).rejects.toThrow(/why/);
       await expect(updateBooksSettings(db, businessId, { accountantTools: false, closedThrough: null })).rejects.toThrow(/why/);
-      const open = await updateBooksSettings(db, businessId, { accountantTools: false, closedThrough: null, reason: "Missed a bill" });
+      const open = await updateBooksSettings(db, businessId, {
+        accountantTools: false,
+        closedThrough: null,
+        reason: "Missed a bill",
+      });
       expect(open).toMatchObject({ booksClosedThrough: null, booksClosedAt: null });
       await sell(now - 2 * DAY);
       // Switching the tools on leaves the lock as it is (no reason needed).
       await updateBooksSettings(db, businessId, { accountantTools: false, closedThrough: yesterday });
-      expect(await updateBooksSettings(db, businessId, { accountantTools: true, closedThrough: yesterday })).toMatchObject({ accountantTools: true });
+      expect(await updateBooksSettings(db, businessId, { accountantTools: true, closedThrough: yesterday })).toMatchObject({
+        accountantTools: true,
+      });
     });
 
     it("lists entries that reached a closed month after closing (a till that was offline)", async () => {
       await updateBooksSettings(db, businessId, { accountantTools: false, closedThrough: yesterday });
       expect((await getJournal(db, businessId, { afterClosing: true })).entries).toEqual([]);
       // Synced in from another till: written straight into the books, as sync does.
-      const late = await insertRow(db, journalEntries, { businessId, date: now - 5 * DAY, refType: "expense", createdAt: Date.now() + 1000 });
+      const late = await insertRow(db, journalEntries, {
+        businessId,
+        date: now - 5 * DAY,
+        refType: "expense",
+        createdAt: Date.now() + 1000,
+      });
       expect((await getJournal(db, businessId, { afterClosing: true })).entries.map((e) => e.entryId)).toEqual([late.id]);
     });
 
@@ -134,32 +172,44 @@ describe("month lock and accountant tools (integration)", () => {
       await on();
       const capital = await ledgerAccountFor(db, businessId, "owner_capital");
       const rent = await ledgerAccountFor(db, businessId, { expenseCategory: "Rent" });
-      const kept = await Promise.all((["inventory", "receivable", "payable", "customer_credit"] as const).map((r) => ledgerAccountFor(db, businessId, r)));
+      const kept = await Promise.all(
+        (["inventory", "receivable", "payable", "customer_credit"] as const).map((r) => ledgerAccountFor(db, businessId, r)),
+      );
       kept.push(await ledgerAccountFor(db, businessId, { cashBankAccountId: cashId }));
       for (const id of kept) {
         await expect(
-          createManualJournal(db, { businessId }, {
-            date: now,
-            note: "x",
-            lines: [
-              { ledgerAccountId: id, debit: 100, credit: 0 },
-              { ledgerAccountId: capital, debit: 0, credit: 100 },
-            ],
-          }),
+          createManualJournal(
+            db,
+            { businessId },
+            {
+              date: now,
+              note: "x",
+              lines: [
+                { ledgerAccountId: id, debit: 100, credit: 0 },
+                { ledgerAccountId: capital, debit: 0, credit: 100 },
+              ],
+            },
+          ),
         ).rejects.toThrow(/only through its own documents/);
       }
       const line = (ledgerAccountId: string, debit: number, credit: number) => ({ ledgerAccountId, debit, credit });
-      await expect(createManualJournal(db, { businessId }, { date: now, note: "x", lines: [line(rent, 100, 0), line(capital, 0, 90)] })).rejects.toThrow(
-        /add up to the same/,
-      );
-      await expect(createManualJournal(db, { businessId }, { date: now, note: "x", lines: [line(rent, 100, 100), line(capital, 0, 0)] })).rejects.toThrow(
-        /debit or a credit/,
-      );
-      await expect(createManualJournal(db, { businessId }, { date: now, note: "x", lines: [line(rent, 100, 0)] })).rejects.toThrow(/two lines/);
+      await expect(
+        createManualJournal(db, { businessId }, { date: now, note: "x", lines: [line(rent, 100, 0), line(capital, 0, 90)] }),
+      ).rejects.toThrow(/add up to the same/);
+      await expect(
+        createManualJournal(db, { businessId }, { date: now, note: "x", lines: [line(rent, 100, 100), line(capital, 0, 0)] }),
+      ).rejects.toThrow(/debit or a credit/);
+      await expect(
+        createManualJournal(db, { businessId }, { date: now, note: "x", lines: [line(rent, 100, 0)] }),
+      ).rejects.toThrow(/two lines/);
       // A closed month refuses manual entries too.
       await updateBooksSettings(db, businessId, { accountantTools: true, closedThrough: yesterday });
       await expect(
-        createManualJournal(db, { businessId }, { date: now - 2 * DAY, note: "x", lines: [line(rent, 100, 0), line(capital, 0, 100)] }),
+        createManualJournal(
+          db,
+          { businessId },
+          { date: now - 2 * DAY, note: "x", lines: [line(rent, 100, 0), line(capital, 0, 100)] },
+        ),
       ).rejects.toThrow(/closed/);
       expect(await db.select().from(journalEntries).where(eq(journalEntries.refType, "manual_journal"))).toEqual([]);
     });
@@ -168,14 +218,18 @@ describe("month lock and accountant tools (integration)", () => {
       await on();
       const capital = await ledgerAccountFor(db, businessId, "owner_capital");
       const rent = await ledgerAccountFor(db, businessId, { expenseCategory: "Rent" });
-      const jv = await createManualJournal(db, { businessId }, {
-        date: now - 2 * DAY,
-        note: "Rent paid from home",
-        lines: [
-          { ledgerAccountId: rent, debit: 2500.5, credit: 0 },
-          { ledgerAccountId: capital, debit: 0, credit: 2500.5 },
-        ],
-      });
+      const jv = await createManualJournal(
+        db,
+        { businessId },
+        {
+          date: now - 2 * DAY,
+          note: "Rent paid from home",
+          lines: [
+            { ledgerAccountId: rent, debit: 2500.5, credit: 0 },
+            { ledgerAccountId: capital, debit: 0, credit: 2500.5 },
+          ],
+        },
+      );
       let journal = await getJournal(db, businessId, all);
       const entry = journal.entries.find((e) => e.refType === "manual_journal")!;
       expect(entry).toMatchObject({ number: jv.number, memo: "Rent paid from home", canUndo: true, reversal: false });
@@ -199,8 +253,12 @@ describe("month lock and accountant tools (integration)", () => {
     it("own accounts: unique names, type fixed once used, archive only at zero; the app's accounts stay as they are", async () => {
       await on();
       const deposit = await saveLedgerAccount(db, businessId, { name: "Rent deposit", type: "asset" });
-      await expect(saveLedgerAccount(db, businessId, { name: "rent DEPOSIT", type: "asset" })).rejects.toThrow(/already an account/);
-      expect(await saveLedgerAccount(db, businessId, { id: deposit.id, name: "Shop rent deposit", type: "expense" })).toMatchObject({ type: "expense" });
+      await expect(saveLedgerAccount(db, businessId, { name: "rent DEPOSIT", type: "asset" })).rejects.toThrow(
+        /already an account/,
+      );
+      expect(
+        await saveLedgerAccount(db, businessId, { id: deposit.id, name: "Shop rent deposit", type: "expense" }),
+      ).toMatchObject({ type: "expense" });
       await saveLedgerAccount(db, businessId, { id: deposit.id, name: "Shop rent deposit", type: "asset" });
 
       const capital = await ledgerAccountFor(db, businessId, "owner_capital");
@@ -208,19 +266,37 @@ describe("month lock and accountant tools (integration)", () => {
       await expect(archiveLedgerAccount(db, businessId, capital)).rejects.toThrow(/app's own/);
 
       const line = (ledgerAccountId: string, debit: number, credit: number) => ({ ledgerAccountId, debit, credit });
-      await createManualJournal(db, { businessId }, { date: now, note: "Deposit", lines: [line(deposit.id, 10000, 0), line(capital, 0, 10000)] });
-      await expect(saveLedgerAccount(db, businessId, { id: deposit.id, name: "Shop rent deposit", type: "expense" })).rejects.toThrow(/type can't change/);
+      await createManualJournal(
+        db,
+        { businessId },
+        { date: now, note: "Deposit", lines: [line(deposit.id, 10000, 0), line(capital, 0, 10000)] },
+      );
+      await expect(
+        saveLedgerAccount(db, businessId, { id: deposit.id, name: "Shop rent deposit", type: "expense" }),
+      ).rejects.toThrow(/type can't change/);
       await expect(archiveLedgerAccount(db, businessId, deposit.id)).rejects.toThrow(/zero/);
-      await createManualJournal(db, { businessId }, { date: now, note: "Deposit back", lines: [line(capital, 10000, 0), line(deposit.id, 0, 10000)] });
+      await createManualJournal(
+        db,
+        { businessId },
+        { date: now, note: "Deposit back", lines: [line(capital, 10000, 0), line(deposit.id, 0, 10000)] },
+      );
       await archiveLedgerAccount(db, businessId, deposit.id);
       await expect(
         createManualJournal(db, { businessId }, { date: now, note: "x", lines: [line(deposit.id, 1, 0), line(capital, 0, 1)] }),
       ).rejects.toThrow(/archived/);
 
       const chart = await listChartOfAccounts(db, businessId);
-      expect(chart.find((a) => a.id === deposit.id)).toMatchObject({ own: true, archived: true, manual: false, used: true, balance: 0 });
+      expect(chart.find((a) => a.id === deposit.id)).toMatchObject({
+        own: true,
+        archived: true,
+        manual: false,
+        used: true,
+        balance: 0,
+      });
       expect(chart.find((a) => a.role === "inventory")).toMatchObject({ own: false, manual: false });
-      expect(await db.select().from(ledgerAccounts).where(eq(ledgerAccounts.id, capital))).toEqual([expect.objectContaining({ name: "Owner's money in" })]);
+      expect(await db.select().from(ledgerAccounts).where(eq(ledgerAccounts.id, capital))).toEqual([
+        expect.objectContaining({ name: "Owner's money in" }),
+      ]);
     });
   });
 
@@ -234,12 +310,18 @@ describe("month lock and accountant tools (integration)", () => {
       expect(ledger.opening + ledger.lines.reduce((s, l) => s + l.amount, 0)).toBe(ledger.closing);
       expect(ledger.lines.at(-1)?.balance ?? ledger.opening).toBe(ledger.closing);
     }
-    await expect(getGeneralLedger(db, businessId, { ledgerAccountId: tb[0]!.ledgerAccountId, start: 5, end: 1 })).rejects.toThrow();
+    await expect(
+      getGeneralLedger(db, businessId, { ledgerAccountId: tb[0]!.ledgerAccountId, start: 5, end: 1 }),
+    ).rejects.toThrow();
   });
 
   it("a customer's party name shows on the ledger lines", async () => {
     const ali = await createParty(db, { businessId }, { name: "Ali", type: "customer", openingBalance: 0 });
-    await createSale(db, { businessId, warehouseId }, { partyId: ali.id, date: now, channel: "invoice", items: [{ itemId: soapId, qty: 1, unitPrice: 150 }] });
+    await createSale(
+      db,
+      { businessId, warehouseId },
+      { partyId: ali.id, date: now, channel: "invoice", items: [{ itemId: soapId, qty: 1, unitPrice: 150 }] },
+    );
     const receivable = await ledgerAccountFor(db, businessId, "receivable");
     const ledger = await getGeneralLedger(db, businessId, { ledgerAccountId: receivable, ...all });
     expect(ledger.lines).toEqual([expect.objectContaining({ refType: "sale", partyName: "Ali", amount: 15000, balance: 15000 })]);

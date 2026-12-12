@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
-import { ArrowRight, Bell, CircleCheck, Clock, DatabaseBackup, HandCoins, KeyRound, PackageX, Truck } from "lucide-react";
+import { ArrowRight, Bell, CircleCheck, Clock, DatabaseBackup, HandCoins, KeyRound, PackageX, Trash2, Truck } from "lucide-react";
 import { cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
 import { parseAlertsOff } from "@business-suite/core/client";
@@ -85,6 +85,13 @@ export function useAlertItems(): { items: AlertItem[]; loading: boolean } {
       to: canReports ? "/items/reorder" : "/items",
       icon: PackageX,
       text: t("lowStock", { count: a.lowStock.count, out: a.lowStock.out }),
+    });
+  if (a?.deletedBills)
+    items.push({
+      key: "deletedBills",
+      to: "/sales?view=deleted",
+      icon: Trash2,
+      text: t("deletedBills", { count: a.deletedBills.count }),
     });
   const b = backup.isSuccess && backupOn ? backup.data : undefined;
   const staleDays = b?.lastAutomaticAt != null ? Math.floor((Date.now() - b.lastAutomaticAt) / DAY) : 0;

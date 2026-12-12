@@ -5,7 +5,8 @@ import { FileText } from "lucide-react";
 import { Drawer, EmptyState, Skeleton, SkeletonRows, cn } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
 import type { SaleDetail, PurchaseDetail } from "@business-suite/core";
-import { formatDateLabel } from "../lib/date-range";
+import { formatDateLabel, formatDateTimeLabel } from "../lib/date-range";
+import { useDeleteReasonText } from "./DeleteDialog";
 import { QueryView, type QueryLike } from "./QueryStates";
 import { PackNote } from "../lib/line-packs";
 import { BillHistory } from "./BillHistory";
@@ -118,6 +119,25 @@ function OwedRow({ owed }: { owed: number | null }) {
   );
 }
 
+/** A deleted bill's red stamp: who deleted it, when and why, and the bill it was made again as. */
+function DeletedStamp({ deleted, at }: { deleted: NonNullable<SaleDetail["deleted"]>; at: number | null }) {
+  const { t } = useTranslation("sales");
+  const reasonText = useDeleteReasonText();
+  return (
+    <div role="note" className="rounded-lg border border-danger-200 bg-danger-50 px-3 py-2 text-body text-danger-800">
+      <p className="font-semibold">{t("deleted.stamp")}</p>
+      <p>
+        {t("deleted.stampBy", { name: deleted.byName ?? "—", when: at ? formatDateTimeLabel(at) : "—" })}
+        {" · "}
+        {reasonText(deleted.reason, deleted.note)}
+      </p>
+      <p className="text-caption">
+        {deleted.remadeAs ? t("deleted.madeAgainAs", { invoiceNumber: deleted.remadeAs }) : t("deleted.stampNote")}
+      </p>
+    </div>
+  );
+}
+
 /** Right-aligned totals under the lines; the last row (`grand`) is the document total. */
 function TotalRow({ label, value, grand }: { label: string; value: string; grand?: boolean }) {
   return (
@@ -145,7 +165,7 @@ export function SaleDetailDrawer({
   /** Open with the history already showing (the Sales list's "View history"). */
   historyOpen?: boolean;
 }) {
-  const { t } = useTranslation(["parties", "invoice", "common"]);
+  const { t } = useTranslation(["parties", "invoice", "common", "sales"]);
   // The history can open a linked bill (an edit's other half) in the same drawer.
   const [saleId, setSaleId] = React.useState(requestedId);
   React.useEffect(() => setSaleId(requestedId), [requestedId]);
@@ -166,6 +186,12 @@ export function SaleDetailDrawer({
     >
       {(sale) => (
         <>
+          {sale.deleted && <DeletedStamp deleted={sale.deleted} at={sale.voidedAt} />}
+          {sale.remadeFrom && (
+            <p className="rounded-lg bg-info-50 px-3 py-2 text-body text-info-800">
+              {t("sales:deleted.madeAgainFrom", { invoiceNumber: sale.remadeFrom })}
+            </p>
+          )}
           <DetailRow label={t("parties:saleDetail.invoiceNumber")}>
             <span className="font-medium">{sale.invoiceNumber}</span>
           </DetailRow>

@@ -13,7 +13,7 @@ import { withTransaction } from "../lib/db";
  */
 export async function replaceSale(db: DbClient, ctx: CreateSaleContext, originalSaleId: string, rawInput: CreateSaleInput) {
   return withTransaction(db, async (tx) => {
-    await voidSaleInTx(tx, { businessId: ctx.businessId, branchId: ctx.branchId }, originalSaleId);
+    await voidSaleInTx(tx, { businessId: ctx.businessId, branchId: ctx.branchId, userId: ctx.createdBy }, originalSaleId);
     return createSaleInTx(tx, { ...ctx, replacesSaleId: originalSaleId }, rawInput);
   });
 }

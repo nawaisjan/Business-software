@@ -1,5 +1,6 @@
-import { and, eq, lte, sql } from "drizzle-orm";
-import { businesses, cheques, type DbClient } from "@business-suite/db";
+import { and, eq, gte, isNotNull, lte, ne, notExists, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
+import { businesses, cheques, sales, users, type DbClient } from "@business-suite/db";
 import { countIncomingTransfers } from "../inventory/stock-transfers";
 import { updateRow } from "../lib/db";
 import { getReorderList } from "../inventory/get-reorder-list";
@@ -25,6 +26,33 @@ export async function getChequesDue(db: DbClient, businessId: string, asOf: numb
   return { count: Number(due?.count ?? 0), amount: Number(due?.amount ?? 0) };
 }
 
+/** How far back "bills deleted by staff" looks. */
+export const DELETED_BILLS_DAYS = 7;
+const replacement = alias(sales, "replacement");
+
+/**
+ * Bills staff deleted in the last week (plans/research/bills.md "Deleted bills"): the owner's
+ * check against a sale being made, paid and then deleted. Not the owner's own deletes, not the
+ * viewer's, and not an edit's old bill.
+ */
+export async function countBillsDeletedByStaff(db: DbClient, businessId: string, viewerId: string | null, asOf: number) {
+  const [row] = await db
+    .select({ count: sql<number>`COUNT(*)` })
+    .from(sales)
+    .innerJoin(users, eq(users.id, sales.voidedBy))
+    .where(
+      and(
+        eq(sales.businessId, businessId),
+        isNotNull(sales.voidedAt),
+        gte(sales.voidedAt, asOf - DELETED_BILLS_DAYS * 86_400_000),
+        ne(users.role, "owner"),
+        viewerId ? ne(sales.voidedBy, viewerId) : undefined,
+        notExists(db.select({ id: replacement.id }).from(replacement).where(eq(replacement.replacesSaleId, sales.id))),
+      ),
+    );
+  return Number(row?.count ?? 0);
+}
+
 /** What needs attention now (plans/research/notifications.md); only the kinds asked for, each absent when all is well. */
 export interface Alerts {
   lowStock?: { count: number; out: number };
@@ -32,6 +60,8 @@ export interface Alerts {
   cheques?: { count: number; amount: number };
   /** Stock transfers on their way to this branch. */
   transfers?: { count: number };
+  /** Bills staff deleted this week. */
+  deletedBills?: { count: number };
 }
 
 /** Worked out live from the reports behind each, so an alert goes away once it is dealt with. */
@@ -41,6 +71,7 @@ export async function getAlerts(
   kinds: AlertKind[],
   asOf = Date.now(),
   branchId: string | null = null,
+  viewerId: string | null = null,
 ): Promise<Alerts> {
   const alerts: Alerts = {};
   if (kinds.includes("low_stock")) {
@@ -59,6 +90,10 @@ export async function getAlerts(
   if (kinds.includes("transfers")) {
     const count = await countIncomingTransfers(db, businessId, branchId);
     if (count > 0) alerts.transfers = { count };
+  }
+  if (kinds.includes("deleted_bills")) {
+    const count = await countBillsDeletedByStaff(db, businessId, viewerId, asOf);
+    if (count > 0) alerts.deletedBills = { count };
   }
   return alerts;
 }

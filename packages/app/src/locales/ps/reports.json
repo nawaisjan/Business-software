@@ -74,12 +74,6 @@
       "amount": "اندازه",
       "account": "حساب"
     },
-    "voided": "لغوه شوی",
-    "confirmVoid": {
-      "deleteBody": "دا به د دې پلورنې د ذخیرې، د پارتي بیلانس، او د نغدو اغیزې بیرته کړي. دا به ستاسو په ریکارډونو کې د لغوه شوي په توګه پاتې شي — هیڅ شی په دایمي توګه نه ړنګیږي.",
-      "deleteTitleFor": "Delete sale #{{invoiceNumber}} ({{amount}})?",
-      "deleteConfirm": "Delete sale"
-    },
     "emptyTitle": "No sales in this period",
     "emptyDescription": "Sales made between these dates will show here. Try a wider date range, or make a sale.",
     "emptyFilteredTitle": "No sales match these filters",

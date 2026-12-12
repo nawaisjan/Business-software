@@ -16,6 +16,7 @@ export * from "./lib/amount-in-words";
 export * from "./validation/party.schema";
 export * from "./validation/item.schema";
 export * from "./validation/sale.schema";
+export * from "./validation/delete.schema";
 export * from "./validation/purchase.schema";
 export * from "./validation/account.schema";
 export * from "./validation/money-book.schema";

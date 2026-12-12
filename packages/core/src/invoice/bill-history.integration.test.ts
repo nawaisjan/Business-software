@@ -45,7 +45,7 @@ describe("a bill's history (integration)", () => {
   const ctx = () => ({ businessId, warehouseId, cashAccountId: cashId });
   const history = (kind: "sale" | "purchase", id: string) => getBillHistory(db, { businessId, kind, id });
 
-  it("shows who created it, payments taken later, returns and the void, newest first", async () => {
+  it("shows who created it, payments taken later and returns, newest first", async () => {
     const sale = await createSale(db, { ...ctx(), createdBy: sana }, input(5));
     await recordSalePayment(
       db,
@@ -63,7 +63,18 @@ describe("a bill's history (integration)", () => {
         lines: [{ saleItemId: line.saleItemId, qty: 1, restock: true }],
       },
     );
-    await voidSale(db, { businessId }, sale.id);
+
+    const events = (await history("sale", sale.id))!;
+    expect(events).toEqual([
+      expect.objectContaining({ kind: "return", by: "Sana", amount: 10000, number: ret.returnNumber }),
+      expect.objectContaining({ kind: "payment", by: "Owner", amount: 20000, account: "Cash In Hand" }),
+      expect.objectContaining({ kind: "created", by: "Sana", amount: 50000 }),
+    ]);
+  });
+
+  it("shows the delete, newest first", async () => {
+    const sale = await createSale(db, { ...ctx(), createdBy: sana }, input(5));
+    await voidSale(db, { businessId, userId: owner }, sale.id, { reason: "mistake" });
     await insertRow(db, auditLog, {
       businessId,
       userName: "Owner",
@@ -72,14 +83,9 @@ describe("a bill's history (integration)", () => {
       entityId: sale.id,
       summary: "Voided",
     });
-
-    const events = (await history("sale", sale.id))!;
-    expect(events.map((e) => e.kind)).toEqual(["voided", "return", "payment", "created"]);
-    expect(events).toEqual([
-      expect.objectContaining({ kind: "voided", by: "Owner" }),
-      expect.objectContaining({ kind: "return", by: "Sana", amount: 10000, number: ret.returnNumber }),
-      expect.objectContaining({ kind: "payment", by: "Owner", amount: 20000, account: "Cash In Hand" }),
-      expect.objectContaining({ kind: "created", by: "Sana", amount: 50000 }),
+    expect((await history("sale", sale.id))!.map((e) => [e.kind, e.by])).toEqual([
+      ["voided", "Owner"],
+      ["created", "Sana"],
     ]);
   });
 

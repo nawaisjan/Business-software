@@ -5,7 +5,7 @@ import { branches } from "./branches";
 import { parties } from "./parties";
 import { items } from "./items";
 import { users } from "./users";
-import { PAYMENT_STATUSES, PAYMENT_MODES, SALE_CHANNELS, TAX_KINDS } from "@business-suite/types";
+import { DELETE_REASONS, PAYMENT_STATUSES, PAYMENT_MODES, SALE_CHANNELS, TAX_KINDS } from "@business-suite/types";
 
 export const sales = sqliteTable(
   "sales",
@@ -40,8 +40,15 @@ export const sales = sqliteTable(
     /** Set once, never cleared — a voided sale stays in the ledger forever (append-only),
      * this just marks it as reversed. See invoice/void-sale.ts. */
     voidedAt: integer("voided_at"),
+    /** Who deleted (voided) it, why and a note (plans/research/bills.md "Deleted bills"). An edit's
+     * old bill has who but no reason: the new bill's replacesSaleId says why. */
+    voidedBy: foreignId("voided_by").references(() => users.id),
+    voidReason: text("void_reason", { enum: DELETE_REASONS }),
+    voidNote: text("void_note"),
     /** An edit's new bill points at the bill it replaced (voided in the same save); null otherwise. */
     replacesSaleId: text("replaces_sale_id"),
+    /** "Bring back": the deleted bill this one was made again from; null otherwise. */
+    remadeFromSaleId: text("remade_from_sale_id"),
     createdAt: createdAt(),
     ...editStamps(),
   },

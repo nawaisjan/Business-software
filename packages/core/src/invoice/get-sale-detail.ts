@@ -1,6 +1,7 @@
 import { billPaymentStatus, partyBillOwed } from "../ledger/bill-matching";
 import { eq, and, asc, lte, ne, or, isNull, sql, min } from "drizzle-orm";
-import type { TaxKind } from "@business-suite/types";
+import type { DeleteReason, TaxKind } from "@business-suite/types";
+import { alias } from "drizzle-orm/sqlite-core";
 import {
   sales,
   saleItems,
@@ -74,12 +75,50 @@ export interface SaleDetail {
   partyBalanceBefore: number | null;
   /** Paisa still owed on this bill after khata payments settled it (ledger/bill-matching); null for a walk-in or voided bill. */
   owed: number | null;
+  /** A bill a person deleted: who, why, and the bill it was made again as (plans/research/bills.md "Deleted bills"). */
+  deleted: { byName: string | null; reason: DeleteReason | null; note: string | null; remadeAs: string | null } | null;
+  /** "Bring back": the number of the deleted bill this one was made again from. */
+  remadeFrom: string | null;
   lines: SaleDetailLine[];
 }
 
 export interface GetSaleDetailInput {
   businessId: string;
   saleId: string;
+}
+
+const voider = alias(users, "voider");
+const linked = alias(sales, "linked");
+
+/** Bills linked to this one: the edit that replaced it, the bill it was made again as, the deleted bill it was made from. */
+async function linkedBills(
+  db: DbClient,
+  businessId: string,
+  sale: { id: string; voidedAt: number | null; remadeFromSaleId: string | null },
+) {
+  const rows = await db
+    .select({
+      id: linked.id,
+      number: linked.invoiceNumber,
+      replaces: linked.replacesSaleId,
+      remadeFrom: linked.remadeFromSaleId,
+      voidedAt: linked.voidedAt,
+    })
+    .from(linked)
+    .where(
+      and(
+        eq(linked.businessId, businessId),
+        or(
+          sale.voidedAt ? or(eq(linked.replacesSaleId, sale.id), eq(linked.remadeFromSaleId, sale.id)) : undefined,
+          sale.remadeFromSaleId ? eq(linked.id, sale.remadeFromSaleId) : undefined,
+        ),
+      ),
+    );
+  return {
+    replaced: rows.some((r) => r.replaces === sale.id),
+    remadeAs: rows.find((r) => r.remadeFrom === sale.id && !r.voidedAt)?.number ?? null,
+    remadeFrom: rows.find((r) => r.id === sale.remadeFromSaleId)?.number ?? null,
+  };
 }
 
 /** Read-only — a posted sale isn't editable from here yet (see record-party-payment.ts's note on why). */
@@ -102,6 +141,10 @@ export async function getSaleDetail(db: DbClient, input: GetSaleDetailInput): Pr
       channel: sales.channel,
       createdAt: sales.createdAt,
       voidedAt: sales.voidedAt,
+      voidedByName: voider.name,
+      voidReason: sales.voidReason,
+      voidNote: sales.voidNote,
+      remadeFromSaleId: sales.remadeFromSaleId,
       cashierName: users.name,
       partyId: sales.partyId,
       partyName: parties.name,
@@ -112,6 +155,7 @@ export async function getSaleDetail(db: DbClient, input: GetSaleDetailInput): Pr
     .from(sales)
     .leftJoin(parties, eq(parties.id, sales.partyId))
     .leftJoin(users, eq(users.id, sales.createdBy))
+    .leftJoin(voider, eq(voider.id, sales.voidedBy))
     .where(and(eq(sales.id, input.saleId), eq(sales.businessId, input.businessId)));
 
   if (!sale) return null;
@@ -181,8 +225,18 @@ export async function getSaleDetail(db: DbClient, input: GetSaleDetailInput): Pr
     partyId: sale.partyId,
     voidedAt: sale.voidedAt,
   });
+  const { voidedByName, voidReason, voidNote, remadeFromSaleId, ...bill } = sale;
+  const links =
+    sale.voidedAt || remadeFromSaleId
+      ? await linkedBills(db, input.businessId, { id: sale.id, voidedAt: sale.voidedAt, remadeFromSaleId })
+      : null;
   return {
-    ...sale,
+    ...bill,
+    deleted:
+      sale.voidedAt && !links?.replaced
+        ? { byName: voidedByName, reason: voidReason, note: voidNote, remadeAs: links?.remadeAs ?? null }
+        : null,
+    remadeFrom: links?.remadeFrom ?? null,
     paymentStatus: owed === null ? sale.paymentStatus : billPaymentStatus(owed.owed, sale.total - owed.returned),
     owed: owed?.owed ?? null,
     payments: payments.map((p) => ({ accountName: p.accountName, amount: Number(p.amount) })).filter((p) => p.amount !== 0),

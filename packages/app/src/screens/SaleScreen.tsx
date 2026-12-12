@@ -68,6 +68,8 @@ export interface SalePrefill {
   /** Set when editing a posted sale: saving voids this sale and posts the new one atomically. */
   replacesSaleId?: string;
   replacesInvoiceNumber?: string;
+  /** Bring back: the deleted bill this new one makes again (plans/research/bills.md "Deleted bills"). */
+  remadeFrom?: { saleId: string; invoiceNumber: string };
   /** The sale's date, when editing. */
   date?: number;
   /** The bill's discount (rupees), extra charges and due date, when editing. */
@@ -109,6 +111,7 @@ export function SaleScreen() {
     if (prefill.replacesSaleId) {
       drafts.setValue("sale.replacing", { saleId: prefill.replacesSaleId, invoiceNumber: prefill.replacesInvoiceNumber });
     }
+    if (prefill.remadeFrom) drafts.setValue("sale.remadeFrom", prefill.remadeFrom);
     navigate(location.pathname, { replace: true, state: null });
   }, [prefill, navigate, location.pathname]);
   const [party, setParty] = useDraftState<PickedParty | null>("sale.party", null);
@@ -128,6 +131,7 @@ export function SaleScreen() {
   // Only the first save after "Edit" replaces the original; later sales on this screen are new.
   const [warehouseId, setWarehouseId] = useDraftState<string | undefined>("sale.warehouseId", undefined);
   const [replacing] = useDraftState<{ saleId: string; invoiceNumber?: string } | null>("sale.replacing", null);
+  const [remadeFrom] = useDraftState<{ saleId: string; invoiceNumber: string } | null>("sale.remadeFrom", null);
   useDropEditOnLeave();
 
   // In paisa, exactly as createSale works it out.
@@ -227,6 +231,7 @@ export function SaleScreen() {
       warehouseId,
       channel: "invoice",
       replacesSaleId: replacing?.saleId,
+      remadeFromSaleId: remadeFrom?.saleId,
     };
   }
 
@@ -305,6 +310,18 @@ export function SaleScreen() {
           <span>{t("sales:editingBanner", { invoiceNumber: replacing.invoiceNumber ?? "" })}</span>
           <Button variant="outline" size="sm" className="shrink-0" onClick={() => useDraftStore.getState().clear("sale")}>
             {t("sales:cancelChanges")}
+          </Button>
+        </div>
+      )}
+
+      {remadeFrom && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-info-200 bg-info-50 px-4 py-3 text-body text-info-800"
+        >
+          <span>{t("sales:remakingBanner", { invoiceNumber: remadeFrom.invoiceNumber })}</span>
+          <Button variant="outline" size="sm" className="shrink-0" onClick={() => useDraftStore.getState().clear("sale")}>
+            {t("sales:startEmpty")}
           </Button>
         </div>
       )}

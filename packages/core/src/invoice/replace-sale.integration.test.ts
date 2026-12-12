@@ -89,7 +89,7 @@ describe("replaceSale (integration)", () => {
         items: [{ itemId, qty: 1, unitPrice: 500 }],
         channel: "invoice",
       }),
-    ).rejects.toThrow(/already been voided/);
+    ).rejects.toThrow(/already deleted/);
 
     expect((await db.select().from(sales)).length).toBe(salesBefore);
     expect(await getStockLevel(db, { businessId, itemId })).toBe(0);

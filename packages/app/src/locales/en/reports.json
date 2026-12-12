@@ -74,18 +74,12 @@
       "amount": "Amount",
       "account": "Account"
     },
-    "voided": "Voided",
-    "confirmVoid": {
-      "deleteBody": "Its items go back into stock, and the customer's khata and cash entries are reversed. The sale stays in your records as Voided with the same invoice number — nothing is erased.",
-      "deleteTitleFor": "Delete sale #{{invoiceNumber}} ({{amount}})?",
-      "deleteConfirm": "Delete sale"
-    },
     "emptyTitle": "No sales in this period",
     "emptyDescription": "Sales made between these dates will show here. Try a wider date range, or make a sale.",
     "emptyFilteredTitle": "No sales match these filters",
     "emptyFilteredDescription": "Try removing a filter or widening the date range.",
     "toast": {
-      "voided": "Sale {{invoiceNumber}} voided",
+      "voided": "Bill {{invoiceNumber}} deleted",
       "paymentRecorded": "Payment of {{amount}} recorded for {{invoiceNumber}}",
       "openInvoiceFailed": "Couldn't open the invoice",
       "openSaleFailed": "Couldn't open the sale for editing",

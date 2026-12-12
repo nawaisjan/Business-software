@@ -86,6 +86,5 @@
     "notCounted": "It is not counted in sales anymore",
     "hasReturn": "This bill has a return, so it can't be deleted. Delete the return first."
   },
-  "remakingBanner": "Making again from deleted bill {{invoiceNumber}}. Check it, then save.",
-  "startEmpty": "Start empty"
+  "remakingBanner": "Making again from deleted bill {{invoiceNumber}}. Check it, then save."
 }

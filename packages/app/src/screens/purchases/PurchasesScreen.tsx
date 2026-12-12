@@ -1,8 +1,8 @@
 import * as React from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { FileText, MoreHorizontal, Plus, Printer, ShoppingCart, Undo2 } from "lucide-react";
+import { FileText, MoreHorizontal, Plus, Printer, ShoppingCart, Trash2, Undo2 } from "lucide-react";
 import {
   Button,
   Card,
@@ -17,17 +17,24 @@ import {
   SkeletonRows,
   Stat,
   StatCard,
+  useToast,
 } from "@business-suite/ui";
 import { formatMoney, type PaymentStatus } from "@business-suite/types";
-import type { PurchaseListRow } from "@business-suite/core";
+import type { DeleteReasonInput, PurchaseListRow } from "@business-suite/core";
 import { getThisMonthRange, formatDateLabel, type DateRange } from "../../lib/date-range";
 import { exportList, PrintList, useDocumentSelection, type ListColumn } from "../../components/DocumentSelection";
 import { useCan } from "../../lib/use-can";
 import { ExportMenu } from "../../components/ExportMenu";
 import { QueryView } from "../../components/QueryStates";
 import { PurchaseDetailDrawer } from "../../components/DocumentDrawers";
-import { PageHeader } from "../../components/PageHeader";
+import { MoreMenu, PageHeader } from "../../components/PageHeader";
+import { DeletedViewNote, useDeletedView } from "../../components/DeletedView";
+import { ipcErrorMessage } from "../../lib/errors";
+import { invalidateBusinessData } from "../../lib/invalidate";
+import { DeletedPurchases } from "./DeletedPurchases";
+import { PurchaseDeleteDialog } from "./PurchaseDeleteDialog";
 import { BranchFilter, useBranchView } from "../../components/BranchFilter";
+import { useHereBranchId } from "../../lib/use-branch-count";
 import {
   ContactAvatar,
   DateRangeButton,
@@ -52,6 +59,26 @@ export function PurchasesScreen() {
   const [sortBy, setSortBy] = React.useState<ListSort>("newest");
   const [search, setSearch] = React.useState("");
   const [viewing, setViewing] = React.useState<string | null>(null);
+  // ⋯ → Deleted purchases (plans/research/bills.md "Deleted bills"); deleting is the owner's or an admin's.
+  const { canSee: canSeeDeleted, on: deletedView, show: showDeleted } = useDeletedView();
+  const canDelete = useCan("sales.void");
+  // A purchase is deleted only at its own branch (its stock and money are there).
+  const here = useHereBranchId();
+  const [deleting, setDeleting] = React.useState<PurchaseListRow | null>(null);
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const deleteMutation = useMutation({
+    mutationFn: ({ purchase, why }: { purchase: PurchaseListRow; why: DeleteReasonInput }) =>
+      window.api.voidPurchase(purchase.id, why),
+    onSuccess: (_, { purchase }) => {
+      invalidateBusinessData(queryClient);
+      toast.success(t("purchases:deleted.done", { amount: formatMoney(purchase.total) }), {
+        description: t("purchases:deleted.toastHint"),
+        action: { label: t("common:deletedView.open"), onClick: () => showDeleted(true) },
+      });
+      setDeleting(null);
+    },
+  });
 
   const { branchId } = useBranchView();
   const filters = {
@@ -59,6 +86,7 @@ export function PurchasesScreen() {
     statuses: statuses.size > 0 ? [...statuses] : undefined,
     search: search || undefined,
     sortBy,
+    deleted: deletedView || undefined,
   };
   const listQuery = useQuery({
     queryKey: ["purchases", "list", range.start, range.end, filters],
@@ -125,9 +153,17 @@ export function PurchasesScreen() {
         }
         actions={
           <>
-            <ExportMenu
-              disabled={!listQuery.data}
-              onExport={(format) => listQuery.data && exportList("purchases", columns, listQuery.data.rows, format)}
+            {!deletedView && (
+              <ExportMenu
+                disabled={!listQuery.data}
+                onExport={(format) => listQuery.data && exportList("purchases", columns, listQuery.data.rows, format)}
+              />
+            )}
+            <MoreMenu
+              items={[
+                canSeeDeleted &&
+                  !deletedView && { label: t("purchases:deleted.title"), icon: Trash2, onSelect: () => showDeleted(true) },
+              ]}
             />
             {canCreate && (
               <>
@@ -149,21 +185,31 @@ export function PurchasesScreen() {
         }
       />
 
-      <QueryView query={listQuery} compact loading={<Skeleton className="h-28 w-full rounded-xl" />}>
-        {(list) => (
-          <StatCard className="sm:grid-cols-2 lg:grid-cols-4">
-            <Stat label={t("purchases:list.totalPurchases")} value={formatMoney(list.totalAmount)} size="lg" />
-            <Stat label={t("purchases:list.bills")} value={list.count} />
-            <Stat label={t("purchases:list.totalPaid")} value={formatMoney(list.totalPaid)} />
-            <Stat label={t("purchases:list.totalOnCredit")} value={formatMoney(list.totalOnCredit)} />
-          </StatCard>
-        )}
-      </QueryView>
+      {deletedView ? (
+        <DeletedViewNote
+          note={t("purchases:deleted.note")}
+          backLabel={t("purchases:deleted.back")}
+          onBack={() => showDeleted(false)}
+        />
+      ) : (
+        <QueryView query={listQuery} compact loading={<Skeleton className="h-28 w-full rounded-xl" />}>
+          {(list) => (
+            <StatCard className="sm:grid-cols-2 lg:grid-cols-4">
+              <Stat label={t("purchases:list.totalPurchases")} value={formatMoney(list.totalAmount)} size="lg" />
+              <Stat label={t("purchases:list.bills")} value={list.count} />
+              <Stat label={t("purchases:list.totalPaid")} value={formatMoney(list.totalPaid)} />
+              <Stat label={t("purchases:list.totalOnCredit")} value={formatMoney(list.totalOnCredit)} />
+            </StatCard>
+          )}
+        </QueryView>
+      )}
 
       <Card className="p-0">
         <QueryView query={listQuery} compact loading={<SkeletonRows columns={7} className="shadow-none ring-0" />}>
-          {(list) => (
-            <>
+          {(list) =>
+            deletedView ? (
+              <DeletedPurchases rows={list.rows} filtered={hasFilters} />
+            ) : (
               <DataTable<PurchaseListRow>
                 className="shadow-none ring-0"
                 rows={list.rows}
@@ -305,6 +351,12 @@ export function PurchasesScreen() {
                                 {t("common:returnItems")}
                               </DropdownMenuItem>
                             )}
+                            {canDelete && (!r.branchId || !here || r.branchId === here) && (
+                              <DropdownMenuItem onSelect={() => setDeleting(r)} className="text-danger-600">
+                                <Trash2 className="h-4 w-4 text-danger-400" aria-hidden="true" />
+                                {t("common:delete")}
+                              </DropdownMenuItem>
+                            )}
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </div>
@@ -312,12 +364,22 @@ export function PurchasesScreen() {
                   },
                 ]}
               />
-            </>
-          )}
+            )
+          }
         </QueryView>
       </Card>
 
       <PurchaseDetailDrawer purchaseId={viewing} onClose={() => setViewing(null)} />
+      <PurchaseDeleteDialog
+        purchase={deleting}
+        onClose={() => {
+          setDeleting(null);
+          deleteMutation.reset();
+        }}
+        onConfirm={(why) => deleting && deleteMutation.mutate({ purchase: deleting, why })}
+        isLoading={deleteMutation.isPending}
+        error={deleteMutation.error ? ipcErrorMessage(deleteMutation.error) : null}
+      />
     </div>
   );
 }

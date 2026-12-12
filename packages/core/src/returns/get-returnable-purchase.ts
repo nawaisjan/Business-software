@@ -53,12 +53,14 @@ export async function getReturnablePurchase(db: Db, businessId: string, purchase
         partyId: purchases.partyId,
         partyName: parties.name,
         total: purchases.total,
+        voidedAt: purchases.voidedAt,
       })
       .from(purchases)
       .leftJoin(parties, eq(parties.id, purchases.partyId))
       .where(and(eq(purchases.id, purchaseId), eq(purchases.businessId, businessId)))
   )[0];
   if (!purchase) return null;
+  if (purchase.voidedAt) throw new Error("This purchase was deleted, so it can't be returned.");
 
   const lines = await db
     .select({

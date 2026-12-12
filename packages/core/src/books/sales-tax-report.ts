@@ -165,9 +165,12 @@ async function salesLines(db: DbClient, businessId: string, p: Period): Promise<
 }
 
 async function purchaseLines(db: DbClient, businessId: string, p: Period): Promise<TaxRegisterLine[]> {
+  const dated = within(purchases.date, p);
+  const voided = and(isNotNull(purchases.voidedAt), within(purchases.voidedAt, p))!;
   const bought = await db
     .select({
       date: purchases.date,
+      voidedAt: purchases.voidedAt,
       number: purchases.billNumber,
       partyName: parties.name,
       partyTaxId: parties.taxId,
@@ -182,7 +185,15 @@ async function purchaseLines(db: DbClient, businessId: string, p: Period): Promi
     .innerJoin(purchaseItems, eq(purchaseItems.purchaseId, purchases.id))
     .innerJoin(items, eq(items.id, purchaseItems.itemId))
     .leftJoin(parties, eq(parties.id, purchases.partyId))
-    .where(and(eq(purchases.businessId, businessId), isNotNull(purchases.pricesIncludeTax), within(purchases.date, p)))
+    // Like sales: on its date, and back out on the day it was deleted.
+    .where(
+      and(
+        eq(purchases.businessId, businessId),
+        isNotNull(purchases.pricesIncludeTax),
+        or(dated, voided),
+        not(and(dated, voided)!),
+      ),
+    )
     .orderBy(asc(purchases.date), asc(purchases.createdAt), asc(purchaseItems.position));
 
   const returned = await db
@@ -207,19 +218,23 @@ async function purchaseLines(db: DbClient, businessId: string, p: Period): Promi
     .orderBy(asc(purchaseReturns.date), asc(purchaseReturns.returnNumber), asc(purchaseReturnItems.position));
 
   const lines: TaxRegisterLine[] = [
-    ...bought.map((l): TaxRegisterLine => ({
-      date: l.date,
-      document: "purchase",
-      number: l.number,
-      partyName: l.partyName,
-      partyTaxId: l.partyTaxId,
-      itemName: l.itemName,
-      qty: l.qty,
-      value: Number(l.amount ?? 0) - l.tax,
-      rate: l.rate,
-      kind: l.kind,
-      tax: l.tax,
-    })),
+    ...bought.map((l): TaxRegisterLine => {
+      const isVoid = !(l.date >= p.start && l.date <= p.end);
+      const sign = isVoid ? -1 : 1;
+      return {
+        date: isVoid ? l.voidedAt! : l.date,
+        document: isVoid ? "void" : "purchase",
+        number: l.number,
+        partyName: l.partyName,
+        partyTaxId: l.partyTaxId,
+        itemName: l.itemName,
+        qty: sign * l.qty,
+        value: sign * (Number(l.amount ?? 0) - l.tax) || 0,
+        rate: l.rate,
+        kind: l.kind,
+        tax: sign * l.tax || 0,
+      };
+    }),
     ...returned.map((l): TaxRegisterLine => ({
       date: l.date,
       document: "debitNote",

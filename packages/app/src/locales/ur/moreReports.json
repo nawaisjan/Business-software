@@ -61,6 +61,7 @@
     "reason": "Reason",
     "kinds": {
       "void": "Deleted sale",
+      "purchase": "Deleted purchase",
       "expense": "Deleted expense",
       "money": "Deleted money entry",
       "payment": "Deleted khata entry",

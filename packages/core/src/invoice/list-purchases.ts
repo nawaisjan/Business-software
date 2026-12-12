@@ -1,9 +1,10 @@
-import { and, eq, gte, inArray, lt, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { accountLedger, parties, purchaseReturns, purchases, type DbClient } from "@business-suite/db";
 import type { PaymentStatus } from "@business-suite/types";
 import { searchPartyIds } from "../search/full-text";
 import { billKey, billPaymentStatus, matchPartyBills, owedOnBill } from "../ledger/bill-matching";
 import { containsPattern, documentOrder, likeEscaped, type DocumentSort } from "../lib/sql";
+import { deletedInfoFor, deletedInfoOf, type DeletedInfo } from "../deletions/deletions";
 
 export interface PurchaseListRow {
   id: string;
@@ -19,6 +20,10 @@ export interface PurchaseListRow {
   /** Still owed to the supplier on this bill. */
   onCredit: number;
   paymentStatus: string;
+  /** When it was deleted (Deleted view); null while it counts. */
+  voidedAt: number | null;
+  /** Set in the Deleted view: who deleted it and why. */
+  deleted?: DeletedInfo;
 }
 
 export interface PurchaseListResult {
@@ -40,6 +45,8 @@ export interface ListPurchasesInput {
   sortBy?: DocumentSort;
   /** Only this branch's purchases (plans/research/branches.md, B4). */
   branchId?: string;
+  /** The Deleted view: only deleted purchases, with who deleted each and why (never counted). */
+  deleted?: boolean;
 }
 
 /** What a screen may ask for; the shop comes from the session. */
@@ -55,6 +62,7 @@ export async function listPurchases(db: DbClient, input: ListPurchasesInput): Pr
     eq(purchases.businessId, input.businessId),
     gte(purchases.date, input.dateStart),
     lt(purchases.date, input.dateEnd),
+    input.deleted ? isNotNull(purchases.voidedAt) : isNull(purchases.voidedAt),
   ];
   if (input.branchId) conditions.push(eq(purchases.branchId, input.branchId));
   const search = input.search?.trim();
@@ -76,6 +84,7 @@ export async function listPurchases(db: DbClient, input: ListPurchasesInput): Pr
       date: purchases.date,
       total: purchases.total,
       paymentStatus: purchases.paymentStatus,
+      voidedAt: purchases.voidedAt,
       partyId: purchases.partyId,
       partyName: parties.name,
     })
@@ -92,6 +101,17 @@ export async function listPurchases(db: DbClient, input: ListPurchasesInput): Pr
     );
 
   const ids = rows.map((r) => r.id);
+  if (input.deleted) {
+    const info = await deletedInfoFor(db, input.businessId, "purchase", ids);
+    const deletedRows = rows.map(({ partyId: _p, ...r }) => ({
+      ...r,
+      paid: 0,
+      returned: 0,
+      onCredit: 0,
+      deleted: deletedInfoOf(info, r.id),
+    }));
+    return { rows: deletedRows, totalAmount: 0, totalPaid: 0, totalOnCredit: 0, count: deletedRows.length };
+  }
   // Money out is negative on account_ledger; the purchase's own rows are what was paid on it.
   const paid = ids.length
     ? await db

@@ -98,7 +98,7 @@ export type AdjustItemStockInput = z.infer<typeof adjustItemStockSchema>;
 /** The kinds of stock movement the Stock tab filters by, each a set of ledger reasons. */
 export const STOCK_MOVE_KINDS = {
   sales: ["sale", "sale_void", "sale_return"],
-  purchases: ["purchase", "purchase_return"],
+  purchases: ["purchase", "purchase_void", "purchase_return"],
   adjustments: ["manual_adjustment", "opening_stock"],
   transfers: ["transfer_in", "transfer_out"],
 } as const satisfies Record<string, readonly StockLedgerReason[]>;

@@ -119,6 +119,8 @@ import {
   getPurchaseReturnDetail,
   recordSalePayment,
   voidSale,
+  voidPurchase,
+  checkPurchaseDelete,
   replaceSale,
   createPurchase,
   getPurchaseDetail,
@@ -1425,7 +1427,35 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
         dateStart: Number(dateStart),
         dateEnd: Number(dateEnd),
         branchId: viewBranch(s, filters?.branchId),
+        // Deleted purchases are a report (who deleted what): reports.view only.
+        deleted: filters?.deleted === true && hasPermission(s.user?.role, "reports.view"),
       }),
+
+    purchasesCheckDelete: async (s, purchaseId: string) =>
+      checkPurchaseDelete(db, { ...branchCtx(s), userId: s.user?.id }, String(purchaseId)),
+
+    purchasesVoid: async (s, purchaseId: string, why: DeleteReasonInput) => {
+      const voided = await voidPurchase(
+        db,
+        { ...branchCtx(s), userId: s.user?.id },
+        String(purchaseId),
+        why ?? ({} as DeleteReasonInput),
+      );
+      await audit(s, {
+        action: "purchase.void",
+        entityType: "purchase",
+        entityId: voided.id,
+        summary: `Deleted purchase${voided.billNumber ? ` #${voided.billNumber}` : ""} (${formatMoney(voided.total)})`,
+        details: {
+          billNumber: voided.billNumber,
+          total: voided.total,
+          partyId: voided.partyId,
+          reason: why?.reason,
+          note: why?.note,
+        },
+      });
+      return voided;
+    },
 
     // The number this till's next sale will get (a preview; it's taken when the sale is saved).
     salesNextNumber: async (s) => peekDocumentNumber(db, { businessId: requireContext(s).business.id, docType: "sale" }),

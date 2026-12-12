@@ -104,6 +104,8 @@ export const API_CHANNELS = {
   purchasesGetDetail: "purchases:get-detail",
   purchasesGetHistory: "purchases:get-history",
   purchasesList: "purchases:list",
+  purchasesVoid: "purchases:void",
+  purchasesCheckDelete: "purchases:check-delete",
   salesList: "sales:list",
   salesNextNumber: "sales:next-number",
   purchasesFindForReturn: "purchases:find-for-return",

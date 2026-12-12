@@ -36,5 +36,30 @@
     "bills": "Bills"
   },
   "supplierPrices": "Supplier's prices",
-  "chargesExample": "Cartage"
+  "chargesExample": "Cartage",
+  "deleted": {
+    "title": "Deleted purchases",
+    "note": "These purchases were deleted. They are not counted in purchases, stock or khata.",
+    "back": "Back to purchases",
+    "emptyTitle": "No deleted purchases",
+    "emptyDescription": "Purchases you delete in this period will show here.",
+    "done": "Purchase of {{amount}} deleted",
+    "toastHint": "You can find it in Deleted purchases.",
+    "stamp": "This purchase was deleted",
+    "stampNote": "It is not counted in purchases, stock or khata.",
+    "madeAgain": "It was made again as a new purchase.",
+    "madeAgainFrom": "Made again from a deleted purchase.",
+    "remaking": "Made again from a deleted purchase. Check it, then save.",
+    "notFound": "That purchase wasn't found.",
+    "openFailed": "Couldn't open the purchase"
+  },
+  "deletePurchase": {
+    "title": "Delete the purchase of {{amount}} from {{name}}?",
+    "stockOut_one": "{{count}} item comes out of stock",
+    "stockOut_other": "{{count}} items come out of stock",
+    "belowZero": "{{name}} stock goes to {{after}} (some were already sold)",
+    "khataBack": "{{name}}'s khata goes back to how it was",
+    "moneyBack": "{{amount}} goes back into {{account}}",
+    "notCounted": "It is not counted in purchases anymore"
+  }
 }

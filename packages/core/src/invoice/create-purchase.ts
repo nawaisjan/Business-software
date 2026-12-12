@@ -13,6 +13,7 @@ import { billTaxRules } from "../tax/tax-types";
 import { serviceItemIds } from "../inventory/service-items";
 import { checkBillDate } from "../lib/bill-date";
 import { billShares } from "../returns/line-share";
+import { markRemade } from "../deletions/deletions";
 
 export interface CreatePurchaseContext {
   businessId: string;
@@ -213,6 +214,7 @@ export async function createPurchase(db: DbClient, ctx: CreatePurchaseContext, r
       ],
     });
 
+    if (input.remadeFromId) await markRemade(tx, ctx.businessId, "purchase", input.remadeFromId, purchase.id);
     return purchase;
   });
 }

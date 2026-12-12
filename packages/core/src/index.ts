@@ -7,6 +7,7 @@ export * from "./invoice/bill-history";
 export * from "./invoice/list-purchases";
 export * from "./invoice/record-sale-payment";
 export * from "./invoice/void-sale";
+export * from "./invoice/void-purchase";
 export * from "./invoice/replace-sale";
 export * from "./numbering/next-document-number";
 export * from "./devices/create-device";

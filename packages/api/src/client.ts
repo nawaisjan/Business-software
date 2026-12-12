@@ -83,6 +83,7 @@ import type {
   PurchaseListResult,
   CreatePurchaseInput,
   PurchaseDetail,
+  PurchaseDeleteCheck,
   CreateAccountInput,
   UpdateAccountInput,
   CloseAccountInput,
@@ -362,6 +363,9 @@ export function createApi(invoke: Invoke) {
     /** The Purchases page: bills in the range, newest first, with paid and on-credit totals. */
     listPurchases: (dateStart: number, dateEnd: number, filters?: PurchaseListFilters): Promise<PurchaseListResult> =>
       call("purchasesList", dateStart, dateEnd, filters),
+    /** Before the delete box: whether this purchase can be deleted and which stock would go below zero. */
+    checkPurchaseDelete: (purchaseId: string): Promise<PurchaseDeleteCheck> => call("purchasesCheckDelete", purchaseId),
+    voidPurchase: (purchaseId: string, why: DeleteReasonInput): Promise<Purchase> => call("purchasesVoid", purchaseId, why),
     /** The Sales page. A cashier (no reports.view) gets only their own sales from today, whatever the range. */
     /** The number this till's next sale will get (shown on New Sale before saving). */
     nextInvoiceNumber: (): Promise<string> => call("salesNextNumber"),

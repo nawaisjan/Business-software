@@ -1,0 +1,1 @@
+ALTER TABLE `purchases` ADD `voided_at` integer;

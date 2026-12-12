@@ -183,6 +183,7 @@
       "manualAdjustment": "Manual adjustment",
       "transferIn": "Transfer in",
       "transferOut": "Transfer out",
+      "purchaseVoid": "Purchase deleted",
       "saleVoid": "Sale voided",
       "undone": "Undone"
     }

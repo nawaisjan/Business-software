@@ -28,6 +28,19 @@ export async function serviceItemIds(tx: Db, businessId: string, itemIds: string
   return new Set(rows.map((r) => r.id));
 }
 
+/** Stock on hand of these items in one place (items with no movements are missing: 0). */
+export async function stockAt(tx: Db, businessId: string, warehouseId: string, itemIds: string[]): Promise<Map<string, number>> {
+  if (itemIds.length === 0) return new Map();
+  const rows = await tx
+    .select({ itemId: stockLedger.itemId, qty: sql<number>`COALESCE(SUM(${stockLedger.changeQty}), 0)` })
+    .from(stockLedger)
+    .where(
+      and(eq(stockLedger.businessId, businessId), eq(stockLedger.warehouseId, warehouseId), inArray(stockLedger.itemId, itemIds)),
+    )
+    .groupBy(stockLedger.itemId);
+  return new Map(rows.map((r) => [r.itemId, Number(r.qty)]));
+}
+
 /**
  * "Stop sale when stock would go below zero" (Settings → Items, off by default): refuses a bill (or
  * a transfer) that would take any item below zero in its place, counting every line of the same
@@ -47,18 +60,7 @@ export async function checkStockFor(
   for (const line of lines) if (!services.has(line.itemId)) wanted.set(line.itemId, (wanted.get(line.itemId) ?? 0) + line.qty);
   for (const [itemId, qty] of wanted) if (qty <= 0) wanted.delete(itemId);
   if (wanted.size === 0) return;
-  const ids = [...wanted.keys()];
-  const stock = new Map(
-    (
-      await tx
-        .select({ itemId: stockLedger.itemId, qty: sql<number>`COALESCE(SUM(${stockLedger.changeQty}), 0)` })
-        .from(stockLedger)
-        .where(
-          and(eq(stockLedger.businessId, businessId), eq(stockLedger.warehouseId, place.id), inArray(stockLedger.itemId, ids)),
-        )
-        .groupBy(stockLedger.itemId)
-    ).map((r) => [r.itemId, Number(r.qty)]),
-  );
+  const stock = await stockAt(tx, businessId, place.id, [...wanted.keys()]);
   for (const [itemId, qty] of wanted) {
     const have = stock.get(itemId) ?? 0;
     if (qty > have) {

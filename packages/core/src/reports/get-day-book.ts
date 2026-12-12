@@ -57,7 +57,14 @@ export async function getDayBook(db: DbClient, input: GetDayBookInput): Promise<
     })
     .from(purchases)
     .leftJoin(parties, eq(parties.id, purchases.partyId))
-    .where(and(eq(purchases.businessId, businessId), gte(purchases.date, dateStart), lt(purchases.date, dateEnd)));
+    .where(
+      and(
+        eq(purchases.businessId, businessId),
+        gte(purchases.date, dateStart),
+        lt(purchases.date, dateEnd),
+        isNull(purchases.voidedAt),
+      ),
+    );
 
   const returnRows = await db
     .select({
@@ -83,7 +90,9 @@ export async function getDayBook(db: DbClient, input: GetDayBookInput): Promise<
     })
     .from(purchaseReturns)
     .leftJoin(parties, eq(parties.id, purchaseReturns.partyId))
-    .where(and(eq(purchaseReturns.businessId, businessId), gte(purchaseReturns.date, dateStart), lt(purchaseReturns.date, dateEnd)));
+    .where(
+      and(eq(purchaseReturns.businessId, businessId), gte(purchaseReturns.date, dateStart), lt(purchaseReturns.date, dateEnd)),
+    );
 
   // Expenses: the category is the reference; voided ones aren't the day's activity.
   const expenseRows = await db
@@ -97,7 +106,14 @@ export async function getDayBook(db: DbClient, input: GetDayBookInput): Promise<
     })
     .from(expenses)
     .leftJoin(parties, eq(parties.id, expenses.partyId))
-    .where(and(eq(expenses.businessId, businessId), gte(expenses.date, dateStart), lt(expenses.date, dateEnd), isNull(expenses.voidedAt)));
+    .where(
+      and(
+        eq(expenses.businessId, businessId),
+        gte(expenses.date, dateStart),
+        lt(expenses.date, dateEnd),
+        isNull(expenses.voidedAt),
+      ),
+    );
 
   const rows: DayBookRow[] = [
     ...saleRows.map((r) => ({ ...r, type: "sale" as const, refNumber: r.refNumber ?? "" })),

@@ -3,6 +3,7 @@ import {
   accountLedger,
   accounts,
   auditLog,
+  deletions,
   journalEntries,
   journalLines,
   purchaseReturns,
@@ -160,7 +161,12 @@ async function saleHistory(db: DbClient, businessId: string, saleId: string): Pr
 
 async function purchaseHistory(db: DbClient, businessId: string, purchaseId: string): Promise<BillHistoryEvent[] | null> {
   const [purchase] = await db
-    .select({ createdAt: purchases.createdAt, createdBy: purchases.createdBy, total: purchases.total })
+    .select({
+      createdAt: purchases.createdAt,
+      createdBy: purchases.createdBy,
+      total: purchases.total,
+      voidedAt: purchases.voidedAt,
+    })
     .from(purchases)
     .where(and(eq(purchases.id, purchaseId), eq(purchases.businessId, businessId)));
   if (!purchase) return null;
@@ -173,11 +179,19 @@ async function purchaseHistory(db: DbClient, businessId: string, purchaseId: str
     })
     .from(purchaseReturns)
     .where(and(eq(purchaseReturns.businessId, businessId), eq(purchaseReturns.purchaseId, purchaseId)));
-  const names = await namesOf(db, [purchase.createdBy, ...returns.map((r) => r.by)]);
+  // Who deleted it is kept with the deletion (plans/research/bills.md "Deleted bills").
+  const [deletion] = purchase.voidedAt
+    ? await db
+        .select({ by: deletions.deletedBy })
+        .from(deletions)
+        .where(and(eq(deletions.businessId, businessId), eq(deletions.kind, "purchase"), eq(deletions.refId, purchaseId)))
+    : [];
+  const names = await namesOf(db, [purchase.createdBy, deletion?.by ?? null, ...returns.map((r) => r.by)]);
   const nameOf = (id: string | null) => (id ? (names.get(id) ?? null) : null);
   return newestFirst([
     { kind: "created", at: purchase.createdAt, by: nameOf(purchase.createdBy), amount: purchase.total },
     ...returns.map((r): BillHistoryEvent => ({ kind: "return", at: r.at, by: nameOf(r.by), amount: r.amount, number: r.number })),
+    ...(purchase.voidedAt ? [{ kind: "voided" as const, at: purchase.voidedAt, by: nameOf(deletion?.by ?? null) }] : []),
   ]);
 }
 

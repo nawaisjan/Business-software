@@ -1,4 +1,4 @@
-import { and, eq, gte, lt, sql } from "drizzle-orm";
+import { and, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import {
   items,
   parties,
@@ -45,6 +45,7 @@ export async function getPurchasedItems(
         partyId ? eq(purchases.partyId, partyId) : undefined,
         gte(purchases.date, dateStart),
         lt(purchases.date, dateEnd),
+        isNull(purchases.voidedAt),
         branchId ? eq(purchases.branchId, branchId) : undefined,
       ),
     )
@@ -200,6 +201,7 @@ export async function getPartyItemBills(db: DbClient, input: PartyItemBillsInput
           eq(purchaseItems.itemId, itemId),
           gte(purchases.date, dateStart),
           lt(purchases.date, dateEnd),
+          isNull(purchases.voidedAt),
           branchId ? eq(purchases.branchId, branchId) : undefined,
         ),
       );

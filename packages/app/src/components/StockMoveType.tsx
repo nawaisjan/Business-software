@@ -11,6 +11,7 @@ const LEDGER_REASON_KEYS: Record<string, string> = {
   transfer_in: "transferIn",
   transfer_out: "transferOut",
   sale_void: "saleVoid",
+  purchase_void: "purchaseVoid",
 };
 
 type MoveRow = Pick<ItemLedgerRow, "reason" | "refType" | "changeQty" | "adjustmentReason" | "note">;

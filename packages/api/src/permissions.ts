@@ -124,6 +124,9 @@ export const CHANNEL_PERMISSIONS: Record<ChannelName, ChannelAccess> = {
   purchasesGetDetail: "purchases.view",
   purchasesGetHistory: "purchases.view",
   purchasesList: "purchases.view",
+  // Deleting any bill is the owner's or an admin's (plans/research/bills.md "Deleted bills").
+  purchasesVoid: "sales.void",
+  purchasesCheckDelete: "sales.void",
   // Cashiers too: the handler keeps them to their own sales from today.
   salesList: "sales.create",
   salesNextNumber: "sales.create",

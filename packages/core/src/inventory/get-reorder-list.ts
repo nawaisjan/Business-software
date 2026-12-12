@@ -91,7 +91,7 @@ export async function getReorderList(db: DbClient, businessId: string, asOf = Da
     .from(purchaseItems)
     .innerJoin(purchases, eq(purchases.id, purchaseItems.purchaseId))
     .leftJoin(parties, eq(parties.id, purchases.partyId))
-    .where(and(eq(purchases.businessId, businessId), inArray(purchaseItems.itemId, ids)))
+    .where(and(eq(purchases.businessId, businessId), inArray(purchaseItems.itemId, ids), isNull(purchases.voidedAt)))
     .orderBy(desc(purchases.date), desc(purchases.createdAt))) {
     if (!lastBought.has(line.itemId)) lastBought.set(line.itemId, line);
   }

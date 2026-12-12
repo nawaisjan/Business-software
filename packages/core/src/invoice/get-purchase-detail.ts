@@ -1,8 +1,10 @@
 import { billPaymentStatus, partyBillOwed } from "../ledger/bill-matching";
 import { eq, and, asc } from "drizzle-orm";
-import { purchases, purchaseItems, parties, items, type DbClient } from "@business-suite/db";
+import { purchases, purchaseItems, parties, items, deletions, type DbClient } from "@business-suite/db";
+import { deletedInfoFor, deletedInfoOf, type DeletedInfo } from "../deletions/deletions";
 
 export interface PurchaseDetailLine {
+  itemId: string;
   itemName: string;
   qty: number;
   /** The pack it was entered in (null = the base unit) and its size; qty is in base units. */
@@ -16,7 +18,10 @@ export interface PurchaseDetail {
   id: string;
   billNumber: string | null;
   date: number;
+  partyId: string | null;
   partyName: string | null;
+  partyPhone: string | null;
+  warehouseId: string | null;
   total: number;
   /** Discount on the whole bill (paisa); 0 when none. */
   discount: number;
@@ -31,6 +36,12 @@ export interface PurchaseDetail {
   /** Paisa still owed to the supplier on this bill (ledger/bill-matching); null without a supplier. */
   owed: number | null;
   lines: PurchaseDetailLine[];
+  /** When it was deleted; null while it counts. */
+  voidedAt: number | null;
+  /** A deleted purchase: who, why, and whether it was made again (plans/research/bills.md "Deleted bills"). */
+  deleted: DeletedInfo | null;
+  /** "Bring back": the deleted purchase this one was made again from. */
+  remadeFromId: string | null;
 }
 
 export interface GetPurchaseDetailInput {
@@ -55,6 +66,9 @@ export async function getPurchaseDetail(db: DbClient, input: GetPurchaseDetailIn
       paymentStatus: purchases.paymentStatus,
       partyId: purchases.partyId,
       partyName: parties.name,
+      partyPhone: parties.phone,
+      warehouseId: purchases.warehouseId,
+      voidedAt: purchases.voidedAt,
     })
     .from(purchases)
     .leftJoin(parties, eq(parties.id, purchases.partyId))
@@ -64,6 +78,7 @@ export async function getPurchaseDetail(db: DbClient, input: GetPurchaseDetailIn
 
   const lines = await db
     .select({
+      itemId: purchaseItems.itemId,
       itemName: items.name,
       qty: purchaseItems.qty,
       unitName: purchaseItems.unitName,
@@ -76,10 +91,23 @@ export async function getPurchaseDetail(db: DbClient, input: GetPurchaseDetailIn
     .where(eq(purchaseItems.purchaseId, input.purchaseId))
     .orderBy(asc(purchaseItems.position));
 
-  const { partyId, ...rest } = purchase;
-  const owed = await partyBillOwed(db, input.businessId, { kind: "purchase", id: purchase.id, partyId, voidedAt: null });
+  const { voidedAt } = purchase;
+  const owed = await partyBillOwed(db, input.businessId, {
+    kind: "purchase",
+    id: purchase.id,
+    partyId: purchase.partyId,
+    voidedAt,
+  });
+  const [remadeFrom] = await db
+    .select({ refId: deletions.refId })
+    .from(deletions)
+    .where(
+      and(eq(deletions.businessId, input.businessId), eq(deletions.kind, "purchase"), eq(deletions.remadeAsId, purchase.id)),
+    );
   return {
-    ...rest,
+    ...purchase,
+    deleted: voidedAt ? deletedInfoOf(await deletedInfoFor(db, input.businessId, "purchase", [purchase.id]), purchase.id) : null,
+    remadeFromId: remadeFrom?.refId ?? null,
     paymentStatus: owed === null ? purchase.paymentStatus : billPaymentStatus(owed.owed, purchase.total - owed.returned),
     owed: owed?.owed ?? null,
     lines,

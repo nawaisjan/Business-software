@@ -1,5 +1,8 @@
+import { toRupees } from "@business-suite/types";
 import type { PickedItem } from "../components/ItemPicker";
-import { withPack, type PackedLine } from "./line-packs";
+import type { PickedParty } from "../components/PartyPicker";
+import type { BillChargesValue, BillDiscountValue } from "../components/BillFields";
+import { linePacksOf, withPack, type PackedLine } from "./line-packs";
 
 /** One line of the Purchase draft (kept in the draft store under "purchase.lines"). */
 export interface PurchaseLine extends PackedLine {
@@ -29,4 +32,62 @@ export function newPurchaseLine(item: PickedItem, qty = 1): PurchaseLine {
     taxTypeId: item.taxTypeId,
   };
   return item.packingId ? withPack(line, item.packingId) : line;
+}
+
+/** A purchase as a filled-in Purchase screen (carried in router state, written into the draft on arrival). */
+export interface PurchasePrefill {
+  party: PickedParty | null;
+  billNumber: string;
+  notes: string;
+  lines: Omit<PurchaseLine, "rowId">[];
+  discount?: BillDiscountValue;
+  charges?: BillChargesValue;
+  warehouseId?: string;
+  /** Bring back: the deleted purchase this new one makes again (plans/research/bills.md "Deleted bills"). */
+  remadeFromId: string;
+}
+
+/**
+ * Bring back: a deleted purchase as a new one for today, with the same supplier, supplier's bill
+ * number, items, costs, discount and charges. Null when it can't be found.
+ */
+export async function loadPurchasePrefill(purchaseId: string): Promise<PurchasePrefill | null> {
+  const [detail, currentItems, units, allPacks] = await Promise.all([
+    window.api.getPurchaseDetail(purchaseId),
+    window.api.listItems(),
+    window.api.listUnits(),
+    window.api.listItemPacks(),
+  ]);
+  if (!detail) return null;
+  const itemsById = new Map(currentItems.map((i) => [i.id, i]));
+  const unitNameById = new Map(units.map((u) => [u.id, u.name]));
+  return {
+    remadeFromId: purchaseId,
+    party: detail.partyId && detail.partyName ? { id: detail.partyId, name: detail.partyName, phone: detail.partyPhone } : null,
+    billNumber: detail.billNumber ?? "",
+    notes: detail.notes ?? "",
+    warehouseId: detail.warehouseId ?? undefined,
+    // The bill discount comes back as the rupees it was (a percent is kept as its amount).
+    discount: detail.discount > 0 ? { kind: "flat", value: toRupees(detail.discount) } : undefined,
+    charges: detail.charges > 0 ? { label: detail.chargesLabel ?? "", amount: toRupees(detail.charges) } : undefined,
+    lines: detail.lines.map((l) => {
+      const current = itemsById.get(l.itemId);
+      const unitName = current?.unitId ? (unitNameById.get(current.unitId) ?? null) : null;
+      const packs = linePacksOf(l.itemId, unitName, allPacks);
+      // The same pack again if the item still has it; otherwise the base unit.
+      const pack = packs.find((p) => p.factor === l.unitFactor && p.name === l.unitName && p.packingId);
+      return {
+        itemId: l.itemId,
+        name: l.itemName,
+        qty: l.qty,
+        displayQty: pack ? l.qty / pack.factor : l.qty,
+        unitCost: toRupees(l.unitCost),
+        unitId: current?.unitId ?? null,
+        unitName,
+        packs,
+        packingId: pack?.packingId ?? null,
+        taxTypeId: current?.taxTypeId ?? null,
+      };
+    }),
+  };
 }

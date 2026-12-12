@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { PageHeader } from "../components/PageHeader";
 import { Undo2 } from "lucide-react";
 import { Button, Checkbox, Input, Card, useToast } from "@business-suite/ui";
@@ -16,7 +16,7 @@ import { invalidateBusinessData } from "../lib/invalidate";
 import { AccountPicker, WarehousePicker } from "../components/BillPickers";
 import { useDraftState, useDraftStore } from "../lib/draft-store";
 import { useCan } from "../lib/use-can";
-import { newPurchaseLine, type PurchaseLine } from "../lib/purchase-draft";
+import { newPurchaseLine, type PurchaseLine, type PurchasePrefill } from "../lib/purchase-draft";
 import { factorOf, withDisplayQty, withPack } from "../lib/line-packs";
 import { useBillTax } from "../lib/tax";
 import { BillTotals } from "../components/BillTotals";
@@ -37,12 +37,38 @@ import {
   type BillDiscountValue,
 } from "../components/BillFields";
 import { useHotkey } from "../lib/use-hotkey";
+import { RemakingBanner } from "../components/DeletedView";
 
 export function PurchaseScreen() {
   const { t } = useTranslation(["purchases", "settings", "common"]);
   const queryClient = useQueryClient();
   const toast = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
+  const prefill = (location.state as { prefill?: PurchasePrefill } | null)?.prefill;
+  // Bring back (plans/research/bills.md "Deleted bills"): the deleted purchase becomes the draft,
+  // so it survives leaving the screen; the router state is then dropped. Layout effect: the old
+  // draft is never painted.
+  React.useLayoutEffect(() => {
+    if (!prefill) return;
+    const drafts = useDraftStore.getState();
+    drafts.clear("purchase");
+    drafts.setValue("purchase.party", prefill.party);
+    drafts.setValue("purchase.billNumber", prefill.billNumber);
+    drafts.setValue("purchase.notes", prefill.notes);
+    if (prefill.discount) drafts.setValue("purchase.discount", prefill.discount);
+    if (prefill.charges) drafts.setValue("purchase.charges", prefill.charges);
+    if (prefill.warehouseId) drafts.setValue("purchase.warehouseId", prefill.warehouseId);
+    drafts.setValue(
+      "purchase.lines",
+      prefill.lines.map((l) => ({ ...l, rowId: crypto.randomUUID() })),
+    );
+    drafts.setValue("purchase.remadeFromId", prefill.remadeFromId);
+    // A copy never moves money by itself: with a supplier it goes on the khata until "Paid now" is ticked.
+    drafts.setValue("purchase.paidNow", !prefill.party);
+    navigate(location.pathname, { replace: true, state: null });
+  }, [prefill, navigate, location.pathname]);
+  const [remadeFromId] = useDraftState<string | null>("purchase.remadeFromId", null);
   // The bill being entered is a draft, like Sale/POS: it survives visiting other screens and
   // an app restart until it's saved (plans/research/drafts.md).
   const [party, setParty] = useDraftState<PickedParty | null>("purchase.party", null);
@@ -145,6 +171,7 @@ export function PurchaseScreen() {
       pricesIncludeTax: taxMode?.pricesIncludeTax,
       payingAccountId: paidNow ? payingAccountId : undefined,
       warehouseId,
+      remadeFromId: remadeFromId ?? undefined,
     };
     saveMutation.mutate(input);
   }
@@ -163,6 +190,10 @@ export function PurchaseScreen() {
           </Button>
         }
       />
+
+      {remadeFromId && (
+        <RemakingBanner text={t("purchases:deleted.remaking")} onStartEmpty={() => useDraftStore.getState().clear("purchase")} />
+      )}
 
       <Card className="flex flex-col gap-4">
         <div className="flex flex-wrap items-start gap-4">

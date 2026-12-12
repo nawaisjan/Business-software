@@ -44,6 +44,7 @@ import {
   type BillDiscountValue,
 } from "../components/BillFields";
 import { dateInputValue, parseDateInputStart } from "../lib/date-range";
+import { RemakingBanner } from "../components/DeletedView";
 
 export interface LineItem extends PackedLine {
   rowId: string;
@@ -315,15 +316,10 @@ export function SaleScreen() {
       )}
 
       {remadeFrom && (
-        <div
-          role="status"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-info-200 bg-info-50 px-4 py-3 text-body text-info-800"
-        >
-          <span>{t("sales:remakingBanner", { invoiceNumber: remadeFrom.invoiceNumber })}</span>
-          <Button variant="outline" size="sm" className="shrink-0" onClick={() => useDraftStore.getState().clear("sale")}>
-            {t("sales:startEmpty")}
-          </Button>
-        </div>
+        <RemakingBanner
+          text={t("sales:remakingBanner", { invoiceNumber: remadeFrom.invoiceNumber })}
+          onStartEmpty={() => useDraftStore.getState().clear("sale")}
+        />
       )}
 
       <Card className="flex flex-col gap-4">

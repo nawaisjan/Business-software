@@ -33,6 +33,22 @@ export function DeletedViewNote({ note, backLabel, onBack }: { note: string; bac
   );
 }
 
+/** Over a form filled from a deleted entry: what it is, and a way to start empty instead. */
+export function RemakingBanner({ text, onStartEmpty }: { text: string; onStartEmpty: () => void }) {
+  const { t } = useTranslation("common");
+  return (
+    <div
+      role="status"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-info-200 bg-info-50 px-4 py-3 text-body text-info-800"
+    >
+      <span>{text}</span>
+      <Button variant="outline" size="sm" className="shrink-0" onClick={onStartEmpty}>
+        {t("deletedView.startEmpty")}
+      </Button>
+    </div>
+  );
+}
+
 interface Deleted {
   byName: string | null;
   reason: DeleteReason | null;

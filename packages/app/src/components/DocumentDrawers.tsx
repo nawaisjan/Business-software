@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { FileText } from "lucide-react";
 import { Drawer, EmptyState, Skeleton, SkeletonRows, cn } from "@business-suite/ui";
-import { formatMoney } from "@business-suite/types";
+import { formatMoney, type DeleteReason } from "@business-suite/types";
 import type { SaleDetail, PurchaseDetail } from "@business-suite/core";
 import { formatDateLabel, formatDateTimeLabel } from "../lib/date-range";
 import { useDeleteReasonText } from "./DeleteDialog";
@@ -119,23 +119,36 @@ function OwedRow({ owed }: { owed: number | null }) {
   );
 }
 
-/** A deleted bill's red stamp: who deleted it, when and why, and the bill it was made again as. */
-function DeletedStamp({ deleted, at }: { deleted: NonNullable<SaleDetail["deleted"]>; at: number | null }) {
+/** A deleted bill's red stamp: who deleted it, when and why, and what happened since (`footnote`). */
+function DeletedStamp({
+  title,
+  deleted,
+  at,
+  footnote,
+}: {
+  title: string;
+  deleted: { byName: string | null; reason: DeleteReason | null; note: string | null };
+  at: number | null;
+  footnote: string;
+}) {
   const { t } = useTranslation("sales");
   const reasonText = useDeleteReasonText();
   return (
     <div role="note" className="rounded-lg border border-danger-200 bg-danger-50 px-3 py-2 text-body text-danger-800">
-      <p className="font-semibold">{t("deleted.stamp")}</p>
+      <p className="font-semibold">{title}</p>
       <p>
         {t("deleted.stampBy", { name: deleted.byName ?? "—", when: at ? formatDateTimeLabel(at) : "—" })}
         {" · "}
         {reasonText(deleted.reason, deleted.note)}
       </p>
-      <p className="text-caption">
-        {deleted.remadeAs ? t("deleted.madeAgainAs", { invoiceNumber: deleted.remadeAs }) : t("deleted.stampNote")}
-      </p>
+      <p className="text-caption">{footnote}</p>
     </div>
   );
+}
+
+/** "Made again from a deleted …" under a bill brought back. */
+function MadeAgainNote({ children }: { children: React.ReactNode }) {
+  return <p className="rounded-lg bg-info-50 px-3 py-2 text-body text-info-800">{children}</p>;
 }
 
 /** Right-aligned totals under the lines; the last row (`grand`) is the document total. */
@@ -186,11 +199,20 @@ export function SaleDetailDrawer({
     >
       {(sale) => (
         <>
-          {sale.deleted && <DeletedStamp deleted={sale.deleted} at={sale.voidedAt} />}
+          {sale.deleted && (
+            <DeletedStamp
+              title={t("sales:deleted.stamp")}
+              deleted={sale.deleted}
+              at={sale.voidedAt}
+              footnote={
+                sale.deleted.remadeAs
+                  ? t("sales:deleted.madeAgainAs", { invoiceNumber: sale.deleted.remadeAs })
+                  : t("sales:deleted.stampNote")
+              }
+            />
+          )}
           {sale.remadeFrom && (
-            <p className="rounded-lg bg-info-50 px-3 py-2 text-body text-info-800">
-              {t("sales:deleted.madeAgainFrom", { invoiceNumber: sale.remadeFrom })}
-            </p>
+            <MadeAgainNote>{t("sales:deleted.madeAgainFrom", { invoiceNumber: sale.remadeFrom })}</MadeAgainNote>
           )}
           <DetailRow label={t("parties:saleDetail.invoiceNumber")}>
             <span className="font-medium">{sale.invoiceNumber}</span>
@@ -227,7 +249,7 @@ export function SaleDetailDrawer({
 }
 
 export function PurchaseDetailDrawer({ purchaseId, onClose }: { purchaseId: string | null; onClose: () => void }) {
-  const { t } = useTranslation(["parties", "common"]);
+  const { t } = useTranslation(["parties", "purchases", "common"]);
   const detailQuery = useQuery<PurchaseDetail | null>({
     queryKey: ["purchases", "detail", purchaseId],
     queryFn: () => window.api.getPurchaseDetail(purchaseId!),
@@ -245,6 +267,15 @@ export function PurchaseDetailDrawer({ purchaseId, onClose }: { purchaseId: stri
     >
       {(purchase) => (
         <>
+          {purchase.deleted && (
+            <DeletedStamp
+              title={t("purchases:deleted.stamp")}
+              deleted={purchase.deleted}
+              at={purchase.voidedAt}
+              footnote={t(purchase.deleted.remadeAsId ? "purchases:deleted.madeAgain" : "purchases:deleted.stampNote")}
+            />
+          )}
+          {purchase.remadeFromId && <MadeAgainNote>{t("purchases:deleted.madeAgainFrom")}</MadeAgainNote>}
           {purchase.billNumber && (
             <DetailRow label={t("parties:purchaseDetail.billNumber")}>
               <span className="font-medium">{purchase.billNumber}</span>

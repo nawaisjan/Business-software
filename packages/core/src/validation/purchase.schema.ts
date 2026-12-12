@@ -27,6 +27,8 @@ export const createPurchaseSchema = z.object({
   payingAccountId: z.string().min(1).optional(),
   /** Whether the supplier's prices include sales tax (default: the shop's setting). Ignored while the shop doesn't charge sales tax. */
   pricesIncludeTax: z.boolean().optional(),
+  /** "Bring back": the deleted purchase this one is made again from. */
+  remadeFromId: z.string().min(1).optional(),
 });
 
 export type CreatePurchaseInput = z.infer<typeof createPurchaseSchema>;

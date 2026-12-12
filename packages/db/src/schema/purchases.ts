@@ -33,6 +33,8 @@ export const purchases = sqliteTable("purchases", {
   paymentStatus: text("payment_status", { enum: PAYMENT_STATUSES }).notNull().default("unpaid"),
   /** Who entered it (shown in the bill's history); null on purchases from before 2026-12-09. */
   createdBy: foreignId("created_by").references(() => users.id),
+  /** Set once when deleted (plans/research/bills.md "Deleted bills"); every effect is reversed, who and why are in `deletions`. */
+  voidedAt: integer("voided_at"),
   createdAt: createdAt(),
   ...editStamps(),
 });

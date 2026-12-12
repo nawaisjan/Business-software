@@ -183,6 +183,7 @@
       "manualAdjustment": "Dasti Tarmeem",
       "transferIn": "Muntaqli Andar",
       "transferOut": "Muntaqli Bahar",
+      "purchaseVoid": "Purchase deleted",
       "saleVoid": "Sale cancel",
       "undone": "Wapas liya gaya"
     }

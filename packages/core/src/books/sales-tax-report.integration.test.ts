@@ -7,6 +7,7 @@ import { listTaxTypes } from "../tax/tax-types";
 import { createParty } from "../ledger/create-party";
 import { createSale } from "../invoice/create-sale";
 import { voidSale } from "../invoice/void-sale";
+import { voidPurchase } from "../invoice/void-purchase";
 import { createPurchase } from "../invoice/create-purchase";
 import { createSaleReturn } from "../returns/create-sale-return";
 import { createPurchaseReturn } from "../returns/create-purchase-return";
@@ -40,13 +41,21 @@ describe("sales tax report and registers (integration)", () => {
     const exempt = (await listTaxTypes(db, { businessId })).find((t) => t.kind === "exempt")!;
     soapId = (await insertRow(db, items, { businessId, name: "Soap", salePrice: 10000 })).id;
     riceId = (await insertRow(db, items, { businessId, name: "Rice", salePrice: 20000, taxTypeId: exempt.id })).id;
-    customerId = (await createParty(db, { businessId }, { name: "Ali", type: "customer", openingBalance: 0, taxId: "3520212345671" })).id;
-    supplierId = (await createParty(db, { businessId }, { name: "Karachi Traders", type: "supplier", openingBalance: 0, taxId: "7654321-0" })).id;
+    customerId = (
+      await createParty(db, { businessId }, { name: "Ali", type: "customer", openingBalance: 0, taxId: "3520212345671" })
+    ).id;
+    supplierId = (
+      await createParty(db, { businessId }, { name: "Karachi Traders", type: "supplier", openingBalance: 0, taxId: "7654321-0" })
+    ).id;
   });
 
   const ctx = () => ({ businessId, warehouseId });
   const sell = (date: number, lines: { itemId: string; qty: number; unitPrice: number }[]) =>
-    createSale(db, { businessId, warehouseId, amountReceived: 0 }, { partyId: customerId, date, channel: "invoice", items: lines });
+    createSale(
+      db,
+      { businessId, warehouseId, amountReceived: 0 },
+      { partyId: customerId, date, channel: "invoice", items: lines },
+    );
 
   it("a month of sales, a later void, a return, a purchase and a debit note: per rate, 90% cap, to pay, and it matches the books", async () => {
     // Last month: Rs 1,000 of soap at 18% and Rs 1,000 of exempt rice; another soap bill voided this month.
@@ -96,7 +105,14 @@ describe("sales tax report and registers (integration)", () => {
     ]);
     expect(before.input).toEqual([{ kind: "charged", rate: 1800, taxable: 100000, tax: 18000 }]);
     // Input Rs 180 is capped at 90% of output Rs 198 = Rs 178.20; Rs 1.80 carries forward.
-    expect(before).toMatchObject({ outputTax: 19800, inputTax: 18000, claimable: 17820, capPercent: 90, carriedForward: 180, toPay: 1980 });
+    expect(before).toMatchObject({
+      outputTax: 19800,
+      inputTax: 18000,
+      claimable: 17820,
+      capPercent: 90,
+      carriedForward: 180,
+      toPay: 1980,
+    });
     expect(before.books).toEqual({ outputTax: 19800, inputTax: 18000 });
 
     const after = await getSalesTaxReport(db, businessId, thisMonth);
@@ -128,6 +144,28 @@ describe("sales tax report and registers (integration)", () => {
     ]);
   });
 
+  it("a purchase deleted in a later month stays in its month and comes back out on the day it was deleted", async () => {
+    const bought = await createPurchase(db, ctx(), {
+      partyId: supplierId,
+      billNumber: "KT-7",
+      date: inLastMonth,
+      items: [{ itemId: soapId, qty: 20, unitCost: 50 }],
+    });
+    const oops = await createPurchase(db, ctx(), {
+      partyId: supplierId,
+      billNumber: "KT-8",
+      date: now,
+      items: [{ itemId: soapId, qty: 1, unitCost: 50 }],
+    });
+    await voidPurchase(db, { businessId }, bought.id, { reason: "mistake" });
+    await voidPurchase(db, { businessId }, oops.id, { reason: "mistake" });
+    const before = await getSalesTaxRegister(db, businessId, { register: "purchases", ...lastMonth });
+    expect(before.lines.map((l) => [l.document, l.number, l.qty, l.tax])).toEqual([["purchase", "KT-7", 20, 18000]]);
+    // This month: the delete takes the tax back out; a bill made and deleted this month nets to nothing.
+    const after = await getSalesTaxRegister(db, businessId, { register: "purchases", ...thisMonth });
+    expect(after.lines.map((l) => [l.document, l.number, l.qty, l.tax])).toEqual([["void", "KT-7", -20, -18000]]);
+  });
+
   it("bills without sales tax aren't listed; bad periods and registers are refused", async () => {
     await createSale(
       db,
@@ -142,6 +180,8 @@ describe("sales tax report and registers (integration)", () => {
     );
     expect((await getSalesTaxRegister(db, businessId, { register: "sales", ...thisMonth })).lines).toHaveLength(1);
     await expect(getSalesTaxReport(db, businessId, { start: 5, end: 1 })).rejects.toThrow(/isn't valid/);
-    await expect(getSalesTaxRegister(db, businessId, { register: "nope" as never, ...thisMonth })).rejects.toThrow(/can't be opened/);
+    await expect(getSalesTaxRegister(db, businessId, { register: "nope" as never, ...thisMonth })).rejects.toThrow(
+      /can't be opened/,
+    );
   });
 });

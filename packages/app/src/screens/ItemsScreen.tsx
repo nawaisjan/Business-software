@@ -134,10 +134,22 @@ export function ItemsScreen() {
   const inBrand = (item: ItemWithStock) => brandId === ANY || (brandId === NONE ? !item.brandId : item.brandId === brandId);
   const inStock = (item: ItemWithStock) =>
     stockFilter === "all" || stockStatus(item.currentStock, item.minStockAlert, item.isService) === stockFilter;
-  const items = sortItems(
-    (itemsQuery.data ?? []).filter((i) => inCategory(i) && inBrand(i) && inStock(i)),
-    sort,
+  // Codes on more than one item (from before codes were checked): a scan finds only the first.
+  const sharedCodes = React.useMemo(() => {
+    const byCode = new Map<string, number>();
+    for (const i of itemsQuery.data ?? [])
+      if (i.sku) byCode.set(i.sku.trim().toLowerCase(), (byCode.get(i.sku.trim().toLowerCase()) ?? 0) + 1);
+    return new Set([...byCode].filter(([, n]) => n > 1).map(([code]) => code));
+  }, [itemsQuery.data]);
+  const [showShared, setShowShared] = React.useState(false);
+  const sharesCode = (item: ItemWithStock) => !!item.sku && sharedCodes.has(item.sku.trim().toLowerCase());
+  const filtered = (itemsQuery.data ?? []).filter(
+    (i) => inCategory(i) && inBrand(i) && inStock(i) && (!showShared || sharesCode(i)),
   );
+  // Items sharing a code sit next to each other.
+  const items = showShared
+    ? filtered.sort((a, b) => a.sku!.localeCompare(b.sku!, undefined, { sensitivity: "base" }) || a.name.localeCompare(b.name))
+    : sortItems(filtered, sort);
   const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
   const currentPage = Math.min(page, pageCount);
   const pageRows = items.slice((currentPage - 1) * pageSize, currentPage * pageSize);
@@ -148,7 +160,7 @@ export function ItemsScreen() {
   React.useEffect(() => {
     setPage(1);
     setSelected(new Set());
-  }, [search, branchId, view, categoryId, brandId, stockFilter, pageSize]);
+  }, [search, branchId, view, categoryId, brandId, stockFilter, pageSize, showShared]);
 
   const summaryQuery = useQuery({
     queryKey: ["reports", "stock-summary", branchId],
@@ -394,6 +406,15 @@ export function ItemsScreen() {
       />
 
       {!isPhone && summaryCard}
+
+      {!deletedView && (showShared || sharedCodes.size > 0) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-warning-50 px-4 py-2.5 text-body text-warning-800">
+          {showShared ? t("items:sharedCodes.showing") : t("items:sharedCodes.banner", { count: sharedCodes.size })}
+          <Button variant="ghost" size="sm" onClick={() => setShowShared(!showShared)}>
+            {showShared ? t("items:view.backToItems") : t("items:sharedCodes.show")}
+          </Button>
+        </div>
+      )}
 
       {deletedView && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-neutral-100 px-4 py-2.5 text-body text-neutral-700">

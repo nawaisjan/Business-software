@@ -48,6 +48,7 @@ import {
   type ItemsListOptions,
   findItemByCode,
   assignItemCodes,
+  nextItemCode,
   createItem,
   updateItem,
   importItems,
@@ -682,6 +683,8 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
     },
 
     itemsAssignCodes: async (s, itemIds: string[]) => assignItemCodes(db, { businessId: requireContext(s).business.id }, itemIds),
+
+    itemsNextCode: async (s) => nextItemCode(db, requireContext(s).business.id),
 
     itemsCreate: async (s, input: CreateItemInput) => {
       const activeCtx = requireContext(s);

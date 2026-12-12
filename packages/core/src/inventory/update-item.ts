@@ -6,6 +6,7 @@ import { checkItemListEntry } from "../item-lists/item-lists";
 import { withTransaction } from "../lib/db";
 import { setItemPacks } from "./item-packings";
 import { checkNoStock, checkServiceFields } from "./service-items";
+import { checkItemCodeFree } from "./item-codes";
 import { updateItemSchema, type UpdateItemInput } from "../validation/item.schema";
 
 export interface UpdateItemContext {
@@ -21,17 +22,22 @@ export async function updateItem(db: DbClient, ctx: UpdateItemContext, itemId: s
     await checkItemListEntry(tx, ctx.businessId, "categories", input.categoryId);
     await checkItemListEntry(tx, ctx.businessId, "brands", input.brandId);
     const scope = and(eq(items.id, itemId), eq(items.businessId, ctx.businessId));
-    const [current] = await tx.select({ name: items.name, isService: items.isService }).from(items).where(scope);
+    const [current] = await tx.select({ name: items.name, isService: items.isService, sku: items.sku }).from(items).where(scope);
     if (!current) throw new Error("Item not found");
     const isService = input.isService ?? current.isService;
     if (isService) {
       checkServiceFields(input);
       if (!current.isService) await checkNoStock(tx, ctx.businessId, itemId, current.name);
     }
+    // Only a changed code is checked: two old items sharing a code can still be edited.
+    const sku = input.sku === undefined ? undefined : input.sku || null;
+    if (sku && sku.toLowerCase() !== (current.sku ?? "").trim().toLowerCase())
+      await checkItemCodeFree(tx, ctx.businessId, sku, itemId);
     await tx
       .update(items)
       .set({
         name: input.name,
+        ...(sku !== undefined && { sku }),
         categoryId: input.categoryId,
         brandId: input.brandId,
         unitId: input.unitId,

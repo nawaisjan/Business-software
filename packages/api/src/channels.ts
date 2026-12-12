@@ -31,6 +31,7 @@ export const API_CHANNELS = {
   itemsUpdate: "items:update",
   itemsFindByCode: "items:find-by-code",
   itemsAssignCodes: "items:assign-codes",
+  itemsNextCode: "items:next-code",
   itemsImport: "items:import",
   itemsBulkUpdate: "items:bulk-update",
   itemsDelete: "items:delete",

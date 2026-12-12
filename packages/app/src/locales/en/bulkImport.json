@@ -1,10 +1,10 @@
 {
   "title": "Import Items",
   "subtitle": "Add or update many items at once from Excel or CSV.",
-  "duplicateHint": "An item matches when the SKU is the same, or the name when the row has no SKU (capitals and spaces don't matter).",
+  "duplicateHint": "An item matches when the item code is the same, or the name when the row has no code (capitals and spaces don't matter).",
   "fields": {
     "name": "Name",
-    "sku": "SKU",
+    "sku": "Item code / SKU",
     "category": "Category",
     "unit": "Unit",
     "salePrice": "Sale Price",

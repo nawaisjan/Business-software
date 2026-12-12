@@ -1,7 +1,8 @@
-import { and, asc, eq, isNull, ne } from "drizzle-orm";
-import { itemPackings, items, units, type DbClient } from "@business-suite/db";
+import { and, asc, eq, isNull } from "drizzle-orm";
+import { itemPackings, units, type DbClient } from "@business-suite/db";
 import { insertRow, updateRow } from "../lib/db";
 import type { ItemPackInput } from "../validation/item.schema";
+import { codeOwner } from "./item-codes";
 
 /** A pack an item is bought or sold in: "Carton = 12" of its base unit. */
 export interface ItemPack {
@@ -81,26 +82,10 @@ export async function setItemPacks(
   }
 }
 
-/** A pack's barcode can't also be another item's code or another pack's barcode. */
+/** A pack's barcode can't also be another item's code or another item's pack barcode. */
 async function checkBarcodeFree(tx: DbClient, businessId: string, barcode: string, itemId: string) {
-  const [item] = await tx
-    .select({ name: items.name })
-    .from(items)
-    .where(and(eq(items.businessId, businessId), eq(items.sku, barcode)));
-  const [pack] = await tx
-    .select({ name: items.name })
-    .from(itemPackings)
-    .innerJoin(items, eq(items.id, itemPackings.itemId))
-    .where(
-      and(
-        eq(itemPackings.businessId, businessId),
-        eq(itemPackings.barcode, barcode),
-        isNull(itemPackings.archivedAt),
-        ne(itemPackings.itemId, itemId),
-      ),
-    );
-  const owner = item ?? pack;
-  if (owner) throw new Error(`Barcode ${barcode} already belongs to ${owner.name}.`);
+  const owner = await codeOwner(tx, businessId, barcode, { exceptPacksOf: itemId });
+  if (owner) throw new Error(`Barcode ${barcode} already belongs to ${owner}.`);
 }
 
 /**

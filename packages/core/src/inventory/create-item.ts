@@ -8,6 +8,7 @@ import { checkItemTaxType } from "../tax/tax-types";
 import { checkItemListEntry } from "../item-lists/item-lists";
 import { setItemPacks } from "./item-packings";
 import { checkServiceFields } from "./service-items";
+import { checkItemCodeFree } from "./item-codes";
 
 export interface CreateItemContext {
   businessId: string;
@@ -25,10 +26,11 @@ export async function createItem(db: DbClient, ctx: CreateItemContext, rawInput:
     await checkItemListEntry(tx, ctx.businessId, "brands", input.brandId);
     const isService = input.isService ?? false;
     if (isService) checkServiceFields(input);
+    if (input.sku) await checkItemCodeFree(tx, ctx.businessId, input.sku);
     const item = await insertRow(tx, items, {
       businessId: ctx.businessId,
       name: input.name,
-      sku: input.sku,
+      sku: input.sku || null,
       category: input.category,
       unit: input.unit,
       categoryId: input.categoryId,

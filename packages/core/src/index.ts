@@ -20,6 +20,7 @@ export * from "./inventory/list-stock-moves";
 export * from "./inventory/item-packings";
 export * from "./inventory/find-item-by-code";
 export * from "./inventory/assign-item-codes";
+export * from "./inventory/item-codes";
 export * from "./import/import-items";
 export * from "./import/import-parties";
 export * from "./import/match-key";

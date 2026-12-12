@@ -14,9 +14,12 @@ export const itemPackSchema = z.object({
 });
 export type ItemPackInput = z.output<typeof itemPackSchema>;
 
+/** Item code / SKU: typed, scanned or made with "Make code"; "" = none. */
+const itemCodeSchema = z.string().trim().max(64, "Keep the code under 64 characters").optional();
+
 export const createItemSchema = z.object({
   name: z.string().trim().min(1, "Item name is required"),
-  sku: z.string().trim().optional(),
+  sku: itemCodeSchema,
   category: z.string().trim().optional(),
   unit: z.string().trim().optional(),
   categoryId: z.string().min(1).optional(),
@@ -46,6 +49,8 @@ export type CreateItemInput = z.infer<typeof createItemSchema>;
  */
 export const updateItemSchema = z.object({
   name: z.string().trim().min(1, "Item name is required"),
+  /** Left out = unchanged. */
+  sku: itemCodeSchema,
   categoryId: z.string().min(1).optional(),
   brandId: z.string().min(1).nullable().optional(),
   unitId: z.string().min(1).optional(),

@@ -50,7 +50,23 @@
     "kind": "Product or service",
     "product": "Product",
     "service": "Service",
-    "serviceHint": "A service (repair, stitching, delivery) has no stock: it never runs out and stays out of stock reports."
+    "serviceHint": "A service (repair, stitching, delivery) has no stock: it never runs out and stays out of stock reports.",
+    "code": "Item code / SKU",
+    "codePlaceholder": "Type a code, or scan the barcode",
+    "codeHint": "Optional. The packet's barcode, your own code, or press Make code.",
+    "makeCode": "Make code",
+    "codeTaken": "{{code}} is already on {{name}}. Use another code.",
+    "codeChangeWarning": "Labels printed with {{code}} won't find this item after you change it.",
+    "priceSection": "Price",
+    "stockSection": "Stock",
+    "profit": "Profit {{amount}} · Margin {{percent}}%",
+    "belowCost": "Sale price is below the purchase price",
+    "addWholesale": "Add wholesale price",
+    "saveItem": "Save item",
+    "saveAndAdd": "Save & add another",
+    "addPhoto": "Add photo",
+    "changePhoto": "Change",
+    "removePhoto": "Remove"
   },
   "image": {
     "add": "Tasveer shamil karein (ikhtiyari)",
@@ -255,7 +271,8 @@
     "deletedNote": "Showing deleted items. Restore one to sell it again.",
     "backToActive": "Back to items",
     "deletedEmptyTitle": "No deleted items",
-    "deletedEmptyDescription": "Items you delete show here, so you can restore them later."
+    "deletedEmptyDescription": "Items you delete show here, so you can restore them later.",
+    "backToItems": "Back to all items"
   },
   "delete": {
     "titleOne": "Delete {{name}}?",
@@ -286,5 +303,11 @@
     "save": "Save",
     "done_one": "Category set on {{count}} item",
     "done_other": "Category set on {{count}} items"
+  },
+  "sharedCodes": {
+    "banner_one": "{{count}} item code is on more than one item, so a scan finds only one of them.",
+    "banner_other": "{{count}} item codes are on more than one item, so a scan finds only one of them.",
+    "show": "Show them",
+    "showing": "Items that share a code. Open each one and give it its own code (or press Make code)."
   }
 }

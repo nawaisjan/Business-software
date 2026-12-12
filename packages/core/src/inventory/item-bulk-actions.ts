@@ -3,6 +3,7 @@ import { categories, items, stockLedger, type DbClient } from "@business-suite/d
 import { itemIdsSchema, setItemsCategorySchema, type SetItemsCategoryInput } from "../validation/item.schema";
 import { withTransaction } from "../lib/db";
 import { customItemId } from "./custom-item";
+import { checkItemCodeFree } from "./item-codes";
 
 export interface DeleteItemsResult {
   /** The items now deleted. */
@@ -56,10 +57,12 @@ export async function restoreItems(db: DbClient, ctx: { businessId: string }, ra
   const ids = itemIdsSchema.parse(rawIds);
   return withTransaction(db, async (tx) => {
     const rows = await tx
-      .select({ id: items.id })
+      .select({ id: items.id, sku: items.sku })
       .from(items)
       .where(and(ownItems(ctx.businessId, ids), isNotNull(items.deletedAt)));
     if (rows.length === 0) return 0;
+    // Its code may have gone to another item meanwhile: a scan must still find one item.
+    for (const row of rows) if (row.sku) await checkItemCodeFree(tx, ctx.businessId, row.sku, row.id);
     await tx
       .update(items)
       .set({ deletedAt: null })

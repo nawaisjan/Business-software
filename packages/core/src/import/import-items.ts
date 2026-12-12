@@ -8,6 +8,7 @@ import { withTransaction, insertRow } from "../lib/db";
 import { postOpeningBalance } from "../books/post-journal";
 import { listTaxTypes } from "../tax/tax-types";
 import { listItemList, saveItemListEntry } from "../item-lists/item-lists";
+import { codeOwner } from "../inventory/item-codes";
 
 export interface ImportItemsContext {
   businessId: string;
@@ -21,7 +22,12 @@ export interface ImportItemsContext {
  * the shop's own list entry by name (ignoring case and spaces), adding it when there is none, as the
  * Add item form does. Bad rows are reported and the rest still import, all in one transaction.
  */
-export async function importItems(db: DbClient, ctx: ImportItemsContext, rows: unknown[], duplicates: DuplicateMode): Promise<ImportResult> {
+export async function importItems(
+  db: DbClient,
+  ctx: ImportItemsContext,
+  rows: unknown[],
+  duplicates: DuplicateMode,
+): Promise<ImportResult> {
   const result: ImportResult = { created: 0, updated: 0, skipped: 0, errors: [] };
 
   await withTransaction(db, async (tx) => {
@@ -40,11 +46,16 @@ export async function importItems(db: DbClient, ctx: ImportItemsContext, rows: u
       categories: await listItemList(tx, ctx.businessId, "categories"),
     };
     /** The entry a cell names, added when missing; an error when only an archived entry has that name. */
-    const listEntry = async (kind: "units" | "categories", cell: string | undefined): Promise<{ id?: string; error?: string }> => {
+    const listEntry = async (
+      kind: "units" | "categories",
+      cell: string | undefined,
+    ): Promise<{ id?: string; error?: string }> => {
       if (!cell) return {};
       const found = lists[kind].find((e) => textKey(e.name) === textKey(cell));
       if (found?.archivedAt != null)
-        return { error: `“${found.name}” is an archived ${kind === "units" ? "unit" : "category"}. Restore it in Settings → Items first.` };
+        return {
+          error: `“${found.name}” is an archived ${kind === "units" ? "unit" : "category"}. Restore it in Settings → Items first.`,
+        };
       if (found) return { id: found.id };
       const added = await saveItemListEntry(tx, ctx.businessId, { kind, name: cell });
       lists[kind].push(added as never);
@@ -63,7 +74,9 @@ export async function importItems(db: DbClient, ctx: ImportItemsContext, rows: u
         const names = types.map((t) => t.name).join(", ");
         result.errors.push({
           row: index + 1,
-          message: names ? `Unknown tax type "${row.taxType}". Use one of: ${names}` : "Turn on sales tax in Settings before importing tax types",
+          message: names
+            ? `Unknown tax type "${row.taxType}". Use one of: ${names}`
+            : "Turn on sales tax in Settings before importing tax types",
         });
         continue;
       }
@@ -75,6 +88,11 @@ export async function importItems(db: DbClient, ctx: ImportItemsContext, rows: u
       seen.add(key);
 
       const matchId = (row.sku && bySku.get(textKey(row.sku))) || byName.get(textKey(row.name));
+      const codeTaken = row.sku ? await codeOwner(tx, ctx.businessId, row.sku, { exceptItem: matchId || undefined }) : null;
+      if (codeTaken) {
+        result.errors.push({ row: index + 1, message: `Code ${row.sku} is already on ${codeTaken}` });
+        continue;
+      }
       if (matchId && duplicates === "skip") {
         result.skipped++;
         continue;

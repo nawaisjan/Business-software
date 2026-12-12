@@ -129,6 +129,7 @@ function EditItemModal({ open, item, onClose }: { open: boolean; item: ItemWithS
     resolver: zodResolver(updateItemSchema),
     values: {
       name: item.name,
+      sku: item.sku ?? "",
       categoryId: item.categoryId ?? undefined,
       brandId: item.brandId,
       unitId: item.unitId ?? undefined,
@@ -169,6 +170,8 @@ function EditItemModal({ open, item, onClose }: { open: boolean; item: ItemWithS
       onSubmit={(values) => mutation.mutate(values)}
       isSaving={mutation.isPending}
       onClose={handleClose}
+      itemId={item.id}
+      savedCode={item.sku}
     />
   );
 }

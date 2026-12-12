@@ -243,6 +243,7 @@ export function createApi(invoke: Invoke) {
     findItemByCode: (code: string): Promise<{ item: Item; pack: ItemPack | null; soldHere: boolean } | null> =>
       call("itemsFindByCode", code),
     assignItemCodes: (itemIds: string[]): Promise<{ id: string; sku: string }[]> => call("itemsAssignCodes", itemIds),
+    nextItemCode: (): Promise<string> => call("itemsNextCode"),
     importItems: (rows: unknown[], duplicates: DuplicateMode): Promise<ImportResult> => call("itemsImport", rows, duplicates),
     bulkUpdateItems: (updates: BulkItemUpdate[]): Promise<number> => call("itemsBulkUpdate", updates),
     deleteItems: (itemIds: string[]): Promise<DeleteItemsResult> => call("itemsDelete", itemIds),

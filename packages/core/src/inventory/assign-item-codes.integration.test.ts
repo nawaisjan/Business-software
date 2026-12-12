@@ -21,12 +21,12 @@ describe("assignItemCodes (integration)", () => {
     (await insertRow(db, items, { businessId: business, name, sku, salePrice: 100 }))!.id;
   const skuOf = async (id: string) => (await db.select({ sku: items.sku }).from(items).where(eq(items.id, id)))[0]!.sku;
 
-  it("gives a 12-digit code to items without one and keeps existing codes", async () => {
+  it("gives the next short code (1001…) to items without one and keeps existing codes", async () => {
     const cup = await add("Cup", null);
     const plate = await add("Plate", "5543");
     const result = await assignItemCodes(db, { businessId }, [cup, plate]);
     const cupCode = await skuOf(cup);
-    expect(cupCode).toMatch(/^\d{12}$/);
+    expect(cupCode).toBe("1001");
     expect(await skuOf(plate)).toBe("5543");
     expect(result).toEqual(
       expect.arrayContaining([

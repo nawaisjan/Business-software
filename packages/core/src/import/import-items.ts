@@ -7,6 +7,7 @@ import { textKey, type DuplicateMode, type ImportResult } from "./match-key";
 import { withTransaction, insertRow } from "../lib/db";
 import { postOpeningBalance } from "../books/post-journal";
 import { listTaxTypes } from "../tax/tax-types";
+import { listItemList, saveItemListEntry } from "../item-lists/item-lists";
 
 export interface ImportItemsContext {
   businessId: string;
@@ -16,8 +17,9 @@ export interface ImportItemsContext {
 /**
  * Items from a spreadsheet (plans/research/import-export.md). A row matches an existing item
  * by SKU when it has one, otherwise by name. Duplicates are skipped, or their details updated
- * — never their stock, which only moves through the stock ledger. Bad rows are reported and
- * the rest still import, all in one transaction.
+ * — never their stock, which only moves through the stock ledger. Unit and Category cells pick
+ * the shop's own list entry by name (ignoring case and spaces), adding it when there is none, as the
+ * Add item form does. Bad rows are reported and the rest still import, all in one transaction.
  */
 export async function importItems(db: DbClient, ctx: ImportItemsContext, rows: unknown[], duplicates: DuplicateMode): Promise<ImportResult> {
   const result: ImportResult = { created: 0, updated: 0, skipped: 0, errors: [] };
@@ -29,6 +31,21 @@ export async function importItems(db: DbClient, ctx: ImportItemsContext, rows: u
     const seen = new Set<string>();
     const types = await listTaxTypes(tx, ctx);
     const findTaxType = (cell: string) => taxTypeFromCell(types, cell);
+    const lists = {
+      units: await listItemList(tx, ctx.businessId, "units"),
+      categories: await listItemList(tx, ctx.businessId, "categories"),
+    };
+    /** The entry a cell names, added when missing; an error when only an archived entry has that name. */
+    const listEntry = async (kind: "units" | "categories", cell: string | undefined): Promise<{ id?: string; error?: string }> => {
+      if (!cell) return {};
+      const found = lists[kind].find((e) => textKey(e.name) === textKey(cell));
+      if (found?.archivedAt != null)
+        return { error: `“${found.name}” is an archived ${kind === "units" ? "unit" : "category"}. Restore it in Settings → Items first.` };
+      if (found) return { id: found.id };
+      const added = await saveItemListEntry(tx, ctx.businessId, { kind, name: cell });
+      lists[kind].push(added as never);
+      return { id: added.id };
+    };
 
     for (const [index, raw] of rows.entries()) {
       const parsed = importItemRowSchema.safeParse(raw);
@@ -54,19 +71,26 @@ export async function importItems(db: DbClient, ctx: ImportItemsContext, rows: u
       seen.add(key);
 
       const matchId = (row.sku && bySku.get(textKey(row.sku))) || byName.get(textKey(row.name));
+      if (matchId && duplicates === "skip") {
+        result.skipped++;
+        continue;
+      }
+      const unit = await listEntry("units", row.unit);
+      const category = await listEntry("categories", row.category);
+      const listError = unit.error ?? category.error;
+      if (listError) {
+        result.errors.push({ row: index + 1, message: listError });
+        continue;
+      }
       if (matchId) {
-        if (duplicates === "skip") {
-          result.skipped++;
-          continue;
-        }
         // Blank cells keep what's there; stock never changes here.
         await tx
           .update(items)
           .set({
             name: row.name,
             ...(row.sku !== undefined && { sku: row.sku }),
-            ...(row.category !== undefined && { category: row.category }),
-            ...(row.unit !== undefined && { unit: row.unit }),
+            ...(category.id && { categoryId: category.id }),
+            ...(unit.id && { unitId: unit.id }),
             salePrice: toPaisa(row.salePrice),
             ...(row.purchasePrice !== undefined && { purchasePrice: toPaisa(row.purchasePrice) }),
             ...(row.minStockAlert !== undefined && { minStockAlert: row.minStockAlert }),
@@ -81,8 +105,8 @@ export async function importItems(db: DbClient, ctx: ImportItemsContext, rows: u
         businessId: ctx.businessId,
         name: row.name,
         sku: row.sku,
-        category: row.category,
-        unit: row.unit,
+        categoryId: category.id ?? null,
+        unitId: unit.id ?? null,
         salePrice: toPaisa(row.salePrice),
         purchasePrice: row.purchasePrice != null ? toPaisa(row.purchasePrice) : null,
         openingStock: row.openingStock,

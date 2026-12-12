@@ -68,7 +68,11 @@ export function BulkImportScreen() {
         name="items"
         duplicateHint={t("bulkImport:duplicateHint")}
         onImport={(rows, duplicates) => window.api.importItems(rows, duplicates)}
-        onImported={() => invalidateBusinessData(queryClient)}
+        onImported={() => {
+          invalidateBusinessData(queryClient);
+          // Unit and Category cells can add entries to the shop's lists.
+          for (const kind of ["units", "categories"]) void queryClient.invalidateQueries({ queryKey: [kind] });
+        }}
       />
     </div>
   );

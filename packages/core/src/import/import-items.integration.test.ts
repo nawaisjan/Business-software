@@ -1,10 +1,12 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { businesses, warehouses } from "@business-suite/db/schema";
+import { eq } from "drizzle-orm";
+import { businesses, items as itemsTable, warehouses } from "@business-suite/db/schema";
 import { createTestDb } from "../test-utils/create-test-db";
 import { importItems } from "./import-items";
 import { getStockLevel } from "../inventory/get-stock-level";
 import { listItemsWithStock } from "../inventory/list-items-with-stock";
 import { insertRow } from "../lib/db";
+import { archiveItemListEntry, listItemList, saveItemListEntry } from "../item-lists/item-lists";
 
 describe("importItems (integration)", () => {
   let db: Awaited<ReturnType<typeof createTestDb>>;
@@ -118,5 +120,88 @@ describe("importItems (integration)", () => {
     const other = await insertRow(db, businesses, { name: "Other", businessType: "other" });
     const otherWh = await insertRow(db, warehouses, { businessId: other!.id, name: "Main" });
     expect((await importItems(db, { businessId: other!.id, warehouseId: otherWh!.id }, [{ name: "Cup", salePrice: 1 }], "update")).created).toBe(1);
+  });
+
+  describe("unit and category cells", () => {
+    const listNames = async (kind: "categories" | "units") => (await listItemList(db, businessId, kind)).map((e) => e.name).sort();
+    const itemNamed = async (name: string) => (await db.select().from(itemsTable).where(eq(itemsTable.name, name)))[0]!;
+    const entryId = async (kind: "categories" | "units", name: string) => (await listItemList(db, businessId, kind)).find((e) => e.name === name)!.id;
+
+    it("uses the shop's own entries (any case, extra spaces) and adds missing ones once", async () => {
+      await saveItemListEntry(db, businessId, { kind: "units", name: "Piece" });
+      const result = await importItems(
+        db,
+        { businessId, warehouseId },
+        [
+          { name: "Pan", salePrice: 2800, unit: "  piece ", category: "Cookware" },
+          { name: "Dinner Set", salePrice: 8500, unit: "Set", category: "Dinner  sets" },
+          { name: "Tea Set", salePrice: 3200, unit: "SET", category: "cookware" },
+          { name: "Loose", salePrice: 10 },
+        ],
+        "skip",
+      );
+
+      expect(result).toMatchObject({ created: 4, errors: [] });
+      expect(await listNames("units")).toEqual(["Piece", "Set"]);
+      expect(await listNames("categories")).toEqual(["Cookware", "Dinner sets"]);
+      expect(await itemNamed("Pan")).toMatchObject({
+        unitId: await entryId("units", "Piece"),
+        categoryId: await entryId("categories", "Cookware"),
+      });
+      expect(await itemNamed("Tea Set")).toMatchObject({
+        unitId: await entryId("units", "Set"),
+        categoryId: await entryId("categories", "Cookware"),
+      });
+      expect(await itemNamed("Loose")).toMatchObject({ unitId: null, categoryId: null });
+    });
+
+    it("update fills them in on existing items; blank cells keep what's there", async () => {
+      await importItems(
+        db,
+        { businessId, warehouseId },
+        [
+          { name: "Kettle", salePrice: 3500 },
+          { name: "Spoon", salePrice: 1200 },
+        ],
+        "skip",
+      );
+      await importItems(db, { businessId, warehouseId }, [{ name: "Kettle", salePrice: 3500, unit: "Piece", category: "Appliances" }], "update");
+      const unitId = await entryId("units", "Piece");
+      expect(await itemNamed("Kettle")).toMatchObject({ unitId, categoryId: await entryId("categories", "Appliances") });
+
+      await importItems(db, { businessId, warehouseId }, [{ name: "Kettle", salePrice: 3600 }], "update");
+      expect(await itemNamed("Kettle")).toMatchObject({ salePrice: 360000, unitId });
+    });
+
+    it("an archived entry is reported on its row, not reused or added again", async () => {
+      const set = await saveItemListEntry(db, businessId, { kind: "units", name: "Set" });
+      await archiveItemListEntry(db, businessId, { kind: "units", id: set.id, archived: true });
+      const result = await importItems(
+        db,
+        { businessId, warehouseId },
+        [
+          { name: "Cup", salePrice: 500, unit: "set" },
+          { name: "Plate", salePrice: 800 },
+        ],
+        "skip",
+      );
+      expect(result).toMatchObject({ created: 1, errors: [{ row: 1, message: expect.stringContaining("archived") }] });
+      expect(await listNames("units")).toEqual(["Set"]);
+    });
+
+    it("a skipped duplicate adds nothing to the lists", async () => {
+      await importItems(db, { businessId, warehouseId }, [{ name: "Cup", salePrice: 500 }], "skip");
+      await importItems(db, { businessId, warehouseId }, [{ name: "Cup", salePrice: 500, unit: "Box", category: "Mugs" }], "skip");
+      expect(await listNames("units")).toEqual([]);
+      expect(await listNames("categories")).toEqual([]);
+    });
+
+    it("never uses another business's entries", async () => {
+      const other = await insertRow(db, businesses, { name: "Other", businessType: "other" });
+      await saveItemListEntry(db, other!.id, { kind: "units", name: "Set" });
+      await importItems(db, { businessId, warehouseId }, [{ name: "Cup", salePrice: 500, unit: "Set" }], "skip");
+      expect(await itemNamed("Cup")).toMatchObject({ unitId: await entryId("units", "Set") });
+      expect(await listNames("units")).toEqual(["Set"]);
+    });
   });
 });

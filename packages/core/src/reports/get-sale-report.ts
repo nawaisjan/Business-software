@@ -2,6 +2,7 @@ import { and, eq, gte, lt, lte, inArray, or, sql, type SQL } from "drizzle-orm";
 import { sales, parties, accountLedger, saleReturns, type DbClient } from "@business-suite/db";
 import { toPaisa } from "@business-suite/types";
 import { searchPartyIds } from "../search/full-text";
+import { billKey, billPaymentStatus, matchPartyBills, owedOnBill } from "../ledger/bill-matching";
 import { containsPattern, documentOrder, likeEscaped, type DocumentSort } from "../lib/sql";
 import type { PaymentStatus, PaymentMode, SaleChannel } from "@business-suite/types";
 
@@ -54,12 +55,10 @@ export interface GetSaleReportInput {
 export type SaleListFilters = Omit<GetSaleReportInput, "businessId" | "dateStart" | "dateEnd">;
 
 /**
- * "Balance" is derived from account_ledger, not party ledger_events — account_ledger is
- * the one place every sale's actual cash received is recorded regardless of whether it
- * has a party (walk-in sales never touch ledger_events at all, see createSale). Both the
- * initial at-sale-time payment and any later recordSalePayment call tag their
- * account_ledger row with refType "sale" / refId <saleId>, so summing those per sale is
- * a complete, accurate "amount received against this invoice" figure.
+ * "Balance" is what's still owed on each bill. A customer's bill: from their khata, matched
+ * bill by bill (ledger/bill-matching). A walk-in bill: its own money, from account_ledger rows
+ * tagged refType "sale" / refId <saleId> (at the sale and any later "Collect payment").
+ * The payment status is worked out from the balance, so the Status filter runs after it.
  */
 export async function getSaleReport(db: DbClient, input: GetSaleReportInput): Promise<SaleReportResult> {
   const conditions: (SQL | undefined)[] = [
@@ -70,9 +69,6 @@ export async function getSaleReport(db: DbClient, input: GetSaleReportInput): Pr
 
   if (input.channels && input.channels.length > 0) {
     conditions.push(inArray(sales.channel, input.channels));
-  }
-  if (input.statuses && input.statuses.length > 0) {
-    conditions.push(inArray(sales.paymentStatus, input.statuses));
   }
   if (input.paymentModes && input.paymentModes.length > 0) {
     conditions.push(inArray(sales.paymentMode, input.paymentModes));
@@ -110,6 +106,7 @@ export async function getSaleReport(db: DbClient, input: GetSaleReportInput): Pr
       paymentMode: sales.paymentMode,
       channel: sales.channel,
       voidedAt: sales.voidedAt,
+      partyId: sales.partyId,
       partyName: parties.name,
     })
     .from(sales)
@@ -178,23 +175,32 @@ export async function getSaleReport(db: DbClient, input: GetSaleReportInput): Pr
     : [];
   const creditBySaleId = new Map(credits.map((c) => [c.saleId, c.credit]));
 
-  // A voided sale owes nothing regardless of what it looked like before voiding — its
-  // reversal entries are tagged refType "reversal", not "sale", so they're intentionally
-  // excluded from the balance sum above; zero it out here rather than let stale
-  // pre-void balances leak into the list.
-  // Still owed = total − paid + cash given back − everything returned (a cash refund gave
-  // money back that had been paid; any return removes that much from what's owed).
-  const resultRows: SaleReportRow[] = rows.map((r) => {
+  // A customer's bill owes what's left after links and oldest-first matching of their khata
+  // (ledger/bill-matching), so money paid on the khata shows on the bills it settled.
+  const matched = await matchPartyBills(db, input.businessId, {
+    partyIds: rows.flatMap((r) => (r.partyId && !r.voidedAt ? [r.partyId] : [])),
+  });
+  // A walk-in bill: still owed = total − paid + cash given back − everything returned (a cash
+  // refund gave money back that had been paid; any return removes that much from what's owed).
+  // A voided sale owes nothing.
+  const allRows: SaleReportRow[] = rows.map(({ partyId, ...r }) => {
     const ret = returnsBySaleId.get(r.id);
     const returned = ret?.returned ?? 0;
+    const balance = r.voidedAt
+      ? 0
+      : partyId
+        ? owedOnBill(matched.get(partyId)?.items.get(billKey("sale", r.id)))
+        : r.total - (receivedBySaleId.get(r.id) ?? 0) - (creditBySaleId.get(r.id) ?? 0) + (ret?.cashRefunded ?? 0) - returned;
     return {
       ...r,
       returned,
-      balance: r.voidedAt
-        ? 0
-        : r.total - (receivedBySaleId.get(r.id) ?? 0) - (creditBySaleId.get(r.id) ?? 0) + (ret?.cashRefunded ?? 0) - returned,
+      balance,
+      paymentStatus: r.voidedAt ? r.paymentStatus : billPaymentStatus(balance, r.total - returned),
     };
   });
+  const resultRows = input.statuses?.length
+    ? allRows.filter((r) => input.statuses!.includes(r.paymentStatus as PaymentStatus))
+    : allRows;
 
   const activeRows = resultRows.filter((r) => !r.voidedAt);
   // Net sales: what was sold minus what came back.

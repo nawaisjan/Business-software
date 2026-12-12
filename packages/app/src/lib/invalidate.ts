@@ -11,6 +11,9 @@ const BUSINESS_DATA_KEYS = [
   ["accounts"],
   ["reports"],
   ["purchases"],
+  // A khata payment can settle a bill (ledger/bill-matching): its drawer and history change too.
+  ["sales", "detail"],
+  ["sales", "history"],
   ["dashboard-summary"],
   ["shifts"],
   ["alerts"],

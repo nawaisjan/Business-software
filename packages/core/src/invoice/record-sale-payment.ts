@@ -5,6 +5,7 @@ import { recordSalePaymentSchema, type RecordSalePaymentInput } from "../validat
 import { postJournal } from "../books/post-journal";
 import { withTransaction, updateRow } from "../lib/db";
 import { openAccount } from "../lib/owned";
+import { getBillSettlement } from "../ledger/bill-matching";
 
 export interface RecordSalePaymentContext {
   businessId: string;
@@ -31,8 +32,7 @@ async function receivedForSale(tx: any, saleId: string): Promise<number> {
  * partially-paid sale gets settled days later. Tags both ledger rows with refType
  * "sale" / refId <saleId> exactly like createSale's own initial payment sub-entry, so
  * getSaleReport's balance calculation (which sums account_ledger by that same refId)
- * picks this up automatically. paymentStatus is a derived display flag, recomputed
- * here from the real ledger total — the ledger rows themselves are still append-only.
+ * picks this up automatically. It can't take more than is still owed on the bill.
  */
 export async function recordSalePayment(db: DbClient, ctx: RecordSalePaymentContext, rawInput: RecordSalePaymentInput) {
   const input = recordSalePaymentSchema.parse(rawInput);
@@ -54,8 +54,10 @@ export async function recordSalePayment(db: DbClient, ctx: RecordSalePaymentCont
     }
 
     await openAccount(tx, ctx.businessId, input.accountId, ctx.branchId);
-    const alreadyReceived = await receivedForSale(tx, sale.id);
-    const remaining = sale.total - alreadyReceived;
+    // A customer's bill may already be settled, or partly, by their khata payments (ledger/bill-matching).
+    const remaining = sale.partyId
+      ? (await getBillSettlement(tx, ctx.businessId, { kind: "sale", id: sale.id, partyId: sale.partyId })).owed
+      : sale.total - (await receivedForSale(tx, sale.id));
     if (amountPaisa > remaining) {
       throw new Error(
         remaining <= 0
@@ -99,8 +101,8 @@ export async function recordSalePayment(db: DbClient, ctx: RecordSalePaymentCont
       lines: sale.partyId ? [] : [{ account: "receivable", amount: -amountPaisa }],
     });
 
-    const totalReceived = alreadyReceived + amountPaisa;
-    const paymentStatus = totalReceived <= 0 ? "unpaid" : totalReceived >= sale.total ? "paid" : "partial";
+    // Kept for older readers; the lists work the status out live from what's still owed.
+    const paymentStatus = amountPaisa >= remaining ? "paid" : "partial";
 
     return await updateRow(tx, sales, sale.id, { paymentStatus });
   });

@@ -12,6 +12,7 @@ import {
   users,
   type DbClient,
 } from "@business-suite/db";
+import { getBillSettlement } from "../ledger/bill-matching";
 
 /** One thing that happened to a bill, for its "History" (plans/research/bills.md). Amounts in paisa. */
 export type BillHistoryEvent =
@@ -22,7 +23,9 @@ export type BillHistoryEvent =
   | { kind: "return"; at: number; by: string | null; amount: number; number: string }
   /** Edited: this bill was cancelled and `number` saved in its place (number unknown on very old edits). */
   | { kind: "edited"; at: number; by: string | null; number: string | null; saleId: string | null }
-  | { kind: "voided"; at: number; by: string | null };
+  | { kind: "voided"; at: number; by: string | null }
+  /** Settled by khata money: a payment linked to this bill, or settling the oldest bills first. */
+  | { kind: "khata"; at: number; by: null; amount: number; linked: boolean };
 
 export interface BillHistoryInput {
   businessId: string;
@@ -45,7 +48,20 @@ async function namesOf(db: DbClient, ids: (string | null)[]): Promise<Map<string
  * Null when the bill isn't this shop's.
  */
 export async function getBillHistory(db: DbClient, input: BillHistoryInput): Promise<BillHistoryEvent[] | null> {
-  return input.kind === "sale" ? saleHistory(db, input.businessId, input.id) : purchaseHistory(db, input.businessId, input.id);
+  const table = input.kind === "sale" ? sales : purchases;
+  const [bill] = await db
+    .select({ partyId: table.partyId })
+    .from(table)
+    .where(and(eq(table.id, input.id), eq(table.businessId, input.businessId)));
+  if (!bill) return null;
+  const events =
+    input.kind === "sale"
+      ? await saleHistory(db, input.businessId, input.id)
+      : await purchaseHistory(db, input.businessId, input.id);
+  if (!events || !bill.partyId) return events;
+  const { fromKhata } = await getBillSettlement(db, input.businessId, { kind: input.kind, id: input.id, partyId: bill.partyId });
+  // Already newest first: a stable sort keeps same-moment steps in their order.
+  return [...events, ...fromKhata.map((k): BillHistoryEvent => ({ kind: "khata", by: null, ...k }))].sort((a, b) => b.at - a.at);
 }
 
 async function saleHistory(db: DbClient, businessId: string, saleId: string): Promise<BillHistoryEvent[] | null> {

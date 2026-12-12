@@ -2,6 +2,7 @@ import { and, eq, gte, inArray, lt, or, sql, type SQL } from "drizzle-orm";
 import { accountLedger, parties, purchaseReturns, purchases, type DbClient } from "@business-suite/db";
 import type { PaymentStatus } from "@business-suite/types";
 import { searchPartyIds } from "../search/full-text";
+import { billKey, billPaymentStatus, matchPartyBills, owedOnBill } from "../ledger/bill-matching";
 import { containsPattern, documentOrder, likeEscaped, type DocumentSort } from "../lib/sql";
 
 export interface PurchaseListRow {
@@ -11,11 +12,11 @@ export interface PurchaseListRow {
   date: number;
   partyName: string | null;
   total: number;
-  /** Paid out of a cash or bank account when the bill was recorded. */
+  /** Paid on this bill: when it was recorded, or later from the supplier's khata (ledger/bill-matching). */
   paid: number;
   /** Goods sent back to the supplier against this bill (any refund method). */
   returned: number;
-  /** Left on the supplier's khata from this bill. Later supplier payments are on the khata, not tied to a bill. */
+  /** Still owed to the supplier on this bill. */
   onCredit: number;
   paymentStatus: string;
 }
@@ -45,9 +46,9 @@ export interface ListPurchasesInput {
 export type PurchaseListFilters = Omit<ListPurchasesInput, "businessId" | "dateStart" | "dateEnd">;
 
 /**
- * The Purchases page (plans/research/document-lists.md): every purchase bill in the range,
- * with what was paid when it was recorded and what went on the supplier's khata, mirroring
- * the sale list's arithmetic (cash back from a return counts against what was paid).
+ * The Purchases page (plans/research/document-lists.md): every purchase bill in the range, with
+ * what's paid and still owed on it, mirroring the sale list (a supplier's khata payments settle
+ * the bills they're linked to, then the oldest; cash back from a return counts against what was paid).
  */
 export async function listPurchases(db: DbClient, input: ListPurchasesInput): Promise<PurchaseListResult> {
   const conditions: (SQL | undefined)[] = [
@@ -55,7 +56,6 @@ export async function listPurchases(db: DbClient, input: ListPurchasesInput): Pr
     gte(purchases.date, input.dateStart),
     lt(purchases.date, input.dateEnd),
   ];
-  if (input.statuses?.length) conditions.push(inArray(purchases.paymentStatus, input.statuses));
   if (input.branchId) conditions.push(eq(purchases.branchId, input.branchId));
   const search = input.search?.trim();
   if (search) {
@@ -76,6 +76,7 @@ export async function listPurchases(db: DbClient, input: ListPurchasesInput): Pr
       date: purchases.date,
       total: purchases.total,
       paymentStatus: purchases.paymentStatus,
+      partyId: purchases.partyId,
       partyName: parties.name,
     })
     .from(purchases)
@@ -120,13 +121,20 @@ export async function listPurchases(db: DbClient, input: ListPurchasesInput): Pr
     : [];
   const returnsById = new Map(returns.map((r) => [r.purchaseId, r]));
 
-  const resultRows: PurchaseListRow[] = rows.map((r) => {
+  // A supplier's bill owes what's left after links and oldest-first matching of their khata.
+  const matched = await matchPartyBills(db, input.businessId, { partyIds: rows.flatMap((r) => (r.partyId ? [r.partyId] : [])) });
+  const allRows: PurchaseListRow[] = rows.map(({ partyId, ...r }) => {
     const ret = returnsById.get(r.id);
     const returned = Number(ret?.returned ?? 0);
-    const cashBack = Number(ret?.cashBack ?? 0);
-    const paidOnBill = (paidById.get(r.id) ?? 0) - cashBack;
-    return { ...r, paid: paidOnBill, returned, onCredit: Math.max(r.total - returned - paidOnBill, 0) };
+    const worth = r.total - returned;
+    const onCredit = partyId
+      ? Math.max(owedOnBill(matched.get(partyId)?.items.get(billKey("purchase", r.id))), 0)
+      : Math.max(worth - ((paidById.get(r.id) ?? 0) - Number(ret?.cashBack ?? 0)), 0);
+    return { ...r, paid: worth - onCredit, returned, onCredit, paymentStatus: billPaymentStatus(onCredit, worth) };
   });
+  const resultRows = input.statuses?.length
+    ? allRows.filter((r) => input.statuses!.includes(r.paymentStatus as PaymentStatus))
+    : allRows;
 
   const totalAmount = resultRows.reduce((s, r) => s + r.total - r.returned, 0);
   const totalOnCredit = resultRows.reduce((s, r) => s + r.onCredit, 0);

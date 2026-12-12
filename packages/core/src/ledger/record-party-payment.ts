@@ -11,6 +11,7 @@ import { withTransaction, insertRow } from "../lib/db";
 import { postJournal, reverseJournal } from "../books/post-journal";
 import { getPartyBalance } from "./get-party-balance";
 import { openAccount } from "../lib/owned";
+import { linkPaymentToBills } from "./bill-matching";
 
 export interface RecordPartyPaymentContext {
   businessId: string;
@@ -28,6 +29,8 @@ interface PaymentPairInput {
   note?: string;
   /** Paisa, > 0 when settled with a discount; same sign as ledgerDelta when posted. */
   discount?: number;
+  /** Which bills it's for (rupees from the form). */
+  links?: { billId: string; amount: number }[];
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -68,6 +71,17 @@ async function insertPaymentPair(tx: any, businessId: string, input: PaymentPair
       createdAt: input.date,
     });
   }
+  await linkPaymentToBills(
+    tx,
+    businessId,
+    {
+      entryId: entry.id,
+      partyId: input.partyId,
+      direction: input.ledgerDelta < 0 ? "in" : "out",
+      amount: Math.abs(input.ledgerDelta) + (input.discount ?? 0),
+    },
+    (input.links ?? []).map((l) => ({ billId: l.billId, amount: toPaisa(l.amount) })),
+  );
   // The books: the money and the khata as written; a discount given is a cost, one received is income.
   await postJournal(tx, {
     businessId,
@@ -113,16 +127,22 @@ export async function recordPartyPayment(db: DbClient, ctx: RecordPartyPaymentCo
   const { ledgerDelta, accountDelta } = directionToDeltas(input.direction, toPaisa(input.amount));
 
   return withTransaction(db, async (tx) =>
-    insertPaymentPair(tx, ctx.businessId, {
-      partyId: input.partyId,
-      accountId: input.accountId,
-      ledgerDelta,
-      accountDelta,
-      reason: paymentReason(input.direction),
-      date: input.date,
-      note: input.notes,
-      discount: input.discount ? toPaisa(input.discount) : undefined,
-    }, ctx.branchId),
+    insertPaymentPair(
+      tx,
+      ctx.businessId,
+      {
+        partyId: input.partyId,
+        accountId: input.accountId,
+        ledgerDelta,
+        accountDelta,
+        reason: paymentReason(input.direction),
+        date: input.date,
+        note: input.notes,
+        discount: input.discount ? toPaisa(input.discount) : undefined,
+        links: input.links,
+      },
+      ctx.branchId,
+    ),
   );
 }
 
@@ -241,16 +261,22 @@ export async function editPartyPayment(db: DbClient, ctx: RecordPartyPaymentCont
     const { original, originalAccountRow } = await findPaymentPair(tx, ctx.businessId, entryId);
     await reverseEntry(tx, ctx.businessId, original, originalAccountRow, rest.date);
 
-    return insertPaymentPair(tx, ctx.businessId, {
-      partyId: rest.partyId,
-      accountId: rest.accountId,
-      ledgerDelta,
-      accountDelta,
-      reason: paymentReason(rest.direction),
-      date: rest.date,
-      note: rest.notes,
-      discount: rest.discount ? toPaisa(rest.discount) : undefined,
-    }, ctx.branchId);
+    return insertPaymentPair(
+      tx,
+      ctx.businessId,
+      {
+        partyId: rest.partyId,
+        accountId: rest.accountId,
+        ledgerDelta,
+        accountDelta,
+        reason: paymentReason(rest.direction),
+        date: rest.date,
+        note: rest.notes,
+        discount: rest.discount ? toPaisa(rest.discount) : undefined,
+        links: rest.links,
+      },
+      ctx.branchId,
+    );
   });
 }
 

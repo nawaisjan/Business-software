@@ -107,6 +107,17 @@ function DocumentLinesTable({
   );
 }
 
+/** What's still owed on a customer's or supplier's bill, under its total. */
+function OwedRow({ owed }: { owed: number | null }) {
+  const { t } = useTranslation("common");
+  if (owed === null) return null;
+  return owed > 0 ? (
+    <TotalRow label={t("billOwed")} value={formatMoney(owed)} />
+  ) : (
+    <TotalRow label={t("billPaidInFull")} value="" />
+  );
+}
+
 /** Right-aligned totals under the lines; the last row (`grand`) is the document total. */
 function TotalRow({ label, value, grand }: { label: string; value: string; grand?: boolean }) {
   return (
@@ -169,6 +180,7 @@ export function SaleDetailDrawer({
               <TotalRow label={sale.chargesLabel || t("common:billCharges.label")} value={formatMoney(sale.charges)} />
             )}
             <TotalRow grand label={t("common:total")} value={formatMoney(sale.total)} />
+            <OwedRow owed={sale.owed} />
             {sale.tax > 0 && sale.pricesIncludeTax && (
               <p className="text-end text-caption text-neutral-500">
                 {t("common:includesSalesTax", { amount: formatMoney(sale.tax) })}
@@ -225,6 +237,7 @@ export function PurchaseDetailDrawer({ purchaseId, onClose }: { purchaseId: stri
               <TotalRow label={purchase.chargesLabel || t("common:billCharges.label")} value={formatMoney(purchase.charges)} />
             )}
             <TotalRow grand label={t("common:total")} value={formatMoney(purchase.total)} />
+            <OwedRow owed={purchase.owed} />
             {purchase.tax > 0 && purchase.pricesIncludeTax && (
               <p className="text-end text-caption text-neutral-500">
                 {t("common:includesSalesTax", { amount: formatMoney(purchase.tax) })}

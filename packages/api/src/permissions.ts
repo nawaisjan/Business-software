@@ -26,6 +26,7 @@ export const CHANNEL_PERMISSIONS: Record<ChannelName, ChannelAccess> = {
   partiesCredit: "parties.view", // the khata screen's limit/overdue line and reminder
   partiesRecordPayment: "parties.payments",
   partiesEditPayment: "parties.correctPayments",
+  partiesOpenBills: "parties.payments",
   partiesDeletePayment: "parties.correctPayments",
   partiesAreas: "parties.view",
   partiesMarkReminded: "parties.view", // anyone who can send the reminder can note that it went

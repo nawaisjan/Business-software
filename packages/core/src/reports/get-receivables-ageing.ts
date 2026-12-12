@@ -1,5 +1,6 @@
-import { and, asc, eq, isNotNull } from "drizzle-orm";
-import { businesses, ledgerEvents, parties, sales, type DbClient } from "@business-suite/db";
+import { and, eq } from "drizzle-orm";
+import { businesses, parties, type DbClient } from "@business-suite/db";
+import { matchPartyBills } from "../ledger/bill-matching";
 import { pendingChequesByParty } from "../ledger/cheques";
 import { DAY } from "../lib/bill-date";
 
@@ -8,37 +9,6 @@ export const AGEING_BUCKET_DAYS = [30, 60, 90] as const;
 
 /** A customer is reminded at most once in this many days (plans/research/khata.md). */
 export const REMINDER_GAP_DAYS = 7;
-
-export interface OpenAmount {
-  /** Paisa still owed from this entry. */
-  amount: number;
-  at: number;
-  /** The bill's own due date, when it has one (else the credit days decide). */
-  dueAt?: number | null;
-}
-
-/**
- * A running khata has no invoice matching, so — like the khata apps and FIFO allocation in
- * accounting — every payment, return or void clears the oldest amounts first. What's left
- * is what's still owed, each part dated when it went on the khata.
- */
-export function ageOpenAmounts(entries: OpenAmount[]): OpenAmount[] {
-  const open: OpenAmount[] = [];
-  let credit = 0;
-  for (const e of [...entries].sort((a, b) => a.at - b.at)) {
-    if (e.amount > 0) open.push({ amount: e.amount, at: e.at, dueAt: e.dueAt });
-    else credit -= e.amount;
-    // Settle as we go, so an advance paid before a bill covers that bill.
-    while (credit > 0 && open.length > 0) {
-      const first = open[0]!;
-      const used = Math.min(first.amount, credit);
-      first.amount -= used;
-      credit -= used;
-      if (first.amount === 0) open.shift();
-    }
-  }
-  return open;
-}
 
 export interface AgeingRow {
   partyId: string;
@@ -92,22 +62,8 @@ export async function getReceivablesAgeing(
     (await db.select({ days: businesses.defaultCreditDays }).from(businesses).where(eq(businesses.id, businessId)))[0]?.days ??
     30;
 
-  const scope = options.partyId
-    ? and(eq(ledgerEvents.businessId, businessId), eq(ledgerEvents.partyId, options.partyId))
-    : eq(ledgerEvents.businessId, businessId);
-  const events = await db
-    .select({ partyId: ledgerEvents.partyId, amount: ledgerEvents.amountDelta, at: ledgerEvents.createdAt, dueAt: sales.dueDate })
-    .from(ledgerEvents)
-    // A bill's own due date (set when it was saved unpaid).
-    .leftJoin(sales, and(eq(ledgerEvents.refType, "sale"), eq(sales.id, ledgerEvents.refId), isNotNull(sales.dueDate)))
-    .where(scope)
-    .orderBy(asc(ledgerEvents.createdAt));
-  const byParty = new Map<string, OpenAmount[]>();
-  for (const e of events) {
-    const list = byParty.get(e.partyId) ?? [];
-    list.push(e);
-    byParty.set(e.partyId, list);
-  }
+  // What's still owed, bill by bill, after links and oldest-first matching.
+  const matched = await matchPartyBills(db, businessId, { partyIds: options.partyId ? [options.partyId] : undefined });
 
   const partyRows = await db
     .select({
@@ -127,19 +83,19 @@ export async function getReceivablesAgeing(
 
   const rows: AgeingRow[] = [];
   for (const p of partyRows) {
-    const open = ageOpenAmounts(byParty.get(p.id) ?? []);
+    const open = [...(matched.get(p.id)?.items.values() ?? [])].filter((i) => i.open > 0).sort((a, b) => a.at - b.at);
     if (open.length === 0) continue;
     const creditDays = p.creditDays ?? defaultCreditDays;
     const buckets: AgeingRow["buckets"] = [0, 0, 0, 0];
     let overdue = 0;
     for (const o of open) {
       const days = Math.floor((asOf - o.at) / DAY);
-      buckets[bucketOf(days)] += o.amount;
+      buckets[bucketOf(days)] += o.open;
       // Overdue from the day after it was due: the bill's due date, else its credit days.
       const dueAt = o.dueAt ?? o.at + creditDays * DAY;
-      if (Math.floor((asOf - dueAt) / DAY) > 0) overdue += o.amount;
+      if (Math.floor((asOf - dueAt) / DAY) > 0) overdue += o.open;
     }
-    const balance = open.reduce((s, o) => s + o.amount, 0);
+    const balance = open.reduce((s, o) => s + o.open, 0);
     const pendingCheques = pending.get(p.id) ?? 0;
     rows.push({
       partyId: p.id,

@@ -14,6 +14,7 @@ export * from "./tax-types";
 export * from "./sales";
 export * from "./purchases";
 export * from "./payments";
+export * from "./payment-links";
 export * from "./expenses";
 export * from "./accounts";
 export * from "./cheques";

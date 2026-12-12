@@ -36,6 +36,7 @@ export * from "./ledger/create-party";
 export * from "./ledger/list-parties-with-balance";
 export * from "./ledger/party-bulk-actions";
 export * from "./ledger/record-party-payment";
+export * from "./ledger/bill-matching";
 export * from "./ledger/cheques";
 export * from "./ledger/party-areas";
 export * from "./ledger/mark-party-reminded";

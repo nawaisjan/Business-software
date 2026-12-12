@@ -44,6 +44,7 @@ import {
   recordPartyPayment,
   editPartyPayment,
   deletePartyPayment,
+  getOpenBills,
   listItemsWithStock,
   type ItemsListOptions,
   findItemByCode,
@@ -567,6 +568,13 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
     partiesCredit: async (s, partyId: string) =>
       (await getReceivablesAgeing(db, requireContext(s).business.id, { partyId: String(partyId) })).rows[0] ?? null,
 
+    /** The bills a payment can be linked to ("Choose bills"), oldest first. */
+    partiesOpenBills: async (s, query: { partyId: string; entryId?: string }) =>
+      getOpenBills(db, requireContext(s).business.id, {
+        partyId: String(query?.partyId ?? ""),
+        entryId: query?.entryId ? String(query.entryId) : undefined,
+      }),
+
     partiesRecordPayment: async (s, input: RecordPartyPaymentInput) => {
       // A settlement discount writes off part of a balance: the same permission as a bill discount.
       if (input?.discount) assertPermission(s.user, "sales.discount");
@@ -600,6 +608,7 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
           direction: input.direction,
           accountId: input.accountId,
           note: input.notes ?? null,
+          links: input.links ?? [],
         },
       });
       return corrected;

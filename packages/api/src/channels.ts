@@ -17,6 +17,7 @@ export const API_CHANNELS = {
   partiesCredit: "parties:credit",
   partiesRecordPayment: "parties:record-payment",
   partiesEditPayment: "parties:edit-payment",
+  partiesOpenBills: "parties:open-bills",
   partiesDeletePayment: "parties:delete-payment",
   partiesAreas: "parties:areas",
   partiesMarkReminded: "parties:mark-reminded",

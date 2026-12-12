@@ -185,7 +185,9 @@
     "editedUnknown": "Edited: replaced by a new bill",
     "voided": "Voided",
     "by": "by {{name}}",
-    "open": "Open"
+    "open": "Open",
+    "khata": "Settled from the khata · {{amount}}",
+    "khataLinked": "Khata payment for this bill · {{amount}}"
   },
   "branch": {
     "workingAt": "Working at {{branch}}",
@@ -239,5 +241,7 @@
     "profit": "Profit on this line {{amount}}",
     "loss": "Loss on this line {{amount}}",
     "unknown": "No cost price yet: add a purchase price to this item."
-  }
+  },
+  "billOwed": "Still owed",
+  "billPaidInFull": "Paid in full"
 }

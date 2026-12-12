@@ -292,5 +292,16 @@
     "deletedTitle": "Showing deleted",
     "backToList": "Back to the list",
     "noDeletedHint": "Deleted ones show here, so you can restore them."
+  },
+  "chooseBills": {
+    "title": "Choose bills",
+    "hint_one": "1 open bill. Leave it and the oldest bills are settled first.",
+    "hint_other": "{{count}} open bills. Leave it and the oldest bills are settled first.",
+    "chosenHint": "This payment settles the bills ticked below.",
+    "due": "{{amount}} due",
+    "billOf": "Bill of {{date}}",
+    "amountFor": "Amount for {{bill}}",
+    "leftOver": "Left as advance: {{amount}}",
+    "tooMuch": "The bills add up to {{amount}} more than the payment."
   }
 }

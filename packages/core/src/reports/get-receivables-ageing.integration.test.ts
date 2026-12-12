@@ -1,29 +1,13 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { businesses, parties, ledgerEvents } from "@business-suite/db/schema";
 import { createTestDb } from "../test-utils/create-test-db";
-import { ageOpenAmounts, getReceivablesAgeing } from "./get-receivables-ageing";
+import { getReceivablesAgeing } from "./get-receivables-ageing";
 import { creditLimitExcess } from "../ledger/credit-limit";
 import { insertRow } from "../lib/db";
 
 const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 11, 1);
 const daysAgo = (d: number) => NOW - d * DAY;
-
-describe("ageOpenAmounts (FIFO)", () => {
-  it("payments clear the oldest amounts first", async () => {
-    expect(ageOpenAmounts([{ amount: 100, at: 1 }, { amount: 200, at: 2 }, { amount: -150, at: 3 }])).toEqual([{ amount: 150, at: 2 }]);
-  });
-  it("an advance paid before a bill covers that bill", async () => {
-    expect(ageOpenAmounts([{ amount: -100, at: 1 }, { amount: 300, at: 2 }])).toEqual([{ amount: 200, at: 2 }]);
-  });
-  it("fully paid or in advance leaves nothing open", async () => {
-    expect(ageOpenAmounts([{ amount: 100, at: 1 }, { amount: -100, at: 2 }])).toEqual([]);
-    expect(ageOpenAmounts([{ amount: 100, at: 1 }, { amount: -250, at: 2 }])).toEqual([]);
-  });
-  it("order of rows in the input doesn't matter", async () => {
-    expect(ageOpenAmounts([{ amount: -150, at: 3 }, { amount: 200, at: 2 }, { amount: 100, at: 1 }])).toEqual([{ amount: 150, at: 2 }]);
-  });
-});
 
 describe("creditLimitExcess", () => {
   it("is 0 without a limit, without new credit, or within the limit", async () => {
@@ -58,7 +42,15 @@ describe("getReceivablesAgeing (integration)", () => {
     await entry(ali, -60_000, daysAgo(2)); // clears 600 of the oldest
     const { rows, totals } = await getReceivablesAgeing(db, businessId, { asOf: NOW });
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ name: "Ali", balance: 110_000, buckets: [20_000, 50_000, 0, 40_000], overdue: 90_000, creditDays: 30, creditLimit: 500_000, oldestOpenAt: daysAgo(100) });
+    expect(rows[0]).toMatchObject({
+      name: "Ali",
+      balance: 110_000,
+      buckets: [20_000, 50_000, 0, 40_000],
+      overdue: 90_000,
+      creditDays: 30,
+      creditLimit: 500_000,
+      oldestOpenAt: daysAgo(100),
+    });
     expect(totals).toEqual({ balance: 110_000, buckets: [20_000, 50_000, 0, 40_000], overdue: 90_000 });
   });
 

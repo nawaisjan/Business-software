@@ -1,3 +1,4 @@
+import { billPaymentStatus, partyBillOwed } from "../ledger/bill-matching";
 import { eq, and, asc, lte, ne, or, isNull, sql, min } from "drizzle-orm";
 import type { TaxKind } from "@business-suite/types";
 import {
@@ -71,6 +72,8 @@ export interface SaleDetail {
   exchangeCredit: number;
   /** The customer's khata balance before this bill (+ = they owed us); null without a customer. */
   partyBalanceBefore: number | null;
+  /** Paisa still owed on this bill after khata payments settled it (ledger/bill-matching); null for a walk-in or voided bill. */
+  owed: number | null;
   lines: SaleDetailLine[];
 }
 
@@ -172,8 +175,16 @@ export async function getSaleDetail(db: DbClient, input: GetSaleDetailInput): Pr
     partyBalanceBefore = Number(before?.total ?? 0);
   }
 
+  const owed = await partyBillOwed(db, input.businessId, {
+    kind: "sale",
+    id: sale.id,
+    partyId: sale.partyId,
+    voidedAt: sale.voidedAt,
+  });
   return {
     ...sale,
+    paymentStatus: owed === null ? sale.paymentStatus : billPaymentStatus(owed.owed, sale.total - owed.returned),
+    owed: owed?.owed ?? null,
     payments: payments.map((p) => ({ accountName: p.accountName, amount: Number(p.amount) })).filter((p) => p.amount !== 0),
     exchangeCredit: Number(exchange?.total ?? 0),
     partyBalanceBefore,

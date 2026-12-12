@@ -48,7 +48,7 @@ import {
   type DataTableSelection,
 } from "@business-suite/ui";
 import { formatMoney, toPaisa, toRupees, type PartyType } from "@business-suite/types";
-import type { PartyWithBalance, PartyStatementRow } from "@business-suite/core";
+import type { PartyWithBalance, PartyStatementRow, OpenBill } from "@business-suite/core";
 import { dateInputValue, formatDateLabel, parseDateInputStart } from "../lib/date-range";
 import { numberField } from "../lib/form-number";
 import { partyPath, type PartyPage } from "../lib/party-path";
@@ -77,6 +77,7 @@ import { NameAvatar } from "../components/NameAvatar";
 import { DeletePartiesDialog, SetPartiesAreaModal } from "../components/PartyBulkDialogs";
 import { ReminderQueue } from "../components/ReminderQueue";
 import type { ReminderFor } from "../components/PaymentReminder";
+import { ChooseBills, choiceToLinks, useOpenBills, type BillChoice } from "./parties/ChooseBills";
 
 // A practical "no upper bound" sentinel — the Khata ledger always shows full history,
 // not a date-range slice the way the Reports tab's Party Statement does.
@@ -243,12 +244,19 @@ function PaymentFields({
   paidBy,
   direction,
   withAmount = true,
+  bills,
+  choice,
+  onChoice,
 }: {
   form: ReturnType<typeof useForm<PaymentFormValues>>;
   paidBy: PaidBy;
   direction: "in" | "out";
   /** False when the amount has its own keypad box (phones). */
   withAmount?: boolean;
+  /** The party's open bills, for "Choose bills". */
+  bills: OpenBill[];
+  choice: BillChoice;
+  onChoice: (next: BillChoice) => void;
 }) {
   const { t } = useTranslation(["parties", "cheques", "common"]);
   const canDiscount = useCan("sales.discount");
@@ -295,6 +303,12 @@ function PaymentFields({
               error={errors.discount?.message}
             />
           )}
+          <ChooseBills
+            bills={bills}
+            amount={toPaisa((Number(watch("amount")) || 0) + (Number(watch("discount")) || 0))}
+            value={choice}
+            onChange={onChoice}
+          />
         </>
       ) : (
         <>
@@ -348,6 +362,8 @@ function PaymentModal({
   // Undo deletes the payment (a reversal row), so it's offered only to those allowed to correct payments.
   const canCorrectPayments = useCan("parties.correctPayments");
   const [paidBy, setPaidBy] = React.useState<PaidBy>("account");
+  const [choice, setChoice] = React.useState<BillChoice>(null);
+  const { bills } = useOpenBills(direction ? (party?.id ?? null) : null, direction ?? "in");
 
   const { data: accounts = [] } = useQuery({
     queryKey: ["accounts"],
@@ -365,6 +381,7 @@ function PaymentModal({
   React.useEffect(() => {
     if (!direction) return;
     setPaidBy("account");
+    setChoice(null);
     pad.clear();
     setKeysShown(true);
     reset({
@@ -405,6 +422,7 @@ function PaymentModal({
         discount: values.discount || undefined,
         notes: values.notes,
         date: Date.now(),
+        links: choiceToLinks(choice),
       });
       return {
         kind: "payment" as const,
@@ -506,7 +524,19 @@ function PaymentModal({
           ]}
         />
         {paidBy === "cheque" && <p className="text-caption text-neutral-500">{t("cheques:waitsHint")}</p>}
-        <PaymentFields form={form} paidBy={paidBy} direction={direction ?? "in"} withAmount={!isPhone} />
+        <PaymentFields
+          form={form}
+          paidBy={paidBy}
+          direction={direction ?? "in"}
+          withAmount={!isPhone}
+          bills={bills}
+          choice={choice}
+          onChoice={(next) => {
+            // Opening the bill list on a phone: the keypad steps aside so the bills show.
+            if (next && !choice) setKeysShown(false);
+            setChoice(next);
+          }}
+        />
       </form>
     </Modal>
   );
@@ -539,6 +569,17 @@ function EditPaymentDrawer({
   const form = useForm<PaymentFormValues>({ defaultValues: { accountId: "" } });
   const { handleSubmit, reset } = form;
 
+  // The bills as they'd be without this payment; starts from the bills it's linked to now.
+  const { bills, isSuccess: billsLoaded } = useOpenBills(entry ? partyId : null, direction, entry?.id);
+  const [choice, setChoice] = React.useState<BillChoice>(null);
+  const choiceFor = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!entry || !billsLoaded || choiceFor.current === entry.id) return;
+    choiceFor.current = entry.id;
+    const linked = bills.filter((b) => b.linked > 0);
+    setChoice(linked.length ? Object.fromEntries(linked.map((b) => [b.id, b.linked])) : null);
+  }, [entry, billsLoaded, bills]);
+
   React.useEffect(() => {
     if (entry) {
       // Start from the payment's real account and note — never silently switch accounts.
@@ -565,6 +606,7 @@ function EditPaymentDrawer({
         notes: values.notes,
         // Keep the payment on its original day; editing amount/account/note must not move it.
         date: entry!.date,
+        links: choiceToLinks(choice),
       }),
     onSuccess: () => {
       invalidateBusinessData(queryClient);
@@ -620,7 +662,7 @@ function EditPaymentDrawer({
         }
       >
         <form className="flex flex-col gap-4" onSubmit={handleSubmit((v) => editMutation.mutate(v))}>
-          <PaymentFields form={form} paidBy="account" direction={direction} />
+          <PaymentFields form={form} paidBy="account" direction={direction} bills={bills} choice={choice} onChoice={setChoice} />
         </form>
       </Drawer>
       <ConfirmDialog

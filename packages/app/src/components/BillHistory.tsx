@@ -26,6 +26,8 @@ function useEventLine() {
         return e.number ? t("billHistory.edited", { number: e.number }) : t("billHistory.editedUnknown");
       case "voided":
         return t("billHistory.voided");
+      case "khata":
+        return t(e.linked ? "billHistory.khataLinked" : "billHistory.khata", { amount: formatMoney(e.amount) });
     }
   };
 }

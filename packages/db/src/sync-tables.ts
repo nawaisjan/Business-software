@@ -45,6 +45,7 @@ export const SYNC_TABLES = {
   journal_entries: "append",
   journal_lines: "append",
   payments: "append",
+  payment_links: "append",
   audit_log: "append",
 
   sync_queue: "local",

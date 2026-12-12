@@ -1,3 +1,4 @@
+import { billPaymentStatus, partyBillOwed } from "../ledger/bill-matching";
 import { eq, and, asc } from "drizzle-orm";
 import { purchases, purchaseItems, parties, items, type DbClient } from "@business-suite/db";
 
@@ -27,6 +28,8 @@ export interface PurchaseDetail {
   chargesLabel: string | null;
   notes: string | null;
   paymentStatus: string;
+  /** Paisa still owed to the supplier on this bill (ledger/bill-matching); null without a supplier. */
+  owed: number | null;
   lines: PurchaseDetailLine[];
 }
 
@@ -50,6 +53,7 @@ export async function getPurchaseDetail(db: DbClient, input: GetPurchaseDetailIn
       date: purchases.date,
       total: purchases.total,
       paymentStatus: purchases.paymentStatus,
+      partyId: purchases.partyId,
       partyName: parties.name,
     })
     .from(purchases)
@@ -72,5 +76,12 @@ export async function getPurchaseDetail(db: DbClient, input: GetPurchaseDetailIn
     .where(eq(purchaseItems.purchaseId, input.purchaseId))
     .orderBy(asc(purchaseItems.position));
 
-  return { ...purchase, lines };
+  const { partyId, ...rest } = purchase;
+  const owed = await partyBillOwed(db, input.businessId, { kind: "purchase", id: purchase.id, partyId, voidedAt: null });
+  return {
+    ...rest,
+    paymentStatus: owed === null ? purchase.paymentStatus : billPaymentStatus(owed.owed, purchase.total - owed.returned),
+    owed: owed?.owed ?? null,
+    lines,
+  };
 }

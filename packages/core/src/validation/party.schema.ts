@@ -70,6 +70,14 @@ export const recordPartyPaymentSchema = z.object({
   discount: z.number().min(0, "The discount can't be negative").optional(),
   notes: z.string().trim().optional(),
   date: z.number().int().positive(),
+  /**
+   * Which bills this money is for (plans/research/bill-payments.md): sales for money received,
+   * purchases for money paid. Rupees. Money not linked settles the oldest bills first.
+   */
+  links: z
+    .array(z.object({ billId: z.string().min(1), amount: z.number().positive("Amount must be greater than 0") }))
+    .max(500)
+    .optional(),
 });
 
 export type RecordPartyPaymentInput = z.infer<typeof recordPartyPaymentSchema>;

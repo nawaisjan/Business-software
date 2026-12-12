@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import { labelSizeMm } from "@business-suite/core/client";
+import { labelSizeMm, type LabelSize } from "@business-suite/core/client";
 import { useDeviceSettings } from "./device-settings";
 import { useErrorToast } from "./use-error-toast";
 
@@ -19,9 +19,15 @@ export function usePrint() {
   const showError = useErrorToast();
 
   return React.useCallback(
-    async (element: HTMLElement | null, kind: PrintKind, copies = kind === "receipt" ? settings.receiptCopies : 1) => {
+    /** labelSize: the size picked on the labels screen (else this computer's setting). */
+    async (
+      element: HTMLElement | null,
+      kind: PrintKind,
+      copies = kind === "receipt" ? settings.receiptCopies : 1,
+      labelSize?: LabelSize,
+    ) => {
       const printer = kind === "receipt" ? settings.receiptPrinter : settings.labelPrinter;
-      const label = kind === "label" ? labelSizeMm(settings.labelSize) : null;
+      const label = kind === "label" ? labelSizeMm(labelSize ?? settings.labelSize) : null;
       // A4 label sheets go through the dialog (an office printer picks its own paper).
       if (!printer || !element || (kind === "label" && !label)) {
         window.print();

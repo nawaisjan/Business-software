@@ -1,23 +1,32 @@
 {
-  "title": "بارکوڈ جنریٹر",
-  "printLabels": "لیبلز پرنٹ کریں",
-  "searchPlaceholder": "بارکوڈ بنانے کے لیے کوئی چیز تلاش کریں...",
-  "selected": "منتخب:",
-  "assignCode": "کوڈ تفویض کریں",
-  "header": "ہیڈر",
+  "title": "Barcode labels",
+  "searchPlaceholder": "Add an item...",
+  "header": "Top line",
   "headerPlaceholder": "کاروبار کا نام",
-  "line2": "لائن 2",
-  "numberOfLabels": "لیبلز کی تعداد",
   "emptyState": {
-    "title": "کوئی چیز منتخب کریں",
-    "description": "بارکوڈ لیبلز بنانے اور پرنٹ کرنے کے لیے کوئی چیز منتخب کریں۔"
+    "title": "Add items to print labels for",
+    "description": "Search above, or tick items on Items and choose Print labels."
   },
-  "codeAssigned": "Barcode assigned: {{code}}",
   "labelSize": "Label size",
   "sizes": {
     "38x25": "38 × 25 mm roll",
     "50x25": "50 × 25 mm roll",
     "50x30": "50 × 30 mm roll",
     "a4": "A4 sticker sheet"
-  }
+  },
+  "showName": "Item name",
+  "showPrice": "Price",
+  "oneEach": "1 label each",
+  "matchStock": "Labels = stock",
+  "printCount_one": "Print {{count}} label",
+  "printCount_other": "Print {{count}} labels",
+  "getsCode": "No code yet",
+  "inStock": "{{count}} in stock",
+  "labelsFor": "Labels for {{name}}",
+  "remove": "Remove {{name}}",
+  "total_one": "{{count}} label in all",
+  "total_other": "{{count}} labels in all",
+  "tooMany": "Up to {{max}} labels at a time. Lower some numbers.",
+  "willGetCodes_one": "{{count}} item gets a code when you print",
+  "willGetCodes_other": "{{count}} items get a code when you print"
 }

@@ -30,7 +30,7 @@ export const API_CHANNELS = {
   itemsCreate: "items:create",
   itemsUpdate: "items:update",
   itemsFindByCode: "items:find-by-code",
-  itemsAssignSku: "items:assign-sku",
+  itemsAssignCodes: "items:assign-codes",
   itemsImport: "items:import",
   itemsBulkUpdate: "items:bulk-update",
   itemsDelete: "items:delete",

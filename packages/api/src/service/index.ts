@@ -47,7 +47,7 @@ import {
   listItemsWithStock,
   type ItemsListOptions,
   findItemByCode,
-  assignItemSku,
+  assignItemCodes,
   createItem,
   updateItem,
   importItems,
@@ -681,9 +681,7 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
       return item;
     },
 
-    itemsAssignSku: async (s, itemId: string) => {
-      return assignItemSku(db, { businessId: requireContext(s).business.id, itemId });
-    },
+    itemsAssignCodes: async (s, itemIds: string[]) => assignItemCodes(db, { businessId: requireContext(s).business.id }, itemIds),
 
     itemsCreate: async (s, input: CreateItemInput) => {
       const activeCtx = requireContext(s);
@@ -765,15 +763,25 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
     itemsRestore: async (s, itemIds: string[]) => {
       const restored = await restoreItems(db, { businessId: requireContext(s).business.id }, itemIds);
       if (restored > 0)
-        await audit(s, { action: "items.restore", summary: `Restored ${restored} deleted item${restored === 1 ? "" : "s"}`, details: { itemIds } });
+        await audit(s, {
+          action: "items.restore",
+          summary: `Restored ${restored} deleted item${restored === 1 ? "" : "s"}`,
+          details: { itemIds },
+        });
       return restored;
     },
 
     itemsSetCategory: async (s, input: SetItemsCategoryInput) => {
       const ctx = requireContext(s);
-      const before = await Promise.all(input.itemIds.map(async (itemId) => ({ itemId, ...(await getItemSnapshot(db, ctx.business.id, itemId)) })));
+      const before = await Promise.all(
+        input.itemIds.map(async (itemId) => ({ itemId, ...(await getItemSnapshot(db, ctx.business.id, itemId)) })),
+      );
       const changed = await setItemsCategory(db, { businessId: ctx.business.id }, input);
-      await audit(s, { action: "items.setCategory", summary: `Set the category of ${changed} items`, details: { before, categoryId: input.categoryId } });
+      await audit(s, {
+        action: "items.setCategory",
+        summary: `Set the category of ${changed} items`,
+        details: { before, categoryId: input.categoryId },
+      });
       return changed;
     },
 

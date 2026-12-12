@@ -274,6 +274,14 @@ export function ItemsScreen() {
               <Tags className="h-4 w-4" aria-hidden="true" />
               <span className="max-sm:sr-only">{t("items:selection.setCategory")}</span>
             </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => navigate("/items/barcode", { state: { itemIds: selectedItems.map((i) => i.id) } })}
+            >
+              <Barcode className="h-4 w-4" aria-hidden="true" />
+              <span className="max-sm:sr-only">{t("items:selection.printLabels")}</span>
+            </Button>
             <ExportMenu onExport={(format) => handleExport(format, selectedItems)} />
             <Button size="sm" variant="destructive" onClick={() => setDeleting(selectedItems)}>
               <Trash2 className="h-4 w-4" aria-hidden="true" />

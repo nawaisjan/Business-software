@@ -39,7 +39,7 @@ export const CHANNEL_PERMISSIONS: Record<ChannelName, ChannelAccess> = {
 
   itemsList: "items.view", // purchase prices stripped without costs.view
   itemsFindByCode: "items.view",
-  itemsAssignSku: "items.manage",
+  itemsAssignCodes: "items.manage",
   itemsCreate: "items.manage",
   itemsUpdate: "items.manage",
   itemsImport: "items.manage",

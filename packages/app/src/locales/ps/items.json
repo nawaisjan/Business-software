@@ -238,7 +238,8 @@
     "selectRow": "Select item",
     "clear": "Clear selection",
     "setCategory": "Set category",
-    "restore": "Restore"
+    "restore": "Restore",
+    "printLabels": "Print labels"
   },
   "table": {
     "showing": "Showing {{from}}–{{to}} of {{total}}",

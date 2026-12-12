@@ -242,7 +242,7 @@ export function createApi(invoke: Invoke) {
     /** A scanned or typed code: the item at this branch's price, the pack when it was a pack's barcode, and whether this branch sells it. */
     findItemByCode: (code: string): Promise<{ item: Item; pack: ItemPack | null; soldHere: boolean } | null> =>
       call("itemsFindByCode", code),
-    assignItemSku: (itemId: string): Promise<Item> => call("itemsAssignSku", itemId),
+    assignItemCodes: (itemIds: string[]): Promise<{ id: string; sku: string }[]> => call("itemsAssignCodes", itemIds),
     importItems: (rows: unknown[], duplicates: DuplicateMode): Promise<ImportResult> => call("itemsImport", rows, duplicates),
     bulkUpdateItems: (updates: BulkItemUpdate[]): Promise<number> => call("itemsBulkUpdate", updates),
     deleteItems: (itemIds: string[]): Promise<DeleteItemsResult> => call("itemsDelete", itemIds),

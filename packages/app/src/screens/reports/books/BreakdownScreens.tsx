@@ -23,6 +23,7 @@ import { loadReturnBill } from "../../returns/RefundPanel";
 import { useCan } from "../../../lib/use-can";
 import { csvMoney } from "../../../lib/csv";
 import { formatDateLabel } from "../../../lib/date-range";
+import { useDeleteReasonText } from "../../../components/DeleteDialog";
 import { BooksLinesDrawer, PeriodControls, entryKindLabel, money, toPeriod, type StatementBlock } from "./BooksReportParts";
 import { ColumnsReport, usePeriodChoice } from "./ColumnsReport";
 
@@ -146,8 +147,8 @@ function ListReport<T>({
   columns: (period: Period) => ListColumn<T>[];
   rowId: (row: T) => string;
   note?: string;
-  /** Tick rows → print their bills (one per page) or export just those rows. */
-  bulk?: { amountOf: (row: T) => number; load: (row: T) => Promise<Bill>; fileName: string };
+  /** Tick rows → print their bills (one per page) or export just those rows; `printable` = rows with a bill. */
+  bulk?: { amountOf: (row: T) => number; load: (row: T) => Promise<Bill>; fileName: string; printable?: (row: T) => boolean };
 }) {
   const { t } = useTranslation("moreReports");
   const [period, setPeriod] = usePeriodChoice();
@@ -169,12 +170,15 @@ function ListReport<T>({
     rows: query.data?.rows ?? [],
     getId: rowId,
     amountOf: bulk?.amountOf ?? (() => 0),
-    actions: (ticked) => (
-      <>
-        <PrintBillsButton count={ticked.length} onPrint={() => setPrinting(ticked)} />
-        <ExportMenu onExport={(format) => exportRows(ticked, format)} />
-      </>
-    ),
+    actions: (ticked) => {
+      const bills = bulk?.printable ? ticked.filter(bulk.printable) : ticked;
+      return (
+        <>
+          {bills.length > 0 && <PrintBillsButton count={bills.length} onPrint={() => setPrinting(bills)} />}
+          <ExportMenu onExport={(format) => exportRows(ticked, format)} />
+        </>
+      );
+    },
   });
   if (bulk && printing) {
     const byId = new Map(printing.map((r) => [rowId(r), r]));
@@ -277,8 +281,18 @@ export function AllTransactionsScreen() {
 }
 
 /** Cancelled sales and returns, with who did it and why. */
+/**
+ * Deleted and returned (plans/research/bills.md "Deleted bills"): every bill or entry deleted in the
+ * period with who and why, and every return. The owner's one place to check deletes.
+ */
 export function VoidsAndReturnsScreen() {
-  const { t } = useTranslation("moreReports");
+  const { t } = useTranslation(["moreReports", "cashBank"]);
+  const reasonText = useDeleteReasonText();
+  const what = (r: VoidOrReturnRow) =>
+    [t(`voids.kinds.${r.kind}`), r.kind === "money" ? t(`cashBank:money.kinds.${r.detail}`) : r.detail]
+      .filter(Boolean)
+      .join(" · ");
+  const why = (r: VoidOrReturnRow) => (r.why ? reasonText(r.why.reason, r.why.note) : (r.reason ?? "—"));
   // Printing opens each bill or note, which needs what opening one needs.
   const canPrint = [useCan("parties.view"), useCan("sales.return"), useCan("purchases.create")].every(Boolean);
   return (
@@ -292,7 +306,8 @@ export function VoidsAndReturnsScreen() {
         canPrint
           ? {
               amountOf: (r) => r.amount,
-              // A void prints the cancelled bill (marked voided); a return its credit or debit note.
+              printable: (r) => r.kind === "void" || r.kind === "saleReturn" || r.kind === "purchaseReturn",
+              // A deleted sale prints the cancelled bill (marked voided); a return its credit or debit note.
               load: (r) =>
                 r.kind === "void"
                   ? loadSaleBill(r.id, { duplicate: true })
@@ -311,13 +326,13 @@ export function VoidsAndReturnsScreen() {
         {
           key: "kind",
           header: t("voids.kind"),
-          render: (r) => t(`voids.kinds.${r.kind}`),
-          csv: (r) => t(`voids.kinds.${r.kind}`),
+          render: what,
+          csv: what,
         },
         {
           key: "number",
           header: t("voids.number"),
-          render: (r) => r.number,
+          render: (r) => r.number || "—",
           csv: (r) => r.number,
         },
         {
@@ -341,8 +356,8 @@ export function VoidsAndReturnsScreen() {
         {
           key: "reason",
           header: t("voids.reason"),
-          render: (r) => <span dir="auto">{r.reason ?? "—"}</span>,
-          csv: (r) => r.reason ?? "",
+          render: (r) => <span dir="auto">{why(r)}</span>,
+          csv: why,
         },
         {
           key: "amount",

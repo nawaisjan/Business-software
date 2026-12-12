@@ -1,5 +1,6 @@
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import {
+  accounts,
   accountLedger as accountLedgerRows,
   journalLines,
   loans,
@@ -15,6 +16,17 @@ import { ledgerAccountIdFor, type LedgerAccountTarget } from "../books/chart";
 import { postJournal, reverseJournal, type JournalLineInput } from "../books/post-journal";
 import { recordMoneySchema, type RecordMoneyInput } from "../validation/money.schema";
 import { openAccount } from "../lib/owned";
+import type { DeleteReasonInput } from "../validation/delete.schema";
+import {
+  deletedInfoFor,
+  deletedInfoOf,
+  markRemade,
+  recordDeletion,
+  refuseIfClosed,
+  refuseOtherBranch,
+  type DeleteContext,
+  type DeletedInfo,
+} from "../deletions/deletions";
 
 export const DEFAULT_INCOME_CATEGORIES = ["Commission", "Rent received", "Scrap sale", "Other"];
 
@@ -78,6 +90,7 @@ export async function recordMoney(
       date: input.date,
       createdBy: ctx.createdBy,
     });
+    if (input.remadeFromId) await markRemade(tx, ctx.businessId, "money_entry", input.remadeFromId, entry.id);
     const moneyIn = MONEY_IN_KINDS.includes(input.kind);
     const row = await recordAccountChange(tx, {
       businessId: ctx.businessId,
@@ -102,17 +115,28 @@ export async function recordMoney(
   });
 }
 
-/** Undoes a wrong entry: the money goes back to the account and the books are mirrored; nothing is deleted. */
-export async function voidMoneyEntry(db: DbClient, businessId: string, entryId: string): Promise<MoneyEntry> {
+/**
+ * Deletes a wrong entry (plans/research/bills.md "Deleted bills"): the money goes back to the
+ * account and the books are mirrored; the entry stays, with who deleted it and why.
+ */
+export async function voidMoneyEntry(
+  db: DbClient,
+  ctx: DeleteContext,
+  entryId: string,
+  why: DeleteReasonInput,
+): Promise<MoneyEntry> {
+  const { businessId } = ctx;
   return withTransaction(db, async (tx) => {
     const [entry] = await tx
       .select()
       .from(moneyEntries)
       .where(and(eq(moneyEntries.id, entryId), eq(moneyEntries.businessId, businessId)));
     if (!entry) throw new Error("Entry not found.");
-    if (entry.voidedAt) throw new Error("This entry was already voided.");
+    await refuseOtherBranch(tx, ctx, entry.branchId, "This entry");
+    if (entry.voidedAt) throw new Error("This entry is already deleted.");
+    await refuseIfClosed(tx, businessId, entry.date, "this entry");
     if (entry.kind === "loan_taken" && (await loanOwed(tx, businessId, entry.loanId!)) < entry.amount) {
-      throw new Error("Part of this loan was already repaid. Void the repayments first.");
+      throw new Error("Part of this loan was already paid back. Delete the payments first.");
     }
     const voidedAt = Date.now();
     const [original] = await tx
@@ -123,13 +147,72 @@ export async function voidMoneyEntry(db: DbClient, businessId: string, entryId: 
       businessId,
       accountId: original!.accountId,
       amountDelta: -original!.amountDelta,
-      reason: "Entry voided",
+      reason: "Entry deleted",
       refType: "reversal",
       refId: original!.id,
     });
     await reverseJournal(tx, { businessId, date: voidedAt, refTypes: ["money_entry"], refId: entryId });
+    await recordDeletion(tx, ctx, "money_entry", entryId, why);
     return updateRow(tx, moneyEntries, entryId, { voidedAt });
   });
+}
+
+export interface DeletedMoneyEntry {
+  id: string;
+  date: number;
+  kind: MoneyEntryKind;
+  amount: number;
+  interest: number;
+  accountId: string;
+  accountName: string;
+  loanId: string | null;
+  lender: string | null;
+  category: string | null;
+  note: string | null;
+  voidedAt: number;
+  deleted: DeletedInfo;
+}
+
+/** Cash & Bank → Deleted entries: money entries deleted in a period, with who deleted each and why. */
+export async function listDeletedMoneyEntries(
+  db: DbClient,
+  input: { businessId: string; dateStart: number; dateEnd: number; branchId?: string },
+): Promise<DeletedMoneyEntry[]> {
+  const rows = await db
+    .select({
+      id: moneyEntries.id,
+      date: moneyEntries.date,
+      kind: moneyEntries.kind,
+      amount: moneyEntries.amount,
+      interest: moneyEntries.interest,
+      accountId: moneyEntries.accountId,
+      accountName: accounts.name,
+      loanId: moneyEntries.loanId,
+      lender: loans.lender,
+      category: moneyEntries.category,
+      note: moneyEntries.note,
+      voidedAt: moneyEntries.voidedAt,
+    })
+    .from(moneyEntries)
+    .innerJoin(accounts, eq(accounts.id, moneyEntries.accountId))
+    .leftJoin(loans, eq(loans.id, moneyEntries.loanId))
+    .where(
+      and(
+        eq(moneyEntries.businessId, input.businessId),
+        gte(moneyEntries.date, input.dateStart),
+        lt(moneyEntries.date, input.dateEnd),
+        isNotNull(moneyEntries.voidedAt),
+        input.branchId ? eq(moneyEntries.branchId, input.branchId) : undefined,
+      ),
+    )
+    .orderBy(desc(moneyEntries.date), desc(moneyEntries.createdAt));
+  const info = await deletedInfoFor(
+    db,
+    input.businessId,
+    "money_entry",
+    rows.map((r) => r.id),
+  );
+  return rows.map((r) => ({ ...r, voidedAt: r.voidedAt!, deleted: deletedInfoOf(info, r.id) }));
 }
 
 /** The shop's loans with what's still owed on each (from the books), biggest first; paid-off loans last. */

@@ -88,6 +88,8 @@ import type {
   CloseAccountInput,
   RecordMoneyInput,
   LoanWithBalance,
+  DeletedMoneyEntry,
+  DeletedPartyPayment,
   MoneyBook,
   ListMoneyBookInput,
   StartingBalances,
@@ -252,7 +254,10 @@ export function createApi(invoke: Invoke) {
     bounceCheques: (input: BounceChequesInput): Promise<ChequeBatchResult> => call("chequesBounceMany", input),
     redepositCheque: (chequeId: string): Promise<Cheque> => call("chequesRedeposit", chequeId),
     cancelCheque: (chequeId: string): Promise<Cheque> => call("chequesCancel", chequeId),
-    deletePartyPayment: (entryId: string): Promise<{ reversed: true }> => call("partiesDeletePayment", entryId),
+    deletePartyPayment: (entryId: string, why: DeleteReasonInput): Promise<{ reversed: true }> =>
+      call("partiesDeletePayment", entryId, why),
+    /** A party's deleted You gave / You got, with who deleted each and why (reports.view). */
+    listDeletedPartyPayments: (partyId: string): Promise<DeletedPartyPayment[]> => call("partiesDeletedPayments", partyId),
     /** sellHere: this till's branch view (only its items, at its price, its stock) for POS and Sale. */
     listItems: (search?: string, options?: ItemsListOptions): Promise<ItemWithStock[]> => call("itemsList", search, options),
     createItem: (input: CreateItemInput): Promise<Item> => call("itemsCreate", input),
@@ -324,11 +329,16 @@ export function createApi(invoke: Invoke) {
       call("purchasesGetReturnDetail", returnId),
     listOpenExchangeCredits: (): Promise<OpenExchangeCredit[]> => call("salesOpenExchangeCredits"),
     /** branchId: one branch's (ignored for staff tied to a branch: they get theirs). */
-    listExpenses: (dateStart: number, dateEnd: number, branchId?: string): Promise<ExpenseList> =>
-      call("expensesList", dateStart, dateEnd, branchId),
+    /** deleted: only the deleted expenses, with who deleted each and why (reports.view). */
+    listExpenses: (
+      dateStart: number,
+      dateEnd: number,
+      branchId?: string,
+      options?: { deleted?: boolean },
+    ): Promise<ExpenseList> => call("expensesList", dateStart, dateEnd, branchId, options),
     listExpenseCategories: (): Promise<string[]> => call("expensesCategories"),
     createExpense: (input: CreateExpenseInput): Promise<Expense> => call("expensesCreate", input),
-    voidExpense: (expenseId: string): Promise<Expense> => call("expensesVoid", expenseId),
+    voidExpense: (expenseId: string, why: DeleteReasonInput): Promise<Expense> => call("expensesVoid", expenseId, why),
     /** The open shift on this till (null if none) and what the books say the drawer holds. */
     getCurrentShift: (): Promise<{ shift: Shift | null; drawerBalance: number }> => call("shiftsCurrent"),
     openShift: (input: OpenShiftInput): Promise<Shift> => call("shiftsOpen", input),
@@ -371,7 +381,10 @@ export function createApi(invoke: Invoke) {
     closeAccount: (input: CloseAccountInput): Promise<Account> => call("accountsClose", input),
     /** Money in or out by hand: owner's money, a loan, other income or a correction (with its entry in the books). */
     recordMoney: (input: RecordMoneyInput): Promise<MoneyEntry> => call("accountsRecordMoney", input),
-    voidMoneyEntry: (entryId: string): Promise<MoneyEntry> => call("accountsVoidMoney", entryId),
+    voidMoneyEntry: (entryId: string, why: DeleteReasonInput): Promise<MoneyEntry> => call("accountsVoidMoney", entryId, why),
+    /** Cash & Bank → Deleted entries: who deleted each and why (reports.view). */
+    listDeletedMoneyEntries: (dateStart: number, dateEnd: number, branchId?: string): Promise<DeletedMoneyEntry[]> =>
+      call("accountsDeletedMoney", dateStart, dateEnd, branchId),
     /** The shop's loans with what's still owed on each. */
     listLoans: (): Promise<LoanWithBalance[]> => call("accountsLoans"),
     /** The latest money entries on Cash & Bank, newest first. */

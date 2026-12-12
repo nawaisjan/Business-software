@@ -42,8 +42,15 @@ export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
 /** Which screen created the sale — drives the Sales list's "View" filter. */
 /** Why a bill or entry was deleted (plans/research/bills.md "Deleted bills"): asked for on every delete. */
-export const DELETE_REASONS = ["mistake", "customer_cancelled", "test", "other"] as const;
+export const DELETE_REASONS = ["mistake", "duplicate", "customer_cancelled", "test", "other"] as const;
 export type DeleteReason = (typeof DELETE_REASONS)[number];
+
+/**
+ * Entries whose delete is kept in the `deletions` record (plans/research/bills.md "Deleted bills"):
+ * who, why, and the entry it was made again as. Sales keep theirs on the bill itself.
+ */
+export const DELETED_KINDS = ["expense", "money_entry", "party_payment"] as const;
+export type DeletedKind = (typeof DELETED_KINDS)[number];
 
 export const SALE_CHANNELS = ["invoice", "pos"] as const;
 export type SaleChannel = (typeof SALE_CHANNELS)[number];

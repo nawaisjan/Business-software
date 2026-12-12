@@ -60,7 +60,6 @@
       "settlementDiscount": "Discount",
       "chequeBounced": "Cheque {{number}} bounced"
     },
-    "reversedBadge": "(منسوخ شدہ)",
     "entries": "Entries",
     "balanceShort": "Bal. {{amount}}"
   },
@@ -81,9 +80,7 @@
     "title": "ادائیگی میں ترمیم کریں",
     "delete": "ادائیگی حذف کریں",
     "deleteConfirmTitleIn": "Delete payment of {{amount}} from {{name}}?",
-    "deleteConfirmTitleOut": "Delete payment of {{amount}} to {{name}}?",
-    "deleteConfirmDescription": "اس سے ایک منسوخی درج ہو جائے گی — اصل اندراج تاریخ میں ریکارڈ کے طور پر موجود رہے گا، مگر اب بیلنس میں شمار نہیں ہوگا۔",
-    "deleteConfirmDescriptionDiscount": "This posts a reversal of the payment and its discount. The original entries stay in the history as a record, but no longer count toward the balance."
+    "deleteConfirmTitleOut": "Delete payment of {{amount}} to {{name}}?"
   },
   "saleDetail": {
     "title": "فروخت کی تفصیلات",
@@ -303,5 +300,18 @@
     "amountFor": "Amount for {{bill}}",
     "leftOver": "Left as advance: {{amount}}",
     "tooMuch": "The bills add up to {{amount}} more than the payment."
+  },
+  "deletePayment": {
+    "moneyOut": "{{amount}} comes out of {{account}}",
+    "moneyIn": "{{amount}} goes back into {{account}}",
+    "khataBack": "{{name}}'s khata goes back to how it was",
+    "discountToo": "The discount of {{amount}} is removed too"
+  },
+  "deletedPayments": {
+    "button_one": "{{count}} deleted entry",
+    "button_other": "{{count}} deleted entries",
+    "title": "Deleted entries",
+    "what": "Entry",
+    "remaking": "Made again from a deleted entry. Check it, then save."
   }
 }

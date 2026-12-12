@@ -141,7 +141,7 @@ describe("listMoneyBook (integration)", () => {
     const owner = all.rows.find((r) => r.moneyEntry?.kind === "owner_in")!;
     expect(owner.moneyEntry).toEqual({ id: ownerEntryId, kind: "owner_in", voided: false });
 
-    await voidMoneyEntry(db, businessId, ownerEntryId);
+    await voidMoneyEntry(db, { businessId }, ownerEntryId, { reason: "mistake" });
     const after = await book({ type: "owner" });
     expect(after.rows.map((r) => [r.reversal, r.moneyEntry?.voided])).toEqual([
       [true, true],

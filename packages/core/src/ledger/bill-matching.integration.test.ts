@@ -183,7 +183,7 @@ describe("bill matching (integration)", () => {
     );
     expect(await bills()).toEqual({ "INV-1": [0, "paid"], "INV-2": [1000, "unpaid"] });
 
-    await deletePartyPayment(db, { businessId }, edited.id);
+    await deletePartyPayment(db, { businessId }, edited.id, { reason: "mistake" });
     expect(await bills()).toEqual({ "INV-1": [1000, "unpaid"], "INV-2": [1000, "unpaid"] });
   });
 

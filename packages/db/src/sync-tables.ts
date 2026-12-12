@@ -33,6 +33,7 @@ export const SYNC_TABLES = {
   sale_returns: "editable",
   purchase_returns: "editable",
   stock_transfers: "editable",
+  deletions: "editable",
 
   sale_items: "append",
   purchase_items: "append",

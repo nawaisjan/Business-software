@@ -60,7 +60,6 @@
       "settlementDiscount": "Discount",
       "chequeBounced": "Cheque {{number}} bounced"
     },
-    "reversedBadge": "(Munsookh)",
     "entries": "Entries",
     "balanceShort": "Bal. {{amount}}"
   },
@@ -81,9 +80,7 @@
     "title": "Adaigi Mein Tarmeem Karein",
     "delete": "Adaigi Hazaf Karein",
     "deleteConfirmTitleIn": "Delete payment of {{amount}} from {{name}}?",
-    "deleteConfirmTitleOut": "Delete payment of {{amount}} to {{name}}?",
-    "deleteConfirmDescription": "Is se ek munsookhi darj ho jayegi — asal indraj tareekh mein record ke tor par mojood rahega, magar ab balance mein shumar nahi hoga.",
-    "deleteConfirmDescriptionDiscount": "This posts a reversal of the payment and its discount. The original entries stay in the history as a record, but no longer count toward the balance."
+    "deleteConfirmTitleOut": "Delete payment of {{amount}} to {{name}}?"
   },
   "saleDetail": {
     "title": "Farokht ki Tafseelat",
@@ -303,5 +300,18 @@
     "amountFor": "Amount for {{bill}}",
     "leftOver": "Left as advance: {{amount}}",
     "tooMuch": "The bills add up to {{amount}} more than the payment."
+  },
+  "deletePayment": {
+    "moneyOut": "{{amount}} comes out of {{account}}",
+    "moneyIn": "{{amount}} goes back into {{account}}",
+    "khataBack": "{{name}}'s khata goes back to how it was",
+    "discountToo": "The discount of {{amount}} is removed too"
+  },
+  "deletedPayments": {
+    "button_one": "{{count}} deleted entry",
+    "button_other": "{{count}} deleted entries",
+    "title": "Deleted entries",
+    "what": "Entry",
+    "remaking": "Made again from a deleted entry. Check it, then save."
   }
 }

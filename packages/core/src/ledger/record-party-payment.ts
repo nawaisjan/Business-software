@@ -2,7 +2,7 @@ import { eq, and } from "drizzle-orm";
 import { ledgerEvents, accountLedger, type DbClient } from "@business-suite/db";
 import { formatMoney, toPaisa } from "@business-suite/types";
 import {
-  recordPartyPaymentSchema,
+  newPartyPaymentSchema,
   editPartyPaymentSchema,
   type RecordPartyPaymentInput,
   type EditPartyPaymentInput,
@@ -12,6 +12,8 @@ import { postJournal, reverseJournal } from "../books/post-journal";
 import { getPartyBalance } from "./get-party-balance";
 import { openAccount } from "../lib/owned";
 import { linkPaymentToBills } from "./bill-matching";
+import type { DeleteReasonInput } from "../validation/delete.schema";
+import { markRemade, recordDeletion, refuseIfClosed, type DeleteContext } from "../deletions/deletions";
 
 export interface RecordPartyPaymentContext {
   businessId: string;
@@ -123,11 +125,11 @@ function paymentReason(direction: "in" | "out") {
  * Both ledgers move together in one transaction, exactly like createSale/createPurchase.
  */
 export async function recordPartyPayment(db: DbClient, ctx: RecordPartyPaymentContext, rawInput: RecordPartyPaymentInput) {
-  const input = recordPartyPaymentSchema.parse(rawInput);
+  const input = newPartyPaymentSchema.parse(rawInput);
   const { ledgerDelta, accountDelta } = directionToDeltas(input.direction, toPaisa(input.amount));
 
-  return withTransaction(db, async (tx) =>
-    insertPaymentPair(
+  return withTransaction(db, async (tx) => {
+    const saved = await insertPaymentPair(
       tx,
       ctx.businessId,
       {
@@ -142,8 +144,10 @@ export async function recordPartyPayment(db: DbClient, ctx: RecordPartyPaymentCo
         links: input.links,
       },
       ctx.branchId,
-    ),
-  );
+    );
+    if (input.remadeFromId) await markRemade(tx, ctx.businessId, "party_payment", input.remadeFromId, saved.id);
+    return saved;
+  });
 }
 
 /**
@@ -280,10 +284,16 @@ export async function editPartyPayment(db: DbClient, ctx: RecordPartyPaymentCont
   });
 }
 
-export async function deletePartyPayment(db: DbClient, ctx: RecordPartyPaymentContext, entryId: string) {
+/**
+ * Deletes a wrong You gave / You got (plans/research/bills.md "Deleted bills"): reversal rows put
+ * the khata and the money back; the entry stays, with who deleted it and why.
+ */
+export async function deletePartyPayment(db: DbClient, ctx: DeleteContext, entryId: string, why: DeleteReasonInput) {
   return withTransaction(db, async (tx) => {
     const { original, originalAccountRow } = await findPaymentPair(tx, ctx.businessId, entryId);
+    await refuseIfClosed(tx, ctx.businessId, original.createdAt, "this entry");
     await reverseEntry(tx, ctx.businessId, original, originalAccountRow, Date.now());
-    return { reversed: true };
+    await recordDeletion(tx, ctx, "party_payment", entryId, why);
+    return { reversed: true as const };
   });
 }

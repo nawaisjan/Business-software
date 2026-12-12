@@ -16,6 +16,8 @@ export const recordMoneySchema = z
     category: z.string().trim().max(60).optional(),
     note: z.string().trim().max(200).optional(),
     date: z.number().int().positive(),
+    /** "Bring back": the deleted entry this one is made again from. */
+    remadeFromId: z.string().min(1).optional(),
   })
   .superRefine((input, ctx) => {
     const issue = (path: string, message: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, path: [path], message });

@@ -28,6 +28,8 @@ export const CHANNEL_PERMISSIONS: Record<ChannelName, ChannelAccess> = {
   partiesEditPayment: "parties.correctPayments",
   partiesOpenBills: "parties.payments",
   partiesDeletePayment: "parties.correctPayments",
+  // Who deleted what is a report.
+  partiesDeletedPayments: "reports.view",
   partiesAreas: "parties.view",
   partiesMarkReminded: "parties.view", // anyone who can send the reminder can note that it went
   partiesDelete: "parties.manage",
@@ -137,6 +139,8 @@ export const CHANNEL_PERMISSIONS: Record<ChannelName, ChannelAccess> = {
   accountsClose: "accounts.manage",
   accountsRecordMoney: "accounts.manage",
   accountsVoidMoney: "accounts.manage",
+  // Who deleted what is a report.
+  accountsDeletedMoney: "reports.view",
   accountsLoans: "accounts.manage",
   accountsMoneyBook: "accounts.manage",
   startingBalancesGet: "accounting.manage",

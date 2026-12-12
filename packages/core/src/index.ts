@@ -118,6 +118,8 @@ export * from "./validation/purchase-return.schema";
 export * from "./held/held-bills";
 export * from "./returns/list-open-exchange-credits";
 export * from "./expenses/expenses";
+export * from "./deletions/deletions";
+export * from "./ledger/deleted-payments";
 export * from "./validation/expense.schema";
 export * from "./shifts/shifts";
 export * from "./validation/shift.schema";

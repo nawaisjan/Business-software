@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { History, MoreHorizontal, FileDown, HandCoins, Pencil, Plus, Receipt, Trash2, Undo2, UserRound } from "lucide-react";
@@ -64,6 +64,7 @@ import { BranchFilter, useBranchName, useBranchView } from "../../components/Bra
 import { useHereBranchId } from "../../lib/use-branch-count";
 import { loadSalePrefill } from "../../lib/sale-prefill";
 import { DeletedSales } from "./DeletedSales";
+import { DeletedViewNote, useDeletedView } from "../../components/DeletedView";
 import { SaleDeleteDialog } from "./SaleDeleteDialog";
 import { invalidateBusinessData } from "../../lib/invalidate";
 
@@ -175,9 +176,7 @@ export function SalesScreen() {
   const [historyOf, setHistoryOf] = React.useState<string | null>(null);
   const canVoid = useCan("sales.void");
   // Sales → ⋯ → Deleted bills (plans/research/bills.md "Deleted bills"); ?view=deleted from the bell.
-  const [params, setParams] = useSearchParams();
-  const deletedView = canSeeAll && params.get("view") === "deleted";
-  const showDeleted = (on: boolean) => setParams(on ? { view: "deleted" } : {}, { replace: true });
+  const { on: deletedView, show: showDeleted } = useDeletedView();
 
   const [range, setRange] = React.useState<DateRange>(getThisMonthRange);
   const [channels, setChannels] = React.useState<Set<SaleChannel>>(new Set());
@@ -246,7 +245,7 @@ export function SalesScreen() {
       invalidateBusinessData(queryClient);
       toast.success(t("reports:sale.toast.voided", { invoiceNumber: sale.invoiceNumber }), {
         description: t("sales:deleted.toastHint"),
-        action: { label: t("sales:deleted.open"), onClick: () => showDeleted(true) },
+        action: { label: t("common:deletedView.open"), onClick: () => showDeleted(true) },
       });
       setVoidTarget(null);
     },
@@ -466,12 +465,7 @@ export function SalesScreen() {
       />
 
       {deletedView ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-neutral-100 px-4 py-2.5 text-body text-neutral-700">
-          {t("sales:deleted.note")}
-          <Button variant="ghost" size="sm" onClick={() => showDeleted(false)}>
-            {t("sales:deleted.back")}
-          </Button>
-        </div>
+        <DeletedViewNote note={t("sales:deleted.note")} backLabel={t("sales:deleted.back")} onBack={() => showDeleted(false)} />
       ) : (
         <QueryView query={saleQuery} compact loading={<Skeleton className="h-28 w-full rounded-xl" />}>
           {(report) => (

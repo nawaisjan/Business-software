@@ -12,7 +12,8 @@ import { insertRow } from "../lib/db";
 import { createSaleReturn } from "../returns/create-sale-return";
 import { getSaleDetail } from "./get-sale-detail";
 import { replaceSale } from "./replace-sale";
-import { countBillsDeletedByStaff } from "../alerts/alerts";
+import { countDeletedByStaff } from "../alerts/alerts";
+import { getVoidsAndReturns } from "../books/more-reports";
 
 describe("voidSale (integration)", () => {
   let db: Awaited<ReturnType<typeof createTestDb>>;
@@ -170,8 +171,18 @@ describe("deleted bills: details and the owner's notification (integration)", ()
       channel: "pos",
       payments: [{ accountId: cash, amount: 500 }],
     });
-    expect(await countBillsDeletedByStaff(db, businessId, owner, Date.now())).toBe(1); // A-1 only (not an edit)
-    expect(await countBillsDeletedByStaff(db, businessId, sana, Date.now())).toBe(0);
-    expect(await countBillsDeletedByStaff(db, businessId, owner, Date.now() + 8 * 86_400_000)).toBe(0); // a week later
+    expect(await countDeletedByStaff(db, businessId, owner, Date.now())).toBe(1); // A-1 only (not an edit)
+    expect(await countDeletedByStaff(db, businessId, sana, Date.now())).toBe(0);
+    expect(await countDeletedByStaff(db, businessId, owner, Date.now() + 8 * 86_400_000)).toBe(0); // a week later
+
+    // The owner's report: the two deletes with who and why; A-4 was edited, not deleted.
+    const report = await getVoidsAndReturns(db, businessId, { start: 0, end: Date.now() + 1000 });
+    expect(report.map((r) => [r.number, r.byName, r.why?.reason])).toEqual(
+      expect.arrayContaining([
+        ["A-1", "Sana", "test"],
+        ["A-3", "Owner", "mistake"],
+      ]),
+    );
+    expect(report.map((r) => r.number)).not.toContain("A-4");
   });
 });

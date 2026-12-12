@@ -37,7 +37,13 @@ describe("khata improvements (integration)", () => {
       const party = await createParty(db, ctx(), { name: "Bilal Traders", type: "both", openingBalance: 500 });
       expect(party.type).toBe("both");
       // They sold to us (we pay out) and bought from us: one net khata.
-      await recordPartyPayment(db, ctx(), { partyId: party.id, accountId: bankId, direction: "in", amount: 800, date: Date.now() });
+      await recordPartyPayment(db, ctx(), {
+        partyId: party.id,
+        accountId: bankId,
+        direction: "in",
+        amount: 800,
+        date: Date.now(),
+      });
       expect(await balance(party.id)).toBe(-30000);
 
       const { after } = await updateParty(db, businessId, { partyId: party.id, name: "Bilal Traders", type: "supplier" });
@@ -130,17 +136,38 @@ describe("khata improvements (integration)", () => {
 
       // On the statement the discount always follows its payment (they share a moment).
       for (let i = 0; i < 5; i++) {
-        await recordPartyPayment(db, ctx(), { partyId: party.id, accountId: bankId, direction: "out", amount: 10, date: Date.now() });
-        await recordPartyPayment(db, ctx(), { partyId: party.id, accountId: bankId, direction: "in", amount: 5, discount: 5, date: Date.now() });
+        await recordPartyPayment(db, ctx(), {
+          partyId: party.id,
+          accountId: bankId,
+          direction: "out",
+          amount: 10,
+          date: Date.now(),
+        });
+        await recordPartyPayment(db, ctx(), {
+          partyId: party.id,
+          accountId: bankId,
+          direction: "in",
+          amount: 5,
+          discount: 5,
+          date: Date.now(),
+        });
       }
       const rows = (await getPartyStatement(db, { businessId, partyId: party.id, dateStart: 0, dateEnd: Date.now() + DAY })).rows;
       const at = new Map(rows.map((r, i) => [r.id, i]));
-      for (const r of rows.filter((x) => x.refType === "settlement_discount")) expect(at.get(r.id)!).toBeGreaterThan(at.get(r.refId!)!);
+      for (const r of rows.filter((x) => x.refType === "settlement_discount"))
+        expect(at.get(r.id)!).toBeGreaterThan(at.get(r.refId!)!);
     });
 
     it("a supplier's discount lowers what we owe them", async () => {
       const party = await createParty(db, ctx(), { name: "Supplier", type: "supplier", openingBalance: -5_000 });
-      await recordPartyPayment(db, ctx(), { partyId: party.id, accountId: bankId, direction: "out", amount: 4_950, discount: 50, date: Date.now() });
+      await recordPartyPayment(db, ctx(), {
+        partyId: party.id,
+        accountId: bankId,
+        direction: "out",
+        amount: 4_950,
+        discount: 50,
+        date: Date.now(),
+      });
       expect(await balance(party.id)).toBe(0);
       expect(await getAccountBalance(db, { businessId, accountId: bankId })).toBe(-495_000);
     });
@@ -148,11 +175,25 @@ describe("khata improvements (integration)", () => {
     it("refuses a discount bigger than what's left after the payment, and saves nothing", async () => {
       const party = await createParty(db, ctx(), { name: "Ali", type: "customer", openingBalance: 1_000 });
       await expect(
-        recordPartyPayment(db, ctx(), { partyId: party.id, accountId: bankId, direction: "in", amount: 900, discount: 101, date: Date.now() }),
+        recordPartyPayment(db, ctx(), {
+          partyId: party.id,
+          accountId: bankId,
+          direction: "in",
+          amount: 900,
+          discount: 101,
+          date: Date.now(),
+        }),
       ).rejects.toThrow("The discount can't be more than Rs 100.00 still owed after this payment.");
       // Paying more than owed leaves nothing to discount.
       await expect(
-        recordPartyPayment(db, ctx(), { partyId: party.id, accountId: bankId, direction: "in", amount: 1_200, discount: 1, date: Date.now() }),
+        recordPartyPayment(db, ctx(), {
+          partyId: party.id,
+          accountId: bankId,
+          direction: "in",
+          amount: 1_200,
+          discount: 1,
+          date: Date.now(),
+        }),
       ).rejects.toThrow("Rs 0.00 still owed");
       expect(await balance(party.id)).toBe(100_000);
       expect(await getAccountBalance(db, { businessId, accountId: bankId })).toBe(0);
@@ -161,7 +202,14 @@ describe("khata improvements (integration)", () => {
     it("editing a payment reverses its old discount and posts the new one; deleting reverses both", async () => {
       const party = await createParty(db, ctx(), { name: "Ali", type: "customer", openingBalance: 1_000 });
       const date = Date.now();
-      const entry = await recordPartyPayment(db, ctx(), { partyId: party.id, accountId: bankId, direction: "in", amount: 900, discount: 100, date });
+      const entry = await recordPartyPayment(db, ctx(), {
+        partyId: party.id,
+        accountId: bankId,
+        direction: "in",
+        amount: 900,
+        discount: 100,
+        date,
+      });
       expect(await balance(party.id)).toBe(0);
 
       const edited = await editPartyPayment(db, ctx(), {
@@ -175,26 +223,28 @@ describe("khata improvements (integration)", () => {
       });
       expect(await balance(party.id)).toBe(3_000);
 
-      await deletePartyPayment(db, ctx(), edited.id);
+      await deletePartyPayment(db, ctx(), edited.id, { reason: "mistake" });
       expect(await balance(party.id)).toBe(100_000);
       expect(await getAccountBalance(db, { businessId, accountId: bankId })).toBe(0);
 
-      // The statement shows the discounts as their own entries, net zero after the reversals.
+      // The deleted and edited payments and their discounts left the khata with their undo rows
+      // (plans/research/bills.md "Deleted bills"): only the opening balance is left.
       const statement = await getPartyStatement(db, { businessId, partyId: party.id, dateStart: 0, dateEnd: date + DAY });
-      // Both discounts share the payment's moment, so compare them in any order.
-      expect(
-        statement.rows
-          .filter((r) => r.refType === "settlement_discount")
-          .map((r) => r.amountDelta)
-          .sort((x, y) => x - y),
-      ).toEqual([-10_000, -2_000]);
+      expect(statement.rows.map((r) => r.refType)).toEqual(["opening_balance"]);
       expect(statement.closingBalance).toBe(100_000);
     });
 
     it("an edit may keep a discount that the original payment made room for", async () => {
       const party = await createParty(db, ctx(), { name: "Ali", type: "customer", openingBalance: 1_000 });
       const date = Date.now();
-      const entry = await recordPartyPayment(db, ctx(), { partyId: party.id, accountId: bankId, direction: "in", amount: 900, discount: 100, date });
+      const entry = await recordPartyPayment(db, ctx(), {
+        partyId: party.id,
+        accountId: bankId,
+        direction: "in",
+        amount: 900,
+        discount: 100,
+        date,
+      });
       // Same figures again: the old pair is reversed first, so Rs 100 is still free to discount.
       await editPartyPayment(db, ctx(), {
         entryId: entry.id,
@@ -240,7 +290,10 @@ describe("khata improvements (integration)", () => {
       expect(await getAccountBalance(db, { businessId, accountId: bankId })).toBe(1_000_000);
 
       const statement = await getPartyStatement(db, { businessId, partyId: party.id, dateStart: 0, dateEnd: Date.now() + DAY });
-      expect(statement.rows.find((r) => r.refType === "cheque")).toMatchObject({ chequeNumber: "001234", amountDelta: -1_000_000 });
+      expect(statement.rows.find((r) => r.refType === "cheque")).toMatchObject({
+        chequeNumber: "001234",
+        amountDelta: -1_000_000,
+      });
     });
 
     it("a cheque we give a supplier lowers what we owe and takes money out of the bank", async () => {
@@ -277,7 +330,9 @@ describe("khata improvements (integration)", () => {
       );
       expect(await getAccountBalance(db, { businessId, accountId: bankId })).toBe(0);
       await clearCheque(db, ctx(), { chequeId: cheque.id, accountId: bankId, date: today() - 2 * DAY });
-      await expect(clearCheque(db, ctx(), { chequeId: cheque.id, accountId: bankId, date: Date.now() })).rejects.toThrow("already cleared");
+      await expect(clearCheque(db, ctx(), { chequeId: cheque.id, accountId: bankId, date: Date.now() })).rejects.toThrow(
+        "already cleared",
+      );
       expect(await getAccountBalance(db, { businessId, accountId: bankId })).toBe(500_000);
     });
 
@@ -307,13 +362,41 @@ describe("khata improvements (integration)", () => {
         chequeDate: today(),
       });
       await expect(
-        recordCheque(db, ctx(), { partyId: party.id, direction: "in", number: "55", bank: "hbl", amount: 100, chequeDate: today() }),
+        recordCheque(db, ctx(), {
+          partyId: party.id,
+          direction: "in",
+          number: "55",
+          bank: "hbl",
+          amount: 100,
+          chequeDate: today(),
+        }),
       ).rejects.toThrow("Cheque 55 (hbl) is already recorded.");
       // The same number from another bank, or one we gave, is a different cheque.
-      await recordCheque(db, ctx(), { partyId: party.id, direction: "in", number: "55", bank: "UBL", amount: 100, chequeDate: today() });
-      await recordCheque(db, ctx(), { partyId: party.id, direction: "out", number: "55", bank: "HBL", amount: 100, chequeDate: today() });
+      await recordCheque(db, ctx(), {
+        partyId: party.id,
+        direction: "in",
+        number: "55",
+        bank: "UBL",
+        amount: 100,
+        chequeDate: today(),
+      });
+      await recordCheque(db, ctx(), {
+        partyId: party.id,
+        direction: "out",
+        number: "55",
+        bank: "HBL",
+        amount: 100,
+        chequeDate: today(),
+      });
       await cancelCheque(db, ctx(), first.id);
-      await recordCheque(db, ctx(), { partyId: party.id, direction: "in", number: "55", bank: "HBL", amount: 100, chequeDate: today() });
+      await recordCheque(db, ctx(), {
+        partyId: party.id,
+        direction: "in",
+        number: "55",
+        bank: "HBL",
+        amount: 100,
+        chequeDate: today(),
+      });
     });
 
     it("a bounce after clearing undoes the receipt and can add the bank's charge to the khata", async () => {
@@ -327,7 +410,12 @@ describe("khata improvements (integration)", () => {
         chequeDate: today(),
       });
       await clearCheque(db, ctx(), { chequeId: cheque.id, accountId: bankId, date: Date.now() });
-      const bounced = await bounceCheque(db, ctx(), { chequeId: cheque.id, reason: "Insufficient funds", charge: 500, date: Date.now() });
+      const bounced = await bounceCheque(db, ctx(), {
+        chequeId: cheque.id,
+        reason: "Insufficient funds",
+        charge: 500,
+        date: Date.now(),
+      });
       expect(bounced).toMatchObject({ status: "bounced", bounceReason: "Insufficient funds" });
       expect(await balance(party.id)).toBe(1_050_000);
       expect(await getAccountBalance(db, { businessId, accountId: bankId })).toBe(0);
@@ -346,7 +434,9 @@ describe("khata improvements (integration)", () => {
       });
       await clearCheque(db, ctx(), { chequeId: cheque.id, accountId: bankId, date: Date.now() });
       await bounceCheque(db, ctx(), { chequeId: cheque.id, date: Date.now() });
-      await expect(clearCheque(db, ctx(), { chequeId: cheque.id, accountId: bankId, date: Date.now() })).rejects.toThrow("Deposit it again");
+      await expect(clearCheque(db, ctx(), { chequeId: cheque.id, accountId: bankId, date: Date.now() })).rejects.toThrow(
+        "Deposit it again",
+      );
 
       expect((await redepositCheque(db, ctx(), cheque.id)).status).toBe("pending");
       await clearCheque(db, ctx(), { chequeId: cheque.id, accountId: bankId, date: Date.now() });
@@ -358,7 +448,14 @@ describe("khata improvements (integration)", () => {
 
     it("a pending cheque that bounces posts nothing but the charge; charges are for received cheques only", async () => {
       const party = await customerOwing(1_000);
-      const got = await recordCheque(db, ctx(), { partyId: party.id, direction: "in", number: "1", bank: "HBL", amount: 1_000, chequeDate: today() });
+      const got = await recordCheque(db, ctx(), {
+        partyId: party.id,
+        direction: "in",
+        number: "1",
+        bank: "HBL",
+        amount: 1_000,
+        chequeDate: today(),
+      });
       await bounceCheque(db, ctx(), { chequeId: got.id, date: Date.now() });
       expect(await balance(party.id)).toBe(100_000);
 
@@ -378,21 +475,51 @@ describe("khata improvements (integration)", () => {
 
     it("cancels a waiting or bounced cheque, never a cleared one; redeposit only after a bounce", async () => {
       const party = await customerOwing(1_000);
-      const a = await recordCheque(db, ctx(), { partyId: party.id, direction: "in", number: "1", bank: "HBL", amount: 100, chequeDate: today() });
+      const a = await recordCheque(db, ctx(), {
+        partyId: party.id,
+        direction: "in",
+        number: "1",
+        bank: "HBL",
+        amount: 100,
+        chequeDate: today(),
+      });
       await expect(redepositCheque(db, ctx(), a.id)).rejects.toThrow("Only a bounced cheque");
       expect((await cancelCheque(db, ctx(), a.id)).status).toBe("cancelled");
       await expect(cancelCheque(db, ctx(), a.id)).rejects.toThrow("already cancelled");
-      await expect(clearCheque(db, ctx(), { chequeId: a.id, accountId: bankId, date: Date.now() })).rejects.toThrow("was cancelled");
+      await expect(clearCheque(db, ctx(), { chequeId: a.id, accountId: bankId, date: Date.now() })).rejects.toThrow(
+        "was cancelled",
+      );
 
-      const b = await recordCheque(db, ctx(), { partyId: party.id, direction: "in", number: "2", bank: "HBL", amount: 100, chequeDate: today() });
+      const b = await recordCheque(db, ctx(), {
+        partyId: party.id,
+        direction: "in",
+        number: "2",
+        bank: "HBL",
+        amount: 100,
+        chequeDate: today(),
+      });
       await clearCheque(db, ctx(), { chequeId: b.id, accountId: bankId, date: Date.now() });
       await expect(cancelCheque(db, ctx(), b.id)).rejects.toThrow("mark it bounced");
     });
 
     it("lists cheques soonest first with the party's name, and stays inside its own shop", async () => {
       const party = await customerOwing(1_000);
-      await recordCheque(db, ctx(), { partyId: party.id, direction: "in", number: "later", bank: "HBL", amount: 100, chequeDate: today() + 5 * DAY });
-      await recordCheque(db, ctx(), { partyId: party.id, direction: "in", number: "sooner", bank: "HBL", amount: 100, chequeDate: today() });
+      await recordCheque(db, ctx(), {
+        partyId: party.id,
+        direction: "in",
+        number: "later",
+        bank: "HBL",
+        amount: 100,
+        chequeDate: today() + 5 * DAY,
+      });
+      await recordCheque(db, ctx(), {
+        partyId: party.id,
+        direction: "in",
+        number: "sooner",
+        bank: "HBL",
+        amount: 100,
+        chequeDate: today(),
+      });
       const list = await listCheques(db, businessId);
       expect(list.map((c) => [c.number, c.partyName])).toEqual([
         ["sooner", "Ali"],
@@ -401,11 +528,15 @@ describe("khata improvements (integration)", () => {
 
       const other = (await insertRow(db, businesses, { name: "Other", businessType: "retail" }))!.id;
       expect(await listCheques(db, other)).toEqual([]);
-      await expect(clearCheque(db, { businessId: other }, { chequeId: list[0]!.id, accountId: bankId, date: Date.now() })).rejects.toThrow(
-        "Cheque not found.",
-      );
       await expect(
-        recordCheque(db, { businessId: other }, { partyId: party.id, direction: "in", number: "x", bank: "x", amount: 1, chequeDate: today() }),
+        clearCheque(db, { businessId: other }, { chequeId: list[0]!.id, accountId: bankId, date: Date.now() }),
+      ).rejects.toThrow("Cheque not found.");
+      await expect(
+        recordCheque(
+          db,
+          { businessId: other },
+          { partyId: party.id, direction: "in", number: "x", bank: "x", amount: 1, chequeDate: today() },
+        ),
       ).rejects.toThrow("Party not found.");
     });
   });
@@ -415,13 +546,32 @@ describe("khata improvements (integration)", () => {
 
     it("lists overdue customers who haven't opted out, aren't covered by waiting cheques, and weren't reminded this week", async () => {
       const due = await createParty(db, ctx(), { name: "Due", type: "customer", openingBalance: 1_000 });
-      const optedOut = await createParty(db, ctx(), { name: "Opted out", type: "customer", openingBalance: 1_000, remindersOff: true });
+      const optedOut = await createParty(db, ctx(), {
+        name: "Opted out",
+        type: "customer",
+        openingBalance: 1_000,
+        remindersOff: true,
+      });
       const covered = await createParty(db, ctx(), { name: "Covered", type: "customer", openingBalance: 1_000 });
       const partlyCovered = await createParty(db, ctx(), { name: "Partly", type: "customer", openingBalance: 1_000 });
       const reminded = await createParty(db, ctx(), { name: "Reminded", type: "customer", openingBalance: 1_000 });
       await createParty(db, ctx(), { name: "We owe", type: "both", openingBalance: -1_000 });
-      await recordCheque(db, ctx(), { partyId: covered.id, direction: "in", number: "1", bank: "HBL", amount: 1_000, chequeDate: later });
-      await recordCheque(db, ctx(), { partyId: partlyCovered.id, direction: "in", number: "2", bank: "HBL", amount: 400, chequeDate: later });
+      await recordCheque(db, ctx(), {
+        partyId: covered.id,
+        direction: "in",
+        number: "1",
+        bank: "HBL",
+        amount: 1_000,
+        chequeDate: later,
+      });
+      await recordCheque(db, ctx(), {
+        partyId: partlyCovered.id,
+        direction: "in",
+        number: "2",
+        bank: "HBL",
+        amount: 400,
+        chequeDate: later,
+      });
       await markPartyReminded(db, businessId, reminded.id, later - 2 * DAY);
 
       const { rows } = await getReceivablesAgeing(db, businessId, { asOf: later });
@@ -441,7 +591,9 @@ describe("khata improvements (integration)", () => {
       // Not overdue yet → not due, whatever else.
       expect((await getReceivablesAgeing(db, businessId, { asOf: Date.now() })).rows.some((r) => r.dueForReminder)).toBe(false);
       // A week after the last reminder, they're back on the list.
-      expect((await getReceivablesAgeing(db, businessId, { asOf: later + 5 * DAY, partyId: reminded.id })).rows[0]!.dueForReminder).toBe(true);
+      expect(
+        (await getReceivablesAgeing(db, businessId, { asOf: later + 5 * DAY, partyId: reminded.id })).rows[0]!.dueForReminder,
+      ).toBe(true);
       expect(due.id).toBeTruthy();
     });
 
@@ -466,9 +618,19 @@ describe("khata improvements (integration)", () => {
     });
     await clearCheque(db, ctx(), { chequeId: cheque.id, accountId: bankId, date: Date.now() - 1000 });
     await bounceCheque(db, ctx(), { chequeId: cheque.id, charge: 5, date: Date.now() });
-    await recordPartyPayment(db, ctx(), { partyId: party.id, accountId: bankId, direction: "in", amount: 10, date: Date.now() + 1000 });
+    await recordPartyPayment(db, ctx(), {
+      partyId: party.id,
+      accountId: bankId,
+      direction: "in",
+      amount: 10,
+      date: Date.now() + 1000,
+    });
     const { rows } = await getPartyStatement(db, { businessId, partyId: party.id, dateStart: 0, dateEnd: Date.now() + DAY });
-    const pick = (r: (typeof rows)[number]) => ({ refType: r.refType, chequeNumber: r.chequeNumber, reversedRefType: r.reversedRefType });
+    const pick = (r: (typeof rows)[number]) => ({
+      refType: r.refType,
+      chequeNumber: r.chequeNumber,
+      reversedRefType: r.reversedRefType,
+    });
     expect(rows.map(pick)).toEqual(
       expect.arrayContaining([
         { refType: "cheque", chequeNumber: "777", reversedRefType: null },

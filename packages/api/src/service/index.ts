@@ -44,6 +44,7 @@ import {
   recordPartyPayment,
   editPartyPayment,
   deletePartyPayment,
+  listDeletedPartyPayments,
   getOpenBills,
   listItemsWithStock,
   type ItemsListOptions,
@@ -127,6 +128,7 @@ import {
   closeAccount,
   recordMoney,
   voidMoneyEntry,
+  listDeletedMoneyEntries,
   listLoans,
   listIncomeCategories,
   listMoneyBook,
@@ -617,17 +619,25 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
       return corrected;
     },
 
-    partiesDeletePayment: async (s, entryId: string) => {
-      const result = await deletePartyPayment(db, { businessId: requireContext(s).business.id }, entryId);
+    partiesDeletePayment: async (s, entryId: string, why: DeleteReasonInput) => {
+      const result = await deletePartyPayment(
+        db,
+        { ...branchCtx(s), userId: s.user?.id },
+        entryId,
+        why ?? ({} as DeleteReasonInput),
+      );
       await audit(s, {
         action: "payment.delete",
         entityType: "ledger_entry",
         entityId: entryId,
         summary: "Deleted a khata payment (reversed)",
-        details: { entryId },
+        details: { entryId, reason: why?.reason, note: why?.note },
       });
       return result;
     },
+
+    partiesDeletedPayments: async (s, partyId: string) =>
+      listDeletedPartyPayments(db, { businessId: requireContext(s).business.id, partyId: String(partyId) }),
 
     partiesAreas: async (s) => listPartyAreas(db, requireContext(s).business.id),
 
@@ -1231,12 +1241,14 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
 
     salesOpenExchangeCredits: async (s) => listOpenExchangeCredits(db, requireContext(s).business.id),
 
-    expensesList: async (s, dateStart: number, dateEnd: number, branchId?: string) =>
+    // Deleted expenses are a report (who deleted what): reports.view only.
+    expensesList: async (s, dateStart: number, dateEnd: number, branchId?: string, options?: { deleted?: boolean }) =>
       listExpenses(db, {
         businessId: requireContext(s).business.id,
         dateStart: Number(dateStart),
         dateEnd: Number(dateEnd),
         branchId: viewBranch(s, branchId),
+        deleted: options?.deleted === true && hasPermission(s.user?.role, "reports.view"),
       }),
 
     expensesCategories: async (s) => listExpenseCategories(db, requireContext(s).business.id),
@@ -1258,14 +1270,19 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
       return expense;
     },
 
-    expensesVoid: async (s, expenseId: string) => {
-      const voided = await voidExpense(db, requireContext(s).business.id, String(expenseId));
+    expensesVoid: async (s, expenseId: string, why: DeleteReasonInput) => {
+      const voided = await voidExpense(
+        db,
+        { ...branchCtx(s), userId: s.user?.id },
+        String(expenseId),
+        why ?? ({} as DeleteReasonInput),
+      );
       await audit(s, {
         action: "expense.void",
         entityType: "expense",
         entityId: voided.id,
-        summary: `Voided expense: ${voided.category} ${formatMoney(voided.amount)}`,
-        details: { category: voided.category, amount: voided.amount },
+        summary: `Deleted expense: ${voided.category} ${formatMoney(voided.amount)}`,
+        details: { category: voided.category, amount: voided.amount, reason: why?.reason, note: why?.note },
       });
       return voided;
     },
@@ -1425,6 +1442,8 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
         // A cashier's own-sales limit always wins over a Staff filter they might send.
         createdBy: ownToday ? (s.user?.id ?? "") : filters?.createdBy,
         branchId: viewBranch(s, filters?.branchId),
+        // Deleted bills are a report (who deleted what): reports.view only.
+        deleted: filters?.deleted === true && !ownToday,
       });
     },
 
@@ -1484,17 +1503,30 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
       return entry;
     },
 
-    accountsVoidMoney: async (s, entryId: string) => {
-      const voided = await voidMoneyEntry(db, requireContext(s).business.id, String(entryId));
+    accountsVoidMoney: async (s, entryId: string, why: DeleteReasonInput) => {
+      const voided = await voidMoneyEntry(
+        db,
+        { ...branchCtx(s), userId: s.user?.id },
+        String(entryId),
+        why ?? ({} as DeleteReasonInput),
+      );
       await audit(s, {
         action: "cash.moneyEntryVoid",
         entityType: "money_entry",
         entityId: voided.id,
-        summary: `Voided money entry (${voided.kind.replace(/_/g, " ")}): ${formatMoney(voided.amount)}`,
-        details: { kind: voided.kind, amount: voided.amount, accountId: voided.accountId },
+        summary: `Deleted money entry (${voided.kind.replace(/_/g, " ")}): ${formatMoney(voided.amount)}`,
+        details: { kind: voided.kind, amount: voided.amount, accountId: voided.accountId, reason: why?.reason, note: why?.note },
       });
       return voided;
     },
+
+    accountsDeletedMoney: async (s, dateStart: number, dateEnd: number, branchId?: string) =>
+      listDeletedMoneyEntries(db, {
+        businessId: requireContext(s).business.id,
+        dateStart: Number(dateStart),
+        dateEnd: Number(dateEnd),
+        branchId: viewBranch(s, branchId),
+      }),
 
     accountsLoans: async (s) => listLoans(db, requireContext(s).business.id),
 

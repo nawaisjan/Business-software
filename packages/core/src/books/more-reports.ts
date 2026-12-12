@@ -1,7 +1,12 @@
-import { and, asc, desc, eq, gte, inArray, isNotNull, lt, lte, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, lt, lte, notExists, sql, type SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import {
+  accountLedger,
   auditLog,
+  deletions,
+  expenses,
   items,
+  ledgerEvents,
   journalEntries,
   journalLines,
   ledgerAccounts,
@@ -15,7 +20,7 @@ import {
   users,
   type DbClient,
 } from "@business-suite/db";
-import type { LedgerAccountRole, MoneyEntryKind } from "@business-suite/types";
+import type { DeleteReason, LedgerAccountRole, MoneyEntryKind } from "@business-suite/types";
 import { ledgerAccountIdFor } from "./chart";
 import { checkPeriods, describeEntries, type Period } from "./statements";
 
@@ -27,9 +32,17 @@ import { checkPeriods, describeEntries, type Period } from "./statements";
 
 const inPeriod = (column: Parameters<typeof gte>[0], p: Period) => and(gte(column, p.start), lte(column, p.end))!;
 /** + on the document's date, − on the day it was voided (the books' rule). */
-const countedIn = (date: SQL | Parameters<typeof gte>[0], voidedAt: Parameters<typeof gte>[0], amount: SQL | Parameters<typeof gte>[0], p: Period) =>
+const countedIn = (
+  date: SQL | Parameters<typeof gte>[0],
+  voidedAt: Parameters<typeof gte>[0],
+  amount: SQL | Parameters<typeof gte>[0],
+  p: Period,
+) =>
   sql<number>`COALESCE(SUM(CASE WHEN ${inPeriod(date, p)} THEN ${amount} ELSE 0 END), 0) - COALESCE(SUM(CASE WHEN ${voidedAt} IS NOT NULL AND ${inPeriod(voidedAt, p)} THEN ${amount} ELSE 0 END), 0)`;
-const rangeOf = (periods: Period[]) => ({ start: Math.min(...periods.map((p) => p.start)), end: Math.max(...periods.map((p) => p.end)) });
+const rangeOf = (periods: Period[]) => ({
+  start: Math.min(...periods.map((p) => p.start)),
+  end: Math.max(...periods.map((p) => p.end)),
+});
 
 export const LIST_LIMIT = 2000;
 
@@ -53,7 +66,11 @@ export interface TransactionRow {
 }
 
 /** Every entry in the books for the period, newest first (at most LIST_LIMIT). */
-export async function getAllTransactions(db: DbClient, businessId: string, period: Period): Promise<{ rows: TransactionRow[]; more: boolean }> {
+export async function getAllTransactions(
+  db: DbClient,
+  businessId: string,
+  period: Period,
+): Promise<{ rows: TransactionRow[]; more: boolean }> {
   checkPeriods([period]);
   // The money side: a sale's stock and cost-of-goods lines would double its size.
   const money = sql`COALESCE(${ledgerAccounts.role}, '') NOT IN ('inventory', 'cogs')`;
@@ -125,7 +142,12 @@ const GROUP_ROLES: Record<MovementGroup, LedgerAccountRole[]> = {
 };
 
 /** Start, money in, money out and end for each loan, or for the owner's money accounts. */
-export async function getAccountMovements(db: DbClient, businessId: string, group: MovementGroup, period: Period): Promise<MovementRow[]> {
+export async function getAccountMovements(
+  db: DbClient,
+  businessId: string,
+  group: MovementGroup,
+  period: Period,
+): Promise<MovementRow[]> {
   checkPeriods([period]);
   if (!MOVEMENT_GROUPS.includes(group)) throw new Error("That report can't be opened.");
   const before = lt(journalLines.date, period.start);
@@ -140,7 +162,13 @@ export async function getAccountMovements(db: DbClient, businessId: string, grou
     })
     .from(journalLines)
     .innerJoin(ledgerAccounts, eq(ledgerAccounts.id, journalLines.ledgerAccountId))
-    .where(and(eq(journalLines.businessId, businessId), inArray(ledgerAccounts.role, GROUP_ROLES[group]), lte(journalLines.date, period.end)))
+    .where(
+      and(
+        eq(journalLines.businessId, businessId),
+        inArray(ledgerAccounts.role, GROUP_ROLES[group]),
+        lte(journalLines.date, period.end),
+      ),
+    )
     .groupBy(ledgerAccounts.id, ledgerAccounts.name)
     .orderBy(asc(ledgerAccounts.name));
 
@@ -156,7 +184,10 @@ export async function getAccountMovements(db: DbClient, businessId: string, grou
 
   if (group === "loans") {
     const interest = await db
-      .select({ loanId: moneyEntries.loanId, total: countedIn(moneyEntries.date, moneyEntries.voidedAt, moneyEntries.interest, period) })
+      .select({
+        loanId: moneyEntries.loanId,
+        total: countedIn(moneyEntries.date, moneyEntries.voidedAt, moneyEntries.interest, period),
+      })
       .from(moneyEntries)
       .where(and(eq(moneyEntries.businessId, businessId), eq(moneyEntries.kind, "loan_repaid"), isNotNull(moneyEntries.loanId)))
       .groupBy(moneyEntries.loanId);
@@ -180,7 +211,12 @@ export interface PartyTotalsRow {
 }
 
 /** Sales per customer (or purchases per supplier) for each period, biggest first. */
-export async function getPartyTotals(db: DbClient, businessId: string, side: PartySide, periods: Period[]): Promise<PartyTotalsRow[]> {
+export async function getPartyTotals(
+  db: DbClient,
+  businessId: string,
+  side: PartySide,
+  periods: Period[],
+): Promise<PartyTotalsRow[]> {
   checkPeriods(periods);
   if (!PARTY_SIDES.includes(side)) throw new Error("That report can't be opened.");
   const { start, end } = rangeOf(periods);
@@ -202,7 +238,13 @@ export async function getPartyTotals(db: DbClient, businessId: string, side: Par
         })
         .from(sales)
         .leftJoin(parties, eq(parties.id, sales.partyId))
-        .where(and(eq(sales.businessId, businessId), lte(sales.date, end), sql`(${sales.date} >= ${start} OR ${sales.voidedAt} >= ${start})`))
+        .where(
+          and(
+            eq(sales.businessId, businessId),
+            lte(sales.date, end),
+            sql`(${sales.date} >= ${start} OR ${sales.voidedAt} >= ${start})`,
+          ),
+        )
         .groupBy(sales.partyId, parties.name);
       for (const r of billed) add(r.partyId, r.name, i, Number(r.amount));
       const returned = await db
@@ -290,20 +332,34 @@ export async function getDiscounts(db: DbClient, businessId: string, periods: Pe
 
 export interface VoidOrReturnRow {
   id: string;
-  kind: "void" | "saleReturn" | "purchaseReturn";
+  /** A deleted sale ("void"), expense, money entry or khata payment, or a return. */
+  kind: "void" | "expense" | "money" | "payment" | "saleReturn" | "purchaseReturn";
   date: number;
+  /** The bill or return number; "" for an entry without one. */
   number: string;
   /** For a return: the original bill's number, when known. */
   against: string | null;
+  /** What it was: an expense's category, a money entry's kind (MoneyEntryKind); null otherwise. */
+  detail: string | null;
   partyName: string | null;
-  /** Paisa: the voided bill's total, or the refund. */
+  /** Paisa: the deleted bill's total or entry's amount, or the refund. */
   amount: number;
   /** Who did it, when known. */
   byName: string | null;
+  /** A return's reason as typed. */
   reason: string | null;
+  /** A delete's reason (plans/research/bills.md "Deleted bills"); null for a return or an old delete. */
+  why: { reason: DeleteReason; note: string | null } | null;
 }
 
-/** Every voided sale and every return in the period, newest first. */
+const replacement = alias(sales, "replacement");
+const deleter = alias(users, "deleter");
+
+/**
+ * Deleted entries and returns (plans/research/bills.md "Deleted bills"): every bill or entry a
+ * person deleted in the period, with who and why, and every return, newest first. An edit's old
+ * bill isn't a delete: it's left out.
+ */
 export async function getVoidsAndReturns(db: DbClient, businessId: string, period: Period): Promise<VoidOrReturnRow[]> {
   checkPeriods([period]);
   const voids = await db
@@ -313,12 +369,24 @@ export async function getVoidsAndReturns(db: DbClient, businessId: string, perio
       number: sales.invoiceNumber,
       partyName: parties.name,
       amount: sales.total,
-      byName: auditLog.userName,
+      byName: sql<string | null>`COALESCE(${deleter.name}, ${auditLog.userName})`,
+      deleteReason: sales.voidReason,
+      deleteNote: sales.voidNote,
     })
     .from(sales)
     .leftJoin(parties, eq(parties.id, sales.partyId))
+    .leftJoin(deleter, eq(deleter.id, sales.voidedBy))
+    // Bills deleted before who and why were kept: the audit log knows who.
     .leftJoin(auditLog, and(eq(auditLog.action, "sale.void"), eq(auditLog.entityId, sales.id)))
-    .where(and(eq(sales.businessId, businessId), isNotNull(sales.voidedAt), inPeriod(sales.voidedAt, period)));
+    .where(
+      and(
+        eq(sales.businessId, businessId),
+        isNotNull(sales.voidedAt),
+        inPeriod(sales.voidedAt, period),
+        notExists(db.select({ id: replacement.id }).from(replacement).where(eq(replacement.replacesSaleId, sales.id))),
+      ),
+    );
+  const deleted = await getDeletedEntries(db, businessId, period);
   const original = sql<string>`(SELECT ${sales.invoiceNumber} FROM ${sales} WHERE ${sales.id} = ${saleReturns.saleId})`;
   const saleBack = await db
     .select({
@@ -351,11 +419,88 @@ export async function getVoidsAndReturns(db: DbClient, businessId: string, perio
     .leftJoin(parties, eq(parties.id, purchaseReturns.partyId))
     .leftJoin(users, eq(users.id, purchaseReturns.createdBy))
     .where(and(eq(purchaseReturns.businessId, businessId), inPeriod(purchaseReturns.date, period)));
+  const returned = { detail: null, why: null };
   return [
-    ...voids.map((r): VoidOrReturnRow => ({ ...r, date: r.date!, kind: "void", against: null, reason: null })),
-    ...saleBack.map((r): VoidOrReturnRow => ({ ...r, kind: "saleReturn" })),
-    ...purchaseBack.map((r): VoidOrReturnRow => ({ ...r, kind: "purchaseReturn" })),
+    ...voids.map(({ deleteReason, deleteNote, ...r }): VoidOrReturnRow => ({
+      ...r,
+      date: r.date!,
+      kind: "void",
+      against: null,
+      detail: null,
+      reason: null,
+      why: deleteReason ? { reason: deleteReason, note: deleteNote } : null,
+    })),
+    ...deleted,
+    ...saleBack.map((r): VoidOrReturnRow => ({ ...r, ...returned, kind: "saleReturn" })),
+    ...purchaseBack.map((r): VoidOrReturnRow => ({ ...r, ...returned, kind: "purchaseReturn" })),
   ].sort((a, b) => b.date - a.date || a.number.localeCompare(b.number));
+}
+
+/** Expenses, money entries and khata payments deleted in the period (the `deletions` record). */
+async function getDeletedEntries(db: DbClient, businessId: string, period: Period): Promise<VoidOrReturnRow[]> {
+  const base = {
+    id: deletions.refId,
+    date: deletions.createdAt,
+    byName: users.name,
+    deleteReason: deletions.reason,
+    deleteNote: deletions.note,
+  };
+  const recorded = (kind: "expense" | "money_entry" | "party_payment") =>
+    and(eq(deletions.businessId, businessId), eq(deletions.kind, kind), inPeriod(deletions.createdAt, period));
+  const [expenseRows, moneyRows, paymentRows] = await Promise.all([
+    db
+      .select({ ...base, detail: expenses.category, partyName: parties.name, amount: expenses.amount })
+      .from(deletions)
+      .innerJoin(expenses, eq(expenses.id, deletions.refId))
+      .leftJoin(parties, eq(parties.id, expenses.partyId))
+      .leftJoin(users, eq(users.id, deletions.deletedBy))
+      .where(recorded("expense")),
+    db
+      .select({ ...base, detail: moneyEntries.kind, amount: moneyEntries.amount })
+      .from(deletions)
+      .innerJoin(moneyEntries, eq(moneyEntries.id, deletions.refId))
+      .leftJoin(users, eq(users.id, deletions.deletedBy))
+      .where(recorded("money_entry")),
+    db
+      .select({ ...base, partyName: parties.name, amount: accountLedger.amountDelta })
+      .from(deletions)
+      .innerJoin(ledgerEvents, eq(ledgerEvents.id, deletions.refId))
+      .innerJoin(parties, eq(parties.id, ledgerEvents.partyId))
+      .leftJoin(accountLedger, and(eq(accountLedger.refType, "payment"), eq(accountLedger.refId, ledgerEvents.id)))
+      .leftJoin(users, eq(users.id, deletions.deletedBy))
+      .where(recorded("party_payment")),
+  ]);
+  const row = (
+    kind: VoidOrReturnRow["kind"],
+    {
+      deleteReason,
+      deleteNote,
+      ...r
+    }: {
+      id: string;
+      date: number;
+      byName: string | null;
+      deleteReason: DeleteReason;
+      deleteNote: string | null;
+      amount: number | null;
+    },
+    rest: { detail?: string | null; partyName?: string | null },
+  ): VoidOrReturnRow => ({
+    ...r,
+    kind,
+    amount: Math.abs(r.amount ?? 0),
+    number: "",
+    against: null,
+    detail: rest.detail ?? null,
+    partyName: rest.partyName ?? null,
+    reason: null,
+    why: { reason: deleteReason, note: deleteNote },
+  });
+  return [
+    ...expenseRows.map((r) => row("expense", r, r)),
+    ...moneyRows.map((r) => row("money", r, r)),
+    ...paymentRows.map((r) => row("payment", r, r)),
+  ];
 }
 
 /* ---------------- Stock movement ---------------- */
@@ -417,7 +562,11 @@ export async function getStockMovement(db: DbClient, businessId: string, period:
         outQty: -n(r.outQty) || 0,
         outValue: -n(r.outValue) || 0,
       };
-      return { ...row, closingQty: row.openingQty + row.inQty - row.outQty, closingValue: row.openingValue + row.inValue - row.outValue };
+      return {
+        ...row,
+        closingQty: row.openingQty + row.inQty - row.outQty,
+        closingValue: row.openingValue + row.inValue - row.outValue,
+      };
     })
     .filter((r) => r.openingQty || r.openingValue || r.inQty || r.outQty || r.inValue || r.outValue);
 }

@@ -49,8 +49,8 @@
     "fromSuppliers": "Discounts from suppliers"
   },
   "voids": {
-    "title": "Voids and returns",
-    "description": "Cancelled bills and goods returned, with who did it.",
+    "title": "Deleted and returned",
+    "description": "Bills and entries that were deleted, and goods returned, with who did it and why.",
     "date": "Date",
     "kind": "What",
     "number": "Number",
@@ -60,7 +60,10 @@
     "by": "By",
     "reason": "Reason",
     "kinds": {
-      "void": "Cancelled sale",
+      "void": "Deleted sale",
+      "expense": "Deleted expense",
+      "money": "Deleted money entry",
+      "payment": "Deleted khata entry",
       "saleReturn": "Sale return",
       "purchaseReturn": "Purchase return"
     }

@@ -86,12 +86,12 @@ export function useAlertItems(): { items: AlertItem[]; loading: boolean } {
       icon: PackageX,
       text: t("lowStock", { count: a.lowStock.count, out: a.lowStock.out }),
     });
-  if (a?.deletedBills)
+  if (a?.deleted)
     items.push({
-      key: "deletedBills",
-      to: "/sales?view=deleted",
+      key: "deleted",
+      to: "/reports/voids-and-returns",
       icon: Trash2,
-      text: t("deletedBills", { count: a.deletedBills.count }),
+      text: t("deletedByStaff", { count: a.deleted.count }),
     });
   const b = backup.isSuccess && backupOn ? backup.data : undefined;
   const staleDays = b?.lastAutomaticAt != null ? Math.floor((Date.now() - b.lastAutomaticAt) / DAY) : 0;

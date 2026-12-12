@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ArrowDownCircle, ArrowUpCircle } from "lucide-react";
 import { Button, Input, Modal, Select, useToast } from "@business-suite/ui";
 import { formatMoney, MONEY_ENTRY_KINDS, MONEY_IN_KINDS, type MoneyEntryKind } from "@business-suite/types";
-import type { AccountWithBalance } from "@business-suite/core";
+import type { AccountWithBalance, DeletedMoneyEntry } from "@business-suite/core";
 import { dateInputValue, parseDateInputStart } from "../../lib/date-range";
 import { invalidateBusinessData } from "../../lib/invalidate";
 import { ipcErrorMessage } from "../../lib/errors";
@@ -29,6 +29,7 @@ export function MoneyModal({
   accounts,
   initialKind = "owner_in",
   title,
+  from,
   onClose,
 }: {
   open: boolean;
@@ -38,12 +39,16 @@ export function MoneyModal({
   initialKind?: MoneyEntryKind;
   /** The button's own words (Cash & Bank → Cash says "Cash in / out"). */
   title?: string;
+  /** Bring back: starts filled from this deleted entry, saved as a new one linked to it. */
+  from?: DeletedMoneyEntry | null;
   onClose: () => void;
 }) {
   const { t } = useTranslation(["cashBank", "common"]);
   const queryClient = useQueryClient();
   const toast = useToast();
-  const [accountId, setAccountId] = React.useState(() => (accounts.find((a) => a.type === "cash") ?? accounts[0])?.id ?? "");
+  const [accountId, setAccountId] = React.useState(
+    () => from?.accountId ?? (accounts.find((a) => a.type === "cash") ?? accounts[0])?.id ?? "",
+  );
   const { data: loans = [] } = useQuery({ queryKey: ["loans"], queryFn: () => window.api.listLoans(), enabled: open });
   const { data: categories = [] } = useQuery({
     queryKey: ["income-categories"],
@@ -51,15 +56,16 @@ export function MoneyModal({
     enabled: open,
   });
 
-  const [direction, setDirection] = React.useState<"in" | "out">(MONEY_IN_KINDS.includes(initialKind) ? "in" : "out");
-  const [kind, setKind] = React.useState<MoneyEntryKind>(initialKind);
-  const [amount, setAmount] = React.useState("");
-  const [interest, setInterest] = React.useState("");
-  const [lender, setLender] = React.useState("");
-  const [loanId, setLoanId] = React.useState("");
-  const [category, setCategory] = React.useState("");
-  const [date, setDate] = React.useState(() => dateInputValue(Date.now()));
-  const [note, setNote] = React.useState("");
+  const startKind = from?.kind ?? initialKind;
+  const [direction, setDirection] = React.useState<"in" | "out">(MONEY_IN_KINDS.includes(startKind) ? "in" : "out");
+  const [kind, setKind] = React.useState<MoneyEntryKind>(startKind);
+  const [amount, setAmount] = React.useState(from ? String(from.amount / 100) : "");
+  const [interest, setInterest] = React.useState(from?.interest ? String(from.interest / 100) : "");
+  const [lender, setLender] = React.useState(from?.kind === "loan_taken" ? (from.lender ?? "") : "");
+  const [loanId, setLoanId] = React.useState(from?.kind === "loan_repaid" ? (from.loanId ?? "") : "");
+  const [category, setCategory] = React.useState(from?.category ?? "");
+  const [date, setDate] = React.useState(() => dateInputValue(from?.date ?? Date.now()));
+  const [note, setNote] = React.useState(from?.note ?? "");
 
   const owing = loans.filter((l) => l.owed > 0);
   const chosenLoan = loans.find((l) => l.id === (loanId || owing[0]?.id));
@@ -78,6 +84,7 @@ export function MoneyModal({
         note: note.trim() || undefined,
         // Today keeps the current time (so the list orders correctly); a past date starts that day.
         date: date === dateInputValue(Date.now()) ? Date.now() : (parseDateInputStart(date) ?? Date.now()),
+        remadeFromId: from?.id,
       });
     },
     onSuccess: (entry) => {
@@ -111,6 +118,7 @@ export function MoneyModal({
       open={open}
       onOpenChange={(o) => !o && onClose()}
       title={title ?? t("cashBank:money.button")}
+      description={from ? t("cashBank:deleted.remaking") : undefined}
       footer={
         <>
           <Button variant="outline" onClick={onClose}>

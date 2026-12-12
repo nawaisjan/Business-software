@@ -28,10 +28,20 @@ describe("payments, cheques and starting balances in the books (integration)", (
 
   it("starting balances: what a customer owes, cash in a new account, opening stock — all against the owner's starting money", async () => {
     const ali = await party("customer", 1000);
-    expect((await booked(db, "opening_balance", ali.id)).byAccount).toEqual({ "Customers owe you": 100000, "Owner's starting money": -100000 });
+    expect((await booked(db, "opening_balance", ali.id)).byAccount).toEqual({
+      "Customers owe you": 100000,
+      "Owner's starting money": -100000,
+    });
     const bank = await createAccount(db, { businessId }, { name: "Meezan Bank", type: "bank", openingBalance: 5000 });
-    expect((await booked(db, "account", bank.id)).byAccount).toEqual({ "Meezan Bank": 500000, "Owner's starting money": -500000 });
-    const soap = await createItem(db, { businessId, warehouseId }, { name: "Soap", salePrice: 150, purchasePrice: 100, openingStock: 5 });
+    expect((await booked(db, "account", bank.id)).byAccount).toEqual({
+      "Meezan Bank": 500000,
+      "Owner's starting money": -500000,
+    });
+    const soap = await createItem(
+      db,
+      { businessId, warehouseId },
+      { name: "Soap", salePrice: 150, purchasePrice: 100, openingStock: 5 },
+    );
     expect((await booked(db, "item", soap.id)).byAccount).toEqual({ Stock: 50000, "Owner's starting money": -50000 });
     const free = await createItem(db, { businessId, warehouseId }, { name: "Sample", salePrice: 10, openingStock: 5 });
     expect((await booked(db, "item", free.id)).byAccount).toEqual({}); // no cost known: nothing to post
@@ -79,9 +89,12 @@ describe("payments, cheques and starting balances in the books (integration)", (
       "Cash In Hand": -50000,
       "Discounts to customers": -2000,
     });
-    expect((await booked(db, "party_payment", edited.id)).byAccount).toEqual({ "Customers owe you": -30000, "Cash In Hand": 30000 });
+    expect((await booked(db, "party_payment", edited.id)).byAccount).toEqual({
+      "Customers owe you": -30000,
+      "Cash In Hand": 30000,
+    });
 
-    await deletePartyPayment(db, { businessId }, edited.id);
+    await deletePartyPayment(db, { businessId }, edited.id, { reason: "mistake" });
     expect((await booked(db, "reversal", edited.id)).byAccount).toEqual({ "Customers owe you": 30000, "Cash In Hand": -30000 });
   });
 
@@ -102,6 +115,9 @@ describe("payments, cheques and starting balances in the books (integration)", (
       byAccount: { "Customers owe you": 80000, "Cash In Hand": -80000 },
       dates: [bouncedOn],
     });
-    expect((await booked(db, "cheque_charge", cheque.id)).byAccount).toEqual({ "Customers owe you": 30000, "Other income": -30000 });
+    expect((await booked(db, "cheque_charge", cheque.id)).byAccount).toEqual({
+      "Customers owe you": 30000,
+      "Other income": -30000,
+    });
   });
 });

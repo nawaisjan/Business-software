@@ -10,7 +10,14 @@ import { voidSale } from "../invoice/void-sale";
 import { createParty } from "../ledger/create-party";
 import { recordPartyPayment } from "../ledger/record-party-payment";
 import { getBalanceSheet, getProfitAndLoss } from "./statements";
-import { getAccountMovements, getAllTransactions, getDiscounts, getPartyTotals, getStockMovement, getVoidsAndReturns } from "./more-reports";
+import {
+  getAccountMovements,
+  getAllTransactions,
+  getDiscounts,
+  getPartyTotals,
+  getStockMovement,
+  getVoidsAndReturns,
+} from "./more-reports";
 
 const now = Date.now();
 const all = { start: 0, end: now + 60_000 };
@@ -32,7 +39,13 @@ describe("the other reports agree with the books (integration)", () => {
 
     const loans = await getAccountMovements(db, businessId, "loans", all);
     expect(loans).toEqual([
-      expect.objectContaining({ name: "Loan from Bank Alfalah", increase: 100000, decrease: 25000, closing: 75000, interest: 5000 }),
+      expect.objectContaining({
+        name: "Loan from Bank Alfalah",
+        increase: 100000,
+        decrease: 25000,
+        closing: 75000,
+        interest: 5000,
+      }),
     ]);
     // Rs 300 repaid of which Rs 50 was interest (an expense): Rs 250 came off the loan.
     expect(byName(sheet.owe.rows)["Loan from Bank Alfalah"]).toBe(75000);
@@ -56,7 +69,12 @@ describe("the other reports agree with the books (integration)", () => {
     // Money entries say what they were, and an undone one keeps its kind.
     const money = txns.rows.filter((r) => r.refType === "money_entry");
     expect(money.every((r) => r.kind !== null)).toBe(true);
-    expect(money.filter((r) => r.kind === "owner_out").map((r) => r.reversal).sort()).toEqual([false, true]);
+    expect(
+      money
+        .filter((r) => r.kind === "owner_out")
+        .map((r) => r.reversal)
+        .sort(),
+    ).toEqual([false, true]);
     expect(money.find((r) => r.kind === "loan_taken")).toMatchObject({ amount: 100000, reversal: false });
     expect(txns.rows.filter((r) => r.refType !== "money_entry").every((r) => r.kind === null)).toBe(true);
   });
@@ -72,7 +90,9 @@ describe("the other reports agree with the books (integration)", () => {
       businessId = (await insertRow(db, businesses, { name: "Shop", businessType: "general_store" })).id;
       warehouseId = (await insertRow(db, warehouses, { businessId, name: "Main" })).id;
       cashId = (await insertRow(db, accounts, { businessId, name: "Cash", type: "cash" })).id;
-      soapId = (await createItem(db, { businessId, warehouseId }, { name: "Soap", salePrice: 150, purchasePrice: 100, openingStock: 20 })).id;
+      soapId = (
+        await createItem(db, { businessId, warehouseId }, { name: "Soap", salePrice: 150, purchasePrice: 100, openingStock: 20 })
+      ).id;
     });
 
     it("a sale voided a month later counts in its own month and comes off in the void's month; the void shows who did it", async () => {
@@ -82,19 +102,41 @@ describe("the other reports agree with the books (integration)", () => {
       const sale = await createSale(
         db,
         { businessId, warehouseId },
-        { partyId: ali.id, date: now - 30 * 86_400_000, channel: "invoice", items: [{ itemId: soapId, qty: 2, unitPrice: 150 }], discountFlat: 20 },
+        {
+          partyId: ali.id,
+          date: now - 30 * 86_400_000,
+          channel: "invoice",
+          items: [{ itemId: soapId, qty: 2, unitPrice: 150 }],
+          discountFlat: 20,
+        },
       );
       await voidSale(db, { businessId }, sale.id);
-      await insertRow(db, auditLog, { businessId, userName: "Sana", action: "sale.void", entityType: "sale", entityId: sale.id, summary: "Voided" });
+      await insertRow(db, auditLog, {
+        businessId,
+        userName: "Sana",
+        action: "sale.void",
+        entityType: "sale",
+        entityId: sale.id,
+        summary: "Voided",
+      });
 
       const both = [lastMonth, thisMonth];
-      expect(await getPartyTotals(db, businessId, "customers", both)).toEqual([{ partyId: ali.id, name: "Ali", amounts: [28000, -28000] }]);
+      expect(await getPartyTotals(db, businessId, "customers", both)).toEqual([
+        { partyId: ali.id, name: "Ali", amounts: [28000, -28000] },
+      ]);
       const pl = await getProfitAndLoss(db, businessId, both);
       expect(pl.sales.totals).toEqual([28000, -28000]);
       expect((await getDiscounts(db, businessId, both)).onBills).toEqual([2000, -2000]);
 
       expect(await getVoidsAndReturns(db, businessId, thisMonth)).toEqual([
-        expect.objectContaining({ kind: "void", number: sale.invoiceNumber, partyName: "Ali", amount: 28000, byName: "Sana" }),
+        expect.objectContaining({
+          kind: "void",
+          number: sale.invoiceNumber,
+          partyName: "Ali",
+          amount: 28000,
+          byName: "Sana",
+          why: null,
+        }),
       ]);
       const txns = await getAllTransactions(db, businessId, thisMonth);
       // The void, and the opening stock (the item was added today).
@@ -108,12 +150,18 @@ describe("the other reports agree with the books (integration)", () => {
 
       const stock = await getStockMovement(db, businessId, thisMonth);
       // Out 2 on the sale's day (before the period); in: the opening stock (today) and the 2 back from the void.
-      expect(stock).toEqual([expect.objectContaining({ name: "Soap", openingQty: -2, inQty: 22, outQty: 0, closingQty: 20, closingValue: 200000 })]);
+      expect(stock).toEqual([
+        expect.objectContaining({ name: "Soap", openingQty: -2, inQty: 22, outQty: 0, closingQty: 20, closingValue: 200000 }),
+      ]);
     });
 
     it("settlement discounts and refusals", async () => {
       const ali = await createParty(db, { businessId }, { name: "Ali", type: "customer", openingBalance: 500 });
-      await recordPartyPayment(db, { businessId }, { partyId: ali.id, accountId: cashId, direction: "in", amount: 480, discount: 20, date: now });
+      await recordPartyPayment(
+        db,
+        { businessId },
+        { partyId: ali.id, accountId: cashId, direction: "in", amount: 480, discount: 20, date: now },
+      );
       expect((await getDiscounts(db, businessId, [{ start: 0, end: now + 1 }])).onSettling).toEqual([2000]);
       await expect(getPartyTotals(db, businessId, "friends" as never, [{ start: 0, end: 1 }])).rejects.toThrow(/can't be opened/);
       await expect(getAccountMovements(db, businessId, "loans", { start: 5, end: 1 })).rejects.toThrow(/isn't valid/);

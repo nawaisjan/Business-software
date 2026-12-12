@@ -1,11 +1,12 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { eq } from "drizzle-orm";
-import { businesses, accounts, accountLedger, moneyEntries } from "@business-suite/db/schema";
+import { businesses, accounts, accountLedger, branches, moneyEntries, users } from "@business-suite/db/schema";
+import { updateBooksSettings } from "../books/month-lock";
 import { createTestDb } from "../test-utils/create-test-db";
 import { booked, forgetBooks } from "../test-utils/books";
 import { insertRow } from "../lib/db";
 import { getAccountBalance } from "./get-account-balance";
-import { listIncomeCategories, listLoans, recordMoney, voidMoneyEntry } from "./money-entries";
+import { listDeletedMoneyEntries, listIncomeCategories, listLoans, recordMoney, voidMoneyEntry } from "./money-entries";
 import { postHistoryToBooks } from "../books/post-history";
 import { getTrialBalance } from "../books/trial-balance";
 
@@ -112,20 +113,65 @@ describe("money in and out by hand (integration)", () => {
 
   it("voiding puts the money back and mirrors the books; it can't be voided twice", async () => {
     const entry = await money({ kind: "owner_out", amount: 400 });
-    await voidMoneyEntry(db, businessId, entry.id);
+    await voidMoneyEntry(db, { businessId }, entry.id, { reason: "mistake" });
     expect(await balance()).toBe(0);
     expect((await booked(db, "reversal", entry.id)).byAccount).toEqual({ "Cash In Hand": 40000, "Owner's money out": -40000 });
-    await expect(voidMoneyEntry(db, businessId, entry.id)).rejects.toThrow(/already voided/);
+    await expect(voidMoneyEntry(db, { businessId }, entry.id, { reason: "mistake" })).rejects.toThrow(/already deleted/);
     expect(await db.select().from(moneyEntries)).toMatchObject([{ id: entry.id, voidedAt: expect.any(Number) }]);
   });
 
   it("a loan that was partly repaid can't be voided until the repayments are", async () => {
     const taken = await money({ kind: "loan_taken", lender: "Uncle", amount: 1000 });
     const repaid = await money({ kind: "loan_repaid", loanId: taken.loanId!, amount: 200 });
-    await expect(voidMoneyEntry(db, businessId, taken.id)).rejects.toThrow(/Void the repayments first/);
-    await voidMoneyEntry(db, businessId, repaid.id);
-    await voidMoneyEntry(db, businessId, taken.id);
+    await expect(voidMoneyEntry(db, { businessId }, taken.id, { reason: "mistake" })).rejects.toThrow(
+      /Delete the payments first/,
+    );
+    await voidMoneyEntry(db, { businessId }, repaid.id, { reason: "mistake" });
+    await voidMoneyEntry(db, { businessId }, taken.id, { reason: "mistake" });
     expect((await listLoans(db, businessId))[0]!.owed).toBe(0);
+  });
+
+  it("Deleted entries: who deleted each and why; Bring back makes a new entry once", async () => {
+    const sana = (await insertRow(db, users, { businessId, name: "Sana", role: "admin", pinHash: "x" }))!.id;
+    const taken = await money({ kind: "loan_taken", lender: "Uncle", amount: 1000 });
+    await money({ kind: "owner_in", amount: 50 });
+    await voidMoneyEntry(db, { businessId, userId: sana }, taken.id, { reason: "test" });
+    const range = { businessId, dateStart: date - 1, dateEnd: date + 1 };
+    const [gone, ...rest] = await listDeletedMoneyEntries(db, range);
+    expect(rest).toEqual([]);
+    expect(gone).toMatchObject({
+      id: taken.id,
+      kind: "loan_taken",
+      amount: 100000,
+      lender: "Uncle",
+      accountName: "Cash In Hand",
+    });
+    expect(gone!.deleted).toEqual({ byName: "Sana", reason: "test", note: null, remadeAsId: null });
+
+    const again = await money({ kind: "loan_taken", loanId: taken.loanId!, amount: 1000, remadeFromId: taken.id });
+    expect((await listDeletedMoneyEntries(db, range))[0]!.deleted.remadeAsId).toBe(again.id);
+    await expect(money({ kind: "loan_taken", loanId: taken.loanId!, amount: 1000, remadeFromId: taken.id })).rejects.toThrow(
+      /already made again/,
+    );
+    expect(await balance()).toBe(105000);
+  });
+
+  it("refuses to delete an entry in a closed month or from another branch's till", async () => {
+    const old = await money({ kind: "owner_in", amount: 10 });
+    await updateBooksSettings(db, businessId, { accountantTools: false, closedThrough: date + 1 });
+    await expect(voidMoneyEntry(db, { businessId }, old.id, { reason: "mistake" })).rejects.toThrow(
+      /so this entry can't be deleted/,
+    );
+    await updateBooksSettings(db, businessId, { accountantTools: false, closedThrough: null, reason: "test" });
+    const lahore = (await insertRow(db, branches, { businessId, name: "Lahore" }))!.id;
+    const there = await recordMoney(
+      db,
+      { businessId, branchId: lahore },
+      { accountId: cashId, kind: "owner_in", amount: 5, date },
+    );
+    await expect(voidMoneyEntry(db, { businessId, branchId: "elsewhere" }, there.id, { reason: "mistake" })).rejects.toThrow(
+      "This entry was made at Lahore. Delete it at a Lahore till.",
+    );
   });
 
   it("income categories: the shop's own, most used first, then the defaults", async () => {
@@ -140,7 +186,7 @@ describe("money in and out by hand (integration)", () => {
     const taken = await money({ kind: "loan_taken", lender: "Uncle", amount: 1000 });
     await money({ kind: "loan_repaid", loanId: taken.loanId!, amount: 300, interest: 100 });
     const wrong = await money({ kind: "other_income", category: "Commission", amount: 50 });
-    await voidMoneyEntry(db, businessId, wrong.id);
+    await voidMoneyEntry(db, { businessId }, wrong.id, { reason: "mistake" });
     const before = await getTrialBalance(db, businessId);
     await forgetBooks(db);
     expect((await postHistoryToBooks(db, businessId)).leftover).toEqual([]);

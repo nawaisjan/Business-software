@@ -1,4 +1,4 @@
-import { and, eq, gte, lt, sql, asc, inArray, or } from "drizzle-orm";
+import { and, eq, gte, lt, not, sql, asc, inArray, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { ledgerEvents, accountLedger, cheques, type DbClient } from "@business-suite/db";
 
@@ -32,6 +32,21 @@ export interface GetPartyStatementInput {
   dateEnd: number;
 }
 
+/**
+ * Entries whose undo hides both rows (plans/research/bills.md "Deleted bills"): a deleted or edited
+ * bill or You gave / You got, and its settlement discount. The pair adds up to nothing, so the
+ * balance is the same; the khata reads as if the wrong entry was never made. A bounced cheque
+ * (also a reversal) stays: it really happened.
+ */
+const UNDONE_TYPES = sql.raw("'sale', 'payment', 'settlement_discount'");
+/** True for a row that was undone, or the row that undid it (index ledger_events_ref_idx). */
+const isUndonePair = sql`(
+  (${ledgerEvents.refType} IN (${UNDONE_TYPES}) AND EXISTS (
+    SELECT 1 FROM ledger_events undoing WHERE undoing.ref_type = 'reversal' AND undoing.ref_id = ${ledgerEvents.id}))
+  OR (${ledgerEvents.refType} = 'reversal' AND EXISTS (
+    SELECT 1 FROM ledger_events undone WHERE undone.id = ${ledgerEvents.refId} AND undone.ref_type IN (${UNDONE_TYPES})))
+)`;
+
 /** Positive balance = the party owes the business, same convention as everywhere else (see ledger-events.ts). */
 export async function getPartyStatement(db: DbClient, input: GetPartyStatementInput): Promise<PartyStatementResult> {
   const { businessId, partyId, dateStart, dateEnd } = input;
@@ -39,7 +54,14 @@ export async function getPartyStatement(db: DbClient, input: GetPartyStatementIn
   const [openingRow] = await db
     .select({ total: sql<number>`COALESCE(SUM(${ledgerEvents.amountDelta}), 0)` })
     .from(ledgerEvents)
-    .where(and(eq(ledgerEvents.businessId, businessId), eq(ledgerEvents.partyId, partyId), lt(ledgerEvents.createdAt, dateStart)));
+    .where(
+      and(
+        eq(ledgerEvents.businessId, businessId),
+        eq(ledgerEvents.partyId, partyId),
+        lt(ledgerEvents.createdAt, dateStart),
+        not(isUndonePair),
+      ),
+    );
   const openingBalance = openingRow?.total ?? 0;
 
   const reversed = alias(ledgerEvents, "reversed");
@@ -58,10 +80,7 @@ export async function getPartyStatement(db: DbClient, input: GetPartyStatementIn
     .from(ledgerEvents)
     // Each standalone payment has exactly one account row (refType "payment", refId = the
     // ledger entry id), so this join never duplicates statement rows.
-    .leftJoin(
-      accountLedger,
-      and(eq(accountLedger.refType, "payment"), eq(accountLedger.refId, ledgerEvents.id)),
-    )
+    .leftJoin(accountLedger, and(eq(accountLedger.refType, "payment"), eq(accountLedger.refId, ledgerEvents.id)))
     .leftJoin(reversed, and(eq(ledgerEvents.refType, "reversal"), eq(reversed.id, ledgerEvents.refId)))
     .leftJoin(
       cheques,
@@ -76,6 +95,7 @@ export async function getPartyStatement(db: DbClient, input: GetPartyStatementIn
         eq(ledgerEvents.partyId, partyId),
         gte(ledgerEvents.createdAt, dateStart),
         lt(ledgerEvents.createdAt, dateEnd),
+        not(isUndonePair),
       ),
     )
     // A settlement discount shares its payment's moment: show it after the payment, and keep

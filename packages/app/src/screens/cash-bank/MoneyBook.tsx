@@ -2,11 +2,13 @@ import * as React from "react";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { Ban, BookOpen } from "lucide-react";
-import { Button, ConfirmDialog, DataTable, EmptyState, SkeletonRows, useToast } from "@business-suite/ui";
+import { BookOpen, Trash2 } from "lucide-react";
+import { Button, DataTable, EmptyState, SkeletonRows, useToast } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
-import type { ListMoneyBookInput, MoneyBookRow } from "@business-suite/core";
+import type { DeleteReasonInput, ListMoneyBookInput, MoneyBookRow } from "@business-suite/core";
 import { QueryView } from "../../components/QueryStates";
+import { DeleteDialog, ENTRY_DELETE_REASONS } from "../../components/DeleteDialog";
+import { useDeletedView } from "../../components/DeletedView";
 import { formatDateTimeLabel } from "../../lib/date-range";
 import { invalidateBusinessData } from "../../lib/invalidate";
 import { ipcErrorMessage } from "../../lib/errors";
@@ -76,12 +78,22 @@ export function MoneyBookTable({ filters, filtered }: { filters: MoneyBookFilter
     });
   }
 
+  const deletedView = useDeletedView();
   const voidMutation = useMutation({
-    mutationFn: (row: MoneyBookRow) => window.api.voidMoneyEntry(row.moneyEntry!.id),
-    onSuccess: (_v, row) => {
+    mutationFn: ({ row, why }: { row: MoneyBookRow; why: DeleteReasonInput }) =>
+      window.api.voidMoneyEntry(row.moneyEntry!.id, why),
+    onSuccess: (_v, { row }) => {
       invalidateBusinessData(queryClient);
       for (const queryKey of MONEY_QUERY_KEYS) void queryClient.invalidateQueries({ queryKey });
-      toast.success(t("cashBank:entries.voided", { amount: formatMoney(Math.abs(row.amountDelta)) }));
+      toast.success(
+        t("cashBank:deleted.done", { amount: formatMoney(Math.abs(row.amountDelta)) }),
+        deletedView.canSee
+          ? {
+              description: t("cashBank:deleted.toastHint"),
+              action: { label: t("common:deletedView.open"), onClick: () => deletedView.show(true) },
+            }
+          : undefined,
+      );
       setVoiding(null);
     },
   });
@@ -186,13 +198,13 @@ export function MoneyBookTable({ filters, filtered }: { filters: MoneyBookFilter
                             e.stopPropagation();
                             setVoiding(r);
                           }}
-                          aria-label={t("cashBank:entries.voidFor", {
+                          aria-label={t("cashBank:deleted.deleteFor", {
                             what: entryReason(t, r),
                             amount: formatMoney(Math.abs(r.amountDelta)),
                           })}
                           className="rounded p-1.5 text-neutral-400 hover:bg-neutral-100 hover:text-danger-600"
                         >
-                          <Ban className="h-4 w-4" aria-hidden="true" />
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
                         </button>
                       ) : null,
                   },
@@ -212,24 +224,30 @@ export function MoneyBookTable({ filters, filtered }: { filters: MoneyBookFilter
         }}
       </QueryView>
       {source.drawers}
-      <ConfirmDialog
+      <DeleteDialog
         open={!!voiding}
-        onOpenChange={(open) => {
-          if (open) return;
-          setVoiding(null);
-          voidMutation.reset();
-        }}
-        title={t("cashBank:entries.voidTitle", {
+        title={t("cashBank:deleted.deleteTitle", {
           what: voiding ? entryReason(t, voiding) : "",
           amount: formatMoney(Math.abs(voiding?.amountDelta ?? 0)),
         })}
-        description={t("cashBank:entries.voidBody")}
-        confirmLabel={t("cashBank:entries.void")}
-        cancelLabel={t("common:cancelAction")}
-        tone="danger"
-        onConfirm={() => voiding && voidMutation.mutate(voiding)}
-        error={voidMutation.error ? ipcErrorMessage(voidMutation.error) : null}
+        changes={
+          voiding
+            ? [
+                t(voiding.amountDelta > 0 ? "cashBank:deleted.moneyOut" : "cashBank:deleted.moneyIn", {
+                  amount: formatMoney(Math.abs(voiding.amountDelta)),
+                  account: voiding.accountName,
+                }),
+              ]
+            : []
+        }
+        reasons={ENTRY_DELETE_REASONS}
         isLoading={voidMutation.isPending}
+        error={voidMutation.error ? ipcErrorMessage(voidMutation.error) : null}
+        onConfirm={(why) => voiding && voidMutation.mutate({ row: voiding, why })}
+        onClose={() => {
+          setVoiding(null);
+          voidMutation.reset();
+        }}
       />
     </section>
   );

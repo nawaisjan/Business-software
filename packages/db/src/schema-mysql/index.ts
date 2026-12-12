@@ -32,3 +32,4 @@ export * from "./devices";
 export * from "./pin-lockouts";
 export * from "./books";
 export * from "./money";
+export * from "./deletions";

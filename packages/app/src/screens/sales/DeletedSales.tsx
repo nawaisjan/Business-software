@@ -2,15 +2,15 @@ import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { RotateCcw, Trash2 } from "lucide-react";
-import { Button, DataTable, EmptyState } from "@business-suite/ui";
+import { Trash2 } from "lucide-react";
+import { DataTable, EmptyState } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
 import type { SaleReportRow } from "@business-suite/core";
-import { formatDateLabel, formatDateTimeLabel } from "../../lib/date-range";
+import { formatDateLabel } from "../../lib/date-range";
 import { loadSalePrefill } from "../../lib/sale-prefill";
 import { useCan } from "../../lib/use-can";
 import { useErrorToast } from "../../lib/use-error-toast";
-import { useDeleteReasonText } from "../../components/DeleteDialog";
+import { BringBackCell, useDeletedColumns } from "../../components/DeletedView";
 import { SaleDetailDrawer } from "../../components/DocumentDrawers";
 
 /**
@@ -22,7 +22,10 @@ export function DeletedSales({ rows, filtered }: { rows: SaleReportRow[]; filter
   const navigate = useNavigate();
   const showError = useErrorToast();
   const canSell = useCan("sales.create");
-  const reasonText = useDeleteReasonText();
+  const deletedColumns = useDeletedColumns<SaleReportRow>(
+    (r) => r.deleted,
+    (r) => r.voidedAt,
+  );
   const [openId, setOpenId] = React.useState<string | null>(null);
 
   const bringBack = useMutation({
@@ -59,52 +62,19 @@ export function DeletedSales({ rows, filtered }: { rows: SaleReportRow[]; filter
             mobile: "title",
           },
           { key: "total", header: t("common:total"), align: "end", render: (r) => formatMoney(r.total), mobile: "value" },
-          {
-            key: "deleted",
-            header: t("sales:deleted.deletedBy"),
-            render: (r) => (
-              <span className="flex flex-col">
-                {r.deleted?.byName ?? "—"}
-                {r.voidedAt && <span className="text-caption text-neutral-500">{formatDateTimeLabel(r.voidedAt)}</span>}
-              </span>
-            ),
-            // A phone card's line is short: the name and reason here; the time and note are on the bill.
-            mobileRender: (r) => r.deleted?.byName ?? "—",
-            mobile: "labelled",
-          },
-          {
-            key: "why",
-            header: t("sales:deleted.why"),
-            render: (r) => reasonText(r.deleted?.reason ?? null, r.deleted?.note ?? null),
-            mobileRender: (r) => reasonText(r.deleted?.reason ?? null, null),
-            mobile: "labelled",
-          },
+          ...deletedColumns,
           {
             key: "actions",
             header: "",
             align: "end",
-            mobile: "labelled",
-            render: (r) =>
-              r.deleted?.remadeAs ? (
-                <span className="text-caption text-neutral-500">
-                  {t("sales:deleted.madeAgainAs", { invoiceNumber: r.deleted.remadeAs })}
-                </span>
-              ) : (
-                canSell && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      bringBack.mutate(r);
-                    }}
-                    isLoading={bringBack.isPending && bringBack.variables?.id === r.id}
-                  >
-                    <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                    {t("sales:deleted.bringBack")}
-                  </Button>
-                )
-              ),
+            render: (r) => (
+              <BringBackCell
+                madeAgain={r.deleted?.remadeAs ? t("sales:deleted.madeAgainAs", { invoiceNumber: r.deleted.remadeAs }) : null}
+                canBringBack={canSell}
+                isLoading={bringBack.isPending && bringBack.variables?.id === r.id}
+                onBringBack={() => bringBack.mutate(r)}
+              />
+            ),
           },
         ]}
       />

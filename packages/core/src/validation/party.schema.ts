@@ -80,7 +80,12 @@ export const recordPartyPaymentSchema = z.object({
     .optional(),
 });
 
-export type RecordPartyPaymentInput = z.infer<typeof recordPartyPaymentSchema>;
+/** "Bring back": a new payment made again from a deleted one (plans/research/bills.md "Deleted bills"). */
+export const newPartyPaymentSchema = recordPartyPaymentSchema.extend({
+  remadeFromId: z.string().min(1).optional(),
+});
+
+export type RecordPartyPaymentInput = z.infer<typeof newPartyPaymentSchema>;
 
 /** Editing a payment reverses the original entry and posts this as a fresh corrected one. */
 export const editPartyPaymentSchema = recordPartyPaymentSchema.extend({

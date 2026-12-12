@@ -43,7 +43,9 @@ describe("accounts: wallet, rename and close (integration)", () => {
     // A form sends its own parsed values back: no number arrives as null.
     const plain = await createAccount(db, { businessId }, { name: "HBL", type: "bank", accountNumber: null });
     expect(plain.accountNumber).toBeNull();
-    await expect(updateAccount(db, businessId, { id: plain.id, name: "HBL", type: "bank", accountNumber: null })).resolves.toBeTruthy();
+    await expect(
+      updateAccount(db, businessId, { id: plain.id, name: "HBL", type: "bank", accountNumber: null }),
+    ).resolves.toBeTruthy();
     await expect(createAccount(db, { businessId }, { name: "meezan", type: "bank" })).rejects.toThrow("already exists");
     await move(bankId, cashId, 500);
     await closeAccount(db, businessId, { id: bankId, closed: true });
@@ -125,7 +127,7 @@ describe("accounts: wallet, rename and close (integration)", () => {
     const entry = await pay(bankId, 200);
     await move(bankId, cashId, 700);
     await closeAccount(db, businessId, { id: bankId, closed: true });
-    await deletePartyPayment(db, { businessId }, entry.id);
+    await deletePartyPayment(db, { businessId }, entry.id, { reason: "mistake" });
     expect(await balance(bankId)).toBe(-20000);
   });
 });

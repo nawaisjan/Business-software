@@ -70,7 +70,7 @@ export function pressAmountKey(expr: string, key: string): string {
   return expr + key;
 }
 
-/** The keypad's state, shared by the amount box and the keys. `clear` starts again (the next payment). */
+/** The keypad's state, shared by the amount box and the keys. `clear` starts again (the next payment), `set` from an amount. */
 export function useAmountPad(onChange: (amount: number | undefined) => void) {
   const [expr, setExpr] = React.useState("");
   const press = (key: string) => {
@@ -78,7 +78,17 @@ export function useAmountPad(onChange: (amount: number | undefined) => void) {
     setExpr(next);
     onChange(evaluateAmount(next));
   };
-  return { expr, total: evaluateAmount(expr), press, clear: () => setExpr("") };
+  return {
+    expr,
+    total: evaluateAmount(expr),
+    press,
+    clear: () => setExpr(""),
+    /** Starts from an amount (rupees), e.g. a deleted payment brought back. */
+    set: (amount: number) => {
+      setExpr(String(amount));
+      onChange(amount);
+    },
+  };
 }
 
 export type AmountPadState = ReturnType<typeof useAmountPad>;

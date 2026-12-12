@@ -31,7 +31,6 @@ import {
   Drawer,
   EmptyState,
   DataTable,
-  ConfirmDialog,
   Skeleton,
   SkeletonList,
   SkeletonRows,
@@ -48,7 +47,7 @@ import {
   type DataTableSelection,
 } from "@business-suite/ui";
 import { formatMoney, toPaisa, toRupees, type PartyType } from "@business-suite/types";
-import type { PartyWithBalance, PartyStatementRow, OpenBill } from "@business-suite/core";
+import type { DeletedPartyPayment, DeleteReasonInput, PartyWithBalance, PartyStatementRow, OpenBill } from "@business-suite/core";
 import { dateInputValue, formatDateLabel, parseDateInputStart } from "../lib/date-range";
 import { numberField } from "../lib/form-number";
 import { partyPath, type PartyPage } from "../lib/party-path";
@@ -78,6 +77,8 @@ import { DeletePartiesDialog, SetPartiesAreaModal } from "../components/PartyBul
 import { ReminderQueue } from "../components/ReminderQueue";
 import type { ReminderFor } from "../components/PaymentReminder";
 import { ChooseBills, choiceToLinks, useOpenBills, type BillChoice } from "./parties/ChooseBills";
+import { DeletedPaymentsButton } from "./parties/DeletedPayments";
+import { DeleteDialog, ENTRY_DELETE_REASONS } from "../components/DeleteDialog";
 
 // A practical "no upper bound" sentinel — the Khata ledger always shows full history,
 // not a date-range slice the way the Reports tab's Party Statement does.
@@ -97,9 +98,6 @@ interface LedgerRowsProps {
 function PartyLedgerTable({ rows, onSelectPayment, onSelectSale, onSelectPurchase }: LedgerRowsProps) {
   const { t } = useTranslation(["parties", "common"]);
 
-  // A payment that's already been reversed shouldn't open the edit drawer again —
-  // it's superseded, shown as historical/read-only instead.
-  const reversedIds = new Set(rows.filter((r) => r.refType === "reversal" && r.refId).map((r) => r.refId!));
   const byId = new Map(rows.map((r) => [r.id, r]));
   // A settlement discount belongs to its payment (refId): it opens, and is edited with, that payment.
   const discountOf = new Map(
@@ -107,7 +105,7 @@ function PartyLedgerTable({ rows, onSelectPayment, onSelectSale, onSelectPurchas
   );
   const paymentOf = (r: PartyStatementRow) => {
     const payment = r.refType === "settlement_discount" && r.refId ? byId.get(r.refId) : r;
-    return payment?.refType === "payment" && !reversedIds.has(payment.id) ? payment : null;
+    return payment?.refType === "payment" ? payment : null;
   };
   const isPhone = useIsPhone();
   const canOpen = (r: PartyStatementRow) => !!paymentOf(r) || r.refType === "sale" || r.refType === "purchase";
@@ -121,14 +119,8 @@ function PartyLedgerTable({ rows, onSelectPayment, onSelectSale, onSelectPurchas
     else if (r.refType === "sale" && r.refId) onSelectSale(r.refId);
     else if (r.refType === "purchase" && r.refId) onSelectPurchase(r.refId);
   };
-  const typeLabel = (r: PartyStatementRow) => (
-    <>
-      {ledgerTypeLabel(t, r)}
-      {(r.refType === "payment" || r.refType === "settlement_discount") && reversedIds.has(r.id) && (
-        <span className="text-caption text-neutral-400">{t("parties:ledger.reversedBadge")}</span>
-      )}
-    </>
-  );
+  // Deleted and edited payments leave the khata with their undo rows (core getPartyStatement).
+  const typeLabel = (r: PartyStatementRow) => ledgerTypeLabel(t, r);
 
   if (rows.length === 0) {
     return (
@@ -348,10 +340,13 @@ function PaymentFields({
 function PaymentModal({
   direction,
   party,
+  from,
   onClose,
 }: {
   direction: "in" | "out" | null;
   party: PartyWithBalance | null;
+  /** Bring back: starts filled from this deleted payment, saved as a new one linked to it. */
+  from?: DeletedPartyPayment | null;
   onClose: () => void;
 }) {
   const { t } = useTranslation(["parties", "cheques", "common"]);
@@ -384,19 +379,21 @@ function PaymentModal({
     setChoice(null);
     pad.clear();
     setKeysShown(true);
+    const amount = from ? toRupees(Math.abs(from.amountDelta)) : undefined;
     reset({
-      amount: undefined,
-      accountId: accounts[0]?.id ?? "",
-      discount: undefined,
-      notes: "",
+      amount,
+      accountId: (from?.accountId && accounts.some((a) => a.id === from.accountId) ? from.accountId : accounts[0]?.id) ?? "",
+      discount: from?.discount ? toRupees(from.discount) : undefined,
+      notes: from?.note ?? "",
       chequeNumber: "",
       bank: "",
       chequeDate: dateInputValue(Date.now()),
     });
     // The keypad's amount has no input of its own: register it (again after each reset) so it's checked.
     if (isPhone) form.register("amount", { required: true, min: 0.01 });
+    if (isPhone && amount) pad.set(amount);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [direction, accounts.length, isPhone]);
+  }, [direction, accounts.length, isPhone, from?.id]);
 
   const close = onClose;
 
@@ -423,6 +420,7 @@ function PaymentModal({
         notes: values.notes,
         date: Date.now(),
         links: choiceToLinks(choice),
+        remadeFromId: from?.id,
       });
       return {
         kind: "payment" as const,
@@ -447,7 +445,8 @@ function PaymentModal({
           canCorrectPayments
             ? {
                 action: undoAction(
-                  () => window.api.deletePartyPayment(saved.entry.id),
+                  // Undo straight after saving: it was a mistake.
+                  () => window.api.deletePartyPayment(saved.entry.id, { reason: "mistake" }),
                   t("parties:toast.paymentUndone", {
                     amount: saved.amount,
                     name,
@@ -468,6 +467,7 @@ function PaymentModal({
       open={direction !== null && party !== null}
       onOpenChange={(open) => !open && close()}
       tone={direction === "in" ? "success" : "danger"}
+      description={from ? t("parties:deletedPayments.remaking") : undefined}
       title={
         isPhone
           ? t(direction === "in" ? "parties:paymentModal.titleIn" : "parties:paymentModal.titleOut", {
@@ -618,7 +618,7 @@ function EditPaymentDrawer({
 
   const amountLabel = formatMoney(Math.abs(entry?.amountDelta ?? 0));
   const deleteMutation = useMutation({
-    mutationFn: () => window.api.deletePartyPayment(entry!.id),
+    mutationFn: (why: DeleteReasonInput) => window.api.deletePartyPayment(entry!.id, why),
     onSuccess: () => {
       invalidateBusinessData(queryClient);
       toast.success(
@@ -665,24 +665,25 @@ function EditPaymentDrawer({
           <PaymentFields form={form} paidBy="account" direction={direction} bills={bills} choice={choice} onChoice={setChoice} />
         </form>
       </Drawer>
-      <ConfirmDialog
+      <DeleteDialog
         open={confirmingDelete}
-        onOpenChange={(open) => (open ? setConfirmingDelete(true) : closeDeleteConfirm())}
-        tone="danger"
         title={t(direction === "in" ? "parties:editPayment.deleteConfirmTitleIn" : "parties:editPayment.deleteConfirmTitleOut", {
           amount: amountLabel,
           name: partyName,
         })}
-        description={t(
-          entry?.discount
-            ? "parties:editPayment.deleteConfirmDescriptionDiscount"
-            : "parties:editPayment.deleteConfirmDescription",
-        )}
-        confirmLabel={t("parties:editPayment.delete")}
-        cancelLabel={t("common:cancelAction")}
-        onConfirm={() => deleteMutation.mutate()}
+        changes={[
+          t(direction === "in" ? "parties:deletePayment.moneyOut" : "parties:deletePayment.moneyIn", {
+            amount: amountLabel,
+            account: accounts.find((a) => a.id === entry?.accountId)?.name ?? "",
+          }),
+          t("parties:deletePayment.khataBack", { name: partyName }),
+          ...(entry?.discount ? [t("parties:deletePayment.discountToo", { amount: formatMoney(entry.discount) })] : []),
+        ]}
+        reasons={ENTRY_DELETE_REASONS}
         isLoading={deleteMutation.isPending}
         error={deleteMutation.error ? ipcErrorMessage(deleteMutation.error) : null}
+        onConfirm={(why) => deleteMutation.mutate(why)}
+        onClose={closeDeleteConfirm}
       />
     </>
   );
@@ -693,6 +694,7 @@ function PartyDetail({
   party,
   onPayment,
   onEdit,
+  onBringBack,
   onSelectPayment,
   onSelectSale,
   onSelectPurchase,
@@ -700,6 +702,8 @@ function PartyDetail({
   party: PartyWithBalance;
   onPayment: (direction: "in" | "out") => void;
   onEdit: () => void;
+  /** Bring back a deleted You gave / You got. */
+  onBringBack: (payment: DeletedPartyPayment) => void;
 } & Omit<LedgerRowsProps, "rows">) {
   const { t } = useTranslation("parties");
   const canEdit = useCan("parties.manage");
@@ -782,6 +786,7 @@ function PartyDetail({
             />
           )}
         </QueryView>
+        <DeletedPaymentsButton partyId={party.id} onBringBack={onBringBack} />
       </div>
 
       {/* Phones: the two khata buttons stay under the thumb (Khatabook, OkCredit), over the page's bottom edge. */}
@@ -1077,6 +1082,8 @@ export function PartiesScreen({ page }: { page: PartyPage }) {
     if (canManage) setModalOpen(true);
   });
   const [paymentDirection, setPaymentDirection] = React.useState<"in" | "out" | null>(null);
+  // Bring back: the payment form opens filled from a deleted You gave / You got.
+  const [remakingPayment, setRemakingPayment] = React.useState<DeletedPartyPayment | null>(null);
   // "You got" / "You gave" from the phone's "+": first pick who (/customers?pay=in|out).
   const [picking, setPicking] = React.useState<"in" | "out" | null>(null);
   useSearchParamAction("pay", (direction) => {
@@ -1425,6 +1432,10 @@ export function PartiesScreen({ page }: { page: PartyPage }) {
                     party={selectedParty}
                     onPayment={setPaymentDirection}
                     onEdit={() => setEditingParty(selectedParty)}
+                    onBringBack={(payment) => {
+                      setRemakingPayment(payment);
+                      setPaymentDirection(payment.amountDelta < 0 ? "in" : "out");
+                    }}
                     onSelectPayment={canCorrectPayments ? setEditingEntry : () => undefined}
                     onSelectSale={setViewingSaleId}
                     onSelectPurchase={setViewingPurchaseId}
@@ -1453,7 +1464,15 @@ export function PartiesScreen({ page }: { page: PartyPage }) {
         onSaved={(party) => (onPage(page)(party) ? selectParty(party.id) : navigate(partyPath(party.type, party.id)))}
       />
 
-      <PaymentModal direction={paymentDirection} party={selectedParty} onClose={() => setPaymentDirection(null)} />
+      <PaymentModal
+        direction={paymentDirection}
+        party={selectedParty}
+        from={remakingPayment}
+        onClose={() => {
+          setPaymentDirection(null);
+          setRemakingPayment(null);
+        }}
+      />
       <EditPaymentDrawer
         entry={editingEntry}
         partyId={selectedPartyId}

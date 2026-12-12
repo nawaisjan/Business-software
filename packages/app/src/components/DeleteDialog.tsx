@@ -4,6 +4,9 @@ import { ConfirmDialog, Input } from "@business-suite/ui";
 import { DELETE_REASONS, type DeleteReason } from "@business-suite/types";
 import type { DeleteReasonInput } from "@business-suite/core";
 
+/** Reasons for an entry that isn't a sale (no customer to cancel it). */
+export const ENTRY_DELETE_REASONS: readonly DeleteReason[] = DELETE_REASONS.filter((r) => r !== "customer_cancelled");
+
 /**
  * Delete a bill or money entry (plans/research/bills.md "Deleted bills"): says in simple words what
  * will change, asks why, and that it stays in Deleted. When it can't be deleted, says why instead.
@@ -12,6 +15,7 @@ export function DeleteDialog({
   open,
   title,
   changes,
+  reasons = DELETE_REASONS,
   blocked,
   isLoading,
   error,
@@ -22,6 +26,8 @@ export function DeleteDialog({
   title: string;
   /** What deleting puts back ("3 items go back to stock"); shown as a list. */
   changes?: string[];
+  /** The reasons offered (all of them by default). */
+  reasons?: readonly DeleteReason[];
   /** Why it can't be deleted; the dialog then only explains. */
   blocked?: string | null;
   isLoading?: boolean;
@@ -86,7 +92,7 @@ export function DeleteDialog({
     >
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-body font-medium text-neutral-900">{t("deleteDialog.why")}</legend>
-        {DELETE_REASONS.map((r) => (
+        {reasons.map((r) => (
           <label key={r} className="flex items-center gap-2 text-body text-neutral-700">
             <input
               type="radio"

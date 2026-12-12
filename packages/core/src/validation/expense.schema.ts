@@ -8,6 +8,8 @@ export const createExpenseSchema = z.object({
   partyId: z.string().min(1).nullable().optional(),
   note: z.string().trim().max(200).optional(),
   date: z.number().int().positive(),
+  /** "Bring back": the deleted expense this one is made again from. */
+  remadeFromId: z.string().min(1).optional(),
 });
 
 export type CreateExpenseInput = z.infer<typeof createExpenseSchema>;

@@ -2,7 +2,18 @@ import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { Plus, ArrowLeftRight, Scale, Pencil, Archive, ChevronDown, ChevronRight, ListFilter, HandCoins } from "lucide-react";
+import {
+  Plus,
+  ArrowLeftRight,
+  Scale,
+  Pencil,
+  Archive,
+  ChevronDown,
+  ChevronRight,
+  ListFilter,
+  HandCoins,
+  Trash2,
+} from "lucide-react";
 import { Button, Card, EmptyState, Skeleton, Stat, STAT_CELL, StatCard, cn, useIsPhone, useToast } from "@business-suite/ui";
 import { formatMoney, type AccountType } from "@business-suite/types";
 import { MONEY_BOOK_TYPES, type MoneyBookType } from "@business-suite/core/client";
@@ -20,6 +31,8 @@ import { ExportMenu } from "../components/ExportMenu";
 import { MoneyModal } from "./cash-bank/MoneyModal";
 import { ACCOUNT_ICONS, AccountModal, CloseAccountDialog, MoveMoneyModal } from "./cash-bank/AccountDialogs";
 import { MoneyBookTable, downloadMoneyBook, type MoneyBookFilters } from "./cash-bank/MoneyBook";
+import { DeletedMoneyEntries } from "./cash-bank/DeletedMoneyEntries";
+import { DeletedViewNote, useDeletedView } from "../components/DeletedView";
 
 export type CashBankTab = "cash" | "bank" | "loans";
 
@@ -206,6 +219,8 @@ export function CashBankScreen({ tab }: { tab: CashBankTab }) {
   const [closing, setClosing] = React.useState<AccountWithBalance | null>(null);
   const [move, setMove] = React.useState<{ fromId?: string } | null>(null);
   const [closedShown, setClosedShown] = React.useState(false);
+  // ⋯ → Deleted entries (plans/research/bills.md "Deleted bills").
+  const deletedView = useDeletedView();
 
   // Loans belong to the whole shop; cash and banks follow the branch picker.
   const { branchId: pickedBranch } = useBranchView();
@@ -293,12 +308,14 @@ export function CashBankScreen({ tab }: { tab: CashBankTab }) {
       <PageHeader
         title={t("cashBank:title")}
         tabs={tabs}
-        search={<SearchBox value={search} placeholder={t("cashBank:book.searchPlaceholder")} onSearch={setSearch} />}
+        search={
+          !deletedView.on && <SearchBox value={search} placeholder={t("cashBank:book.searchPlaceholder")} onSearch={setSearch} />
+        }
         toolbar={
           <>
             <DateRangeButton range={range} onChange={setRange} />
             {tab !== "loans" && <BranchFilter />}
-            {tab !== "loans" && (
+            {tab !== "loans" && !deletedView.on && (
               <ChoiceFilter
                 label={t("cashBank:book.type")}
                 icon={ListFilter}
@@ -315,7 +332,7 @@ export function CashBankScreen({ tab }: { tab: CashBankTab }) {
         }
         actions={
           <>
-            <ExportMenu onExport={(format) => void handleExport(format)} />
+            {!deletedView.on && <ExportMenu onExport={(format) => void handleExport(format)} />}
             <MoreMenu
               items={[
                 allOpen.length >= 2 && {
@@ -330,92 +347,109 @@ export function CashBankScreen({ tab }: { tab: CashBankTab }) {
                   icon: Archive,
                   onSelect: showClosed,
                 },
+                deletedView.canSee &&
+                  !deletedView.on && { label: t("cashBank:deleted.title"), icon: Trash2, onSelect: () => deletedView.show(true) },
               ]}
             />
           </>
         }
         primary={primary}
-        summary={summary}
+        summary={!deletedView.on && summary}
       />
 
-      {tab === "loans" ? (
+      {deletedView.on ? (
         <>
-          {!isPhone && summary}
-          {loans.length === 0 ? (
-            <EmptyState
-              icon={HandCoins}
-              title={t("cashBank:loans.emptyTitle")}
-              description={t("cashBank:loans.emptyDescription")}
-              action={
-                allOpen.length > 0 ? (
-                  <Button size="sm" onClick={() => setMoneyOpen(true)}>
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                    {t("cashBank:loans.button")}
-                  </Button>
-                ) : undefined
-              }
-            />
-          ) : (
-            <section aria-label={t("cashBank:tabs.loans")}>
-              <StatCard className={CELLS}>
-                {loans.map((l) => (
-                  <Stat
-                    key={l.id}
-                    label={l.lender}
-                    value={formatMoney(l.owed)}
-                    detail={l.owed > 0 ? t("cashBank:loans.stillOwed") : t("cashBank:loans.paidOff")}
-                  />
-                ))}
-              </StatCard>
-            </section>
-          )}
+          <DeletedViewNote
+            note={t("cashBank:deleted.note")}
+            backLabel={t("cashBank:deleted.back")}
+            onBack={() => deletedView.show(false)}
+          />
+          <DeletedMoneyEntries range={range} branchId={branchId} accounts={allOpen} />
         </>
       ) : (
-        <QueryView query={accountsQuery} loading={CARDS_SKELETON}>
-          {() => (
+        <>
+          {tab === "loans" ? (
             <>
               {!isPhone && summary}
-              {noBanks ? (
+              {loans.length === 0 ? (
                 <EmptyState
-                  icon={ACCOUNT_ICONS.bank}
-                  title={t("cashBank:cards.noBanksTitle")}
-                  description={t("cashBank:cards.addFirstHint")}
+                  icon={HandCoins}
+                  title={t("cashBank:loans.emptyTitle")}
+                  description={t("cashBank:loans.emptyDescription")}
                   action={
-                    canManage ? (
-                      <Button size="sm" onClick={() => setForm("new")}>
+                    allOpen.length > 0 ? (
+                      <Button size="sm" onClick={() => setMoneyOpen(true)}>
                         <Plus className="h-4 w-4" aria-hidden="true" />
-                        {t("cashBank:addBank")}
+                        {t("cashBank:loans.button")}
                       </Button>
                     ) : undefined
                   }
                 />
               ) : (
-                <section aria-label={t("cashBank:cards.label")}>
+                <section aria-label={t("cashBank:tabs.loans")}>
                   <StatCard className={CELLS}>
-                    {openAccounts.map((account) => (
-                      <AccountCell
-                        key={account.id}
-                        account={account}
-                        canManage={canManage}
-                        onEdit={setForm}
-                        onClose={setClosing}
+                    {loans.map((l) => (
+                      <Stat
+                        key={l.id}
+                        label={l.lender}
+                        value={formatMoney(l.owed)}
+                        detail={l.owed > 0 ? t("cashBank:loans.stillOwed") : t("cashBank:loans.paidOff")}
                       />
                     ))}
                   </StatCard>
                 </section>
               )}
-              <ClosedAccounts
-                accounts={closedAccounts}
-                canManage={canManage}
-                shown={closedShown}
-                onToggle={() => setClosedShown((v) => !v)}
-              />
             </>
+          ) : (
+            <QueryView query={accountsQuery} loading={CARDS_SKELETON}>
+              {() => (
+                <>
+                  {!isPhone && summary}
+                  {noBanks ? (
+                    <EmptyState
+                      icon={ACCOUNT_ICONS.bank}
+                      title={t("cashBank:cards.noBanksTitle")}
+                      description={t("cashBank:cards.addFirstHint")}
+                      action={
+                        canManage ? (
+                          <Button size="sm" onClick={() => setForm("new")}>
+                            <Plus className="h-4 w-4" aria-hidden="true" />
+                            {t("cashBank:addBank")}
+                          </Button>
+                        ) : undefined
+                      }
+                    />
+                  ) : (
+                    <section aria-label={t("cashBank:cards.label")}>
+                      <StatCard className={CELLS}>
+                        {openAccounts.map((account) => (
+                          <AccountCell
+                            key={account.id}
+                            account={account}
+                            canManage={canManage}
+                            onEdit={setForm}
+                            onClose={setClosing}
+                          />
+                        ))}
+                      </StatCard>
+                    </section>
+                  )}
+                  <ClosedAccounts
+                    accounts={closedAccounts}
+                    canManage={canManage}
+                    shown={closedShown}
+                    onToggle={() => setClosedShown((v) => !v)}
+                  />
+                </>
+              )}
+            </QueryView>
           )}
-        </QueryView>
-      )}
 
-      {!noBanks && !(tab === "loans" && loans.length === 0) && <MoneyBookTable filters={filters} filtered={!!(search || type)} />}
+          {!noBanks && !(tab === "loans" && loans.length === 0) && (
+            <MoneyBookTable filters={filters} filtered={!!(search || type)} />
+          )}
+        </>
+      )}
 
       {moneyOpen && (
         <MoneyModal

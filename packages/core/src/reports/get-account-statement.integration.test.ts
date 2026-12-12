@@ -99,7 +99,7 @@ describe("getAccountStatement (integration)", () => {
 
   it("an undone payment points back to what it undid", async () => {
     const entry = await pay(300, at(1));
-    await deletePartyPayment(db, { businessId }, entry.id);
+    await deletePartyPayment(db, { businessId }, entry.id, { reason: "mistake" });
     const s = await getAccountStatement(db, { businessId, accountId: bankId, dateStart: start, dateEnd: Date.now() + 1 });
     expect(s.rows.map((r) => [r.amountDelta, r.reversal, r.source?.label])).toEqual([
       [30000, false, "Ali"],

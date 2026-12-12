@@ -32,7 +32,7 @@ describe("expenses, cash and stock changes in the books (integration)", () => {
   it("an expense goes to its category's own account; voiding it mirrors the entry", async () => {
     const rent = await createExpense(db, { businessId }, { category: "Rent", amount: 5000, accountId: cashId, date });
     expect(await booked(db, "expense", rent.id)).toEqual({ byAccount: { "Cash In Hand": -500000, Rent: 500000 }, dates: [date] });
-    await voidExpense(db, businessId, rent.id);
+    await voidExpense(db, { businessId }, rent.id, { reason: "mistake" });
     expect((await booked(db, "reversal", rent.id)).byAccount).toEqual({ "Cash In Hand": 500000, Rent: -500000 });
   });
 

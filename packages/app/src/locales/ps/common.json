@@ -252,6 +252,7 @@
     "why": "Why are you deleting it?",
     "reasons": {
       "mistake": "Made by mistake",
+      "duplicate": "Entered twice",
       "customer_cancelled": "Customer cancelled",
       "test": "Test bill",
       "other": "Other"
@@ -259,6 +260,13 @@
     "noteNeeded": "Write the reason",
     "noteOptional": "Note (if you want)",
     "note": "Note",
-    "kept": "It is not erased. You can see it later in Deleted bills and bring it back."
+    "kept": "It is not erased. You can still see it later and bring it back."
+  },
+  "deletedView": {
+    "deletedBy": "Deleted by",
+    "why": "Why",
+    "bringBack": "Bring back",
+    "madeAgain": "Made again",
+    "open": "Open"
   }
 }

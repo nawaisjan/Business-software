@@ -66,13 +66,6 @@
     "emptyTitle": "No loans",
     "emptyDescription": "Money borrowed from a bank or a person, and what you've paid back, shows here."
   },
-  "entries": {
-    "void": "Void entry",
-    "voidFor": "Void {{what}} of {{amount}}",
-    "voidTitle": "Void {{what}} of {{amount}}?",
-    "voidBody": "The money goes back and the entry stays in the list, struck through. This can't be undone.",
-    "voided": "Entry of {{amount}} voided"
-  },
   "startingBalances": "Starting balances",
   "accountForm": {
     "addTitle": "Add a bank or wallet",
@@ -170,5 +163,19 @@
     "owed": "Still owed",
     "borrowed": "Borrowed",
     "repaid": "Repaid"
+  },
+  "deleted": {
+    "title": "Deleted entries",
+    "note": "These money entries were deleted. Their money was put back.",
+    "back": "Back to Cash & Bank",
+    "emptyTitle": "No deleted entries",
+    "emptyDescription": "Money in or out entries you delete in this period will show here.",
+    "done": "Entry of {{amount}} deleted",
+    "toastHint": "You can find it in Deleted entries.",
+    "deleteFor": "Delete {{what}} of {{amount}}",
+    "deleteTitle": "Delete {{what}} of {{amount}}?",
+    "moneyOut": "{{amount}} comes out of {{account}}",
+    "moneyIn": "{{amount}} goes back into {{account}}",
+    "remaking": "Made again from a deleted entry. Check it, then save."
   }
 }

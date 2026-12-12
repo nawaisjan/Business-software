@@ -154,7 +154,7 @@ export async function busyDay() {
 
   const fuel = await createExpense(db, { businessId }, { category: "Fuel", amount: 400, accountId: cashId, date });
   await createExpense(db, { businessId }, { category: "Rent", amount: 3000, accountId: bank.id, date });
-  await voidExpense(db, businessId, fuel.id);
+  await voidExpense(db, { businessId }, fuel.id, { reason: "mistake" });
   await recordMoney(db, { businessId }, { accountId: cashId, kind: "owner_in", amount: 500, date });
   await recordMoney(db, { businessId }, { accountId: cashId, kind: "correction_out", amount: 75, date });
   const loan = await recordMoney(
@@ -169,7 +169,7 @@ export async function busyDay() {
   );
   await recordMoney(db, { businessId }, { accountId: cashId, kind: "other_income", category: "Commission", amount: 120, date });
   const wrong = await recordMoney(db, { businessId }, { accountId: cashId, kind: "owner_out", amount: 60, date });
-  await voidMoneyEntry(db, businessId, wrong.id);
+  await voidMoneyEntry(db, { businessId }, wrong.id, { reason: "mistake" });
   await transferMoney(db, { businessId }, { fromAccountId: cashId, toAccountId: bank.id, amount: 600, date });
   const shift = await openShift(db, { businessId, cashAccountId: cashId }, { openingCounted: 0 });
   await closeShift(db, { businessId }, { shiftId: shift.id, closingCounted: 1234 });

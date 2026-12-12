@@ -1,10 +1,21 @@
-import { and, asc, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { expenses, accounts, accountLedger, parties, type DbClient, type Expense } from "@business-suite/db";
 import { toPaisa } from "@business-suite/types";
 import { createExpenseSchema, type CreateExpenseInput } from "../validation/expense.schema";
 import { postJournal, reverseJournal } from "../books/post-journal";
 import { withTransaction, insertRow, updateRow } from "../lib/db";
 import { openAccount } from "../lib/owned";
+import type { DeleteReasonInput } from "../validation/delete.schema";
+import {
+  deletedInfoFor,
+  deletedInfoOf,
+  markRemade,
+  recordDeletion,
+  refuseIfClosed,
+  refuseOtherBranch,
+  type DeleteContext,
+  type DeletedInfo,
+} from "../deletions/deletions";
 
 /** Offered before the shop has used any of its own (plans/research/expenses.md). */
 export const DEFAULT_EXPENSE_CATEGORIES = [
@@ -48,6 +59,7 @@ export async function createExpense(
       date: input.date,
       createdBy: ctx.createdBy,
     });
+    if (input.remadeFromId) await markRemade(tx, ctx.businessId, "expense", input.remadeFromId, expense.id);
     await tx.insert(accountLedger).values({
       businessId: ctx.businessId,
       accountId: input.accountId,
@@ -71,33 +83,39 @@ export async function createExpense(
   });
 }
 
-/** Voids a wrong expense: a reversal row gives the money back to the account; nothing is deleted. */
-export async function voidExpense(db: DbClient, businessId: string, expenseId: string): Promise<Expense> {
+/**
+ * Deletes a wrong expense (plans/research/bills.md "Deleted bills"): a reversal row gives the money
+ * back to the account and the books are mirrored; the expense stays, with who deleted it and why.
+ */
+export async function voidExpense(db: DbClient, ctx: DeleteContext, expenseId: string, why: DeleteReasonInput): Promise<Expense> {
   return withTransaction(db, async (tx) => {
     const expense = (
       await tx
         .select()
         .from(expenses)
-        .where(and(eq(expenses.id, expenseId), eq(expenses.businessId, businessId)))
+        .where(and(eq(expenses.id, expenseId), eq(expenses.businessId, ctx.businessId)))
     )[0];
     if (!expense) throw new Error("Expense not found.");
-    if (expense.voidedAt) throw new Error("This expense was already voided.");
+    await refuseOtherBranch(tx, ctx, expense.branchId, "This expense");
+    if (expense.voidedAt) throw new Error("This expense is already deleted.");
+    await refuseIfClosed(tx, ctx.businessId, expense.date, "this expense");
     const original = await tx
       .select()
       .from(accountLedger)
       .where(and(eq(accountLedger.refType, "expense"), eq(accountLedger.refId, expenseId)));
     for (const row of original) {
       await tx.insert(accountLedger).values({
-        businessId,
+        businessId: ctx.businessId,
         accountId: row.accountId,
         amountDelta: -row.amountDelta,
-        reason: "Expense voided",
+        reason: "Expense deleted",
         refType: "reversal",
         refId: row.id,
       });
     }
     const voidedAt = Date.now();
-    await reverseJournal(tx, { businessId, date: voidedAt, refTypes: ["expense"], refId: expenseId });
+    await reverseJournal(tx, { businessId: ctx.businessId, date: voidedAt, refTypes: ["expense"], refId: expenseId });
+    await recordDeletion(tx, ctx, "expense", expenseId, why);
     return await updateRow(tx, expenses, expenseId, { voidedAt });
   });
 }
@@ -107,24 +125,31 @@ export interface ExpenseRow {
   date: number;
   category: string;
   amount: number;
+  accountId: string | null;
   accountName: string | null;
+  partyId: string | null;
   partyName: string | null;
   note: string | null;
   voidedAt: number | null;
+  /** Set in the Deleted view: who deleted it and why. */
+  deleted?: DeletedInfo;
 }
 
 export interface ExpenseList {
   rows: ExpenseRow[];
-  /** Paisa, voided excluded. */
+  /** Paisa (deleted expenses are never counted). */
   total: number;
   byCategory: { category: string; total: number }[];
 }
 
-/** Expenses in a period (newest first), with the total and per-category totals (voided excluded). */
+/**
+ * Expenses in a period (newest first), with the total and per-category totals. Deleted expenses
+ * are left out; `deleted` lists only them, with who deleted each and why.
+ */
 export async function listExpenses(
   db: DbClient,
   /** branchId: only that branch's expenses (plans/research/branches.md, B4). */
-  input: { businessId: string; dateStart: number; dateEnd: number; branchId?: string },
+  input: { businessId: string; dateStart: number; dateEnd: number; branchId?: string; deleted?: boolean },
 ): Promise<ExpenseList> {
   const inRange = and(
     eq(expenses.businessId, input.businessId),
@@ -138,7 +163,9 @@ export async function listExpenses(
       date: expenses.date,
       category: expenses.category,
       amount: expenses.amount,
+      accountId: expenses.accountId,
       accountName: accounts.name,
+      partyId: expenses.partyId,
       partyName: parties.name,
       note: expenses.note,
       voidedAt: expenses.voidedAt,
@@ -146,8 +173,17 @@ export async function listExpenses(
     .from(expenses)
     .leftJoin(accounts, eq(accounts.id, expenses.accountId))
     .leftJoin(parties, eq(parties.id, expenses.partyId))
-    .where(inRange)
+    .where(and(inRange, input.deleted ? isNotNull(expenses.voidedAt) : isNull(expenses.voidedAt)))
     .orderBy(desc(expenses.date), desc(expenses.createdAt));
+  if (input.deleted) {
+    const info = await deletedInfoFor(
+      db,
+      input.businessId,
+      "expense",
+      rows.map((r) => r.id),
+    );
+    return { rows: rows.map((r) => ({ ...r, deleted: deletedInfoOf(info, r.id) })), total: 0, byCategory: [] };
+  }
   const byCategory = await db
     .select({ category: expenses.category, total: sql<number>`SUM(${expenses.amount})` })
     .from(expenses)

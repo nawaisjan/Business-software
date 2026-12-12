@@ -3,7 +3,7 @@ import { branches, sales, saleReturns, stockLedger, ledgerEvents, accountLedger,
 import { deleteReasonSchema, type DeleteReasonInput } from "../validation/delete.schema";
 import { withTransaction, updateRow, type Db } from "../lib/db";
 import { reverseJournal } from "../books/post-journal";
-import { assertBooksOpen } from "../books/month-lock";
+import { refuseIfClosed } from "../deletions/deletions";
 
 export interface VoidSaleContext {
   businessId: string;
@@ -47,13 +47,7 @@ export async function voidSaleInTx(tx: Db, ctx: VoidSaleContext, saleId: string,
     throw new Error("This bill is already deleted.");
   }
   // A closed month stays as it was closed: its bills can't be deleted or changed (QuickBooks closing date, Xero lock date).
-  await assertBooksOpen(
-    tx,
-    ctx.businessId,
-    sale.date,
-    (day) =>
-      `The books are closed up to ${day}, so this bill can't be deleted or changed. The owner can reopen the month in Settings → Books.`,
-  );
+  await refuseIfClosed(tx, ctx.businessId, sale.date, "this bill");
   // Its return already put goods back and money or khata right; undoing the whole bill on top
   // would count them twice (plans/research/bills.md "Deleted bills").
   const [returned] = await tx.select({ id: saleReturns.id }).from(saleReturns).where(eq(saleReturns.saleId, saleId)).limit(1);

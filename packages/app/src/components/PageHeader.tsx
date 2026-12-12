@@ -88,7 +88,7 @@ export function PageHeader({
       <div className="flex min-w-0 items-center gap-1 max-md:hidden">
         {/* Phones: the top bar carries the title and back arrow. */}
         {back && (
-          <span data-page-back className="max-md:hidden">
+          <span className="max-md:hidden">
             <BackLink {...back} />
           </span>
         )}

@@ -53,7 +53,7 @@ import { PartyItemsScreen } from "./screens/reports/PartyItemsScreen";
 import { ReorderScreen } from "./screens/reports/ReorderScreen";
 import { ShiftScreen } from "./screens/ShiftScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
-import { ReportsLandingScreen, ReportsLayout } from "./screens/reports/ReportsLandingScreen";
+import { ReportsLandingScreen } from "./screens/reports/ReportsLandingScreen";
 import { SalesScreen } from "./screens/sales/SalesScreen";
 import { PurchasesScreen } from "./screens/purchases/PurchasesScreen";
 import { DayBookScreen } from "./screens/reports/DayBookScreen";
@@ -412,226 +412,223 @@ export function App({ devTools = false }: { devTools?: boolean }) {
               </RequirePermission>
             }
           />
-          {/* The reports list beside every report on wide screens (plans/research/reports.md). */}
-          <Route path="/reports" element={<ReportsLayout />}>
-            <Route
-              index
-              element={
-                <RequirePermission permission="reports.view">
-                  <ReportsLandingScreen />
-                </RequirePermission>
-              }
-            />
-            <Route
-              path="/reports/day-book"
-              element={
-                <RequirePermission permission="reports.view">
-                  <DayBookScreen />
-                </RequirePermission>
-              }
-            />
-            <Route
-              path="/reports/cash-flow"
-              element={
-                <RequirePermission permission="reports.view">
-                  <AccountStatementScreen />
-                </RequirePermission>
-              }
-            />
-            <Route
-              path="/reports/party-statement"
-              element={
-                <RequirePermission permission="reports.view">
-                  <PartyStatementScreen />
-                </RequirePermission>
-              }
-            />
-            <Route
-              path="/reports/analytics"
-              element={
-                <RequirePermission permission="reports.view">
-                  <SalesAnalyticsScreen />
-                </RequirePermission>
-              }
-            />
-            <Route
-              path="/reports/money-you-made"
-              element={
-                <RequirePermission permission="costs.view">
-                  <ProfitLossScreen />
-                </RequirePermission>
-              }
-            />
-            <Route
-              path="/reports/own-and-owe"
-              element={
-                <RequirePermission permission="costs.view">
-                  <BalanceSheetScreen />
-                </RequirePermission>
-              }
-            />
-            <Route
-              path="/reports/cash-in-out"
-              element={
-                <RequirePermission permission="costs.view">
-                  <CashFlowStatementScreen />
-                </RequirePermission>
-              }
-            />
-            <Route
-              path="/reports/sales-tax"
-              element={
-                <RequirePermission permission="costs.view">
-                  <SalesTaxScreen />
-                </RequirePermission>
-              }
-            />
-            <Route
-              path="/reports/all-transactions"
-              element={
-                <RequirePermission permission="costs.view">
-                  <AllTransactionsScreen />
-                </RequirePermission>
-              }
-            />
-            <Route
-              path="/reports/expenses-by-category"
-              element={
-                <RequirePermission permission="costs.view">
-                  <CategoryScreen which="expenses" />
-                </RequirePermission>
-              }
-            />
-            <Route
-              path="/reports/other-income"
-              element={
-                <RequirePermission permission="costs.view">
-                  <CategoryScreen which="otherIncome" />
-                </RequirePermission>
-              }
-            />
-            <Route
-              path="/reports/sales-by-customer"
-              element={
-                <RequirePermission permission="costs.view">
-                  <PartyTotalsScreen side="customers" />
-                </RequirePermission>
-              }
-            />
-            <Route
-              path="/reports/purchases-by-supplier"
-              element={
-                <RequirePermission permission="costs.view">
-                  <PartyTotalsScreen side="suppliers" />
-                </RequirePermission>
-              }
-            />
-            <Route
-              path="/reports/discounts"
-              element={
-                <RequirePermission permission="costs.view">
-                  <DiscountsScreen />
-                </RequirePermission>
-              }
-            />
-            <Route
-              path="/reports/voids-and-returns"
-              element={
-                <RequirePermission permission="reports.view">
-                  <VoidsAndReturnsScreen />
-                </RequirePermission>
-              }
-            />
-            <Route
-              path="/reports/trial-balance"
-              element={
-                <RequirePermission permission="accounting.manage">
-                  <TrialBalanceScreen />
-                </RequirePermission>
-              }
-            />
-            <Route
-              path="/reports/general-ledger"
-              element={
-                <RequirePermission permission="accounting.manage">
-                  <GeneralLedgerScreen />
-                </RequirePermission>
-              }
-            />
-            <Route
-              path="/reports/journal"
-              element={
-                <RequirePermission permission="accounting.manage">
-                  <JournalScreen />
-                </RequirePermission>
-              }
-            />
-            <Route
-              path="/reports/chart-of-accounts"
-              element={
-                <RequirePermission permission="accounting.manage">
-                  <ChartOfAccountsScreen />
-                </RequirePermission>
-              }
-            />
-            <Route
-              path="/reports/stock-movement"
-              element={
-                <RequirePermission permission="costs.view">
-                  <StockMovementScreen />
-                </RequirePermission>
-              }
-            />
-            <Route
-              path="/reports/loans"
-              element={
-                <RequirePermission permission="costs.view">
-                  <MovementsScreen group="loans" />
-                </RequirePermission>
-              }
-            />
-            <Route
-              path="/reports/owners-money"
-              element={
-                <RequirePermission permission="costs.view">
-                  <MovementsScreen group="owner" />
-                </RequirePermission>
-              }
-            />
-            <Route
-              path="/reports/profit"
-              element={
-                <RequirePermission permission="costs.view">
-                  <ProfitScreen />
-                </RequirePermission>
-              }
-            />
-            <Route path="/reports/reorder" element={<Navigate to="/items/reorder" replace />} />
-            <Route
-              path="/reports/ageing"
-              element={
-                <RequirePermission permission="reports.view">
-                  <AgeingScreen />
-                </RequirePermission>
-              }
-            />
-            <Route
-              path="/reports/party-items"
-              element={
-                <RequirePermission permission="reports.view">
-                  <PartyItemsScreen />
-                </RequirePermission>
-              }
-            />
-            <Route
-              path="/reports/stock-summary"
-              element={
-                <RequirePermission permission="reports.view">
-                  <StockSummaryScreen />
-                </RequirePermission>
-              }
-            />
-          </Route>
+          <Route
+            path="/reports"
+            element={
+              <RequirePermission permission="reports.view">
+                <ReportsLandingScreen />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/reports/day-book"
+            element={
+              <RequirePermission permission="reports.view">
+                <DayBookScreen />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/reports/cash-flow"
+            element={
+              <RequirePermission permission="reports.view">
+                <AccountStatementScreen />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/reports/party-statement"
+            element={
+              <RequirePermission permission="reports.view">
+                <PartyStatementScreen />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/reports/party-items"
+            element={
+              <RequirePermission permission="reports.view">
+                <PartyItemsScreen />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/reports/analytics"
+            element={
+              <RequirePermission permission="reports.view">
+                <SalesAnalyticsScreen />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/reports/money-you-made"
+            element={
+              <RequirePermission permission="costs.view">
+                <ProfitLossScreen />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/reports/own-and-owe"
+            element={
+              <RequirePermission permission="costs.view">
+                <BalanceSheetScreen />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/reports/cash-in-out"
+            element={
+              <RequirePermission permission="costs.view">
+                <CashFlowStatementScreen />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/reports/sales-tax"
+            element={
+              <RequirePermission permission="costs.view">
+                <SalesTaxScreen />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/reports/all-transactions"
+            element={
+              <RequirePermission permission="costs.view">
+                <AllTransactionsScreen />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/reports/expenses-by-category"
+            element={
+              <RequirePermission permission="costs.view">
+                <CategoryScreen which="expenses" />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/reports/other-income"
+            element={
+              <RequirePermission permission="costs.view">
+                <CategoryScreen which="otherIncome" />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/reports/sales-by-customer"
+            element={
+              <RequirePermission permission="costs.view">
+                <PartyTotalsScreen side="customers" />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/reports/purchases-by-supplier"
+            element={
+              <RequirePermission permission="costs.view">
+                <PartyTotalsScreen side="suppliers" />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/reports/discounts"
+            element={
+              <RequirePermission permission="costs.view">
+                <DiscountsScreen />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/reports/voids-and-returns"
+            element={
+              <RequirePermission permission="reports.view">
+                <VoidsAndReturnsScreen />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/reports/trial-balance"
+            element={
+              <RequirePermission permission="accounting.manage">
+                <TrialBalanceScreen />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/reports/general-ledger"
+            element={
+              <RequirePermission permission="accounting.manage">
+                <GeneralLedgerScreen />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/reports/journal"
+            element={
+              <RequirePermission permission="accounting.manage">
+                <JournalScreen />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/reports/chart-of-accounts"
+            element={
+              <RequirePermission permission="accounting.manage">
+                <ChartOfAccountsScreen />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/reports/stock-movement"
+            element={
+              <RequirePermission permission="costs.view">
+                <StockMovementScreen />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/reports/loans"
+            element={
+              <RequirePermission permission="costs.view">
+                <MovementsScreen group="loans" />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/reports/owners-money"
+            element={
+              <RequirePermission permission="costs.view">
+                <MovementsScreen group="owner" />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/reports/profit"
+            element={
+              <RequirePermission permission="costs.view">
+                <ProfitScreen />
+              </RequirePermission>
+            }
+          />
+          <Route path="/reports/reorder" element={<Navigate to="/items/reorder" replace />} />
+          <Route
+            path="/reports/ageing"
+            element={
+              <RequirePermission permission="reports.view">
+                <AgeingScreen />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/reports/stock-summary"
+            element={
+              <RequirePermission permission="reports.view">
+                <StockSummaryScreen />
+              </RequirePermission>
+            }
+          />
           {/* Unknown address (old bookmark, typo) → Home instead of a blank page. */}
           {devTools && <Route path="/dev/gallery" element={<GalleryScreen />} />}
           <Route path="*" element={<Navigate to="/" replace />} />

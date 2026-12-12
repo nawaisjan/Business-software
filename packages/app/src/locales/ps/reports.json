@@ -275,13 +275,6 @@
     "byStaff": "Sales by staff",
     "staffMeta": "{{bills}} · average {{avg}}"
   },
-  "groups": {
-    "money": "Money and books",
-    "sales": "Sales",
-    "parties": "Customers and suppliers",
-    "stock": "Stock",
-    "cash": "Cash and expenses"
-  },
   "findReport": "Find a report",
   "noReportFound": "No report found",
   "noReportFoundHint": "Try another word, such as \"profit\" or \"stock\".",

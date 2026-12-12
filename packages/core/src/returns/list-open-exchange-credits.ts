@@ -22,7 +22,14 @@ export async function listOpenExchangeCredits(db: DbClient, businessId: string):
     })
     .from(saleReturns)
     .leftJoin(parties, eq(parties.id, saleReturns.partyId))
-    .where(and(eq(saleReturns.businessId, businessId), eq(saleReturns.refundMethod, "exchange"), isNull(saleReturns.exchangeSaleId)))
+    .where(
+      and(
+        eq(saleReturns.businessId, businessId),
+        eq(saleReturns.refundMethod, "exchange"),
+        isNull(saleReturns.exchangeSaleId),
+        isNull(saleReturns.voidedAt),
+      ),
+    )
     .orderBy(desc(saleReturns.date))
     .limit(20);
 }

@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql, asc } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { sales, saleItems, saleReturns, saleReturnItems, parties, items, accountLedger } from "@business-suite/db";
 import { billShares } from "./line-share";
 import { type Db } from "../lib/db";
@@ -96,10 +96,15 @@ export async function getReturnableSale(db: Db, businessId: string, saleId: stri
           cost: sql<number>`COALESCE(SUM(${saleReturnItems.costTotal}), 0)`,
         })
         .from(saleReturnItems)
+        // A deleted return gives its items back to be returned again.
+        .innerJoin(saleReturns, eq(saleReturns.id, saleReturnItems.returnId))
         .where(
-          inArray(
-            saleReturnItems.saleItemId,
-            lines.map((l) => l.saleItemId),
+          and(
+            inArray(
+              saleReturnItems.saleItemId,
+              lines.map((l) => l.saleItemId),
+            ),
+            isNull(saleReturns.voidedAt),
           ),
         )
         .groupBy(saleReturnItems.saleItemId)
@@ -128,7 +133,7 @@ export async function getReturnableSale(db: Db, businessId: string, saleId: stri
       all: sql<number>`COALESCE(SUM(${saleReturns.total}), 0)`,
     })
     .from(saleReturns)
-    .where(eq(saleReturns.saleId, saleId));
+    .where(and(eq(saleReturns.saleId, saleId), isNull(saleReturns.voidedAt)));
   const cashRefunded = refunds?.cash ?? 0;
 
   // Bills saved with per-line tax keep each line's own amount; older bills spread the total.

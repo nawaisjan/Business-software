@@ -184,6 +184,8 @@
       "transferIn": "Muntaqli Andar",
       "transferOut": "Muntaqli Bahar",
       "purchaseVoid": "Purchase deleted",
+      "saleReturnVoid": "Sale return deleted",
+      "purchaseReturnVoid": "Return to supplier deleted",
       "saleVoid": "Sale cancel",
       "undone": "Wapas liya gaya"
     }

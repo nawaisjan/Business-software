@@ -57,9 +57,7 @@
     "title": "Delete the purchase of {{amount}} from {{name}}?",
     "stockOut_one": "{{count}} item comes out of stock",
     "stockOut_other": "{{count}} items come out of stock",
-    "belowZero": "{{name}} stock goes to {{after}} (some were already sold)",
     "khataBack": "{{name}}'s khata goes back to how it was",
-    "moneyBack": "{{amount}} goes back into {{account}}",
     "notCounted": "It is not counted in purchases anymore"
   }
 }

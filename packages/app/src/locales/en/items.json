@@ -184,6 +184,8 @@
       "transferIn": "Transfer in",
       "transferOut": "Transfer out",
       "purchaseVoid": "Purchase deleted",
+      "saleReturnVoid": "Sale return deleted",
+      "purchaseReturnVoid": "Return to supplier deleted",
       "saleVoid": "Sale voided",
       "undone": "Undone"
     }

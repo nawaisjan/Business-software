@@ -74,7 +74,14 @@ export async function getReorderList(db: DbClient, businessId: string, asOf = Da
         .select({ itemId: saleReturnItems.itemId, qty: sql<number>`SUM(${saleReturnItems.qty})` })
         .from(saleReturnItems)
         .innerJoin(saleReturns, eq(saleReturns.id, saleReturnItems.returnId))
-        .where(and(eq(saleReturns.businessId, businessId), inArray(saleReturnItems.itemId, ids), gte(saleReturns.date, since)))
+        .where(
+          and(
+            eq(saleReturns.businessId, businessId),
+            inArray(saleReturnItems.itemId, ids),
+            gte(saleReturns.date, since),
+            isNull(saleReturns.voidedAt),
+          ),
+        )
         .groupBy(saleReturnItems.itemId)
     ).map((r) => [r.itemId, r.qty]),
   );

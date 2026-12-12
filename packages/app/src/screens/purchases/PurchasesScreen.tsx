@@ -2,15 +2,12 @@ import * as React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { FileText, MoreHorizontal, Plus, Printer, ShoppingCart, Trash2, Undo2 } from "lucide-react";
+import { FileText, Plus, Printer, ShoppingCart, Trash2, Undo2 } from "lucide-react";
 import {
   Button,
   Card,
   DataTable,
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuTrigger,
   EmptyState,
   cn,
   Skeleton,
@@ -19,6 +16,7 @@ import {
   StatCard,
   useToast,
 } from "@business-suite/ui";
+import { RowMenu } from "../../components/RowMenu";
 import { formatMoney, type PaymentStatus } from "@business-suite/types";
 import type { DeleteReasonInput, PurchaseListRow } from "@business-suite/core";
 import { getThisMonthRange, formatDateLabel, type DateRange } from "../../lib/date-range";
@@ -325,41 +323,24 @@ export function PurchasesScreen() {
                     header: "",
                     align: "end",
                     render: (r) => (
-                      <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <button
-                              type="button"
-                              aria-label={t("common:list.actionsFor", {
-                                name: r.billNumber ?? supplierName(r),
-                              })}
-                              className="rounded-full p-1.5 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
-                            >
-                              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-                            </button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent>
-                            <DropdownMenuItem onSelect={() => setViewing(r.id)}>
-                              <FileText className="h-4 w-4 text-neutral-400" aria-hidden="true" />
-                              {t("purchases:list.viewBill")}
-                            </DropdownMenuItem>
-                            {canCreate && (
-                              <DropdownMenuItem
-                                onSelect={() => navigate(`/purchase-returns?purchase=${encodeURIComponent(r.id)}`)}
-                              >
-                                <Undo2 className="h-4 w-4 text-neutral-400" aria-hidden="true" />
-                                {t("common:returnItems")}
-                              </DropdownMenuItem>
-                            )}
-                            {canDelete && (!r.branchId || !here || r.branchId === here) && (
-                              <DropdownMenuItem onSelect={() => setDeleting(r)} className="text-danger-600">
-                                <Trash2 className="h-4 w-4 text-danger-400" aria-hidden="true" />
-                                {t("common:delete")}
-                              </DropdownMenuItem>
-                            )}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
+                      <RowMenu name={r.billNumber ?? supplierName(r)}>
+                        <DropdownMenuItem onSelect={() => setViewing(r.id)}>
+                          <FileText className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                          {t("purchases:list.viewBill")}
+                        </DropdownMenuItem>
+                        {canCreate && (
+                          <DropdownMenuItem onSelect={() => navigate(`/purchase-returns?purchase=${encodeURIComponent(r.id)}`)}>
+                            <Undo2 className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                            {t("common:returnItems")}
+                          </DropdownMenuItem>
+                        )}
+                        {canDelete && (!r.branchId || !here || r.branchId === here) && (
+                          <DropdownMenuItem onSelect={() => setDeleting(r)} className="text-danger-600">
+                            <Trash2 className="h-4 w-4 text-danger-400" aria-hidden="true" />
+                            {t("common:delete")}
+                          </DropdownMenuItem>
+                        )}
+                      </RowMenu>
                     ),
                   },
                 ]}

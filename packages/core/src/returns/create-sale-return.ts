@@ -18,6 +18,7 @@ import { lineShare } from "./line-share";
 import { taxInsideAmounts } from "../tax/tax-types";
 import { postJournal } from "../books/post-journal";
 import { withTransaction, insertRow } from "../lib/db";
+import { markRemade } from "../deletions/deletions";
 import { serviceItemIds } from "../inventory/service-items";
 
 export interface CreateSaleReturnContext {
@@ -162,6 +163,7 @@ export async function createSaleReturn(
       reason: input.reason || null,
       createdBy: ctx.createdBy,
     });
+    if (input.remadeFromId) await markRemade(tx, ctx.businessId, "sale_return", input.remadeFromId, saleReturn.id);
 
     let restockedValue = 0;
     const services = await serviceItemIds(

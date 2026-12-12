@@ -22,6 +22,8 @@ function useEventLine() {
         return t("billHistory.payment", { amount: formatMoney(e.amount), account: e.account });
       case "return":
         return t("billHistory.return", { number: e.number, amount: formatMoney(e.amount) });
+      case "returnDeleted":
+        return t("billHistory.returnDeleted", { number: e.number });
       case "edited":
         return e.number ? t("billHistory.edited", { number: e.number }) : t("billHistory.editedUnknown");
       case "voided":

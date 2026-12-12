@@ -57,7 +57,7 @@
   },
   "documents": {
     "invoice": "Sale invoice",
-    "void": "Cancelled bill",
+    "void": "Deleted",
     "creditNote": "Credit note",
     "purchase": "Purchase bill",
     "debitNote": "Debit note"

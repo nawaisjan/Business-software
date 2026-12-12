@@ -139,6 +139,7 @@ export async function profitLines(db: DbClient, input: ProfitInput) {
     .where(
       and(
         eq(saleReturns.businessId, businessId),
+        isNull(saleReturns.voidedAt),
         gte(saleReturns.date, dateStart),
         lt(saleReturns.date, dateEnd),
         itemId ? eq(saleReturnItems.itemId, itemId) : undefined,

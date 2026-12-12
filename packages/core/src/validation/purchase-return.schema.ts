@@ -19,6 +19,8 @@ export const createPurchaseReturnSchema = z
     /** Exchange credit is a sale-return idea; suppliers settle in cash or on the khata. */
     refundMethod: z.enum(["cash", "khata"]),
     reason: z.string().trim().max(200).optional(),
+    /** "Bring back": the deleted return this one is made again from. */
+    remadeFromId: z.string().min(1).optional(),
   })
   .superRefine((input, ctx) => {
     for (const [i, line] of input.lines.entries()) {

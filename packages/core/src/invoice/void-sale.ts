@@ -1,4 +1,4 @@
-import { eq, and } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { branches, sales, saleReturns, stockLedger, ledgerEvents, accountLedger, type DbClient } from "@business-suite/db";
 import { deleteReasonSchema, type DeleteReasonInput } from "../validation/delete.schema";
 import { withTransaction, updateRow, type Db } from "../lib/db";
@@ -50,7 +50,11 @@ export async function voidSaleInTx(tx: Db, ctx: VoidSaleContext, saleId: string,
   await refuseIfClosed(tx, ctx.businessId, sale.date, "this bill");
   // Its return already put goods back and money or khata right; undoing the whole bill on top
   // would count them twice (plans/research/bills.md "Deleted bills").
-  const [returned] = await tx.select({ id: saleReturns.id }).from(saleReturns).where(eq(saleReturns.saleId, saleId)).limit(1);
+  const [returned] = await tx
+    .select({ id: saleReturns.id })
+    .from(saleReturns)
+    .where(and(eq(saleReturns.saleId, saleId), isNull(saleReturns.voidedAt)))
+    .limit(1);
   if (returned) throw new Error("This bill has a return, so it can't be deleted or changed.");
 
   const originalStockEntries = await tx

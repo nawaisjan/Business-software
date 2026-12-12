@@ -63,6 +63,7 @@ export async function getPurchasedItems(
     .where(
       and(
         eq(purchaseReturns.businessId, businessId),
+        isNull(purchaseReturns.voidedAt),
         partyId ? eq(purchaseReturns.partyId, partyId) : undefined,
         gte(purchaseReturns.date, dateStart),
         lt(purchaseReturns.date, dateEnd),
@@ -222,6 +223,7 @@ export async function getPartyItemBills(db: DbClient, input: PartyItemBillsInput
       .where(
         and(
           eq(purchaseReturns.businessId, businessId),
+          isNull(purchaseReturns.voidedAt),
           partyId ? eq(purchaseReturns.partyId, partyId) : undefined,
           eq(purchaseReturnItems.itemId, itemId),
           gte(purchaseReturns.date, dateStart),

@@ -9,7 +9,6 @@ import {
   FileSpreadsheet,
   Pencil,
   ArrowLeftRight,
-  MoreHorizontal,
   Tags,
   BadgeCheck,
   Trash2,
@@ -34,6 +33,7 @@ import {
   useIsPhone,
   useToast,
 } from "@business-suite/ui";
+import { RowMenu } from "../components/RowMenu";
 import { formatMoney } from "@business-suite/types";
 import type { ItemWithStock } from "@business-suite/core";
 import { packBreakdown, stockStatus } from "@business-suite/core/client";
@@ -620,21 +620,7 @@ export function ItemsScreen() {
                               )}
                             </>
                           );
-                      return !menu ? null : (
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <button
-                              type="button"
-                              onClick={(e) => e.stopPropagation()}
-                              className="rounded-full p-1.5 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
-                              aria-label={t("common:list.actionsFor", { name: r.name })}
-                            >
-                              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-                            </button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent>{menu}</DropdownMenuContent>
-                        </DropdownMenu>
-                      );
+                      return !menu ? null : <RowMenu name={r.name}>{menu}</RowMenu>;
                     },
                   },
                 ]}

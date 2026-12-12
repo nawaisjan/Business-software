@@ -1,8 +1,8 @@
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmDialog, Input } from "@business-suite/ui";
-import { DELETE_REASONS, type DeleteReason } from "@business-suite/types";
-import type { DeleteReasonInput } from "@business-suite/core";
+import { DELETE_REASONS, formatMoney, type DeleteReason } from "@business-suite/types";
+import type { DeleteEffects, DeleteReasonInput } from "@business-suite/core";
 
 /** Reasons for an entry that isn't a sale (no customer to cancel it). */
 export const ENTRY_DELETE_REASONS: readonly DeleteReason[] = DELETE_REASONS.filter((r) => r !== "customer_cancelled");
@@ -123,6 +123,23 @@ export function DeleteDialog({
       </fieldset>
     </ConfirmDialog>
   );
+}
+
+/**
+ * The lines every delete box shares: money moving back per account (+ goes back in, − comes out)
+ * and stock that goes below zero (core's DeleteEffects).
+ */
+export function useDeleteEffectLines() {
+  const { t } = useTranslation("common");
+  return (effects: Pick<DeleteEffects, "money" | "belowZero">) => [
+    ...effects.belowZero.map((b) => t("deleteDialog.belowZero", { name: b.name, after: b.after })),
+    ...effects.money.map((m) =>
+      t(m.amount > 0 ? "deleteDialog.moneyIn" : "deleteDialog.moneyOut", {
+        amount: formatMoney(Math.abs(m.amount)),
+        account: m.account,
+      }),
+    ),
+  ];
 }
 
 /** The reason as shown in lists and on the bill ("Made by mistake · wrong shop"). */

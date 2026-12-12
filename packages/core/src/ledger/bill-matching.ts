@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, sql, type AnyColumn } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, sql, type AnyColumn } from "drizzle-orm";
 import { ledgerEvents, paymentLinks, purchaseReturns, purchases, saleReturns, sales } from "@business-suite/db";
 import { formatMoney, type PaymentStatus } from "@business-suite/types";
 import type { Db } from "../lib/db";
@@ -392,6 +392,6 @@ export async function partyBillOwed(
   const [row] = await db
     .select({ returned: sql<number>`COALESCE(SUM(${returns.total}), 0)` })
     .from(returns)
-    .where(and(eq(returns.businessId, businessId), eq(billColumn, bill.id)));
+    .where(and(eq(returns.businessId, businessId), eq(billColumn, bill.id), isNull(returns.voidedAt)));
   return { owed, returned: Number(row?.returned ?? 0) };
 }

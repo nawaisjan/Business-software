@@ -38,7 +38,7 @@ export interface GetPartyStatementInput {
  * balance is the same; the khata reads as if the wrong entry was never made. A bounced cheque
  * (also a reversal) stays: it really happened.
  */
-const UNDONE_TYPES = sql.raw("'sale', 'purchase', 'payment', 'settlement_discount'");
+const UNDONE_TYPES = sql.raw("'sale', 'purchase', 'payment', 'settlement_discount', 'sale_return', 'purchase_return'");
 /** True for a row that was undone, or the row that undid it (index ledger_events_ref_idx). */
 const isUndonePair = sql`(
   (${ledgerEvents.refType} IN (${UNDONE_TYPES}) AND EXISTS (

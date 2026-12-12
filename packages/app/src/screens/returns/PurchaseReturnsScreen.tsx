@@ -12,6 +12,7 @@ import { ItemPicker } from "../../components/ItemPicker";
 import { PartyPicker, type PickedParty } from "../../components/PartyPicker";
 import { formatDateLabel } from "../../lib/date-range";
 import { RefundPanel, ReturnNote, type SavedReturn } from "./RefundPanel";
+import { RemakingReturnBanner, useRemadeFromId } from "./Remaking";
 import { PackNote } from "../../lib/line-packs";
 import { useCan } from "../../lib/use-can";
 import { AmountInput, QtyInput, RemoveLineButton, ScreenHeader } from "./return-parts";
@@ -33,6 +34,7 @@ export function PurchaseReturnsScreen() {
   if (saved) return <ReturnNote kind="purchase" returnId={saved.id} onDone={startOver} />;
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+      <RemakingReturnBanner />
       {purchaseId ? (
         <ReturnAgainstPurchase purchaseId={purchaseId} onSaved={setSaved} onBack={startOver} />
       ) : params.get("mode") === "no-bill" ? (
@@ -118,6 +120,7 @@ function ReturnAgainstPurchase({
   onSaved: (r: SavedReturn) => void;
   onBack: () => void;
 }) {
+  const remadeFromId = useRemadeFromId();
   // Cash back from the supplier is money in: without purchases.pay (Stock Keeper) it goes off their khata.
   const canPay = useCan("purchases.pay");
   const { t } = useTranslation("returns");
@@ -181,6 +184,7 @@ function ReturnAgainstPurchase({
                         date: Date.now(),
                         refundMethod,
                         reason: reason || undefined,
+                        remadeFromId,
                         lines: purchase.lines
                           .filter((l) => qtyOf(l.purchaseItemId) > 0)
                           .map((l) => ({ purchaseItemId: l.purchaseItemId, qty: qtyOf(l.purchaseItemId) })),
@@ -242,6 +246,7 @@ interface NoBillLine {
 }
 
 function ReturnWithoutPurchase({ onSaved, onBack }: { onSaved: (r: SavedReturn) => void; onBack: () => void }) {
+  const remadeFromId = useRemadeFromId();
   // Cash back from the supplier is money in: without purchases.pay (Stock Keeper) it goes off their khata.
   const canPay = useCan("purchases.pay");
   const { t } = useTranslation("returns");
@@ -272,6 +277,7 @@ function ReturnWithoutPurchase({ onSaved, onBack }: { onSaved: (r: SavedReturn) 
                 date: Date.now(),
                 refundMethod,
                 reason: reason || undefined,
+                remadeFromId,
                 lines: lines.filter((l) => l.qty > 0).map(({ itemId, qty, unitCost }) => ({ itemId, qty, unitCost })),
               })
         }

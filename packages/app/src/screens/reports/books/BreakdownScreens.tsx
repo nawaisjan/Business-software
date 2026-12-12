@@ -1,10 +1,12 @@
 import * as React from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { History } from "lucide-react";
+import { History, Trash2, Undo2 } from "lucide-react";
 import { formatMoney } from "@business-suite/types";
 import type {
   BooksLinesQuery,
+  DeleteReasonInput,
   MovementGroup,
   Period,
   MovementRow,
@@ -13,7 +15,7 @@ import type {
   TransactionRow,
   VoidOrReturnRow,
 } from "@business-suite/core";
-import { DataTable, EmptyState, type DataTableColumn } from "@business-suite/ui";
+import { DataTable, DropdownMenuItem, EmptyState, useToast, type DataTableColumn } from "@business-suite/ui";
 import { ReportShell } from "../../../components/ReportShell";
 import { downloadTable, type TableFormat } from "../../../lib/spreadsheet";
 import { ExportMenu } from "../../../components/ExportMenu";
@@ -24,6 +26,10 @@ import { useCan } from "../../../lib/use-can";
 import { csvMoney } from "../../../lib/csv";
 import { formatDateLabel } from "../../../lib/date-range";
 import { useDeleteReasonText } from "../../../components/DeleteDialog";
+import { RowMenu } from "../../../components/RowMenu";
+import { ReturnDeleteDialog, type ReturnToDelete } from "../../returns/ReturnDeleteDialog";
+import { ipcErrorMessage } from "../../../lib/errors";
+import { invalidateBusinessData } from "../../../lib/invalidate";
 import { BooksLinesDrawer, PeriodControls, entryKindLabel, money, toPeriod, type StatementBlock } from "./BooksReportParts";
 import { ColumnsReport, usePeriodChoice } from "./ColumnsReport";
 
@@ -138,6 +144,7 @@ function ListReport<T>({
   rowId,
   note,
   bulk,
+  rowMenu,
 }: {
   title: string;
   exportName: string;
@@ -149,6 +156,8 @@ function ListReport<T>({
   note?: string;
   /** Tick rows → print their bills (one per page) or export just those rows; `printable` = rows with a bill. */
   bulk?: { amountOf: (row: T) => number; load: (row: T) => Promise<Bill>; fileName: string; printable?: (row: T) => boolean };
+  /** A row's "⋯" menu items (not exported); null = no menu on that row. */
+  rowMenu?: (row: T) => { name: string; items: React.ReactNode } | null;
 }) {
   const { t } = useTranslation("moreReports");
   const [period, setPeriod] = usePeriodChoice();
@@ -207,7 +216,22 @@ function ListReport<T>({
             rows={query.data.rows}
             getRowId={rowId}
             selection={bulk ? selection : undefined}
-            columns={cols}
+            columns={
+              rowMenu
+                ? [
+                    ...cols,
+                    {
+                      key: "menu",
+                      header: "",
+                      align: "end",
+                      render: (r) => {
+                        const menu = rowMenu(r);
+                        return menu && <RowMenu name={menu.name}>{menu.items}</RowMenu>;
+                      },
+                    },
+                  ]
+                : cols
+            }
             emptyState={<EmptyState icon={History} title={t("empty.title")} description={t("empty.description")} />}
           />
         </div>
@@ -280,14 +304,67 @@ export function AllTransactionsScreen() {
   );
 }
 
-/** Cancelled sales and returns, with who did it and why. */
 /**
  * Deleted and returned (plans/research/bills.md "Deleted bills"): every bill or entry deleted in the
  * period with who and why, and every return. The owner's one place to check deletes.
  */
 export function VoidsAndReturnsScreen() {
-  const { t } = useTranslation(["moreReports", "cashBank"]);
+  const { t } = useTranslation(["moreReports", "cashBank", "returns", "common"]);
   const reasonText = useDeleteReasonText();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const canDelete = useCan("sales.void");
+  const [deleting, setDeleting] = React.useState<ReturnToDelete | null>(null);
+  const deleteMutation = useMutation({
+    mutationFn: ({ target, why }: { target: ReturnToDelete; why: DeleteReasonInput }) =>
+      window.api.voidReturn(target.kind, target.id, why),
+    onSuccess: (_, { target }) => {
+      invalidateBusinessData(queryClient);
+      toast.success(t("returns:deleteReturn.done", { amount: formatMoney(target.amount) }));
+      setDeleting(null);
+    },
+  });
+  // A deleted return is made again on the return screen for the same bill: the items are picked again.
+  const bringBack = (r: VoidOrReturnRow) => {
+    const sale = r.kind === "saleReturnDeleted";
+    const params = new URLSearchParams(r.billId ? { [sale ? "sale" : "purchase"]: r.billId } : { mode: "no-bill" });
+    params.set("again", r.id);
+    navigate(`${sale ? "/returns" : "/purchase-returns"}?${params}`);
+  };
+  const rowMenu = (r: VoidOrReturnRow) => {
+    if (canDelete && (r.kind === "saleReturn" || r.kind === "purchaseReturn"))
+      return {
+        name: r.number,
+        items: (
+          <DropdownMenuItem
+            onSelect={() =>
+              setDeleting({
+                kind: r.kind === "saleReturn" ? "sale" : "purchase",
+                id: r.id,
+                amount: r.amount,
+                partyName: r.partyName,
+              })
+            }
+            className="text-danger-600"
+          >
+            <Trash2 className="h-4 w-4 text-danger-400" aria-hidden="true" />
+            {t("common:delete")}
+          </DropdownMenuItem>
+        ),
+      };
+    if ((r.kind === "saleReturnDeleted" || r.kind === "purchaseReturnDeleted") && !r.remade)
+      return {
+        name: r.number,
+        items: (
+          <DropdownMenuItem onSelect={() => bringBack(r)}>
+            <Undo2 className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+            {t("common:deletedView.bringBack")}
+          </DropdownMenuItem>
+        ),
+      };
+    return null;
+  };
   const what = (r: VoidOrReturnRow) =>
     [t(`voids.kinds.${r.kind}`), r.kind === "money" ? t(`cashBank:money.kinds.${r.detail}`) : r.detail]
       .filter(Boolean)
@@ -296,78 +373,91 @@ export function VoidsAndReturnsScreen() {
   // Printing opens each bill or note, which needs what opening one needs.
   const canPrint = [useCan("parties.view"), useCan("sales.return"), useCan("purchases.create")].every(Boolean);
   return (
-    <ListReport<VoidOrReturnRow>
-      title={t("voids.title")}
-      exportName="voids-and-returns"
-      queryKey="books-voids-returns"
-      fetch={async (p) => ({ rows: await window.api.getVoidsAndReturns(p) })}
-      rowId={(r) => `${r.kind}:${r.id}`}
-      bulk={
-        canPrint
-          ? {
-              amountOf: (r) => r.amount,
-              printable: (r) => r.kind === "void" || r.kind === "saleReturn" || r.kind === "purchaseReturn",
-              // A deleted sale prints the cancelled bill (marked voided); a return its credit or debit note.
-              load: (r) =>
-                r.kind === "void"
-                  ? loadSaleBill(r.id, { duplicate: true })
-                  : loadReturnBill(r.kind === "saleReturn" ? "sale" : "purchase", r.id),
-              fileName: "Voids-and-returns.pdf",
-            }
-          : undefined
-      }
-      columns={() => [
-        {
-          key: "date",
-          header: t("voids.date"),
-          render: (r) => formatDateLabel(r.date),
-          csv: (r) => formatDateLabel(r.date),
-        },
-        {
-          key: "kind",
-          header: t("voids.kind"),
-          render: what,
-          csv: what,
-        },
-        {
-          key: "number",
-          header: t("voids.number"),
-          render: (r) => r.number || "—",
-          csv: (r) => r.number,
-        },
-        {
-          key: "against",
-          header: t("voids.against"),
-          render: (r) => r.against ?? "—",
-          csv: (r) => r.against ?? "",
-        },
-        {
-          key: "party",
-          header: t("voids.party"),
-          render: (r) => <span dir="auto">{r.partyName ?? "—"}</span>,
-          csv: (r) => r.partyName ?? "",
-        },
-        {
-          key: "by",
-          header: t("voids.by"),
-          render: (r) => r.byName ?? "—",
-          csv: (r) => r.byName ?? "",
-        },
-        {
-          key: "reason",
-          header: t("voids.reason"),
-          render: (r) => <span dir="auto">{why(r)}</span>,
-          csv: why,
-        },
-        {
-          key: "amount",
-          header: t("voids.amount"),
-          align: "end",
-          render: (r) => money(r.amount),
-          csv: (r) => csvMoney(r.amount),
-        },
-      ]}
-    />
+    <>
+      <ListReport<VoidOrReturnRow>
+        title={t("voids.title")}
+        exportName="voids-and-returns"
+        queryKey="books-voids-returns"
+        fetch={async (p) => ({ rows: await window.api.getVoidsAndReturns(p) })}
+        rowId={(r) => `${r.kind}:${r.id}`}
+        bulk={
+          canPrint
+            ? {
+                amountOf: (r) => r.amount,
+                printable: (r) => r.kind === "void" || r.kind === "saleReturn" || r.kind === "purchaseReturn",
+                // A deleted sale prints the cancelled bill (marked voided); a return its credit or debit note.
+                load: (r) =>
+                  r.kind === "void"
+                    ? loadSaleBill(r.id, { duplicate: true })
+                    : loadReturnBill(r.kind === "saleReturn" ? "sale" : "purchase", r.id),
+                fileName: "Voids-and-returns.pdf",
+              }
+            : undefined
+        }
+        columns={() => [
+          {
+            key: "date",
+            header: t("voids.date"),
+            render: (r) => formatDateLabel(r.date),
+            csv: (r) => formatDateLabel(r.date),
+          },
+          {
+            key: "kind",
+            header: t("voids.kind"),
+            render: what,
+            csv: what,
+          },
+          {
+            key: "number",
+            header: t("voids.number"),
+            render: (r) => r.number || "—",
+            csv: (r) => r.number,
+          },
+          {
+            key: "against",
+            header: t("voids.against"),
+            render: (r) => r.against ?? "—",
+            csv: (r) => r.against ?? "",
+          },
+          {
+            key: "party",
+            header: t("voids.party"),
+            render: (r) => <span dir="auto">{r.partyName ?? "—"}</span>,
+            csv: (r) => r.partyName ?? "",
+          },
+          {
+            key: "by",
+            header: t("voids.by"),
+            render: (r) => r.byName ?? "—",
+            csv: (r) => r.byName ?? "",
+          },
+          {
+            key: "reason",
+            header: t("voids.reason"),
+            render: (r) => <span dir="auto">{why(r)}</span>,
+            csv: why,
+          },
+          {
+            key: "amount",
+            header: t("voids.amount"),
+            align: "end",
+            render: (r) => money(r.amount),
+            csv: (r) => csvMoney(r.amount),
+          },
+        ]}
+        rowMenu={rowMenu}
+      />
+      <ReturnDeleteDialog
+        target={deleting}
+        onClose={() => {
+          setDeleting(null);
+          deleteMutation.reset();
+        }}
+        onConfirm={(why) => deleting && deleteMutation.mutate({ target: deleting, why })}
+        isLoading={deleteMutation.isPending}
+        error={deleteMutation.error ? ipcErrorMessage(deleteMutation.error) : null}
+      />
+    </>
   );
 }
 

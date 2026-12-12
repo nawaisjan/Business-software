@@ -138,12 +138,12 @@ describe("deleting a purchase (integration)", () => {
     expect(await checkPurchaseDelete(db, { businessId }, p.id)).toEqual({
       blocked: null,
       belowZero: [{ name: "Cup", after: -4 }],
-      paid: [{ account: "Cash", amount: 40000 }],
+      money: [{ account: "Cash", amount: 40000 }],
     });
 
     await updateStockSettings(db, businessId, { stopSaleBelowZero: true });
     const check = await checkPurchaseDelete(db, { businessId }, p.id);
-    expect(check.blocked).toMatch(/Cup: only 6 left, but this purchase added 10/);
+    expect(check.blocked).toMatch(/Cup: only 6 left, but this added 10/);
     await expect(voidPurchase(db, { businessId }, p.id, { reason: "mistake" })).rejects.toThrow(/only 6 left/);
 
     await updateStockSettings(db, businessId, { stopSaleBelowZero: false });

@@ -136,7 +136,13 @@ export async function listPurchases(db: DbClient, input: ListPurchasesInput): Pr
           cashBack: sql<number>`SUM(CASE WHEN ${purchaseReturns.refundMethod} = 'cash' THEN ${purchaseReturns.total} ELSE 0 END)`,
         })
         .from(purchaseReturns)
-        .where(and(eq(purchaseReturns.businessId, input.businessId), inArray(purchaseReturns.purchaseId, ids)))
+        .where(
+          and(
+            eq(purchaseReturns.businessId, input.businessId),
+            inArray(purchaseReturns.purchaseId, ids),
+            isNull(purchaseReturns.voidedAt),
+          ),
+        )
         .groupBy(purchaseReturns.purchaseId)
     : [];
   const returnsById = new Map(returns.map((r) => [r.purchaseId, r]));

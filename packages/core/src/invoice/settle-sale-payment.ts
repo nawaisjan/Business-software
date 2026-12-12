@@ -44,12 +44,17 @@ export async function settleSalePayment(tx: Db, input: SalePaymentInput): Promis
   if (input.exchangeReturnId) {
     const ret = (
       await tx
-        .select({ total: saleReturns.total, refundMethod: saleReturns.refundMethod, usedOn: sales.invoiceNumber })
+        .select({
+          total: saleReturns.total,
+          refundMethod: saleReturns.refundMethod,
+          usedOn: sales.invoiceNumber,
+          voidedAt: saleReturns.voidedAt,
+        })
         .from(saleReturns)
         .leftJoin(sales, eq(sales.id, saleReturns.exchangeSaleId))
         .where(and(eq(saleReturns.id, input.exchangeReturnId), eq(saleReturns.businessId, input.businessId)))
     )[0];
-    if (!ret || ret.refundMethod !== "exchange") throw new Error("That exchange credit can't be found.");
+    if (!ret || ret.refundMethod !== "exchange" || ret.voidedAt) throw new Error("That exchange credit can't be found.");
     if (ret.usedOn) throw new Error(`That exchange credit was already used on sale ${ret.usedOn}.`);
     credit = ret.total;
   }

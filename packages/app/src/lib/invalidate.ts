@@ -21,4 +21,8 @@ const BUSINESS_DATA_KEYS = [
 
 export function invalidateBusinessData(queryClient: QueryClient) {
   for (const queryKey of BUSINESS_DATA_KEYS) void queryClient.invalidateQueries({ queryKey });
+  // Every report from the books ("books-…" keys): any of these writes changes them.
+  void queryClient.invalidateQueries({
+    predicate: (q) => typeof q.queryKey[0] === "string" && q.queryKey[0].startsWith("books-"),
+  });
 }

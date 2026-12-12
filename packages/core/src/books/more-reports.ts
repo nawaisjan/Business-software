@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNotNull, lt, lte, notExists, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, notExists, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   accountLedger,
@@ -251,11 +251,17 @@ export async function getPartyTotals(
         .select({
           partyId: saleReturns.partyId,
           name: parties.name,
-          amount: sql<number>`COALESCE(SUM(${saleReturns.total} - ${saleReturns.tax}), 0)`,
+          amount: countedIn(saleReturns.date, saleReturns.voidedAt, sql`${saleReturns.total} - ${saleReturns.tax}`, p),
         })
         .from(saleReturns)
         .leftJoin(parties, eq(parties.id, saleReturns.partyId))
-        .where(and(eq(saleReturns.businessId, businessId), inPeriod(saleReturns.date, p)))
+        .where(
+          and(
+            eq(saleReturns.businessId, businessId),
+            lte(saleReturns.date, end),
+            sql`(${saleReturns.date} >= ${start} OR ${saleReturns.voidedAt} >= ${start})`,
+          ),
+        )
         .groupBy(saleReturns.partyId, parties.name);
       for (const r of returned) add(r.partyId, r.name, i, -Number(r.amount));
     } else {
@@ -280,11 +286,22 @@ export async function getPartyTotals(
         .select({
           partyId: purchaseReturns.partyId,
           name: parties.name,
-          amount: sql<number>`COALESCE(SUM(${purchaseReturns.total} - ${purchaseReturns.tax}), 0)`,
+          amount: countedIn(
+            purchaseReturns.date,
+            purchaseReturns.voidedAt,
+            sql`${purchaseReturns.total} - ${purchaseReturns.tax}`,
+            p,
+          ),
         })
         .from(purchaseReturns)
         .leftJoin(parties, eq(parties.id, purchaseReturns.partyId))
-        .where(and(eq(purchaseReturns.businessId, businessId), inPeriod(purchaseReturns.date, p)))
+        .where(
+          and(
+            eq(purchaseReturns.businessId, businessId),
+            lte(purchaseReturns.date, end),
+            sql`(${purchaseReturns.date} >= ${start} OR ${purchaseReturns.voidedAt} >= ${start})`,
+          ),
+        )
         .groupBy(purchaseReturns.partyId, parties.name);
       for (const r of returned) add(r.partyId, r.name, i, -Number(r.amount));
     }
@@ -339,12 +356,23 @@ export async function getDiscounts(db: DbClient, businessId: string, periods: Pe
 export interface VoidOrReturnRow {
   id: string;
   /** A deleted sale ("void"), purchase, expense, money entry or khata payment, or a return. */
-  kind: "void" | "purchase" | "expense" | "money" | "payment" | "saleReturn" | "purchaseReturn";
+  kind:
+    | "void"
+    | "purchase"
+    | "expense"
+    | "money"
+    | "payment"
+    | "saleReturn"
+    | "purchaseReturn"
+    | "saleReturnDeleted"
+    | "purchaseReturnDeleted";
   date: number;
   /** The bill or return number; "" for an entry without one. */
   number: string;
   /** For a return: the original bill's number, when known. */
   against: string | null;
+  /** For a return: the original bill (sale or purchase), when it had one. */
+  billId: string | null;
   /** What it was: an expense's category, a money entry's kind (MoneyEntryKind); null otherwise. */
   detail: string | null;
   partyName: string | null;
@@ -356,9 +384,14 @@ export interface VoidOrReturnRow {
   reason: string | null;
   /** A delete's reason (plans/research/bills.md "Deleted bills"); null for a return or an old delete. */
   why: { reason: DeleteReason; note: string | null } | null;
+  /** A deleted entry was made again ("Bring back"), so it can't be brought back twice. */
+  remade: boolean;
 }
 
 const replacement = alias(sales, "replacement");
+/** A return's original bill number. */
+const original = sql<string>`(SELECT ${sales.invoiceNumber} FROM ${sales} WHERE ${sales.id} = ${saleReturns.saleId})`;
+const bought = sql<string>`(SELECT ${purchases.billNumber} FROM ${purchases} WHERE ${purchases.id} = ${purchaseReturns.purchaseId})`;
 const deleter = alias(users, "deleter");
 
 /**
@@ -393,13 +426,13 @@ export async function getVoidsAndReturns(db: DbClient, businessId: string, perio
       ),
     );
   const deleted = await getDeletedEntries(db, businessId, period);
-  const original = sql<string>`(SELECT ${sales.invoiceNumber} FROM ${sales} WHERE ${sales.id} = ${saleReturns.saleId})`;
   const saleBack = await db
     .select({
       id: saleReturns.id,
       date: saleReturns.date,
       number: saleReturns.returnNumber,
       against: original,
+      billId: saleReturns.saleId,
       partyName: parties.name,
       amount: saleReturns.total,
       byName: users.name,
@@ -408,14 +441,14 @@ export async function getVoidsAndReturns(db: DbClient, businessId: string, perio
     .from(saleReturns)
     .leftJoin(parties, eq(parties.id, saleReturns.partyId))
     .leftJoin(users, eq(users.id, saleReturns.createdBy))
-    .where(and(eq(saleReturns.businessId, businessId), inPeriod(saleReturns.date, period)));
-  const bought = sql<string>`(SELECT ${purchases.billNumber} FROM ${purchases} WHERE ${purchases.id} = ${purchaseReturns.purchaseId})`;
+    .where(and(eq(saleReturns.businessId, businessId), isNull(saleReturns.voidedAt), inPeriod(saleReturns.date, period)));
   const purchaseBack = await db
     .select({
       id: purchaseReturns.id,
       date: purchaseReturns.date,
       number: purchaseReturns.returnNumber,
       against: bought,
+      billId: purchaseReturns.purchaseId,
       partyName: parties.name,
       amount: purchaseReturns.total,
       byName: users.name,
@@ -424,14 +457,18 @@ export async function getVoidsAndReturns(db: DbClient, businessId: string, perio
     .from(purchaseReturns)
     .leftJoin(parties, eq(parties.id, purchaseReturns.partyId))
     .leftJoin(users, eq(users.id, purchaseReturns.createdBy))
-    .where(and(eq(purchaseReturns.businessId, businessId), inPeriod(purchaseReturns.date, period)));
-  const returned = { detail: null, why: null };
+    .where(
+      and(eq(purchaseReturns.businessId, businessId), isNull(purchaseReturns.voidedAt), inPeriod(purchaseReturns.date, period)),
+    );
+  const returned = { detail: null, why: null, remade: false };
   return [
     ...voids.map(({ deleteReason, deleteNote, ...r }): VoidOrReturnRow => ({
       ...r,
       date: r.date!,
       kind: "void",
       against: null,
+      billId: null,
+      remade: false,
       detail: null,
       reason: null,
       why: deleteReason ? { reason: deleteReason, note: deleteNote } : null,
@@ -442,7 +479,7 @@ export async function getVoidsAndReturns(db: DbClient, businessId: string, perio
   ].sort((a, b) => b.date - a.date || a.number.localeCompare(b.number));
 }
 
-/** Expenses, money entries and khata payments deleted in the period (the `deletions` record). */
+/** Purchases, returns, expenses, money entries and khata payments deleted in the period (the `deletions` record). */
 async function getDeletedEntries(db: DbClient, businessId: string, period: Period): Promise<VoidOrReturnRow[]> {
   const base = {
     id: deletions.refId,
@@ -450,10 +487,11 @@ async function getDeletedEntries(db: DbClient, businessId: string, period: Perio
     byName: users.name,
     deleteReason: deletions.reason,
     deleteNote: deletions.note,
+    remadeAsId: deletions.remadeAsId,
   };
   const recorded = (kind: DeletedKind) =>
     and(eq(deletions.businessId, businessId), eq(deletions.kind, kind), inPeriod(deletions.createdAt, period));
-  const [purchaseRows, expenseRows, moneyRows, paymentRows] = await Promise.all([
+  const [purchaseRows, saleReturnRows, purchaseReturnRows, expenseRows, moneyRows, paymentRows] = await Promise.all([
     db
       .select({ ...base, number: purchases.billNumber, partyName: parties.name, amount: purchases.total })
       .from(deletions)
@@ -461,6 +499,34 @@ async function getDeletedEntries(db: DbClient, businessId: string, period: Perio
       .leftJoin(parties, eq(parties.id, purchases.partyId))
       .leftJoin(users, eq(users.id, deletions.deletedBy))
       .where(recorded("purchase")),
+    db
+      .select({
+        ...base,
+        number: saleReturns.returnNumber,
+        against: original,
+        billId: saleReturns.saleId,
+        partyName: parties.name,
+        amount: saleReturns.total,
+      })
+      .from(deletions)
+      .innerJoin(saleReturns, eq(saleReturns.id, deletions.refId))
+      .leftJoin(parties, eq(parties.id, saleReturns.partyId))
+      .leftJoin(users, eq(users.id, deletions.deletedBy))
+      .where(recorded("sale_return")),
+    db
+      .select({
+        ...base,
+        number: purchaseReturns.returnNumber,
+        against: bought,
+        billId: purchaseReturns.purchaseId,
+        partyName: parties.name,
+        amount: purchaseReturns.total,
+      })
+      .from(deletions)
+      .innerJoin(purchaseReturns, eq(purchaseReturns.id, deletions.refId))
+      .leftJoin(parties, eq(parties.id, purchaseReturns.partyId))
+      .leftJoin(users, eq(users.id, deletions.deletedBy))
+      .where(recorded("purchase_return")),
     db
       .select({ ...base, detail: expenses.category, partyName: parties.name, amount: expenses.amount })
       .from(deletions)
@@ -488,6 +554,7 @@ async function getDeletedEntries(db: DbClient, businessId: string, period: Perio
     {
       deleteReason,
       deleteNote,
+      remadeAsId,
       ...r
     }: {
       id: string;
@@ -495,22 +562,33 @@ async function getDeletedEntries(db: DbClient, businessId: string, period: Perio
       byName: string | null;
       deleteReason: DeleteReason;
       deleteNote: string | null;
+      remadeAsId: string | null;
       amount: number | null;
     },
-    rest: { number?: string | null; detail?: string | null; partyName?: string | null },
+    rest: {
+      number?: string | null;
+      against?: string | null;
+      billId?: string | null;
+      detail?: string | null;
+      partyName?: string | null;
+    },
   ): VoidOrReturnRow => ({
     ...r,
     kind,
     amount: Math.abs(r.amount ?? 0),
     number: rest.number ?? "",
-    against: null,
+    against: rest.against ?? null,
+    billId: rest.billId ?? null,
     detail: rest.detail ?? null,
     partyName: rest.partyName ?? null,
     reason: null,
     why: { reason: deleteReason, note: deleteNote },
+    remade: !!remadeAsId,
   });
   return [
     ...purchaseRows.map((r) => row("purchase", r, r)),
+    ...saleReturnRows.map((r) => row("saleReturnDeleted", r, r)),
+    ...purchaseReturnRows.map((r) => row("purchaseReturnDeleted", r, r)),
     ...expenseRows.map((r) => row("expense", r, r)),
     ...moneyRows.map((r) => row("money", r, r)),
     ...paymentRows.map((r) => row("payment", r, r)),

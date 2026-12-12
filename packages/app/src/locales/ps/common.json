@@ -181,6 +181,7 @@
     "replaces": "Edited version of {{number}}",
     "payment": "Payment received · {{amount}} · {{account}}",
     "return": "Return {{number}} · {{amount}} back",
+    "returnDeleted": "Return {{number}} deleted",
     "edited": "Edited: replaced by {{number}}",
     "editedUnknown": "Edited: replaced by a new bill",
     "voided": "Voided",
@@ -260,7 +261,10 @@
     "noteNeeded": "Write the reason",
     "noteOptional": "Note (if you want)",
     "note": "Note",
-    "kept": "It is not erased. You can still see it later and bring it back."
+    "kept": "It is not erased. You can still see it later and bring it back.",
+    "moneyIn": "{{amount}} goes back into {{account}}",
+    "moneyOut": "{{amount}} comes out of {{account}}",
+    "belowZero": "{{name}} stock goes to {{after}} (some were already sold)"
   },
   "deletedView": {
     "deletedBy": "Deleted by",

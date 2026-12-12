@@ -14,6 +14,7 @@ import { createPurchaseReturn } from "../returns/create-purchase-return";
 import { getReturnableSale } from "../returns/get-returnable-sale";
 import { getReturnablePurchase } from "../returns/get-returnable-purchase";
 import { getSalesTaxRegister, getSalesTaxReport } from "./sales-tax-report";
+import { voidReturn } from "../returns/void-return";
 
 const now = Date.now();
 const thisMonthStart = new Date(new Date(now).getFullYear(), new Date(now).getMonth(), 1).getTime();
@@ -164,6 +165,30 @@ describe("sales tax report and registers (integration)", () => {
     // This month: the delete takes the tax back out; a bill made and deleted this month nets to nothing.
     const after = await getSalesTaxRegister(db, businessId, { register: "purchases", ...thisMonth });
     expect(after.lines.map((l) => [l.document, l.number, l.qty, l.tax])).toEqual([["void", "KT-7", -20, -18000]]);
+  });
+
+  it("a sale return deleted in a later month stays in its month and comes back out on the day it was deleted", async () => {
+    const sale = await sell(inLastMonth, [{ itemId: soapId, qty: 3, unitPrice: 100 }]);
+    const line = (await getReturnableSale(db, businessId, sale.id))!.lines[0]!;
+    const ret = await createSaleReturn(
+      db,
+      { businessId, warehouseId, cashAccountId: cashId, allowWithoutReceipt: false },
+      {
+        saleId: sale.id,
+        date: inLastMonth,
+        refundMethod: "khata",
+        lines: [{ saleItemId: line.saleItemId, qty: 2, restock: true }],
+      },
+    );
+    await voidReturn(db, { businessId }, "sale", ret.id, { reason: "mistake" });
+    const before = await getSalesTaxRegister(db, businessId, { register: "sales", ...lastMonth });
+    expect(before.lines.map((l) => [l.document, l.qty, l.tax])).toEqual([
+      ["invoice", 3, 5400],
+      ["creditNote", -2, -3600],
+    ]);
+    const after = await getSalesTaxRegister(db, businessId, { register: "sales", ...thisMonth });
+    expect(after.lines.map((l) => [l.document, l.number, l.qty, l.tax])).toEqual([["void", ret.returnNumber, 2, 3600]]);
+    expect((await getSalesTaxReport(db, businessId, thisMonth)).books).toEqual({ outputTax: 3600, inputTax: 0 });
   });
 
   it("bills without sales tax aren't listed; bad periods and registers are refused", async () => {

@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, isNotNull, lte, not, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, isNotNull, lte, not, or, sql, type AnyColumn } from "drizzle-orm";
 import {
   items,
   journalLines,
@@ -75,6 +75,14 @@ export const TAX_REGISTER_LIMIT = 5000;
 
 const checkPeriod = (p: Period) => checkPeriods([p]);
 const within = (column: Parameters<typeof gte>[0], p: Period) => and(gte(column, p.start), lte(column, p.end))!;
+/** A document counts on its date, and back out on the day it was deleted; made and deleted inside the period nets to nothing. */
+const countedOnce = (doc: { date: AnyColumn; voidedAt: AnyColumn }, p: Period) => {
+  const dated = within(doc.date, p);
+  const voided = and(isNotNull(doc.voidedAt), within(doc.voidedAt, p))!;
+  return and(or(dated, voided), not(and(dated, voided)!))!;
+};
+/** This line is the deleted document coming back out (it was dated before the period). */
+const isUndone = (l: { date: number }, p: Period) => !(l.date >= p.start && l.date <= p.end);
 
 /** Every register line in the period, in date order. */
 async function registerLines(db: DbClient, businessId: string, register: TaxRegister, p: Period): Promise<TaxRegisterLine[]> {
@@ -95,21 +103,19 @@ async function salesLines(db: DbClient, businessId: string, p: Period): Promise<
     kind: saleItems.taxKind,
     tax: saleItems.tax,
   };
-  const dated = within(sales.date, p);
-  const voided = and(isNotNull(sales.voidedAt), within(sales.voidedAt, p))!;
   const sold = await db
     .select(line)
     .from(sales)
     .innerJoin(saleItems, eq(saleItems.saleId, sales.id))
     .innerJoin(items, eq(items.id, saleItems.itemId))
     .leftJoin(parties, eq(parties.id, sales.partyId))
-    // On its date, and on the day of its void; a sale made and voided inside the period nets to nothing.
-    .where(and(eq(sales.businessId, businessId), isNotNull(sales.pricesIncludeTax), or(dated, voided), not(and(dated, voided)!)))
+    .where(and(eq(sales.businessId, businessId), isNotNull(sales.pricesIncludeTax), countedOnce(sales, p)))
     .orderBy(asc(sales.date), asc(sales.invoiceNumber), asc(saleItems.position));
 
   const returned = await db
     .select({
       date: saleReturns.date,
+      voidedAt: saleReturns.voidedAt,
       number: saleReturns.returnNumber,
       partyName: parties.name,
       partyTaxId: parties.taxId,
@@ -125,12 +131,12 @@ async function salesLines(db: DbClient, businessId: string, p: Period): Promise<
     .innerJoin(saleItems, eq(saleItems.id, saleReturnItems.saleItemId))
     .innerJoin(items, eq(items.id, saleReturnItems.itemId))
     .leftJoin(parties, eq(parties.id, saleReturns.partyId))
-    .where(and(eq(saleReturns.businessId, businessId), isNotNull(saleItems.taxKind), within(saleReturns.date, p)))
+    .where(and(eq(saleReturns.businessId, businessId), isNotNull(saleItems.taxKind), countedOnce(saleReturns, p)))
     .orderBy(asc(saleReturns.date), asc(saleReturns.returnNumber), asc(saleReturnItems.position));
 
   const lines: TaxRegisterLine[] = [
     ...sold.map((l): TaxRegisterLine => {
-      const isVoid = !(l.saleDate >= p.start && l.saleDate <= p.end);
+      const isVoid = isUndone({ date: l.saleDate }, p);
       const sign = isVoid ? -1 : 1;
       const tax = Number(l.tax);
       return {
@@ -147,26 +153,27 @@ async function salesLines(db: DbClient, businessId: string, p: Period): Promise<
         tax: sign * tax || 0,
       };
     }),
-    ...returned.map((l): TaxRegisterLine => ({
-      date: l.date,
-      document: "creditNote",
-      number: l.number,
-      partyName: l.partyName,
-      partyTaxId: l.partyTaxId,
-      itemName: l.itemName,
-      qty: -l.qty,
-      value: -(l.refund - l.tax) || 0,
-      rate: l.rate,
-      kind: l.kind,
-      tax: -l.tax || 0,
-    })),
+    ...returned.map((l): TaxRegisterLine => {
+      const sign = isUndone(l, p) ? 1 : -1;
+      return {
+        date: isUndone(l, p) ? l.voidedAt! : l.date,
+        document: isUndone(l, p) ? "void" : "creditNote",
+        number: l.number,
+        partyName: l.partyName,
+        partyTaxId: l.partyTaxId,
+        itemName: l.itemName,
+        qty: sign * l.qty,
+        value: sign * (l.refund - l.tax) || 0,
+        rate: l.rate,
+        kind: l.kind,
+        tax: sign * l.tax || 0,
+      };
+    }),
   ];
   return lines.sort((a, b) => a.date - b.date);
 }
 
 async function purchaseLines(db: DbClient, businessId: string, p: Period): Promise<TaxRegisterLine[]> {
-  const dated = within(purchases.date, p);
-  const voided = and(isNotNull(purchases.voidedAt), within(purchases.voidedAt, p))!;
   const bought = await db
     .select({
       date: purchases.date,
@@ -185,20 +192,13 @@ async function purchaseLines(db: DbClient, businessId: string, p: Period): Promi
     .innerJoin(purchaseItems, eq(purchaseItems.purchaseId, purchases.id))
     .innerJoin(items, eq(items.id, purchaseItems.itemId))
     .leftJoin(parties, eq(parties.id, purchases.partyId))
-    // Like sales: on its date, and back out on the day it was deleted.
-    .where(
-      and(
-        eq(purchases.businessId, businessId),
-        isNotNull(purchases.pricesIncludeTax),
-        or(dated, voided),
-        not(and(dated, voided)!),
-      ),
-    )
+    .where(and(eq(purchases.businessId, businessId), isNotNull(purchases.pricesIncludeTax), countedOnce(purchases, p)))
     .orderBy(asc(purchases.date), asc(purchases.createdAt), asc(purchaseItems.position));
 
   const returned = await db
     .select({
       date: purchaseReturns.date,
+      voidedAt: purchaseReturns.voidedAt,
       number: purchaseReturns.returnNumber,
       partyName: parties.name,
       partyTaxId: parties.taxId,
@@ -214,12 +214,12 @@ async function purchaseLines(db: DbClient, businessId: string, p: Period): Promi
     .innerJoin(purchaseItems, eq(purchaseItems.id, purchaseReturnItems.purchaseItemId))
     .innerJoin(items, eq(items.id, purchaseReturnItems.itemId))
     .leftJoin(parties, eq(parties.id, purchaseReturns.partyId))
-    .where(and(eq(purchaseReturns.businessId, businessId), isNotNull(purchaseItems.taxKind), within(purchaseReturns.date, p)))
+    .where(and(eq(purchaseReturns.businessId, businessId), isNotNull(purchaseItems.taxKind), countedOnce(purchaseReturns, p)))
     .orderBy(asc(purchaseReturns.date), asc(purchaseReturns.returnNumber), asc(purchaseReturnItems.position));
 
   const lines: TaxRegisterLine[] = [
     ...bought.map((l): TaxRegisterLine => {
-      const isVoid = !(l.date >= p.start && l.date <= p.end);
+      const isVoid = isUndone(l, p);
       const sign = isVoid ? -1 : 1;
       return {
         date: isVoid ? l.voidedAt! : l.date,
@@ -235,19 +235,22 @@ async function purchaseLines(db: DbClient, businessId: string, p: Period): Promi
         tax: sign * l.tax || 0,
       };
     }),
-    ...returned.map((l): TaxRegisterLine => ({
-      date: l.date,
-      document: "debitNote",
-      number: l.number,
-      partyName: l.partyName,
-      partyTaxId: l.partyTaxId,
-      itemName: l.itemName,
-      qty: -l.qty,
-      value: -(l.amount - l.tax) || 0,
-      rate: l.rate,
-      kind: l.kind,
-      tax: -l.tax || 0,
-    })),
+    ...returned.map((l): TaxRegisterLine => {
+      const sign = isUndone(l, p) ? 1 : -1;
+      return {
+        date: isUndone(l, p) ? l.voidedAt! : l.date,
+        document: isUndone(l, p) ? "void" : "debitNote",
+        number: l.number,
+        partyName: l.partyName,
+        partyTaxId: l.partyTaxId,
+        itemName: l.itemName,
+        qty: sign * l.qty,
+        value: sign * (l.amount - l.tax) || 0,
+        rate: l.rate,
+        kind: l.kind,
+        tax: sign * l.tax || 0,
+      };
+    }),
   ];
   return lines.sort((a, b) => a.date - b.date);
 }

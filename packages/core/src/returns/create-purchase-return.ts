@@ -19,6 +19,7 @@ import { lineShare } from "./line-share";
 import { taxInsideAmounts } from "../tax/tax-types";
 import { postJournal } from "../books/post-journal";
 import { withTransaction, insertRow } from "../lib/db";
+import { markRemade } from "../deletions/deletions";
 
 export interface CreatePurchaseReturnContext {
   businessId: string;
@@ -156,6 +157,7 @@ export async function createPurchaseReturn(
       reason: input.reason || null,
       createdBy: ctx.createdBy,
     });
+    if (input.remadeFromId) await markRemade(tx, ctx.businessId, "purchase_return", input.remadeFromId, purchaseReturn.id);
 
     for (const [position, line] of prepared.entries()) {
       await tx.insert(purchaseReturnItems).values({
@@ -194,15 +196,13 @@ export async function createPurchaseReturn(
     }
     if (input.refundMethod === "khata" && partyId && total > 0) {
       // Positive = we owe the supplier less (above zero, they owe us).
-      await tx
-        .insert(ledgerEvents)
-        .values({
-          businessId: ctx.businessId,
-          partyId,
-          amountDelta: total,
-          refType: "purchase_return",
-          refId: purchaseReturn.id,
-        });
+      await tx.insert(ledgerEvents).values({
+        businessId: ctx.businessId,
+        partyId,
+        amountDelta: total,
+        refType: "purchase_return",
+        refId: purchaseReturn.id,
+      });
     }
 
     // The books: stock out at its value without tax; the tax claimed on it is given back.

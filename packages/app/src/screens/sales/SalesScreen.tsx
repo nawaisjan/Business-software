@@ -2,7 +2,7 @@ import * as React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { History, MoreHorizontal, FileDown, HandCoins, Pencil, Plus, Receipt, Trash2, Undo2, UserRound } from "lucide-react";
+import { History, FileDown, HandCoins, Pencil, Plus, Receipt, Trash2, Undo2, UserRound } from "lucide-react";
 import {
   Button,
   Input,
@@ -15,12 +15,10 @@ import {
   SkeletonRows,
   Stat,
   StatCard,
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
   DropdownMenuItem,
   useToast,
 } from "@business-suite/ui";
+import { RowMenu } from "../../components/RowMenu";
 import {
   formatMoney,
   toRupees,
@@ -605,64 +603,49 @@ export function SalesScreen() {
                       header: "",
                       align: "end",
                       render: (r) => (
-                        <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <button
-                                type="button"
-                                aria-label={t("common:list.actionsFor", {
-                                  name: r.invoiceNumber,
-                                })}
-                                className="rounded-full p-1.5 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
-                              >
-                                <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-                              </button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent>
-                              <DropdownMenuItem onSelect={() => openBill(r.id)}>
-                                <FileDown className="h-4 w-4 text-neutral-400" aria-hidden="true" />
-                                {t("reports:sale.actions.downloadInvoice")}
+                        <RowMenu name={r.invoiceNumber}>
+                          <DropdownMenuItem onSelect={() => openBill(r.id)}>
+                            <FileDown className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                            {t("reports:sale.actions.downloadInvoice")}
+                          </DropdownMenuItem>
+                          {canSeeHistory && (
+                            <DropdownMenuItem onSelect={() => setHistoryOf(r.id)}>
+                              <History className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                              {t("common:billHistory.view")}
+                            </DropdownMenuItem>
+                          )}
+                          {canReturn && (
+                            <DropdownMenuItem onSelect={() => navigate(`/returns?sale=${encodeURIComponent(r.id)}`)}>
+                              <Undo2 className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                              {t("reports:sale.actions.returnItems")}
+                            </DropdownMenuItem>
+                          )}
+                          {r.balance > 0 && canCollect && (
+                            <DropdownMenuItem onSelect={() => setPaymentTarget(r)}>
+                              <HandCoins className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                              {t("reports:sale.actions.recordPayment")}
+                            </DropdownMenuItem>
+                          )}
+                          {canVoid && r.branchId && here && r.branchId !== here && (
+                            <DropdownMenuItem disabled>
+                              <Pencil className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                              {t("reports:sale.actions.otherBranch", { branch: branchName(r.branchId) })}
+                            </DropdownMenuItem>
+                          )}
+                          {canVoid && (!r.branchId || !here || r.branchId === here) && (
+                            <>
+                              {/* A bill with a return can't be changed (core refuses: the return would count twice). */}
+                              <DropdownMenuItem disabled={r.returned > 0} onSelect={() => editMutation.mutate(r)}>
+                                <Pencil className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                                {r.returned > 0 ? t("sales:deleted.hasReturnEdit") : t("common:edit")}
                               </DropdownMenuItem>
-                              {canSeeHistory && (
-                                <DropdownMenuItem onSelect={() => setHistoryOf(r.id)}>
-                                  <History className="h-4 w-4 text-neutral-400" aria-hidden="true" />
-                                  {t("common:billHistory.view")}
-                                </DropdownMenuItem>
-                              )}
-                              {canReturn && (
-                                <DropdownMenuItem onSelect={() => navigate(`/returns?sale=${encodeURIComponent(r.id)}`)}>
-                                  <Undo2 className="h-4 w-4 text-neutral-400" aria-hidden="true" />
-                                  {t("reports:sale.actions.returnItems")}
-                                </DropdownMenuItem>
-                              )}
-                              {r.balance > 0 && canCollect && (
-                                <DropdownMenuItem onSelect={() => setPaymentTarget(r)}>
-                                  <HandCoins className="h-4 w-4 text-neutral-400" aria-hidden="true" />
-                                  {t("reports:sale.actions.recordPayment")}
-                                </DropdownMenuItem>
-                              )}
-                              {canVoid && r.branchId && here && r.branchId !== here && (
-                                <DropdownMenuItem disabled>
-                                  <Pencil className="h-4 w-4 text-neutral-400" aria-hidden="true" />
-                                  {t("reports:sale.actions.otherBranch", { branch: branchName(r.branchId) })}
-                                </DropdownMenuItem>
-                              )}
-                              {canVoid && (!r.branchId || !here || r.branchId === here) && (
-                                <>
-                                  {/* A bill with a return can't be changed (core refuses: the return would count twice). */}
-                                  <DropdownMenuItem disabled={r.returned > 0} onSelect={() => editMutation.mutate(r)}>
-                                    <Pencil className="h-4 w-4 text-neutral-400" aria-hidden="true" />
-                                    {r.returned > 0 ? t("sales:deleted.hasReturnEdit") : t("common:edit")}
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem onSelect={() => setVoidTarget(r)} className="text-danger-600">
-                                    <Trash2 className="h-4 w-4 text-danger-400" aria-hidden="true" />
-                                    {t("common:delete")}
-                                  </DropdownMenuItem>
-                                </>
-                              )}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </div>
+                              <DropdownMenuItem onSelect={() => setVoidTarget(r)} className="text-danger-600">
+                                <Trash2 className="h-4 w-4 text-danger-400" aria-hidden="true" />
+                                {t("common:delete")}
+                              </DropdownMenuItem>
+                            </>
+                          )}
+                        </RowMenu>
                       ),
                     },
                   ]}

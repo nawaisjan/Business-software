@@ -198,7 +198,9 @@ export async function getSaleDetail(db: DbClient, input: GetSaleDetailInput): Pr
   const [exchange] = await db
     .select({ total: sql<number>`COALESCE(SUM(${saleReturns.total}), 0)` })
     .from(saleReturns)
-    .where(and(eq(saleReturns.businessId, input.businessId), eq(saleReturns.exchangeSaleId, sale.id)));
+    .where(
+      and(eq(saleReturns.businessId, input.businessId), eq(saleReturns.exchangeSaleId, sale.id), isNull(saleReturns.voidedAt)),
+    );
 
   // Everything on the khata before this bill was saved; never this bill's own entries, even backdated payments.
   let partyBalanceBefore: number | null = null;

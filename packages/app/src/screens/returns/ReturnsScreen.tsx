@@ -25,6 +25,7 @@ import { useCan } from "../../lib/use-can";
 import { findSaleByNumber } from "../../lib/bill-scan";
 import { CameraScanButton } from "../../components/CameraScanner";
 import { RefundPanel, ReturnNote, type SavedReturn } from "./RefundPanel";
+import { RemakingReturnBanner, useRemadeFromId } from "./Remaking";
 import { PackNote } from "../../lib/line-packs";
 import { AmountInput, QtyInput, RemoveLineButton, ScreenHeader } from "./return-parts";
 
@@ -51,6 +52,7 @@ export function ReturnsScreen() {
     return <ReturnNote kind="sale" returnId={saved.id} onDone={fromPos ? () => navigate("/pos") : startOver} fromPos={fromPos} />;
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+      <RemakingReturnBanner />
       {saleId ? (
         <ReturnAgainstSale saleId={saleId} onSaved={setSaved} onBack={startOver} />
       ) : params.get("mode") === "no-bill" && canReturnWithoutBill ? (
@@ -167,6 +169,7 @@ function ReturnAgainstSale({
   onSaved: (r: SavedReturn) => void;
   onBack: () => void;
 }) {
+  const remadeFromId = useRemadeFromId();
   const { t } = useTranslation("returns");
   const query = useQuery({ queryKey: ["returns", "sale", saleId], queryFn: () => window.api.getReturnableSale(saleId) });
   const [choices, setChoices] = React.useState<Record<string, Choice>>({});
@@ -223,6 +226,7 @@ function ReturnAgainstSale({
                     date: Date.now(),
                     refundMethod,
                     reason: reason || undefined,
+                    remadeFromId,
                     lines: sale.lines
                       .filter((l) => choiceOf(l.saleItemId).qty > 0)
                       .map((l) => ({ saleItemId: l.saleItemId, ...choiceOf(l.saleItemId) })),
@@ -296,6 +300,7 @@ interface NoBillLine {
 }
 
 function ReturnWithoutBill({ onSaved, onBack }: { onSaved: (r: SavedReturn) => void; onBack: () => void }) {
+  const remadeFromId = useRemadeFromId();
   const { t } = useTranslation("returns");
   const [lines, setLines] = React.useState<NoBillLine[]>([]);
   const [party, setParty] = React.useState<PickedParty | null>(null);
@@ -322,6 +327,7 @@ function ReturnWithoutBill({ onSaved, onBack }: { onSaved: (r: SavedReturn) => v
             date: Date.now(),
             refundMethod,
             reason: reason || undefined,
+            remadeFromId,
             lines: lines
               .filter((l) => l.qty > 0)
               .map(({ itemId, qty, unitRefund, restock }) => ({ itemId, qty, unitRefund, restock })),

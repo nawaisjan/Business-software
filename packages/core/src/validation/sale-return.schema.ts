@@ -22,6 +22,8 @@ export const createSaleReturnSchema = z
     lines: z.array(returnLineSchema).min(1, "Choose at least one item to return"),
     refundMethod: z.enum(REFUND_METHODS),
     reason: z.string().trim().max(200).optional(),
+    /** "Bring back": the deleted return this one is made again from. */
+    remadeFromId: z.string().min(1).optional(),
   })
   .superRefine((input, ctx) => {
     for (const [i, line] of input.lines.entries()) {

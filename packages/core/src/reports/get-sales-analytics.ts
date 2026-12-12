@@ -53,7 +53,14 @@ async function totals(db: DbClient, businessId: string, start: number, end: numb
       await db
         .select({ total: sql<number>`COALESCE(SUM(${saleReturns.total}), 0)` })
         .from(saleReturns)
-        .where(and(eq(saleReturns.businessId, businessId), gte(saleReturns.date, start), lt(saleReturns.date, end)))
+        .where(
+          and(
+            eq(saleReturns.businessId, businessId),
+            gte(saleReturns.date, start),
+            lt(saleReturns.date, end),
+            isNull(saleReturns.voidedAt),
+          ),
+        )
     )[0]?.total ?? 0;
   const bills = s?.bills ?? 0;
   const netSales = (s?.total ?? 0) - returns;
@@ -109,7 +116,14 @@ export async function getSalesAnalytics(
   for (const r of await db
     .select({ date: saleReturns.date, total: saleReturns.total })
     .from(saleReturns)
-    .where(and(eq(saleReturns.businessId, businessId), gte(saleReturns.date, dateStart), lt(saleReturns.date, dateEnd)))) {
+    .where(
+      and(
+        eq(saleReturns.businessId, businessId),
+        gte(saleReturns.date, dateStart),
+        lt(saleReturns.date, dateEnd),
+        isNull(saleReturns.voidedAt),
+      ),
+    )) {
     daily[Math.min(days - 1, Math.floor((r.date - dateStart) / DAY))]!.netSales -= r.total;
   }
 

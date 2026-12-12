@@ -22,6 +22,7 @@ export type BillHistoryEvent =
   | { kind: "replaces"; at: number; by: string | null; number: string; saleId: string }
   | { kind: "payment"; at: number; by: string | null; amount: number; account: string }
   | { kind: "return"; at: number; by: string | null; amount: number; number: string }
+  | { kind: "returnDeleted"; at: number; by: string | null; number: string }
   /** Edited: this bill was cancelled and `number` saved in its place (number unknown on very old edits). */
   | { kind: "edited"; at: number; by: string | null; number: string | null; saleId: string | null }
   | { kind: "voided"; at: number; by: string | null }
@@ -92,10 +93,22 @@ async function saleHistory(db: DbClient, businessId: string, saleId: string): Pr
         isNull(journalEntries.reversesId),
       ),
     );
-  const returns = await db
-    .select({ at: saleReturns.createdAt, by: saleReturns.createdBy, amount: saleReturns.total, number: saleReturns.returnNumber })
-    .from(saleReturns)
-    .where(and(eq(saleReturns.businessId, businessId), eq(saleReturns.saleId, saleId)));
+  const returns = await withDeleter(
+    db,
+    businessId,
+    "sale_return",
+    await db
+      .select({
+        id: saleReturns.id,
+        at: saleReturns.createdAt,
+        by: saleReturns.createdBy,
+        amount: saleReturns.total,
+        number: saleReturns.returnNumber,
+        voidedAt: saleReturns.voidedAt,
+      })
+      .from(saleReturns)
+      .where(and(eq(saleReturns.businessId, businessId), eq(saleReturns.saleId, saleId))),
+  );
   // The bill this one replaces, and the one that replaced it.
   const replaced = sale.replacesSaleId
     ? (
@@ -127,7 +140,7 @@ async function saleHistory(db: DbClient, businessId: string, saleId: string): Pr
       )[0]
     : undefined;
 
-  const names = await namesOf(db, [sale.createdBy, ...payments.map((p) => p.by), ...returns.map((r) => r.by)]);
+  const names = await namesOf(db, [sale.createdBy, ...payments.map((p) => p.by), ...returns.flatMap((r) => [r.by, r.deletedBy])]);
   const nameOf = (id: string | null) => (id ? (names.get(id) ?? null) : null);
   const events: BillHistoryEvent[] = [{ kind: "created", at: sale.createdAt, by: nameOf(sale.createdBy), amount: sale.total }];
   if (sale.replacesSaleId) {
@@ -140,7 +153,7 @@ async function saleHistory(db: DbClient, businessId: string, saleId: string): Pr
     });
   }
   for (const p of payments) events.push({ kind: "payment", at: p.at, by: nameOf(p.by), amount: p.amount, account: p.account });
-  for (const r of returns) events.push({ kind: "return", at: r.at, by: nameOf(r.by), amount: r.amount, number: r.number });
+  events.push(...returns.flatMap((r) => returnEvents(r, nameOf)));
   if (sale.voidedAt) {
     const fromLog = cancelled?.action === "sale.replace" ? parseDetails(cancelled.details) : null;
     const by = cancelled?.userName ?? null;
@@ -170,15 +183,22 @@ async function purchaseHistory(db: DbClient, businessId: string, purchaseId: str
     .from(purchases)
     .where(and(eq(purchases.id, purchaseId), eq(purchases.businessId, businessId)));
   if (!purchase) return null;
-  const returns = await db
-    .select({
-      at: purchaseReturns.createdAt,
-      by: purchaseReturns.createdBy,
-      amount: purchaseReturns.total,
-      number: purchaseReturns.returnNumber,
-    })
-    .from(purchaseReturns)
-    .where(and(eq(purchaseReturns.businessId, businessId), eq(purchaseReturns.purchaseId, purchaseId)));
+  const returns = await withDeleter(
+    db,
+    businessId,
+    "purchase_return",
+    await db
+      .select({
+        id: purchaseReturns.id,
+        at: purchaseReturns.createdAt,
+        by: purchaseReturns.createdBy,
+        amount: purchaseReturns.total,
+        number: purchaseReturns.returnNumber,
+        voidedAt: purchaseReturns.voidedAt,
+      })
+      .from(purchaseReturns)
+      .where(and(eq(purchaseReturns.businessId, businessId), eq(purchaseReturns.purchaseId, purchaseId))),
+  );
   // Who deleted it is kept with the deletion (plans/research/bills.md "Deleted bills").
   const [deletion] = purchase.voidedAt
     ? await db
@@ -186,13 +206,41 @@ async function purchaseHistory(db: DbClient, businessId: string, purchaseId: str
         .from(deletions)
         .where(and(eq(deletions.businessId, businessId), eq(deletions.kind, "purchase"), eq(deletions.refId, purchaseId)))
     : [];
-  const names = await namesOf(db, [purchase.createdBy, deletion?.by ?? null, ...returns.map((r) => r.by)]);
+  const names = await namesOf(db, [purchase.createdBy, deletion?.by ?? null, ...returns.flatMap((r) => [r.by, r.deletedBy])]);
   const nameOf = (id: string | null) => (id ? (names.get(id) ?? null) : null);
   return newestFirst([
     { kind: "created", at: purchase.createdAt, by: nameOf(purchase.createdBy), amount: purchase.total },
-    ...returns.map((r): BillHistoryEvent => ({ kind: "return", at: r.at, by: nameOf(r.by), amount: r.amount, number: r.number })),
+    ...returns.flatMap((r) => returnEvents(r, nameOf)),
     ...(purchase.voidedAt ? [{ kind: "voided" as const, at: purchase.voidedAt, by: nameOf(deletion?.by ?? null) }] : []),
   ]);
+}
+
+type ReturnRow = { id: string; at: number; by: string | null; amount: number; number: string; voidedAt: number | null };
+
+/** Adds who deleted each deleted return (kept with the deletion). */
+async function withDeleter(
+  db: DbClient,
+  businessId: string,
+  kind: "sale_return" | "purchase_return",
+  returns: ReturnRow[],
+): Promise<(ReturnRow & { deletedBy: string | null })[]> {
+  const ids = returns.filter((r) => r.voidedAt).map((r) => r.id);
+  const found = ids.length
+    ? await db
+        .select({ refId: deletions.refId, by: deletions.deletedBy })
+        .from(deletions)
+        .where(and(eq(deletions.businessId, businessId), eq(deletions.kind, kind), inArray(deletions.refId, ids)))
+    : [];
+  const by = new Map(found.map((d) => [d.refId, d.by]));
+  return returns.map((r) => ({ ...r, deletedBy: by.get(r.id) ?? null }));
+}
+
+function returnEvents(
+  r: ReturnRow & { deletedBy: string | null },
+  nameOf: (id: string | null) => string | null,
+): BillHistoryEvent[] {
+  const made: BillHistoryEvent = { kind: "return", at: r.at, by: nameOf(r.by), amount: r.amount, number: r.number };
+  return r.voidedAt ? [made, { kind: "returnDeleted", at: r.voidedAt, by: nameOf(r.deletedBy), number: r.number }] : [made];
 }
 
 function parseDetails(details: string | null): Record<string, unknown> | null {

@@ -49,7 +49,7 @@ export type DeleteReason = (typeof DELETE_REASONS)[number];
  * Entries whose delete is kept in the `deletions` record (plans/research/bills.md "Deleted bills"):
  * who, why, and the entry it was made again as. Sales keep theirs on the bill itself.
  */
-export const DELETED_KINDS = ["expense", "money_entry", "party_payment", "purchase"] as const;
+export const DELETED_KINDS = ["expense", "money_entry", "party_payment", "purchase", "sale_return", "purchase_return"] as const;
 export type DeletedKind = (typeof DELETED_KINDS)[number];
 
 export const SALE_CHANNELS = ["invoice", "pos"] as const;
@@ -66,6 +66,8 @@ export const STOCK_LEDGER_REASONS = [
   "transfer_out",
   "sale_void",
   "purchase_void",
+  "sale_return_void",
+  "purchase_return_void",
   /** Value-only row (changeQty 0): sets an item's stock value without moving stock. See costing/. */
   "cost_revaluation",
 ] as const;

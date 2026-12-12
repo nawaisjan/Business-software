@@ -45,6 +45,7 @@ export async function getDashboardSummary(db: DbClient, input: GetDashboardSumma
     .where(
       and(
         eq(saleReturns.businessId, input.businessId),
+        isNull(saleReturns.voidedAt),
         gte(saleReturns.date, input.todayStart),
         lt(saleReturns.date, input.todayEnd),
         input.branchId ? eq(saleReturns.branchId, input.branchId) : undefined,

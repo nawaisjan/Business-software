@@ -102,5 +102,19 @@
     "cost": "Cost",
     "costFor": "Cost of {{name}}",
     "supplier": "Supplier"
-  }
+  },
+  "deleteReturn": {
+    "titleSale": "Delete the sale return of {{amount}} for {{name}}?",
+    "titlePurchase": "Delete the return of {{amount}} to {{name}}?",
+    "noName": "a walk-in customer",
+    "stockOut_one": "{{count}} item comes out of stock again",
+    "stockOut_other": "{{count}} items come out of stock again",
+    "stockIn_one": "{{count}} item comes back into stock",
+    "stockIn_other": "{{count}} items come back into stock",
+    "khataBack": "{{name}}'s khata goes back to how it was",
+    "creditCancelled": "The exchange credit is cancelled",
+    "returnAgain": "The bill's items can be returned again",
+    "done": "Return of {{amount}} deleted"
+  },
+  "remaking": "You are making a deleted return again. Pick the items that came back."
 }

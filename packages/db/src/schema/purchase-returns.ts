@@ -40,6 +40,8 @@ export const purchaseReturns = sqliteTable(
     /** Where returned cash goes (refundMethod "cash"). */
     accountId: foreignId("account_id").references(() => accounts.id),
     reason: text("reason"),
+    /** Set once when deleted (plans/research/bills.md "Deleted bills"); every effect is reversed, who and why are in `deletions`. */
+    voidedAt: integer("voided_at"),
     createdBy: foreignId("created_by").references(() => users.id),
     createdAt: createdAt(),
     ...editStamps(),

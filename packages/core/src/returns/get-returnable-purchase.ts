@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql, asc } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
   purchases,
   purchaseItems,
@@ -88,10 +88,15 @@ export async function getReturnablePurchase(db: Db, businessId: string, purchase
           tax: sql<number>`SUM(${purchaseReturnItems.tax})`,
         })
         .from(purchaseReturnItems)
+        // A deleted return gives its items back to be returned again.
+        .innerJoin(purchaseReturns, eq(purchaseReturns.id, purchaseReturnItems.returnId))
         .where(
-          inArray(
-            purchaseReturnItems.purchaseItemId,
-            lines.map((l) => l.purchaseItemId),
+          and(
+            inArray(
+              purchaseReturnItems.purchaseItemId,
+              lines.map((l) => l.purchaseItemId),
+            ),
+            isNull(purchaseReturns.voidedAt),
           ),
         )
         .groupBy(purchaseReturnItems.purchaseItemId)
@@ -112,7 +117,13 @@ export async function getReturnablePurchase(db: Db, businessId: string, purchase
       await db
         .select({ sum: sql<number>`COALESCE(SUM(${purchaseReturns.total}), 0)` })
         .from(purchaseReturns)
-        .where(and(eq(purchaseReturns.purchaseId, purchaseId), eq(purchaseReturns.refundMethod, "cash")))
+        .where(
+          and(
+            eq(purchaseReturns.purchaseId, purchaseId),
+            eq(purchaseReturns.refundMethod, "cash"),
+            isNull(purchaseReturns.voidedAt),
+          ),
+        )
     )[0]?.sum ?? 0;
 
   return {

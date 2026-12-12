@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { formatMoney } from "@business-suite/types";
 import type { DeleteReasonInput, PurchaseListRow } from "@business-suite/core";
-import { DeleteDialog, ENTRY_DELETE_REASONS } from "../../components/DeleteDialog";
+import { DeleteDialog, ENTRY_DELETE_REASONS, useDeleteEffectLines } from "../../components/DeleteDialog";
 import { ipcErrorMessage } from "../../lib/errors";
 
 /**
@@ -24,6 +24,7 @@ export function PurchaseDeleteDialog({
   error: string | null;
 }) {
   const { t } = useTranslation("purchases");
+  const effectLines = useDeleteEffectLines();
   const id = purchase?.id;
   const check = useQuery({
     queryKey: ["purchases", "delete-check", id],
@@ -41,9 +42,8 @@ export function PurchaseDeleteDialog({
     bill && check.data
       ? [
           t("deletePurchase.stockOut", { count: units }),
-          ...check.data.belowZero.map((b) => t("deletePurchase.belowZero", { name: b.name, after: b.after })),
           bill.partyName && t("deletePurchase.khataBack", { name: bill.partyName }),
-          ...check.data.paid.map((p) => t("deletePurchase.moneyBack", { amount: formatMoney(p.amount), account: p.account })),
+          ...effectLines(check.data),
           t("deletePurchase.notCounted"),
         ].filter((c): c is string => !!c)
       : undefined;

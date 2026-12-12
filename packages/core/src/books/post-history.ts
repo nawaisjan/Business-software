@@ -130,6 +130,7 @@ export async function postHistoryToBooks(db: DbClient, businessId: string): Prom
         lines: [{ account: "input_tax", amount: p.tax }],
         balanceTo: "cogs",
       });
+      if (p.voidedAt) await undo(rows, ["purchase"], p.id, p.voidedAt);
     }
 
     const creditUsed = new Map<string, number>();
@@ -205,6 +206,7 @@ export async function postHistoryToBooks(db: DbClient, businessId: string): Prom
         },
         true,
       );
+      if (r.voidedAt) await undo(rows, ["sale_return"], r.id, r.voidedAt);
     }
 
     for (const r of await tx
@@ -220,6 +222,7 @@ export async function postHistoryToBooks(db: DbClient, businessId: string): Prom
         lines: [{ account: "input_tax", amount: -r.tax }],
         balanceTo: "round_off",
       });
+      if (r.voidedAt) await undo(rows, ["purchase_return"], r.id, r.voidedAt);
     }
 
     // Khata payments (You Got / You Gave): the khata row is the document.

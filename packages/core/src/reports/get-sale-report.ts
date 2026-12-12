@@ -171,9 +171,12 @@ export async function getSaleReport(db: DbClient, input: GetSaleReportInput): Pr
         })
         .from(saleReturns)
         .where(
-          inArray(
-            saleReturns.saleId,
-            rows.map((r) => r.id),
+          and(
+            inArray(
+              saleReturns.saleId,
+              rows.map((r) => r.id),
+            ),
+            isNull(saleReturns.voidedAt),
           ),
         )
         .groupBy(saleReturns.saleId)

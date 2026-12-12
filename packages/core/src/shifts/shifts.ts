@@ -173,7 +173,14 @@ export async function getShiftReport(db: Db, businessId: string, shiftId: string
       await db
         .select({ sum: sql<number>`COALESCE(SUM(${saleReturns.total}), 0)` })
         .from(saleReturns)
-        .where(and(eq(saleReturns.businessId, businessId), gte(saleReturns.createdAt, start), lte(saleReturns.createdAt, end)))
+        .where(
+          and(
+            eq(saleReturns.businessId, businessId),
+            gte(saleReturns.createdAt, start),
+            lte(saleReturns.createdAt, end),
+            isNull(saleReturns.voidedAt),
+          ),
+        )
     )[0]?.sum ?? 0;
 
   const gross = sold?.gross ?? 0;

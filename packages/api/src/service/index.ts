@@ -121,6 +121,9 @@ import {
   voidSale,
   voidPurchase,
   checkPurchaseDelete,
+  voidReturn,
+  checkReturnDelete,
+  type ReturnKind,
   replaceSale,
   createPurchase,
   getPurchaseDetail,
@@ -354,6 +357,11 @@ export interface Service<Extra> {
 function imageKind(kind: unknown): BusinessImage {
   if (!BUSINESS_IMAGES.includes(kind as BusinessImage)) throw new Error("Unknown picture.");
   return kind as BusinessImage;
+}
+
+function returnKind(kind: unknown): ReturnKind {
+  if (kind !== "sale" && kind !== "purchase") throw new Error("That return can't be found.");
+  return kind;
 }
 
 function requireContext(session: Session): AppContext {
@@ -1448,6 +1456,34 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
         summary: `Deleted purchase${voided.billNumber ? ` #${voided.billNumber}` : ""} (${formatMoney(voided.total)})`,
         details: {
           billNumber: voided.billNumber,
+          total: voided.total,
+          partyId: voided.partyId,
+          reason: why?.reason,
+          note: why?.note,
+        },
+      });
+      return voided;
+    },
+
+    returnsCheckDelete: async (s, kind: ReturnKind, returnId: string) =>
+      checkReturnDelete(db, { ...branchCtx(s), userId: s.user?.id }, returnKind(kind), String(returnId)),
+
+    returnsVoid: async (s, rawKind: ReturnKind, returnId: string, why: DeleteReasonInput) => {
+      const kind = returnKind(rawKind);
+      const voided = await voidReturn(
+        db,
+        { ...branchCtx(s), userId: s.user?.id },
+        kind,
+        String(returnId),
+        why ?? ({} as DeleteReasonInput),
+      );
+      await audit(s, {
+        action: `${kind}_return.void`,
+        entityType: `${kind}_return`,
+        entityId: voided.id,
+        summary: `Deleted ${kind === "sale" ? "sale return" : "return to supplier"} #${voided.returnNumber} (${formatMoney(voided.total)})`,
+        details: {
+          returnNumber: voided.returnNumber,
           total: voided.total,
           partyId: voided.partyId,
           reason: why?.reason,

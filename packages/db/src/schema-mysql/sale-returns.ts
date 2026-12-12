@@ -42,6 +42,8 @@ export const saleReturns = mysqlTable(
     reason: varchar("reason", { length: 255 }),
     /** refundMethod "exchange": the sale the credit was used on (set once; cleared if that sale is voided). */
     exchangeSaleId: foreignId("exchange_sale_id").references(() => sales.id),
+    /** Set once when deleted (plans/research/bills.md "Deleted bills"); every effect is reversed, who and why are in `deletions`. */
+    voidedAt: bigint("voided_at", { mode: "number" }),
     createdBy: foreignId("created_by").references(() => users.id),
     createdAt: createdAt(),
     ...editStamps(),

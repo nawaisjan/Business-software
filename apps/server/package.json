@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tsx watch --conditions=mysql src/main.ts",
     "start": "tsx --conditions=mysql src/main.ts",
+    "bundle": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
@@ -16,12 +17,14 @@
     "@business-suite/sync": "workspace:*",
     "@business-suite/types": "workspace:*",
     "@fastify/rate-limit": "^10.3.0",
+    "@fastify/static": "^11.0.0",
     "drizzle-orm": "^0.38.3",
     "fastify": "^5.12.8",
     "mysql2": "^3.26.0",
     "zod": "^3.24.1"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "tsx": "^4.19.2",
     "typescript": "^5.7.0",
     "vitest": "^2.1.9"

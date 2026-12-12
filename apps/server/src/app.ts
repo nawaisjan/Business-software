@@ -1,5 +1,7 @@
+import path from "node:path";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import rateLimit from "@fastify/rate-limit";
+import fastifyStatic from "@fastify/static";
 import { ZodError } from "zod";
 import { eq } from "drizzle-orm";
 import { devices } from "@business-suite/db/schema-mysql";
@@ -80,6 +82,8 @@ export interface ServerOptions {
   trustProxy?: boolean | string;
   /** Where the web app is, for the QR code a new computer shows ("Scan with your phone"). */
   webUrl?: string;
+  /** The built web app (apps/web/dist) to serve at "/", so the page and the API share one address. */
+  webRoot?: string;
   logger?: boolean;
 }
 
@@ -174,6 +178,18 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
   }
 
   app.get("/health", async () => ({ ok: true }));
+
+  if (options.webRoot)
+    await app.register(fastifyStatic, {
+      root: options.webRoot,
+      wildcard: false, // one route per built file; the app's own pages are hash routes under "/"
+      // File names under assets/ change with their content, so they can be kept; the rest (index.html, sw.js) is checked each time.
+      setHeaders: (reply, filePath) =>
+        reply.header(
+          "cache-control",
+          filePath.includes(`${path.sep}assets${path.sep}`) ? "public, max-age=31536000, immutable" : "no-cache",
+        ),
+    });
 
   app.post<{ Body: { login?: unknown; password?: unknown; onboarding?: CompleteOnboardingInput; deviceName?: unknown } }>(
     AUTH_PATHS.signUp,

@@ -1,13 +1,20 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { createMysqlDbClient, migrateMysql } from "@business-suite/db/mysql";
 import { buildServer } from "./app";
 
 /**
  * Starts the server. Settings come from the environment:
- * - DATABASE_URL (required): mysql://user:password@host:3306/database (MariaDB 11 / MySQL 8)
+ * - DATABASE_URL (required): mysql://user:password@host:3306/database (MariaDB 11+ / MySQL 8)
  * - PORT (default 3000), HOST (default 0.0.0.0)
  * - TRUST_PROXY: "true" behind a reverse proxy that terminates HTTPS (so client IPs are real)
  * - WEB_URL: where the web app is served, for the QR code a new computer shows (default http://localhost:5180)
  * - TZ: the shops' time zone for "today" in reports (default Asia/Karachi)
+ *
+ * The built server (`pnpm build:online` → apps/server/dist, see scripts/build.mjs) is one folder:
+ * main.js, the database migrations and the web app, which it serves at "/". In development the
+ * web app runs on its own (Vite) and the migrations are read from packages/db.
  */
 process.env.TZ ??= "Asia/Karachi";
 
@@ -17,7 +24,16 @@ if (!url) {
   process.exit(1);
 }
 
+const here = path.dirname(fileURLToPath(import.meta.url));
+const built = existsSync(path.join(here, "migrations-mysql"));
+
 const db = createMysqlDbClient({ uri: url });
-await migrateMysql(db);
-const app = await buildServer({ db, trustProxy: process.env.TRUST_PROXY === "true", webUrl: process.env.WEB_URL, logger: true });
+await migrateMysql(db, built ? path.join(here, "migrations-mysql") : undefined);
+const app = await buildServer({
+  db,
+  trustProxy: process.env.TRUST_PROXY === "true",
+  webUrl: process.env.WEB_URL,
+  webRoot: built ? path.join(here, "web") : undefined,
+  logger: true,
+});
 await app.listen({ port: Number(process.env.PORT ?? 3000), host: process.env.HOST ?? "0.0.0.0" });

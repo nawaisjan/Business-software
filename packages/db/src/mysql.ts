@@ -53,10 +53,10 @@ export function createMysqlDbClient(options: MysqlConnectionOptions) {
 
 export type MysqlDbClient = ReturnType<typeof createMysqlDbClient>;
 
-const migrationsFolder = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "migrations-mysql");
+const MIGRATIONS_FOLDER = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "migrations-mysql");
 
 /** True when the migrations folder has entries this database hasn't applied yet. */
-async function hasPendingMigrations(db: MysqlDbClient): Promise<boolean> {
+async function hasPendingMigrations(db: MysqlDbClient, migrationsFolder: string): Promise<boolean> {
   const journal = JSON.parse(readFileSync(path.join(migrationsFolder, "meta", "_journal.json"), "utf8")) as {
     entries: unknown[];
   };
@@ -71,10 +71,11 @@ async function hasPendingMigrations(db: MysqlDbClient): Promise<boolean> {
 /**
  * Brings the server database up to date: pending migrations run with the sync triggers dropped
  * (so a backfill is neither blocked nor logged), then the triggers are brought in line with the
- * columns. Run it from one server before others start serving the new version.
+ * columns. Run it from one server before others start serving the new version. The built server
+ * (apps/server/scripts/build.mjs) carries its own copy of the migrations and passes that folder.
  */
-export async function migrateMysql(db: MysqlDbClient): Promise<void> {
-  if (await hasPendingMigrations(db)) {
+export async function migrateMysql(db: MysqlDbClient, migrationsFolder = MIGRATIONS_FOLDER): Promise<void> {
+  if (await hasPendingMigrations(db, migrationsFolder)) {
     await dropMysqlSyncTriggers(db);
     await migrate(db, { migrationsFolder });
   }

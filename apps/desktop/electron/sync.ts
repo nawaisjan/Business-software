@@ -39,8 +39,13 @@ const { app, safeStorage } = require("electron") as typeof import("electron");
  * outbox and go up whenever the server can be reached.
  */
 
-/** Where the shop lives online. One address for now; the control centre's lookup comes later. */
-const SERVER = (process.env.BS_SERVER_URL ?? "http://localhost:3000").replace(/\/+$/, "");
+/**
+ * Where the shop lives online. One address for now; the control centre's lookup comes later. The
+ * installed app uses the online server (Hostinger, temporary address until the shop's own domain);
+ * a development run uses a local one. BS_SERVER_URL overrides both (tests, trying another server).
+ */
+const ONLINE_SERVER = "https://glowing-darkorange-jellyfish-69.hostingersite.com";
+const SERVER = (process.env.BS_SERVER_URL ?? (app.isPackaged ? ONLINE_SERVER : "http://localhost:3000")).replace(/\/+$/, "");
 const EVERY_MS = 10_000;
 /** A first upload is checked this many times (writes made meanwhile can race a check) before it is called a mismatch. */
 const CHECKS_BEFORE_MISMATCH = 3;

@@ -128,17 +128,23 @@ export function TaxSettingsCard({ business }: { business: BusinessProfile }) {
   );
 }
 
-/** The shop's tax types: add, edit, make default, archive. */
+/** The shop's tax types: add, edit, make default, archive and restore. */
 function TaxTypesList() {
   const { t } = useTranslation(["settings", "common"]);
   const queryClient = useQueryClient();
   const toast = useToast();
+  const showError = useErrorToast();
   const query = useQuery({
     queryKey: ["tax-types"],
     queryFn: () => window.api.listTaxTypes(),
   });
   const [editing, setEditing] = React.useState<TaxType | "new" | null>(null);
   const [archiving, setArchiving] = React.useState<TaxType | null>(null);
+  const [showArchived, setShowArchived] = React.useState(false);
+  const { data: archivedTypes = [] } = useQuery({
+    queryKey: ["tax-types", "archived"],
+    queryFn: () => window.api.listTaxTypes({ archived: true }),
+  });
 
   const archive = useMutation({
     mutationFn: (type: TaxType) => window.api.archiveTaxType(type.id),
@@ -147,6 +153,14 @@ function TaxTypesList() {
       setArchiving(null);
       toast.success(t("settings:tax.archived", { name: type.name }));
     },
+  });
+  const restore = useMutation({
+    mutationFn: (type: TaxType) => window.api.restoreTaxType(type.id),
+    onSuccess: (type) => {
+      void queryClient.invalidateQueries({ queryKey: ["tax-types"] });
+      toast.success(t("settings:items.restoredToast", { name: type.name }));
+    },
+    onError: (e) => showError(e),
   });
 
   return (
@@ -190,9 +204,28 @@ function TaxTypesList() {
                 </div>
               </div>
             ))}
+            {showArchived &&
+              archivedTypes.map((type) => (
+                <div key={type.id} className="flex items-center justify-between gap-3 py-3">
+                  <div className="min-w-0">
+                    <span className="text-body text-neutral-400">{taxTypeLabel(t, type)}</span>
+                    <span className="ms-2 rounded-full bg-neutral-100 px-2 py-0.5 text-caption text-neutral-500">
+                      {t("settings:items.archived")}
+                    </span>
+                  </div>
+                  <Button variant="ghost" size="sm" disabled={restore.isPending} onClick={() => restore.mutate(type)}>
+                    {t("settings:items.restore")}
+                  </Button>
+                </div>
+              ))}
           </div>
         )}
       </QueryView>
+      {archivedTypes.length > 0 && (
+        <Button variant="ghost" size="sm" className="self-start" onClick={() => setShowArchived((v) => !v)}>
+          {showArchived ? t("settings:items.hideArchived") : t("settings:items.showArchived", { count: archivedTypes.length })}
+        </Button>
+      )}
       <TaxTypeModal type={editing} onClose={() => setEditing(null)} />
       <ConfirmDialog
         open={!!archiving}

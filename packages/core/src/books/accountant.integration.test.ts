@@ -21,6 +21,7 @@ import {
   getGeneralLedger,
   getJournal,
   listChartOfAccounts,
+  restoreLedgerAccount,
   saveLedgerAccount,
   voidManualJournal,
 } from "./accountant";
@@ -301,6 +302,20 @@ describe("month lock and accountant tools (integration)", () => {
       expect(await db.select().from(ledgerAccounts).where(eq(ledgerAccounts.id, capital))).toEqual([
         expect.objectContaining({ name: "Owner's money in" }),
       ]);
+
+      // Restore: takes entries again; the app's own and one in use are refused; the name stayed taken meanwhile.
+      await expect(saveLedgerAccount(db, businessId, { name: "Shop rent deposit", type: "asset" })).rejects.toThrow(
+        /already an account/,
+      );
+      await expect(restoreLedgerAccount(db, businessId, capital)).rejects.toThrow(/app's own/);
+      await restoreLedgerAccount(db, businessId, deposit.id);
+      expect((await listChartOfAccounts(db, businessId)).find((a) => a.id === deposit.id)).toMatchObject({ archived: false });
+      await expect(restoreLedgerAccount(db, businessId, deposit.id)).rejects.toThrow(/already in use/);
+      await createManualJournal(
+        db,
+        { businessId },
+        { date: now, note: "y", lines: [line(deposit.id, 1, 0), line(capital, 0, 1)] },
+      );
     });
   });
 

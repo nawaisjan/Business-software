@@ -112,6 +112,8 @@
     "saved": "Account saved",
     "editTitle": "Edit account",
     "addTitle": "Add account",
-    "typeLocked": "This account has entries, so its type can't change."
+    "typeLocked": "This account has entries, so its type can't change.",
+    "restore": "Restore",
+    "restoredToast": "{{name}} restored"
   }
 }

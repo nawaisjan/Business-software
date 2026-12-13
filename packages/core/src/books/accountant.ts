@@ -126,6 +126,16 @@ export async function archiveLedgerAccount(db: DbClient, businessId: string, id:
   });
 }
 
+/** Brings an archived account of the owner's back (Xero "Restore"); its name was kept, so it can't clash. */
+export async function restoreLedgerAccount(db: DbClient, businessId: string, id: string): Promise<LedgerAccount> {
+  return withTransaction(db, async (tx) => {
+    const account = await findAccount(tx, businessId, id);
+    if (!account.own) throw new Error("The app's own accounts can't be archived.");
+    if (!account.archived) throw new Error("This account is already in use.");
+    return (await updateRow(tx, ledgerAccounts, id, { archivedAt: null }))!;
+  });
+}
+
 async function assertToolsOn(db: DbClient, businessId: string) {
   const [business] = await db.select({ on: businesses.accountantTools }).from(businesses).where(eq(businesses.id, businessId));
   if (!business?.on) throw new Error("Accountant tools are off. The owner can switch them on in Settings → Books.");

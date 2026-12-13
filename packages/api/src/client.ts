@@ -434,6 +434,7 @@ export function createApi(invoke: Invoke) {
     getChartOfAccounts: (): Promise<ChartAccount[]> => call("booksChart"),
     saveLedgerAccount: (input: SaveLedgerAccountInput): Promise<LedgerAccount> => call("booksSaveAccount", input),
     archiveLedgerAccount: (id: string): Promise<LedgerAccount> => call("booksArchiveAccount", id),
+    restoreLedgerAccount: (id: string): Promise<LedgerAccount> => call("booksRestoreAccount", id),
     getGeneralLedger: (
       query: { ledgerAccountId: string } & Period,
     ): Promise<{ opening: number; closing: number; lines: GeneralLedgerLine[]; more: boolean }> =>
@@ -459,9 +460,11 @@ export function createApi(invoke: Invoke) {
     /** Bill header, footer, language and switches (every till). */
     updateBillSettings: (input: UpdateBillSettingsInput): Promise<BusinessProfile> => call("settingsUpdateBills", input),
     updateTaxSettings: (input: UpdateTaxSettingsInput): Promise<BusinessProfile> => call("settingsUpdateTax", input),
-    listTaxTypes: (): Promise<TaxType[]> => call("taxTypesList"),
+    /** The tax types in use, or with `{ archived: true }` the archived ones. */
+    listTaxTypes: (options?: { archived?: boolean }): Promise<TaxType[]> => call("taxTypesList", options),
     saveTaxType: (input: SaveTaxTypeInput): Promise<TaxType> => call("taxTypesSave", input),
     archiveTaxType: (id: string): Promise<TaxType> => call("taxTypesArchive", id),
+    restoreTaxType: (id: string): Promise<TaxType> => call("taxTypesRestore", id),
     backupNow: (): Promise<BackupResult> => call("settingsBackupNow"),
     restoreBackup: (): Promise<RestoreResult> => call("settingsRestoreBackup"),
     getBackupStatus: (): Promise<BackupStatus> => call("settingsBackupStatus"),

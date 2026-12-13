@@ -170,6 +170,7 @@ export const CHANNEL_PERMISSIONS: Record<ChannelName, ChannelAccess> = {
   booksChart: "accounting.manage",
   booksSaveAccount: "accounting.manage",
   booksArchiveAccount: "accounting.manage",
+  booksRestoreAccount: "accounting.manage",
   booksGeneralLedger: "accounting.manage",
   booksJournal: "accounting.manage",
   booksManualCreate: "accounting.manage",
@@ -187,6 +188,7 @@ export const CHANNEL_PERMISSIONS: Record<ChannelName, ChannelAccess> = {
   taxTypesList: "authenticated", // every bill needs the rates
   taxTypesSave: "settings.manage",
   taxTypesArchive: "settings.manage",
+  taxTypesRestore: "settings.manage",
   businessGetImage: "authenticated", // logo and payment QR, printed on invoices, receipts and statements
   businessSetImage: "settings.manage",
   settingsBackupNow: "settings.manage",

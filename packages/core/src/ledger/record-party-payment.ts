@@ -167,6 +167,8 @@ export async function reverseEntry(
   date: number,
   /** The document the books posted it under, when not the khata row itself (a cheque). */
   journalRefId?: string,
+  /** The books' date: `date` for something that happened later (an edit, a bounce), "original" for a delete. */
+  booksDate: number | "original" = date,
 ) {
   await tx.insert(ledgerEvents).values({
     businessId,
@@ -204,7 +206,12 @@ export async function reverseEntry(
       .values({ businessId, partyId: d.partyId, amountDelta: -d.amountDelta, refType: "reversal", refId: d.id, createdAt: date });
   }
   // The books: undo what the payment (or the cheque clearing) posted.
-  await reverseJournal(tx, { businessId, date, refTypes: ["party_payment", "cheque"], refId: journalRefId ?? original.id });
+  await reverseJournal(tx, {
+    businessId,
+    date: booksDate,
+    refTypes: ["party_payment", "cheque"],
+    refId: journalRefId ?? original.id,
+  });
 }
 
 async function findPaymentPair(
@@ -292,7 +299,7 @@ export async function deletePartyPayment(db: DbClient, ctx: DeleteContext, entry
   return withTransaction(db, async (tx) => {
     const { original, originalAccountRow } = await findPaymentPair(tx, ctx.businessId, entryId);
     await refuseIfClosed(tx, ctx.businessId, original.createdAt, "this entry");
-    await reverseEntry(tx, ctx.businessId, original, originalAccountRow, Date.now());
+    await reverseEntry(tx, ctx.businessId, original, originalAccountRow, Date.now(), undefined, "original");
     await recordDeletion(tx, ctx, "party_payment", entryId, why);
     return { reversed: true as const };
   });

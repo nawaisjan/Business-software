@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { businesses, items, taxTypes, type DbClient, type TaxType } from "@business-suite/db";
 import type { TaxKind } from "@business-suite/types";
 import { blankToNull } from "../lib/image";
@@ -6,7 +6,12 @@ import { calculateInvoiceTotals, lineTaxRule, type InvoiceTaxMode, type TaxRule 
 import { insertRow, updateRow, withTransaction } from "../lib/db";
 import { fixedId } from "../lib/fixed-id";
 import { toBusinessProfile, type BusinessProfile } from "../onboarding/get-onboarding-status";
-import { saveTaxTypeSchema, updateTaxSettingsSchema, type SaveTaxTypeInput, type UpdateTaxSettingsInput } from "../validation/tax.schema";
+import {
+  saveTaxTypeSchema,
+  updateTaxSettingsSchema,
+  type SaveTaxTypeInput,
+  type UpdateTaxSettingsInput,
+} from "../validation/tax.schema";
 
 interface Ctx {
   businessId: string;
@@ -21,17 +26,26 @@ const STARTER_TYPES: { key: string; name: string; rate: number; kind: TaxKind; i
   { key: "exempt", name: "Exempt", rate: 0, kind: "exempt" },
 ];
 
-/** The shop's tax types in use: the default first, then in the order they were added. */
-export async function listTaxTypes(db: DbClient, ctx: Ctx): Promise<TaxType[]> {
+/** The shop's tax types in use (or the archived ones): the default first, then in the order they were added. */
+export async function listTaxTypes(db: DbClient, ctx: Ctx, options: { archived?: boolean } = {}): Promise<TaxType[]> {
   return db
     .select()
     .from(taxTypes)
-    .where(and(eq(taxTypes.businessId, ctx.businessId), isNull(taxTypes.archivedAt)))
+    .where(
+      and(
+        eq(taxTypes.businessId, ctx.businessId),
+        options.archived ? isNotNull(taxTypes.archivedAt) : isNull(taxTypes.archivedAt),
+      ),
+    )
     .orderBy(desc(taxTypes.isDefault), asc(taxTypes.createdAt), asc(taxTypes.id));
 }
 
 /** Turns sales tax on or off and sets how prices work; the first time on, adds the starter types. */
-export async function updateTaxSettings(db: DbClient, businessId: string, rawInput: UpdateTaxSettingsInput): Promise<BusinessProfile> {
+export async function updateTaxSettings(
+  db: DbClient,
+  businessId: string,
+  rawInput: UpdateTaxSettingsInput,
+): Promise<BusinessProfile> {
   const input = updateTaxSettingsSchema.parse(rawInput);
   return withTransaction(db, async (tx) => {
     if (input.salesTaxEnabled) {
@@ -110,8 +124,23 @@ export async function archiveTaxType(db: DbClient, ctx: Ctx, id: string): Promis
       .where(and(eq(items.businessId, ctx.businessId), eq(items.taxTypeId, id)));
     const count = Number(used?.count ?? 0);
     if (count > 0)
-      throw new Error(`${count} ${count === 1 ? "item uses" : "items use"} this tax type. Give ${count === 1 ? "it" : "them"} another type first.`);
+      throw new Error(
+        `${count} ${count === 1 ? "item uses" : "items use"} this tax type. Give ${count === 1 ? "it" : "them"} another type first.`,
+      );
     return updateRow(tx, taxTypes, id, { archivedAt: Date.now() });
+  });
+}
+
+/** Brings an archived tax type back to the choices (QuickBooks "Make active", Xero "Restore"). */
+export async function restoreTaxType(db: DbClient, ctx: Ctx, id: string): Promise<TaxType> {
+  return withTransaction(db, async (tx) => {
+    const [type] = await tx
+      .select()
+      .from(taxTypes)
+      .where(and(eq(taxTypes.id, id), eq(taxTypes.businessId, ctx.businessId)));
+    if (!type) throw new Error("Tax type not found.");
+    if (type.archivedAt == null) throw new Error("This tax type is already in use.");
+    return updateRow(tx, taxTypes, id, { archivedAt: null });
   });
 }
 
@@ -149,7 +178,11 @@ export async function billTaxRules(
  * The sales tax inside agreed amounts on a return without its bill (what was paid back holds
  * the item's tax as it is today). All zeros while the shop doesn't charge sales tax.
  */
-export async function taxInsideAmounts(db: DbClient, businessId: string, lines: { itemId: string; amount: number }[]): Promise<number[]> {
+export async function taxInsideAmounts(
+  db: DbClient,
+  businessId: string,
+  lines: { itemId: string; amount: number }[],
+): Promise<number[]> {
   const rules = await billTaxRules(
     db,
     businessId,

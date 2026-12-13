@@ -95,7 +95,7 @@ describe("the other reports agree with the books (integration)", () => {
       ).id;
     });
 
-    it("a sale voided a month later counts in its own month and comes off in the void's month; the void shows who did it", async () => {
+    it("a sale deleted a month later leaves its own month as if it never was; the delete shows when and who did it", async () => {
       const ali = await createParty(db, { businessId }, { name: "Ali", type: "customer", openingBalance: 0 });
       const lastMonth = { start: now - 40 * 86_400_000, end: now - 20 * 86_400_000 };
       const thisMonth = { start: now - 86_400_000, end: now + 60_000 };
@@ -121,12 +121,11 @@ describe("the other reports agree with the books (integration)", () => {
       });
 
       const both = [lastMonth, thisMonth];
-      expect(await getPartyTotals(db, businessId, "customers", both)).toEqual([
-        { partyId: ali.id, name: "Ali", amounts: [28000, -28000] },
-      ]);
+      // The undo is dated like the bill (its month is open), so neither month counts it.
+      expect(await getPartyTotals(db, businessId, "customers", both)).toEqual([]);
       const pl = await getProfitAndLoss(db, businessId, both);
-      expect(pl.sales.totals).toEqual([28000, -28000]);
-      expect((await getDiscounts(db, businessId, both)).onBills).toEqual([2000, -2000]);
+      expect(pl.sales.totals).toEqual([0, 0]);
+      expect((await getDiscounts(db, businessId, both)).onBills).toEqual([0, 0]);
 
       expect(await getVoidsAndReturns(db, businessId, thisMonth)).toEqual([
         expect.objectContaining({
@@ -138,20 +137,20 @@ describe("the other reports agree with the books (integration)", () => {
           why: null,
         }),
       ]);
-      const txns = await getAllTransactions(db, businessId, thisMonth);
-      // The void, and the opening stock (the item was added today).
-      expect(txns.rows.map((r) => r.refType).sort()).toEqual(["item", "sale"]);
-      expect(txns.rows.find((r) => r.refType === "sale")).toMatchObject({
-        number: sale.invoiceNumber,
-        reversal: true,
-        partyName: "Ali",
-        amount: 28000,
-      });
+      // This month only has the opening stock (the item was added today); the bill and its undo sit on the bill's day.
+      expect((await getAllTransactions(db, businessId, thisMonth)).rows.map((r) => r.refType)).toEqual(["item"]);
+      const old = (await getAllTransactions(db, businessId, lastMonth)).rows;
+      expect(old.map((r) => [r.refType, r.reversal, r.amount])).toEqual(
+        expect.arrayContaining([
+          ["sale", false, 28000],
+          ["sale", true, 28000],
+        ]),
+      );
 
       const stock = await getStockMovement(db, businessId, thisMonth);
-      // Out 2 on the sale's day (before the period); in: the opening stock (today) and the 2 back from the void.
+      // Out 2 and back 2 on the bill's day (before the period); in: the opening stock (today).
       expect(stock).toEqual([
-        expect.objectContaining({ name: "Soap", openingQty: -2, inQty: 22, outQty: 0, closingQty: 20, closingValue: 200000 }),
+        expect.objectContaining({ name: "Soap", openingQty: 0, inQty: 20, outQty: 0, closingQty: 20, closingValue: 200000 }),
       ]);
     });
 

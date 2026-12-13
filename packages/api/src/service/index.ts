@@ -165,6 +165,7 @@ import {
   listTaxTypes,
   saveTaxType,
   archiveTaxType,
+  restoreTaxType,
   setBusinessImage,
   getBusinessImage,
   BUSINESS_IMAGES,
@@ -269,6 +270,7 @@ import {
   listChartOfAccounts,
   saveLedgerAccount,
   archiveLedgerAccount,
+  restoreLedgerAccount,
   getGeneralLedger,
   getJournal,
   createManualJournal,
@@ -1662,6 +1664,17 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
       return account;
     },
 
+    booksRestoreAccount: async (s, id: string) => {
+      const account = await restoreLedgerAccount(db, requireContext(s).business.id, String(id));
+      await audit(s, {
+        action: "books.accountRestore",
+        entityType: "ledger_account",
+        entityId: account.id,
+        summary: `Restored the account "${account.name}"`,
+      });
+      return account;
+    },
+
     booksManualCreate: async (s, input: ManualJournalInput) => {
       const journal = await createManualJournal(db, { businessId: requireContext(s).business.id, createdBy: s.user?.id }, input);
       const total = input.lines.reduce((sum, l) => sum + l.debit, 0);
@@ -1851,7 +1864,8 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
       return business;
     },
 
-    taxTypesList: async (s) => listTaxTypes(db, { businessId: requireContext(s).business.id }),
+    taxTypesList: async (s, options?: { archived?: boolean }) =>
+      listTaxTypes(db, { businessId: requireContext(s).business.id }, { archived: options?.archived === true }),
 
     taxTypesSave: async (s, input: SaveTaxTypeInput) => {
       const type = await saveTaxType(db, { businessId: requireContext(s).business.id }, input);
@@ -1872,6 +1886,17 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
         entityType: "tax_type",
         entityId: type.id,
         summary: `Archived the tax type ${type.name}`,
+      });
+      return type;
+    },
+
+    taxTypesRestore: async (s, id: string) => {
+      const type = await restoreTaxType(db, { businessId: requireContext(s).business.id }, String(id));
+      await audit(s, {
+        action: "settings.update",
+        entityType: "tax_type",
+        entityId: type.id,
+        summary: `Restored the tax type ${type.name}`,
       });
       return type;
     },

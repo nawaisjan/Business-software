@@ -1,8 +1,10 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { businesses, warehouses, accounts, items } from "@business-suite/db/schema";
+import { businesses, warehouses, accounts, items, purchases, stockLedger, ledgerEvents } from "@business-suite/db/schema";
+import { and, eq } from "drizzle-orm";
 import { createTestDb } from "../test-utils/create-test-db";
 import { enableSalesTax } from "../test-utils/sales-tax";
-import { insertRow } from "../lib/db";
+import { insertRow, updateRow } from "../lib/db";
+import { reverseJournal } from "./post-journal";
 import { listTaxTypes } from "../tax/tax-types";
 import { createParty } from "../ledger/create-party";
 import { createSale } from "../invoice/create-sale";
@@ -58,8 +60,8 @@ describe("sales tax report and registers (integration)", () => {
       { partyId: customerId, date, channel: "invoice", items: lines },
     );
 
-  it("a month of sales, a later void, a return, a purchase and a debit note: per rate, 90% cap, to pay, and it matches the books", async () => {
-    // Last month: Rs 1,000 of soap at 18% and Rs 1,000 of exempt rice; another soap bill voided this month.
+  it("a month of sales, a later delete, a return, a purchase and a debit note: per rate, 90% cap, to pay, and it matches the books", async () => {
+    // Last month: Rs 1,000 of soap at 18% and Rs 1,000 of exempt rice; another soap bill deleted this month (so it never counts).
     const first = await sell(inLastMonth, [
       { itemId: soapId, qty: 10, unitPrice: 100 },
       { itemId: riceId, qty: 5, unitPrice: 200 },
@@ -72,7 +74,7 @@ describe("sales tax report and registers (integration)", () => {
       items: [{ itemId: soapId, qty: 20, unitCost: 50 }],
     });
 
-    // This month: the void, a bill made and voided today (drops out), 2 soaps back, 5 soaps back to the supplier.
+    // This month: the delete, a bill made and deleted today (drops out), 2 soaps back, 5 soaps back to the supplier.
     await voidSale(db, { businessId }, later.id);
     const oops = await sell(now, [{ itemId: soapId, qty: 3, unitPrice: 100 }]);
     await voidSale(db, { businessId }, oops.id);
@@ -101,36 +103,34 @@ describe("sales tax report and registers (integration)", () => {
 
     const before = await getSalesTaxReport(db, businessId, lastMonth);
     expect(before.output).toEqual([
-      { kind: "charged", rate: 1800, taxable: 110000, tax: 19800 },
+      { kind: "charged", rate: 1800, taxable: 100000, tax: 18000 },
       { kind: "exempt", rate: 0, taxable: 100000, tax: 0 },
     ]);
     expect(before.input).toEqual([{ kind: "charged", rate: 1800, taxable: 100000, tax: 18000 }]);
-    // Input Rs 180 is capped at 90% of output Rs 198 = Rs 178.20; Rs 1.80 carries forward.
+    // Input Rs 180 is capped at 90% of output Rs 180 = Rs 162; Rs 18 carries forward.
     expect(before).toMatchObject({
-      outputTax: 19800,
+      outputTax: 18000,
       inputTax: 18000,
-      claimable: 17820,
+      claimable: 16200,
       capPercent: 90,
-      carriedForward: 180,
-      toPay: 1980,
+      carriedForward: 1800,
+      toPay: 1800,
     });
-    expect(before.books).toEqual({ outputTax: 19800, inputTax: 18000 });
+    expect(before.books).toEqual({ outputTax: 18000, inputTax: 18000 });
 
     const after = await getSalesTaxReport(db, businessId, thisMonth);
-    // The void (−Rs 100 / −Rs 18) and the credit note (−Rs 200 / −Rs 36); today's made-and-voided bill isn't there.
-    expect(after.output).toEqual([{ kind: "charged", rate: 1800, taxable: -30000, tax: -5400 }]);
+    // Only the credit note (−Rs 200 / −Rs 36); neither deleted bill is there.
+    expect(after.output).toEqual([{ kind: "charged", rate: 1800, taxable: -20000, tax: -3600 }]);
     expect(after.input).toEqual([{ kind: "charged", rate: 1800, taxable: -25000, tax: -4500 }]);
-    expect(after).toMatchObject({ outputTax: -5400, inputTax: -4500, claimable: -4500, carriedForward: 0, toPay: -900 });
-    expect(after.books).toEqual({ outputTax: -5400, inputTax: -4500 });
+    expect(after).toMatchObject({ outputTax: -3600, inputTax: -4500, claimable: -4500, carriedForward: 0, toPay: 900 });
+    expect(after.books).toEqual({ outputTax: -3600, inputTax: -4500 });
 
     const sales = await getSalesTaxRegister(db, businessId, { register: "sales", ...thisMonth });
     expect(sales.more).toBe(false);
-    // In date order: the credit note (dated `now`) came a moment before the void.
     expect(sales.lines.map((l) => [l.document, l.number, l.itemName, l.qty, l.value, l.tax])).toEqual([
       ["creditNote", "SR-A-000001", "Soap", -2, -20000, -3600],
-      ["void", later.invoiceNumber, "Soap", -1, -10000, -1800],
     ]);
-    expect(sales.lines[1]).toMatchObject({ partyName: "Ali", partyTaxId: "35202-1234567-1", rate: 1800, kind: "charged" });
+    expect(sales.lines[0]).toMatchObject({ partyName: "Ali", partyTaxId: "35202-1234567-1", rate: 1800, kind: "charged" });
     const bought = await getSalesTaxRegister(db, businessId, { register: "purchases", ...lastMonth });
     expect(bought.lines).toEqual([
       expect.objectContaining({
@@ -145,7 +145,7 @@ describe("sales tax report and registers (integration)", () => {
     ]);
   });
 
-  it("a purchase deleted in a later month stays in its month and comes back out on the day it was deleted", async () => {
+  it("a purchase deleted in a later month leaves its own month; one deleted before 2026-12-13 comes back out on its delete day", async () => {
     const bought = await createPurchase(db, ctx(), {
       partyId: supplierId,
       billNumber: "KT-7",
@@ -160,14 +160,41 @@ describe("sales tax report and registers (integration)", () => {
     });
     await voidPurchase(db, { businessId }, bought.id, { reason: "mistake" });
     await voidPurchase(db, { businessId }, oops.id, { reason: "mistake" });
+    // Deleted the old way: the books undid it on the day of the delete.
+    const old = await createPurchase(db, ctx(), {
+      partyId: supplierId,
+      billNumber: "KT-9",
+      date: inLastMonth,
+      items: [{ itemId: soapId, qty: 10, unitCost: 50 }],
+    });
+    const owner = and(eq(stockLedger.refType, "purchase"), eq(stockLedger.refId, old.id));
+    for (const r of await db.select().from(stockLedger).where(owner))
+      await insertRow(db, stockLedger, {
+        ...r,
+        id: undefined,
+        changeQty: -r.changeQty,
+        valueDelta: -r.valueDelta,
+        refType: "reversal",
+        refId: r.id,
+      });
+    for (const r of await db
+      .select()
+      .from(ledgerEvents)
+      .where(and(eq(ledgerEvents.refType, "purchase"), eq(ledgerEvents.refId, old.id))))
+      await insertRow(db, ledgerEvents, { ...r, id: undefined, amountDelta: -r.amountDelta, refType: "reversal", refId: r.id });
+    await reverseJournal(db, { businessId, date: now, refTypes: ["purchase"], refId: old.id });
+    await updateRow(db, purchases, old.id, { voidedAt: now });
+
     const before = await getSalesTaxRegister(db, businessId, { register: "purchases", ...lastMonth });
-    expect(before.lines.map((l) => [l.document, l.number, l.qty, l.tax])).toEqual([["purchase", "KT-7", 20, 18000]]);
-    // This month: the delete takes the tax back out; a bill made and deleted this month nets to nothing.
+    expect(before.lines.map((l) => [l.document, l.number, l.qty, l.tax])).toEqual([["purchase", "KT-9", 10, 9000]]);
     const after = await getSalesTaxRegister(db, businessId, { register: "purchases", ...thisMonth });
-    expect(after.lines.map((l) => [l.document, l.number, l.qty, l.tax])).toEqual([["void", "KT-7", -20, -18000]]);
+    expect(after.lines.map((l) => [l.document, l.number, l.qty, l.tax])).toEqual([["void", "KT-9", -10, -9000]]);
+    // Always the same as the books.
+    expect((await getSalesTaxReport(db, businessId, lastMonth)).books).toEqual({ outputTax: 0, inputTax: 9000 });
+    expect((await getSalesTaxReport(db, businessId, thisMonth)).books).toEqual({ outputTax: 0, inputTax: -9000 });
   });
 
-  it("a sale return deleted in a later month stays in its month and comes back out on the day it was deleted", async () => {
+  it("a sale return deleted in a later month leaves its own month as if it never was", async () => {
     const sale = await sell(inLastMonth, [{ itemId: soapId, qty: 3, unitPrice: 100 }]);
     const line = (await getReturnableSale(db, businessId, sale.id))!.lines[0]!;
     const ret = await createSaleReturn(
@@ -182,13 +209,10 @@ describe("sales tax report and registers (integration)", () => {
     );
     await voidReturn(db, { businessId }, "sale", ret.id, { reason: "mistake" });
     const before = await getSalesTaxRegister(db, businessId, { register: "sales", ...lastMonth });
-    expect(before.lines.map((l) => [l.document, l.qty, l.tax])).toEqual([
-      ["invoice", 3, 5400],
-      ["creditNote", -2, -3600],
-    ]);
-    const after = await getSalesTaxRegister(db, businessId, { register: "sales", ...thisMonth });
-    expect(after.lines.map((l) => [l.document, l.number, l.qty, l.tax])).toEqual([["void", ret.returnNumber, 2, 3600]]);
-    expect((await getSalesTaxReport(db, businessId, thisMonth)).books).toEqual({ outputTax: 3600, inputTax: 0 });
+    expect(before.lines.map((l) => [l.document, l.qty, l.tax])).toEqual([["invoice", 3, 5400]]);
+    expect((await getSalesTaxReport(db, businessId, lastMonth)).books).toEqual({ outputTax: 5400, inputTax: 0 });
+    expect((await getSalesTaxRegister(db, businessId, { register: "sales", ...thisMonth })).lines).toEqual([]);
+    expect((await getSalesTaxReport(db, businessId, thisMonth)).books).toEqual({ outputTax: 0, inputTax: 0 });
   });
 
   it("bills without sales tax aren't listed; bad periods and registers are refused", async () => {

@@ -114,7 +114,7 @@ export async function voidExpense(db: DbClient, ctx: DeleteContext, expenseId: s
       });
     }
     const voidedAt = Date.now();
-    await reverseJournal(tx, { businessId: ctx.businessId, date: voidedAt, refTypes: ["expense"], refId: expenseId });
+    await reverseJournal(tx, { businessId: ctx.businessId, date: "original", refTypes: ["expense"], refId: expenseId });
     await recordDeletion(tx, ctx, "expense", expenseId, why);
     return await updateRow(tx, expenses, expenseId, { voidedAt });
   });

@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { BookOpen, Check, Pencil, Plus, Archive, TriangleAlert, Trash2, Undo2 } from "lucide-react";
+import { BookOpen, Check, Pencil, Plus, Archive, ArchiveRestore, TriangleAlert, Trash2, Undo2 } from "lucide-react";
 import { formatMoney, LEDGER_ACCOUNT_TYPES, toPaisa, type LedgerAccountType } from "@business-suite/types";
 import { manualJournalSchema, saveLedgerAccountSchema } from "@business-suite/core/client";
 import type { ChartAccount, GeneralLedgerLine, JournalEntryView } from "@business-suite/core";
@@ -26,6 +26,7 @@ import { downloadTable } from "../../../lib/spreadsheet";
 import { csvMoney } from "../../../lib/csv";
 import { dateInputValue, formatDateLabel, parseDateInputEnd, parseDateInputStart } from "../../../lib/date-range";
 import { ipcErrorMessage } from "../../../lib/errors";
+import { useErrorToast } from "../../../lib/use-error-toast";
 import { PeriodControls, drCr, entryKindLabel, money, toPeriod } from "./BooksReportParts";
 import { usePeriodChoice } from "./ColumnsReport";
 
@@ -685,7 +686,7 @@ function UndoEntryDialog({ entry, onClose }: { entry: JournalEntryView | null; o
   );
 }
 
-/** Every account with its balance; add, rename and archive the owner's own. */
+/** Every account with its balance; add, rename, archive and restore the owner's own. */
 export function ChartOfAccountsScreen() {
   const { t } = useTranslation(NS);
   const query = useChart();
@@ -696,6 +697,17 @@ export function ChartOfAccountsScreen() {
   const tools = status?.business.accountantTools ?? false;
   const [editing, setEditing] = React.useState<ChartAccount | "new" | null>(null);
   const [archiving, setArchiving] = React.useState<ChartAccount | null>(null);
+  const toast = useToast();
+  const showError = useErrorToast();
+  const changed = useBooksChanged();
+  const restore = useMutation({
+    mutationFn: (a: ChartAccount) => window.api.restoreLedgerAccount(a.id),
+    onSuccess: (a) => {
+      changed();
+      toast.success(t("chart.restoredToast", { name: a.name }));
+    },
+    onError: (e) => showError(e),
+  });
   const kind = (a: ChartAccount) =>
     [
       a.own ? t("chart.yours") : t("chart.app"),
@@ -747,7 +759,14 @@ export function ChartOfAccountsScreen() {
       render: (a) =>
         tools &&
         a.own &&
-        !a.archived && (
+        (a.archived ? (
+          <span className="flex justify-end">
+            <Button variant="ghost" size="sm" disabled={restore.isPending} onClick={() => restore.mutate(a)}>
+              <ArchiveRestore className="h-4 w-4" aria-hidden="true" />
+              {t("chart.restore")}
+            </Button>
+          </span>
+        ) : (
           <span className="flex justify-end gap-1">
             <Button variant="ghost" size="sm" onClick={() => setEditing(a)} aria-label={`${t("chart.edit")} ${a.name}`}>
               <Pencil className="h-4 w-4" aria-hidden="true" />
@@ -756,7 +775,7 @@ export function ChartOfAccountsScreen() {
               <Archive className="h-4 w-4" aria-hidden="true" />
             </Button>
           </span>
-        ),
+        )),
       csv: () => "",
     },
   ];

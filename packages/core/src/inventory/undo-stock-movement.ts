@@ -63,7 +63,7 @@ export async function undoStockMovement(
     }
     // The books: an adjustment's entry is mirrored (transfers carry no value, so have none).
     for (const entry of originals) {
-      await reverseJournal(tx, { businessId: ctx.businessId, date: Date.now(), refTypes: ["adjustment"], refId: entry.id });
+      await reverseJournal(tx, { businessId: ctx.businessId, date: "original", refTypes: ["adjustment"], refId: entry.id });
     }
     return reversals;
   });

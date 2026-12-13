@@ -1,4 +1,19 @@
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, notExists, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  notExists,
+  sql,
+  type AnyColumn,
+  type SQL,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   accountLedger,
@@ -26,22 +41,24 @@ import {
 import type { DeletedKind, DeleteReason, LedgerAccountRole, MoneyEntryKind } from "@business-suite/types";
 import { ledgerAccountIdFor } from "./chart";
 import { checkPeriods, describeEntries, type Period } from "./statements";
+import { booksUndoneOn } from "./post-journal";
 
 /**
  * The other reports of step 6b (plans/research/accounting.md). Money figures follow the books'
- * dates: a document counts on its date and a void undoes it on the day of the void, so these
- * add up to the same totals as Money you made and What you own and owe.
+ * dates: a document counts on its date and a delete undoes it on the books' undo date
+ * (booksUndoneOn), so these add up to the same totals as Money you made and What you own and owe.
  */
 
 const inPeriod = (column: Parameters<typeof gte>[0], p: Period) => and(gte(column, p.start), lte(column, p.end))!;
-/** + on the document's date, − on the day it was voided (the books' rule). */
+/** + on the document's date, − on the day the books undid it (the books' rule). */
 const countedIn = (
-  date: SQL | Parameters<typeof gte>[0],
-  voidedAt: Parameters<typeof gte>[0],
+  doc: { id: AnyColumn; date: AnyColumn; voidedAt: AnyColumn },
   amount: SQL | Parameters<typeof gte>[0],
   p: Period,
-) =>
-  sql<number>`COALESCE(SUM(CASE WHEN ${inPeriod(date, p)} THEN ${amount} ELSE 0 END), 0) - COALESCE(SUM(CASE WHEN ${voidedAt} IS NOT NULL AND ${inPeriod(voidedAt, p)} THEN ${amount} ELSE 0 END), 0)`;
+) => {
+  const undone = booksUndoneOn(doc);
+  return sql<number>`COALESCE(SUM(CASE WHEN ${inPeriod(doc.date, p)} THEN ${amount} ELSE 0 END), 0) - COALESCE(SUM(CASE WHEN ${undone} IS NOT NULL AND ${undone} >= ${p.start} AND ${undone} <= ${p.end} THEN ${amount} ELSE 0 END), 0)`;
+};
 const rangeOf = (periods: Period[]) => ({
   start: Math.min(...periods.map((p) => p.start)),
   end: Math.max(...periods.map((p) => p.end)),
@@ -189,7 +206,7 @@ export async function getAccountMovements(
     const interest = await db
       .select({
         loanId: moneyEntries.loanId,
-        total: countedIn(moneyEntries.date, moneyEntries.voidedAt, moneyEntries.interest, period),
+        total: countedIn(moneyEntries, moneyEntries.interest, period),
       })
       .from(moneyEntries)
       .where(and(eq(moneyEntries.businessId, businessId), eq(moneyEntries.kind, "loan_repaid"), isNotNull(moneyEntries.loanId)))
@@ -237,7 +254,7 @@ export async function getPartyTotals(
         .select({
           partyId: sales.partyId,
           name: parties.name,
-          amount: countedIn(sales.date, sales.voidedAt, sql`${sales.total} - ${sales.tax}`, p),
+          amount: countedIn(sales, sql`${sales.total} - ${sales.tax}`, p),
         })
         .from(sales)
         .leftJoin(parties, eq(parties.id, sales.partyId))
@@ -245,7 +262,7 @@ export async function getPartyTotals(
           and(
             eq(sales.businessId, businessId),
             lte(sales.date, end),
-            sql`(${sales.date} >= ${start} OR ${sales.voidedAt} >= ${start})`,
+            sql`(${sales.date} >= ${start} OR ${booksUndoneOn(sales)} >= ${start})`,
           ),
         )
         .groupBy(sales.partyId, parties.name);
@@ -254,7 +271,7 @@ export async function getPartyTotals(
         .select({
           partyId: saleReturns.partyId,
           name: parties.name,
-          amount: countedIn(saleReturns.date, saleReturns.voidedAt, sql`${saleReturns.total} - ${saleReturns.tax}`, p),
+          amount: countedIn(saleReturns, sql`${saleReturns.total} - ${saleReturns.tax}`, p),
         })
         .from(saleReturns)
         .leftJoin(parties, eq(parties.id, saleReturns.partyId))
@@ -262,7 +279,7 @@ export async function getPartyTotals(
           and(
             eq(saleReturns.businessId, businessId),
             lte(saleReturns.date, end),
-            sql`(${saleReturns.date} >= ${start} OR ${saleReturns.voidedAt} >= ${start})`,
+            sql`(${saleReturns.date} >= ${start} OR ${booksUndoneOn(saleReturns)} >= ${start})`,
           ),
         )
         .groupBy(saleReturns.partyId, parties.name);
@@ -272,7 +289,7 @@ export async function getPartyTotals(
         .select({
           partyId: purchases.partyId,
           name: parties.name,
-          amount: countedIn(purchases.date, purchases.voidedAt, sql`${purchases.total} - ${purchases.tax}`, p),
+          amount: countedIn(purchases, sql`${purchases.total} - ${purchases.tax}`, p),
         })
         .from(purchases)
         .leftJoin(parties, eq(parties.id, purchases.partyId))
@@ -280,7 +297,7 @@ export async function getPartyTotals(
           and(
             eq(purchases.businessId, businessId),
             lte(purchases.date, end),
-            sql`(${purchases.date} >= ${start} OR ${purchases.voidedAt} >= ${start})`,
+            sql`(${purchases.date} >= ${start} OR ${booksUndoneOn(purchases)} >= ${start})`,
           ),
         )
         .groupBy(purchases.partyId, parties.name);
@@ -289,12 +306,7 @@ export async function getPartyTotals(
         .select({
           partyId: purchaseReturns.partyId,
           name: parties.name,
-          amount: countedIn(
-            purchaseReturns.date,
-            purchaseReturns.voidedAt,
-            sql`${purchaseReturns.total} - ${purchaseReturns.tax}`,
-            p,
-          ),
+          amount: countedIn(purchaseReturns, sql`${purchaseReturns.total} - ${purchaseReturns.tax}`, p),
         })
         .from(purchaseReturns)
         .leftJoin(parties, eq(parties.id, purchaseReturns.partyId))
@@ -302,7 +314,7 @@ export async function getPartyTotals(
           and(
             eq(purchaseReturns.businessId, businessId),
             lte(purchaseReturns.date, end),
-            sql`(${purchaseReturns.date} >= ${start} OR ${purchaseReturns.voidedAt} >= ${start})`,
+            sql`(${purchaseReturns.date} >= ${start} OR ${booksUndoneOn(purchaseReturns)} >= ${start})`,
           ),
         )
         .groupBy(purchaseReturns.partyId, parties.name);
@@ -331,7 +343,7 @@ export async function getDiscounts(db: DbClient, businessId: string, periods: Pe
   const report: DiscountsReport = { onBills: [], onSettling: [], fromSuppliers: [] };
   for (const p of periods) {
     const [bills] = await db
-      .select({ total: countedIn(sales.date, sales.voidedAt, sales.discount, p) })
+      .select({ total: countedIn(sales, sales.discount, p) })
       .from(sales)
       .where(eq(sales.businessId, businessId));
     const books = await db

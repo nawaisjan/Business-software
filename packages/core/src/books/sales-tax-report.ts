@@ -17,6 +17,7 @@ import {
 import type { TaxKind } from "@business-suite/types";
 import { billTaxSummary, type TaxSummaryRow } from "../invoice/calculate-totals";
 import { checkPeriods, type Period } from "./statements";
+import { booksUndoneOn } from "./post-journal";
 
 /**
  * The sales tax report and its registers (plans/research/sales-tax.md, step 6a). Built from the
@@ -75,10 +76,11 @@ export const TAX_REGISTER_LIMIT = 5000;
 
 const checkPeriod = (p: Period) => checkPeriods([p]);
 const within = (column: Parameters<typeof gte>[0], p: Period) => and(gte(column, p.start), lte(column, p.end))!;
-/** A document counts on its date, and back out on the day it was deleted; made and deleted inside the period nets to nothing. */
-const countedOnce = (doc: { date: AnyColumn; voidedAt: AnyColumn }, p: Period) => {
+/** A document counts on its date, and back out on the day the books undid it; both inside the period nets to nothing. */
+const countedOnce = (doc: { id: AnyColumn; date: AnyColumn; voidedAt: AnyColumn }, p: Period) => {
   const dated = within(doc.date, p);
-  const voided = and(isNotNull(doc.voidedAt), within(doc.voidedAt, p))!;
+  const undone = booksUndoneOn(doc);
+  const voided = and(isNotNull(doc.voidedAt), sql`${undone} >= ${p.start} AND ${undone} <= ${p.end}`)!;
   return and(or(dated, voided), not(and(dated, voided)!))!;
 };
 /** This line is the deleted document coming back out (it was dated before the period). */
@@ -92,7 +94,7 @@ async function registerLines(db: DbClient, businessId: string, register: TaxRegi
 async function salesLines(db: DbClient, businessId: string, p: Period): Promise<TaxRegisterLine[]> {
   const line = {
     saleDate: sales.date,
-    voidedAt: sales.voidedAt,
+    voidedAt: booksUndoneOn(sales),
     number: sales.invoiceNumber,
     partyName: parties.name,
     partyTaxId: parties.taxId,
@@ -115,7 +117,7 @@ async function salesLines(db: DbClient, businessId: string, p: Period): Promise<
   const returned = await db
     .select({
       date: saleReturns.date,
-      voidedAt: saleReturns.voidedAt,
+      voidedAt: booksUndoneOn(saleReturns),
       number: saleReturns.returnNumber,
       partyName: parties.name,
       partyTaxId: parties.taxId,
@@ -177,7 +179,7 @@ async function purchaseLines(db: DbClient, businessId: string, p: Period): Promi
   const bought = await db
     .select({
       date: purchases.date,
-      voidedAt: purchases.voidedAt,
+      voidedAt: booksUndoneOn(purchases),
       number: purchases.billNumber,
       partyName: parties.name,
       partyTaxId: parties.taxId,
@@ -198,7 +200,7 @@ async function purchaseLines(db: DbClient, businessId: string, p: Period): Promi
   const returned = await db
     .select({
       date: purchaseReturns.date,
-      voidedAt: purchaseReturns.voidedAt,
+      voidedAt: booksUndoneOn(purchaseReturns),
       number: purchaseReturns.returnNumber,
       partyName: parties.name,
       partyTaxId: parties.taxId,

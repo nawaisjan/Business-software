@@ -5,7 +5,7 @@ import { insertRow } from "../lib/db";
 import { createItem } from "../inventory/create-item";
 import { updateItem } from "../inventory/update-item";
 import { importItems } from "../import/import-items";
-import { archiveTaxType, listTaxTypes, saveTaxType, updateTaxSettings } from "./tax-types";
+import { archiveTaxType, listTaxTypes, restoreTaxType, saveTaxType, updateTaxSettings } from "./tax-types";
 
 describe("sales tax settings and tax types (integration)", () => {
   let db: Awaited<ReturnType<typeof createTestDb>>;
@@ -41,14 +41,24 @@ describe("sales tax settings and tax types (integration)", () => {
     ]);
 
     // Off and on again: settings change, nothing doubles, the owner's edits stay.
-    await saveTaxType(db, { businessId }, { id: (await byName("Reduced")).id, name: "Stationery", ratePercent: 10, kind: "charged" });
+    await saveTaxType(
+      db,
+      { businessId },
+      { id: (await byName("Reduced")).id, name: "Stationery", ratePercent: 10, kind: "charged" },
+    );
     expect(await updateTaxSettings(db, businessId, { salesTaxEnabled: false, pricesIncludeTax: false, strn: "" })).toMatchObject({
       salesTaxEnabled: false,
       pricesIncludeTax: false,
       strn: null,
     });
     await turnOn();
-    expect((await list()).map((t) => t.name)).toEqual(["Standard", "Stationery", "Already in printed price", "Medicines", "Exempt"]);
+    expect((await list()).map((t) => t.name)).toEqual([
+      "Standard",
+      "Stationery",
+      "Already in printed price",
+      "Medicines",
+      "Exempt",
+    ]);
   });
 
   it("two tills turning it on offline make the same rows (same ids), so sync merges them", async () => {
@@ -70,17 +80,27 @@ describe("sales tax settings and tax types (integration)", () => {
   });
 
   it("adds and edits types; the rate is kept in hundredths of a percent", async () => {
-    await expect(saveTaxType(db, { businessId }, { name: "Special", ratePercent: 5, kind: "charged" })).rejects.toThrow("Turn on sales tax");
+    await expect(saveTaxType(db, { businessId }, { name: "Special", ratePercent: 5, kind: "charged" })).rejects.toThrow(
+      "Turn on sales tax",
+    );
     await turnOn();
     const added = await saveTaxType(db, { businessId }, { name: "Special", ratePercent: 2.5, kind: "charged" });
     expect(added).toMatchObject({ name: "Special", rate: 250, kind: "charged", isDefault: false });
     const edited = await saveTaxType(db, { businessId }, { id: added.id, name: "Special", ratePercent: 0.25, kind: "charged" });
     expect(edited.rate).toBe(25);
 
-    await expect(saveTaxType(db, { businessId }, { name: "X", ratePercent: 101, kind: "charged" })).rejects.toThrow("more than 100%");
-    await expect(saveTaxType(db, { businessId }, { name: "X", ratePercent: 1.234, kind: "charged" })).rejects.toThrow("two decimals");
-    await expect(saveTaxType(db, { businessId }, { name: "X", ratePercent: 5, kind: "exempt" })).rejects.toThrow("Exempt items have no tax rate");
-    await expect(saveTaxType(db, { businessId }, { name: " ", ratePercent: 5, kind: "charged" })).rejects.toThrow("Give the tax type a name");
+    await expect(saveTaxType(db, { businessId }, { name: "X", ratePercent: 101, kind: "charged" })).rejects.toThrow(
+      "more than 100%",
+    );
+    await expect(saveTaxType(db, { businessId }, { name: "X", ratePercent: 1.234, kind: "charged" })).rejects.toThrow(
+      "two decimals",
+    );
+    await expect(saveTaxType(db, { businessId }, { name: "X", ratePercent: 5, kind: "exempt" })).rejects.toThrow(
+      "Exempt items have no tax rate",
+    );
+    await expect(saveTaxType(db, { businessId }, { name: " ", ratePercent: 5, kind: "charged" })).rejects.toThrow(
+      "Give the tax type a name",
+    );
   });
 
   it("keeps exactly one default; the default can't be switched off directly", async () => {
@@ -101,31 +121,62 @@ describe("sales tax settings and tax types (integration)", () => {
     await expect(archiveTaxType(db, { businessId }, (await byName("Standard")).id)).rejects.toThrow("default tax type");
 
     const reduced = await byName("Reduced");
-    await createItem(db, { businessId, warehouseId }, { name: "Notebook", salePrice: 100, openingStock: 0, taxTypeId: reduced.id });
+    await createItem(
+      db,
+      { businessId, warehouseId },
+      { name: "Notebook", salePrice: 100, openingStock: 0, taxTypeId: reduced.id },
+    );
     await expect(archiveTaxType(db, { businessId }, reduced.id)).rejects.toThrow("1 item uses this tax type");
 
     const exempt = await byName("Exempt");
     await archiveTaxType(db, { businessId }, exempt.id);
     expect((await list()).map((t) => t.name)).not.toContain("Exempt");
     await expect(archiveTaxType(db, { businessId }, exempt.id)).rejects.toThrow("Tax type not found");
-    await expect(saveTaxType(db, { businessId }, { id: exempt.id, name: "Exempt", ratePercent: 0, kind: "exempt" })).rejects.toThrow(
-      "Tax type not found",
-    );
+    await expect(
+      saveTaxType(db, { businessId }, { id: exempt.id, name: "Exempt", ratePercent: 0, kind: "exempt" }),
+    ).rejects.toThrow("Tax type not found");
 
     const shop2 = (await insertRow(db, businesses, { name: "Shop 2", businessType: "general_store" })).id;
     await expect(archiveTaxType(db, { businessId: shop2 }, reduced.id)).rejects.toThrow("Tax type not found");
   });
 
+  it("restores an archived type: back in the choices; refuses one in use and another shop's", async () => {
+    await turnOn();
+    const exempt = await byName("Exempt");
+    await expect(restoreTaxType(db, { businessId }, exempt.id)).rejects.toThrow("already in use");
+    await archiveTaxType(db, { businessId }, exempt.id);
+    expect((await listTaxTypes(db, { businessId }, { archived: true })).map((t) => t.name)).toEqual(["Exempt"]);
+
+    const shop2 = (await insertRow(db, businesses, { name: "Shop 2", businessType: "general_store" })).id;
+    await expect(restoreTaxType(db, { businessId: shop2 }, exempt.id)).rejects.toThrow("Tax type not found");
+
+    await restoreTaxType(db, { businessId }, exempt.id);
+    expect((await list()).map((t) => t.name)).toContain("Exempt");
+    expect(await listTaxTypes(db, { businessId }, { archived: true })).toEqual([]);
+    // Usable again: an item can take it.
+    await createItem(db, { businessId, warehouseId }, { name: "Bread", salePrice: 50, openingStock: 0, taxTypeId: exempt.id });
+  });
+
   it("items take a tax type of their own shop, in use; empty means the shop's default", async () => {
     await turnOn();
     const medicines = await byName("Medicines");
-    const item = await createItem(db, { businessId, warehouseId }, { name: "Panadol", salePrice: 35, openingStock: 0, taxTypeId: medicines.id });
+    const item = await createItem(
+      db,
+      { businessId, warehouseId },
+      { name: "Panadol", salePrice: 35, openingStock: 0, taxTypeId: medicines.id },
+    );
     expect(item.taxTypeId).toBe(medicines.id);
-    expect((await createItem(db, { businessId, warehouseId }, { name: "Soap", salePrice: 90, openingStock: 0 })).taxTypeId).toBeNull();
+    expect(
+      (await createItem(db, { businessId, warehouseId }, { name: "Soap", salePrice: 90, openingStock: 0 })).taxTypeId,
+    ).toBeNull();
 
     // Editing other fields keeps the tax type; null goes back to the default.
-    expect((await updateItem(db, { businessId }, item.id, { name: "Panadol 500mg", salePrice: 35 })).taxTypeId).toBe(medicines.id);
-    expect((await updateItem(db, { businessId }, item.id, { name: "Panadol 500mg", salePrice: 35, taxTypeId: null })).taxTypeId).toBeNull();
+    expect((await updateItem(db, { businessId }, item.id, { name: "Panadol 500mg", salePrice: 35 })).taxTypeId).toBe(
+      medicines.id,
+    );
+    expect(
+      (await updateItem(db, { businessId }, item.id, { name: "Panadol 500mg", salePrice: 35, taxTypeId: null })).taxTypeId,
+    ).toBeNull();
 
     const shop2 = (await insertRow(db, businesses, { name: "Shop 2", businessType: "general_store" })).id;
     await updateTaxSettings(db, shop2, { salesTaxEnabled: true, pricesIncludeTax: true });
@@ -133,14 +184,19 @@ describe("sales tax settings and tax types (integration)", () => {
     await expect(updateItem(db, { businessId }, item.id, { name: "Panadol", salePrice: 35, taxTypeId: theirs })).rejects.toThrow(
       "Tax type not found",
     );
-    await expect(createItem(db, { businessId, warehouseId }, { name: "X", salePrice: 1, openingStock: 0, taxTypeId: theirs })).rejects.toThrow(
-      "Tax type not found",
-    );
+    await expect(
+      createItem(db, { businessId, warehouseId }, { name: "X", salePrice: 1, openingStock: 0, taxTypeId: theirs }),
+    ).rejects.toThrow("Tax type not found");
     expect((await db.select().from(items)).map((i) => i.name).sort()).toEqual(["Panadol 500mg", "Soap"]);
   });
 
   it("import matches the Tax type column by name; unknown names are reported", async () => {
-    const before = await importItems(db, { businessId, warehouseId }, [{ name: "Pen", salePrice: 20, taxType: "Standard" }], "skip");
+    const before = await importItems(
+      db,
+      { businessId, warehouseId },
+      [{ name: "Pen", salePrice: 20, taxType: "Standard" }],
+      "skip",
+    );
     expect(before.errors).toEqual([{ row: 1, message: "Turn on sales tax in Settings before importing tax types" }]);
 
     await turnOn();

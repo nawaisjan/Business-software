@@ -28,7 +28,11 @@ describe("sales in the books (integration)", () => {
     aliId = (await insertRow(db, parties, { businessId, name: "Ali", type: "customer" })).id;
     soapId = (await insertRow(db, items, { businessId, name: "Soap", salePrice: 15000 })).id;
     const supplier = (await insertRow(db, parties, { businessId, name: "Distributor", type: "supplier" })).id;
-    await createPurchase(db, { businessId, warehouseId }, { partyId: supplier, date: saleDate, items: [{ itemId: soapId, qty: 10, unitCost: 100 }] });
+    await createPurchase(
+      db,
+      { businessId, warehouseId },
+      { partyId: supplier, date: saleDate, items: [{ itemId: soapId, qty: 10, unitCost: 100 }] },
+    );
     await updateTaxSettings(db, businessId, { salesTaxEnabled: true, pricesIncludeTax: false });
   });
 
@@ -57,7 +61,10 @@ describe("sales in the books (integration)", () => {
     // Collected later, dated the day it came in.
     const paidOn = Date.UTC(2026, 10, 5);
     await recordSalePayment(db, { businessId }, { saleId: sale.id, amount: 50, accountId: cashId, date: paidOn });
-    expect(await booked(db, "sale_payment", sale.id)).toEqual({ byAccount: { "Cash In Hand": 5000, "Customers owe you": -5000 }, dates: [paidOn] });
+    expect(await booked(db, "sale_payment", sale.id)).toEqual({
+      byAccount: { "Cash In Hand": 5000, "Customers owe you": -5000 },
+      dates: [paidOn],
+    });
   });
 
   it("a walk-in paid in full: no one owes anything", async () => {
@@ -71,15 +78,14 @@ describe("sales in the books (integration)", () => {
     });
   });
 
-  it("a void mirrors the sale and its payments, dated the day of the void; the sale's effect nets to zero", async () => {
+  it("a delete mirrors the sale and its payments, each on its own date; the sale's effect nets to zero", async () => {
     const sale = await sell(aliId, 100);
     await recordSalePayment(db, { businessId }, { saleId: sale.id, amount: 50, accountId: cashId, date: saleDate });
-    const before = Date.now();
     await voidSale(db, { businessId }, sale.id);
 
+    // Dated like what it undoes, so the bill leaves the reports of its own day.
     const mirror = await booked(db, "reversal", sale.id);
-    expect(mirror.dates).toHaveLength(1);
-    expect(mirror.dates[0]).toBeGreaterThanOrEqual(before);
+    expect(mirror.dates).toEqual([saleDate]);
     const original = await booked(db, "sale", sale.id);
     const payment = await booked(db, "sale_payment", sale.id);
     for (const [name, amount] of Object.entries(original.byAccount)) {

@@ -151,7 +151,7 @@ export async function voidMoneyEntry(
       refType: "reversal",
       refId: original!.id,
     });
-    await reverseJournal(tx, { businessId, date: voidedAt, refTypes: ["money_entry"], refId: entryId });
+    await reverseJournal(tx, { businessId, date: "original", refTypes: ["money_entry"], refId: entryId });
     await recordDeletion(tx, ctx, "money_entry", entryId, why);
     return updateRow(tx, moneyEntries, entryId, { voidedAt });
   });

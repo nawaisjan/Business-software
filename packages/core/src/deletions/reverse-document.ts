@@ -158,5 +158,5 @@ export async function reverseDocument(
     });
   }
 
-  await reverseJournal(tx, { businessId, date: doc.at, refTypes: [doc.refType], refId: doc.refId });
+  await reverseJournal(tx, { businessId, date: "original", refTypes: [doc.refType], refId: doc.refId });
 }

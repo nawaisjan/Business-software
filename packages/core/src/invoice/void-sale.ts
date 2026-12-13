@@ -113,7 +113,7 @@ export async function voidSaleInTx(tx: Db, ctx: VoidSaleContext, saleId: string,
 
   // The books: the sale's entries (and payments on it) mirrored, dated the day of the void.
   const voidedAt = Date.now();
-  await reverseJournal(tx, { businessId: ctx.businessId, date: voidedAt, refTypes: ["sale", "sale_payment"], refId: saleId });
+  await reverseJournal(tx, { businessId: ctx.businessId, date: "original", refTypes: ["sale", "sale_payment"], refId: saleId });
   return await updateRow(tx, sales, saleId, {
     voidedAt,
     voidedBy: ctx.userId ?? null,

@@ -246,7 +246,7 @@ export async function undoChequeClearing(
     if (cheque.status !== "cleared") throw new Error("Only a cleared cheque's clearing can be undone.");
     await refuseIfClosed(tx, ctx.businessId, cheque.clearedAt ?? Date.now(), "this cheque's clearing");
     const { entry, accountRow } = await liveClearing(tx, ctx.businessId, cheque.id);
-    await reverseEntry(tx, ctx.businessId, entry, accountRow, Date.now(), cheque.id);
+    await reverseEntry(tx, ctx.businessId, entry, accountRow, Date.now(), cheque.id, "original");
     // A cheque can clear more than once (clear, bounce, clear again): the record is per clearing.
     await recordDeletion(tx, ctx, "cheque_clearing", entry.id, why);
     return updateRow(tx, cheques, cheque.id, { status: "pending", accountId: null, clearedAt: null });

@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   accountLedger,
@@ -223,17 +223,40 @@ async function unpostedLedgerLines(db: DbClient, businessId: string, refs: Ledge
 }
 
 /**
+ * When the books undid a deleted document (SQL, for reports that count documents rather than
+ * journal lines): its mirror entry's date. Deletes are dated like the document (so it never
+ * counts); those made before 2026-12-13 sit on the day of the delete. Null while it stands.
+ */
+export const booksUndoneOn = (doc: { id: AnyColumn; voidedAt: AnyColumn }): SQL<number | null> =>
+  sql<
+    number | null
+  >`CASE WHEN ${doc.voidedAt} IS NULL THEN NULL ELSE COALESCE((SELECT MIN(${journalEntries.date}) FROM ${journalEntries} WHERE ${journalEntries.refType} = 'reversal' AND ${journalEntries.refId} = ${doc.id}), ${doc.voidedAt}) END`.mapWith(
+    Number,
+  );
+
+/**
  * Undoes a document's entries in the books (void, edit, delete): one mirror entry per entry
- * not undone yet, dated `date` (the day of the void). Lines that posted a ledger row take
- * that row's reversal row (the caller writes those first); the other lines are negated.
+ * not undone yet. Lines that posted a ledger row take that row's reversal row (the caller
+ * writes those first); the other lines are negated.
+ *
+ * `date`: a time for something that really happened later (a bounced cheque, undoing a manual
+ * entry), or "original" for a delete or edit: each mirror takes its entry's own date, so the
+ * document leaves every report as if it never was (deletes are refused in a closed month).
  */
 export async function reverseJournal(
   db: DbClient,
-  input: { businessId: string; date: number; refTypes: string[]; refId: string; createdBy?: string | null; history?: boolean },
+  input: {
+    businessId: string;
+    date: number | "original";
+    refTypes: string[];
+    refId: string;
+    createdBy?: string | null;
+    history?: boolean;
+  },
 ): Promise<void> {
   const mirrors = alias(journalEntries, "mirrors");
   const entries = await db
-    .select({ id: journalEntries.id })
+    .select({ id: journalEntries.id, date: journalEntries.date })
     .from(journalEntries)
     .leftJoin(mirrors, eq(mirrors.reversesId, journalEntries.id))
     .where(
@@ -253,7 +276,7 @@ export async function reverseJournal(
       .orderBy(asc(journalLines.position));
     await postJournal(db, {
       businessId: input.businessId,
-      date: input.date,
+      date: input.date === "original" ? entry.date : input.date,
       refType: "reversal",
       refId: input.refId,
       reversesId: entry.id,

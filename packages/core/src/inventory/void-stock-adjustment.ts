@@ -79,7 +79,7 @@ export async function voidStockAdjustment(
       adjustmentReason: row.entry.adjustmentReason,
       createdAt: at,
     });
-    await reverseJournal(tx, { businessId: ctx.businessId, date: at, refTypes: ["adjustment"], refId: row.entry.id });
+    await reverseJournal(tx, { businessId: ctx.businessId, date: "original", refTypes: ["adjustment"], refId: row.entry.id });
     await recordDeletion(tx, ctx, "stock_adjustment", row.entry.id, why);
     return reversal;
   });

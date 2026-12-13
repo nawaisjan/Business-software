@@ -21,6 +21,8 @@ export function DeleteDialog({
   error,
   onConfirm,
   onClose,
+  confirmLabel,
+  footnote,
 }: {
   open: boolean;
   title: string;
@@ -34,6 +36,10 @@ export function DeleteDialog({
   error?: string | null;
   onConfirm: (why: DeleteReasonInput) => void;
   onClose: () => void;
+  /** The red button ("Delete" by default; "Cancel cheque", "Undo clearing"…). */
+  confirmLabel?: string;
+  /** The small print under the reasons (by default: it's kept and can be brought back). */
+  footnote?: string;
 }) {
   const { t } = useTranslation("common");
   const [reason, setReason] = React.useState<DeleteReason | null>(null);
@@ -83,7 +89,7 @@ export function DeleteDialog({
           </div>
         ) : undefined
       }
-      confirmLabel={t("delete")}
+      confirmLabel={confirmLabel ?? t("delete")}
       cancelLabel={t("cancelAction")}
       tone="danger"
       onConfirm={confirm}
@@ -119,7 +125,7 @@ export function DeleteDialog({
             aria-label={t("deleteDialog.note")}
           />
         )}
-        <p className="text-caption text-neutral-500">{t("deleteDialog.kept")}</p>
+        <p className="text-caption text-neutral-500">{footnote ?? t("deleteDialog.kept")}</p>
       </fieldset>
     </ConfirmDialog>
   );

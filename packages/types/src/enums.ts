@@ -49,7 +49,24 @@ export type DeleteReason = (typeof DELETE_REASONS)[number];
  * Entries whose delete is kept in the `deletions` record (plans/research/bills.md "Deleted bills"):
  * who, why, and the entry it was made again as. Sales keep theirs on the bill itself.
  */
-export const DELETED_KINDS = ["expense", "money_entry", "party_payment", "purchase", "sale_return", "purchase_return"] as const;
+export const DELETED_KINDS = [
+  "expense",
+  "money_entry",
+  "party_payment",
+  "purchase",
+  "sale_return",
+  "purchase_return",
+  /** A stock in/out row (refId = the stock row). */
+  "stock_adjustment",
+  /** A pending cheque cancelled (refId = the cheque). */
+  "cheque",
+  /** A cleared cheque's clearing undone (refId = that clearing's khata row; a cheque can clear more than once). */
+  "cheque_clearing",
+  /** A manual books entry undone. */
+  "manual_journal",
+  /** A transfer taken back while on the way. */
+  "stock_transfer",
+] as const;
 export type DeletedKind = (typeof DELETED_KINDS)[number];
 
 export const SALE_CHANNELS = ["invoice", "pos"] as const;
@@ -68,6 +85,8 @@ export const STOCK_LEDGER_REASONS = [
   "purchase_void",
   "sale_return_void",
   "purchase_return_void",
+  /** A stock in/out deleted later (the toast's quick Undo keeps "manual_adjustment"). */
+  "adjustment_void",
   /** Value-only row (changeQty 0): sets an item's stock value without moving stock. See costing/. */
   "cost_revaluation",
 ] as const;

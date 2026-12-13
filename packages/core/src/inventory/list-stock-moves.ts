@@ -3,10 +3,13 @@ import { items, stockLedger, warehouses, type DbClient } from "@business-suite/d
 import { searchItemIds } from "../search/full-text";
 import { STOCK_MOVE_KINDS, listStockMovesSchema, type ListStockMovesInput } from "../validation/inventory.schema";
 import type { ItemLedgerRow } from "../reports/get-item-ledger";
+import { isHandMadeStock, undoneStockRows } from "./void-stock-adjustment";
 
 export interface StockMoveRow extends Omit<ItemLedgerRow, "runningStock"> {
   itemId: string;
   itemName: string;
+  /** A stock in/out not undone yet: it can be deleted (owner/admin). */
+  deletable: boolean;
 }
 
 /**
@@ -58,5 +61,14 @@ export async function listStockMoves(
     .limit(input.limit + 1)
     .offset(input.offset);
 
-  return { rows: rows.slice(0, input.limit), more: rows.length > input.limit };
+  const page = rows.slice(0, input.limit);
+  const undone = await undoneStockRows(
+    db,
+    businessId,
+    page.filter(isHandMadeStock).map((r) => r.id),
+  );
+  return {
+    rows: page.map((r) => ({ ...r, deletable: isHandMadeStock(r) && !undone.has(r.id) })),
+    more: rows.length > input.limit,
+  };
 }

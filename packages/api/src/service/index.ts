@@ -123,6 +123,10 @@ import {
   checkPurchaseDelete,
   voidReturn,
   checkReturnDelete,
+  voidStockAdjustment,
+  checkStockAdjustmentDelete,
+  getStockAdjustment,
+  undoChequeClearing,
   type ReturnKind,
   replaceSale,
   createPurchase,
@@ -358,6 +362,9 @@ function imageKind(kind: unknown): BusinessImage {
   if (!BUSINESS_IMAGES.includes(kind as BusinessImage)) throw new Error("Unknown picture.");
   return kind as BusinessImage;
 }
+
+/** Who is deleting, and at which branch (plans/research/bills.md "Deleted bills"). */
+const deleteCtx = (s: Session) => ({ ...branchCtx(s), userId: s.user?.id });
 
 function returnKind(kind: unknown): ReturnKind {
   if (kind !== "sale" && kind !== "purchase") throw new Error("That return can't be found.");
@@ -630,12 +637,7 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
     },
 
     partiesDeletePayment: async (s, entryId: string, why: DeleteReasonInput) => {
-      const result = await deletePartyPayment(
-        db,
-        { ...branchCtx(s), userId: s.user?.id },
-        entryId,
-        why ?? ({} as DeleteReasonInput),
-      );
+      const result = await deletePartyPayment(db, deleteCtx(s), entryId, why ?? ({} as DeleteReasonInput));
       await audit(s, {
         action: "payment.delete",
         entityType: "ledger_entry",
@@ -740,13 +742,26 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
       return cheque;
     },
 
-    chequesCancel: async (s, chequeId: string) => {
-      const cheque = await cancelCheque(db, { businessId: requireContext(s).business.id }, chequeId);
+    chequesCancel: async (s, chequeId: string, why: DeleteReasonInput) => {
+      const cheque = await cancelCheque(db, deleteCtx(s), chequeId, why ?? ({} as DeleteReasonInput));
       await audit(s, {
         action: "cheque.cancel",
         entityType: "cheque",
         entityId: cheque.id,
         summary: `Cheque ${cheque.number} cancelled`,
+        details: { amount: cheque.amount, partyId: cheque.partyId, reason: why?.reason, note: why?.note },
+      });
+      return cheque;
+    },
+
+    chequesUndoClearing: async (s, chequeId: string, why: DeleteReasonInput) => {
+      const cheque = await undoChequeClearing(db, deleteCtx(s), chequeId, why ?? ({} as DeleteReasonInput));
+      await audit(s, {
+        action: "cheque.undo_clearing",
+        entityType: "cheque",
+        entityId: cheque.id,
+        summary: `Cheque ${cheque.number} clearing undone (${formatMoney(cheque.amount)})`,
+        details: { amount: cheque.amount, partyId: cheque.partyId, reason: why?.reason, note: why?.note },
       });
       return cheque;
     },
@@ -1190,7 +1205,7 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
 
     // A person's delete always says why (plans/research/bills.md "Deleted bills"); missing = refused in core.
     salesVoid: async (s, saleId: string, why: DeleteReasonInput) => {
-      const voided = await voidSale(db, { ...branchCtx(s), userId: s.user?.id }, saleId, why ?? ({} as DeleteReasonInput));
+      const voided = await voidSale(db, deleteCtx(s), saleId, why ?? ({} as DeleteReasonInput));
       await audit(s, {
         action: "sale.void",
         entityType: "sale",
@@ -1281,12 +1296,7 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
     },
 
     expensesVoid: async (s, expenseId: string, why: DeleteReasonInput) => {
-      const voided = await voidExpense(
-        db,
-        { ...branchCtx(s), userId: s.user?.id },
-        String(expenseId),
-        why ?? ({} as DeleteReasonInput),
-      );
+      const voided = await voidExpense(db, deleteCtx(s), String(expenseId), why ?? ({} as DeleteReasonInput));
       await audit(s, {
         action: "expense.void",
         entityType: "expense",
@@ -1439,16 +1449,10 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
         deleted: filters?.deleted === true && hasPermission(s.user?.role, "reports.view"),
       }),
 
-    purchasesCheckDelete: async (s, purchaseId: string) =>
-      checkPurchaseDelete(db, { ...branchCtx(s), userId: s.user?.id }, String(purchaseId)),
+    purchasesCheckDelete: async (s, purchaseId: string) => checkPurchaseDelete(db, deleteCtx(s), String(purchaseId)),
 
     purchasesVoid: async (s, purchaseId: string, why: DeleteReasonInput) => {
-      const voided = await voidPurchase(
-        db,
-        { ...branchCtx(s), userId: s.user?.id },
-        String(purchaseId),
-        why ?? ({} as DeleteReasonInput),
-      );
+      const voided = await voidPurchase(db, deleteCtx(s), String(purchaseId), why ?? ({} as DeleteReasonInput));
       await audit(s, {
         action: "purchase.void",
         entityType: "purchase",
@@ -1465,18 +1469,30 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
       return voided;
     },
 
+    stockAdjustmentGet: async (s, rowId: string) => getStockAdjustment(db, requireContext(s).business.id, String(rowId)),
+
+    stockAdjustmentCheckDelete: async (s, rowId: string) => checkStockAdjustmentDelete(db, deleteCtx(s), String(rowId)),
+
+    stockAdjustmentVoid: async (s, rowId: string, why: DeleteReasonInput) => {
+      const businessId = requireContext(s).business.id;
+      const reversal = await voidStockAdjustment(db, deleteCtx(s), String(rowId), why ?? ({} as DeleteReasonInput));
+      const name = (await getItemSnapshot(db, businessId, reversal.itemId))?.name ?? "item";
+      await audit(s, {
+        action: "stock.adjustment.void",
+        entityType: "item",
+        entityId: reversal.itemId,
+        summary: `Deleted a stock in/out of ${name} (${-reversal.changeQty > 0 ? "+" : ""}${-reversal.changeQty})`,
+        details: { rowId, reason: why?.reason, note: why?.note },
+      });
+      return reversal;
+    },
+
     returnsCheckDelete: async (s, kind: ReturnKind, returnId: string) =>
-      checkReturnDelete(db, { ...branchCtx(s), userId: s.user?.id }, returnKind(kind), String(returnId)),
+      checkReturnDelete(db, deleteCtx(s), returnKind(kind), String(returnId)),
 
     returnsVoid: async (s, rawKind: ReturnKind, returnId: string, why: DeleteReasonInput) => {
       const kind = returnKind(rawKind);
-      const voided = await voidReturn(
-        db,
-        { ...branchCtx(s), userId: s.user?.id },
-        kind,
-        String(returnId),
-        why ?? ({} as DeleteReasonInput),
-      );
+      const voided = await voidReturn(db, deleteCtx(s), kind, String(returnId), why ?? ({} as DeleteReasonInput));
       await audit(s, {
         action: `${kind}_return.void`,
         entityType: `${kind}_return`,
@@ -1570,12 +1586,7 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
     },
 
     accountsVoidMoney: async (s, entryId: string, why: DeleteReasonInput) => {
-      const voided = await voidMoneyEntry(
-        db,
-        { ...branchCtx(s), userId: s.user?.id },
-        String(entryId),
-        why ?? ({} as DeleteReasonInput),
-      );
+      const voided = await voidMoneyEntry(db, deleteCtx(s), String(entryId), why ?? ({} as DeleteReasonInput));
       await audit(s, {
         action: "cash.moneyEntryVoid",
         entityType: "money_entry",

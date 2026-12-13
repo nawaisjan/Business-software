@@ -388,7 +388,7 @@ describe("khata improvements (integration)", () => {
         amount: 100,
         chequeDate: today(),
       });
-      await cancelCheque(db, ctx(), first.id);
+      await cancelCheque(db, ctx(), first.id, { reason: "mistake" });
       await recordCheque(db, ctx(), {
         partyId: party.id,
         direction: "in",
@@ -484,8 +484,8 @@ describe("khata improvements (integration)", () => {
         chequeDate: today(),
       });
       await expect(redepositCheque(db, ctx(), a.id)).rejects.toThrow("Only a bounced cheque");
-      expect((await cancelCheque(db, ctx(), a.id)).status).toBe("cancelled");
-      await expect(cancelCheque(db, ctx(), a.id)).rejects.toThrow("already cancelled");
+      expect((await cancelCheque(db, ctx(), a.id, { reason: "mistake" })).status).toBe("cancelled");
+      await expect(cancelCheque(db, ctx(), a.id, { reason: "mistake" })).rejects.toThrow("already cancelled");
       await expect(clearCheque(db, ctx(), { chequeId: a.id, accountId: bankId, date: Date.now() })).rejects.toThrow(
         "was cancelled",
       );
@@ -499,7 +499,7 @@ describe("khata improvements (integration)", () => {
         chequeDate: today(),
       });
       await clearCheque(db, ctx(), { chequeId: b.id, accountId: bankId, date: Date.now() });
-      await expect(cancelCheque(db, ctx(), b.id)).rejects.toThrow("mark it bounced");
+      await expect(cancelCheque(db, ctx(), b.id, { reason: "mistake" })).rejects.toThrow("mark it bounced");
     });
 
     it("lists cheques soonest first with the party's name, and stays inside its own shop", async () => {

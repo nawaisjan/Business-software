@@ -68,7 +68,12 @@
       "saleReturn": "Sale return",
       "purchaseReturn": "Purchase return",
       "saleReturnDeleted": "Deleted sale return",
-      "purchaseReturnDeleted": "Deleted purchase return"
+      "purchaseReturnDeleted": "Deleted purchase return",
+      "stockAdjustment": "Deleted stock in/out",
+      "transferTakenBack": "Transfer taken back",
+      "chequeCancelled": "Cancelled cheque",
+      "chequeUnclear": "Cheque clearing undone",
+      "journal": "Undone book entry"
     }
   },
   "stock": {

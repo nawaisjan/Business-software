@@ -186,6 +186,7 @@
       "purchaseVoid": "Purchase deleted",
       "saleReturnVoid": "Sale return deleted",
       "purchaseReturnVoid": "Return to supplier deleted",
+      "adjustmentVoid": "Stock in/out deleted",
       "saleVoid": "Sale cancel",
       "undone": "Wapas liya gaya"
     }
@@ -353,5 +354,17 @@
     "banner_other": "{{count}} item codes are on more than one item, so a scan finds only one of them.",
     "show": "Show them",
     "showing": "Items that share a code. Open each one and give it its own code (or press Make code)."
+  },
+  "deleteStock": {
+    "titleIn_one": "Delete the stock in of {{count}} {{name}}?",
+    "titleIn_other": "Delete the stock in of {{count}} {{name}}?",
+    "titleOut_one": "Delete the stock out of {{count}} {{name}}?",
+    "titleOut_other": "Delete the stock out of {{count}} {{name}}?",
+    "comesOut_one": "{{count}} {{name}} comes out of stock",
+    "comesOut_other": "{{count}} {{name}} come out of stock",
+    "comesBack_one": "{{count}} {{name}} comes back into stock",
+    "comesBack_other": "{{count}} {{name}} come back into stock",
+    "done": "Stock change for {{name}} deleted",
+    "remaking": "You are making a deleted stock in/out again. Check it, then save."
   }
 }

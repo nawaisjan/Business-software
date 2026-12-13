@@ -11,6 +11,7 @@ import { closeBranch, closeWarehouse, createBranch, createWarehouse } from "../b
 import { checkBooks, postHistoryToBooks } from "../books/post-history";
 import { getTrialBalance } from "../books/trial-balance";
 import { getCostPosition } from "../costing/stock-cost";
+import { getVoidsAndReturns } from "../books/more-reports";
 import { PermissionDeniedError } from "../users/permissions";
 import { adjustItemStock } from "./adjust-item-stock";
 import { getItemBranches, setItemBranch } from "./item-branches";
@@ -90,10 +91,18 @@ describe("stock transfers (integration)", () => {
     expect(await stock(plate)).toEqual({ lahore: 20, karachi: 0, total: 20 });
 
     await expect(closeTransfer(db, owner(), { id: t.id, date, mode: "lost" })).rejects.toThrow("can only be taken back");
-    const back = await closeTransfer(db, owner(), { id: t.id, date, mode: "return" });
+    const back = await closeTransfer(db, owner(), { id: t.id, date, mode: "return", why: { reason: "mistake" } });
     expect(back.status).toBe("cancelled");
     expect(lineOf(back, plate)).toMatchObject({ received: 0, returned: 5 });
-    await expect(closeTransfer(db, owner(), { id: t.id, date, mode: "return" })).rejects.toThrow("already been taken back");
+    await expect(closeTransfer(db, owner(), { id: t.id, date, mode: "return", why: { reason: "mistake" } })).rejects.toThrow(
+      "already been taken back",
+    );
+    // Taking back asks why, and the owner's report shows it.
+    await expect(closeTransfer(db, owner(), { id: t.id, date, mode: "return" })).rejects.toThrow("Say why");
+    const taken = await getVoidsAndReturns(db, biz(), { start: 0, end: Date.now() + 86_400_000 });
+    expect(taken.map((r) => [r.kind, r.number, r.why, r.amount])).toEqual([
+      ["transferTakenBack", "TR-A-000001", { reason: "mistake", note: null }, null],
+    ]);
   });
 
   it("between branches it is on the way (the business's, neither branch's) until received, bit by bit, broken ones written off", async () => {
@@ -141,14 +150,22 @@ describe("stock transfers (integration)", () => {
     await expect(
       receiveTransfer(db, owner(), { id: t.id, date, lines: [{ itemId: plate, received: 1, broken: 0 }] }),
     ).rejects.toThrow("nothing left to receive");
-    await expect(closeTransfer(db, owner(), { id: t.id, date, mode: "return" })).rejects.toThrow("nothing left to close");
+    await expect(closeTransfer(db, owner(), { id: t.id, date, mode: "return", why: { reason: "mistake" } })).rejects.toThrow(
+      "nothing left to close",
+    );
     expect(await countIncomingTransfers(db, biz(), karachi.branchId)).toBe(0);
   });
 
   it("what never arrives is sent back, or written off as lost (cancelled when nothing arrived)", async () => {
     const partly = await toKarachi([{ itemId: plate, qty: 10 }]);
     await receiveTransfer(db, owner(), { id: partly.id, date, lines: [{ itemId: plate, received: 4, broken: 0 }] });
-    const returned = await closeTransfer(db, owner(), { id: partly.id, date, mode: "return", note: "Wrong size" });
+    const returned = await closeTransfer(db, owner(), {
+      id: partly.id,
+      date,
+      mode: "return",
+      note: "Wrong size",
+      why: { reason: "mistake" },
+    });
     expect(returned.status).toBe("received");
     expect(lineOf(returned, plate)).toEqual({ sent: 10, received: 4, broken: 0, returned: 6, lost: 0, onTheWay: 0 });
     expect(await stock(plate)).toEqual({ lahore: 16, karachi: 4, total: 20 });
@@ -237,7 +254,7 @@ describe("stock transfers (integration)", () => {
     await expect(closeWarehouse(db, biz(), { id: godown.id, closed: true })).rejects.toThrow(
       `${t.number} is still on its way. Receive it or close it first.`,
     );
-    await closeTransfer(db, owner(), { id: t.id, date, mode: "return" });
+    await closeTransfer(db, owner(), { id: t.id, date, mode: "return", why: { reason: "mistake" } });
     await closeWarehouse(db, biz(), { id: godown.id, closed: true });
     expect(await closeBranch(db, biz(), { id: karachi.branchId!, closed: true }).catch((e: Error) => e.message)).not.toMatch(
       "on its way",

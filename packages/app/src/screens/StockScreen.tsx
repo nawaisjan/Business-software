@@ -1,11 +1,11 @@
 import * as React from "react";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { History, ListFilter, Warehouse } from "lucide-react";
-import { Button, DataTable, EmptyState, SkeletonRows } from "@business-suite/ui";
+import { History, ListFilter, Trash2, Warehouse } from "lucide-react";
+import { Button, DataTable, DropdownMenuItem, EmptyState, SkeletonRows, useToast } from "@business-suite/ui";
 import { STOCK_MOVE_KINDS, type StockMoveKind } from "@business-suite/core/client";
-import type { ListStockMovesInput, StockMoveRow } from "@business-suite/core";
+import type { DeleteReasonInput, ListStockMovesInput, StockMoveRow } from "@business-suite/core";
 import { formatDateLabel, getThisMonthRange, type DateRange } from "../lib/date-range";
 import { downloadTable, type TableFormat } from "../lib/spreadsheet";
 import { ExportMenu } from "../components/ExportMenu";
@@ -17,6 +17,10 @@ import { useItemsTabs } from "../components/ItemsTabs";
 import { QueryView } from "../components/QueryStates";
 import { useCan } from "../lib/use-can";
 import { useErrorToast } from "../lib/use-error-toast";
+import { RowMenu } from "../components/RowMenu";
+import { StockDeleteDialog } from "../components/StockDeleteDialog";
+import { invalidateBusinessData } from "../lib/invalidate";
+import { ipcErrorMessage } from "../lib/errors";
 
 const PAGE_SIZE = 100;
 const EXPORT_PAGE = 500;
@@ -38,6 +42,27 @@ export function StockScreen() {
   const [kind, setKind] = React.useState<StockMoveKind | typeof ALL>(ALL);
   const [warehouseId, setWarehouseId] = React.useState(ALL);
   const [adjustOpen, setAdjustOpen] = React.useState(false);
+  // "Bring back" from the owner's report: `?again=<deleted stock row>` opens the form filled in.
+  const [params, setParams] = useSearchParams();
+  const again = params.get("again");
+  const closeAdjust = () => {
+    setAdjustOpen(false);
+    if (!again) return;
+    params.delete("again");
+    setParams(params, { replace: true });
+  };
+  const canDelete = useCan("sales.void");
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const [deleting, setDeleting] = React.useState<StockMoveRow | null>(null);
+  const deleteMutation = useMutation({
+    mutationFn: ({ row, why }: { row: StockMoveRow; why: DeleteReasonInput }) => window.api.voidStockAdjustment(row.id, why),
+    onSuccess: (_, { row }) => {
+      invalidateBusinessData(queryClient);
+      toast.success(t("items:deleteStock.done", { name: row.itemName }));
+      setDeleting(null);
+    },
+  });
 
   const { data: warehouses = [] } = useQuery({ queryKey: ["warehouses"], queryFn: () => window.api.listWarehouses() });
   const filters: ListStockMovesInput = {
@@ -163,6 +188,24 @@ export function StockScreen() {
                   { key: "type", header: t("items:ledger.type"), render: (r) => <StockMoveType row={r} /> },
                   { key: "warehouse", header: t("items:ledger.warehouse"), render: (r) => r.warehouseName },
                   { key: "qty", header: t("items:ledger.qty"), align: "end", render: (r) => <StockQty qty={r.changeQty} /> },
+                  ...(canDelete
+                    ? [
+                        {
+                          key: "menu",
+                          header: "",
+                          align: "end" as const,
+                          render: (r: StockMoveRow) =>
+                            r.deletable && (
+                              <RowMenu name={r.itemName}>
+                                <DropdownMenuItem onSelect={() => setDeleting(r)} className="text-danger-600">
+                                  <Trash2 className="h-4 w-4 text-danger-400" aria-hidden="true" />
+                                  {t("common:delete")}
+                                </DropdownMenuItem>
+                              </RowMenu>
+                            ),
+                        },
+                      ]
+                    : []),
                 ]}
               />
               {query.hasNextPage && (
@@ -175,7 +218,17 @@ export function StockScreen() {
         }}
       </QueryView>
 
-      <StockAdjustModal open={adjustOpen} onClose={() => setAdjustOpen(false)} />
+      <StockAdjustModal open={adjustOpen || !!again} remakeFromId={again} onClose={closeAdjust} />
+      <StockDeleteDialog
+        row={deleting}
+        onClose={() => {
+          setDeleting(null);
+          deleteMutation.reset();
+        }}
+        onConfirm={(why) => deleting && deleteMutation.mutate({ row: deleting, why })}
+        isLoading={deleteMutation.isPending}
+        error={deleteMutation.error ? ipcErrorMessage(deleteMutation.error) : null}
+      />
     </div>
   );
 }

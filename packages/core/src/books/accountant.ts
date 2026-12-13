@@ -1,5 +1,15 @@
 import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, sql } from "drizzle-orm";
-import { businesses, journalEntries, journalLines, ledgerAccounts, manualJournals, type DbClient, type LedgerAccount, type ManualJournal } from "@business-suite/db";
+import { recordDeletion } from "../deletions/deletions";
+import {
+  businesses,
+  journalEntries,
+  journalLines,
+  ledgerAccounts,
+  manualJournals,
+  type DbClient,
+  type LedgerAccount,
+  type ManualJournal,
+} from "@business-suite/db";
 import { toPaisa, type LedgerAccountRole } from "@business-suite/types";
 import { insertRow, updateRow, withTransaction } from "../lib/db";
 import { nextDocumentNumber } from "../numbering/next-document-number";
@@ -24,7 +34,13 @@ import {
  * Accounts other documents keep: cash and bank (Cash & Bank), customers and suppliers (khata),
  * customer advances and stock. A manual entry there would make the books disagree with them.
  */
-export const KEPT_BY_DOCUMENTS: readonly LedgerAccountRole[] = ["cash_bank", "receivable", "payable", "customer_credit", "inventory"];
+export const KEPT_BY_DOCUMENTS: readonly LedgerAccountRole[] = [
+  "cash_bank",
+  "receivable",
+  "payable",
+  "customer_credit",
+  "inventory",
+];
 
 export interface ChartAccount {
   id: string;
@@ -79,7 +95,11 @@ async function findAccount(db: DbClient, businessId: string, id: string): Promis
 }
 
 /** Adds an account of the owner's, or renames one (its type changes only while it has no entries). */
-export async function saveLedgerAccount(db: DbClient, businessId: string, rawInput: SaveLedgerAccountInput): Promise<LedgerAccount> {
+export async function saveLedgerAccount(
+  db: DbClient,
+  businessId: string,
+  rawInput: SaveLedgerAccountInput,
+): Promise<LedgerAccount> {
   const input = saveLedgerAccountSchema.parse(rawInput);
   return withTransaction(db, async (tx) => {
     const [clash] = await tx
@@ -90,7 +110,8 @@ export async function saveLedgerAccount(db: DbClient, businessId: string, rawInp
     if (!input.id) return insertRow(tx, ledgerAccounts, { businessId, name: input.name, type: input.type, role: null });
     const account = await findAccount(tx, businessId, input.id);
     if (!account.own) throw new Error("The app's own accounts can't be changed.");
-    if (account.used && input.type !== account.type) throw new Error("This account has entries, so its type can't change. Add a new account instead.");
+    if (account.used && input.type !== account.type)
+      throw new Error("This account has entries, so its type can't change. Add a new account instead.");
     return (await updateRow(tx, ledgerAccounts, input.id, { name: input.name, type: input.type }))!;
   });
 }
@@ -125,7 +146,9 @@ export async function createManualJournal(
       if (!account) throw new Error("Account not found.");
       if (account.archived) throw new Error(`"${account.name}" is archived.`);
       if (!account.manual)
-        throw new Error(`"${account.name}" changes only through its own documents (sales, purchases, payments, Cash & Bank, stock).`);
+        throw new Error(
+          `"${account.name}" changes only through its own documents (sales, purchases, payments, Cash & Bank, stock).`,
+        );
     }
     const journal = await insertRow(tx, manualJournals, {
       businessId: ctx.businessId,
@@ -141,14 +164,21 @@ export async function createManualJournal(
       refId: journal.id,
       memo: input.note,
       createdBy: ctx.createdBy,
-      lines: input.lines.map((l) => ({ account: { ledgerAccountId: l.ledgerAccountId }, amount: toPaisa(l.debit) - toPaisa(l.credit) })),
+      lines: input.lines.map((l) => ({
+        account: { ledgerAccountId: l.ledgerAccountId },
+        amount: toPaisa(l.debit) - toPaisa(l.credit),
+      })),
     });
     return journal;
   });
 }
 
-/** Undoes a manual entry: its mirror is posted today, with the reason kept. */
-export async function voidManualJournal(db: DbClient, ctx: { businessId: string; createdBy?: string }, rawInput: VoidManualJournalInput): Promise<ManualJournal> {
+/** Undoes a manual entry: its mirror is posted today (in the open month, as Xero and QuickBooks do), with who and why kept. */
+export async function voidManualJournal(
+  db: DbClient,
+  ctx: { businessId: string; createdBy?: string },
+  rawInput: VoidManualJournalInput,
+): Promise<ManualJournal> {
   const input = voidManualJournalSchema.parse(rawInput);
   return withTransaction(db, async (tx) => {
     await assertToolsOn(tx, ctx.businessId);
@@ -159,7 +189,18 @@ export async function voidManualJournal(db: DbClient, ctx: { businessId: string;
     if (!journal) throw new Error("Entry not found.");
     if (journal.voidedAt != null) throw new Error("This entry was already undone.");
     const voidedAt = Date.now();
-    await reverseJournal(tx, { businessId: ctx.businessId, date: voidedAt, refTypes: ["manual_journal"], refId: journal.id, createdBy: ctx.createdBy });
+    await reverseJournal(tx, {
+      businessId: ctx.businessId,
+      date: voidedAt,
+      refTypes: ["manual_journal"],
+      refId: journal.id,
+      createdBy: ctx.createdBy,
+    });
+    // Who and why, for the owner's "Deleted and returned" report; the accountant writes the reason.
+    await recordDeletion(tx, { businessId: ctx.businessId, userId: ctx.createdBy }, "manual_journal", journal.id, {
+      reason: "other",
+      note: input.reason,
+    });
     return (await updateRow(tx, manualJournals, journal.id, { voidedAt, voidReason: input.reason }))!;
   });
 }
@@ -186,11 +227,24 @@ export async function getGeneralLedger(
   checkPeriods([query]);
   const own = and(eq(journalLines.businessId, businessId), eq(journalLines.ledgerAccountId, query.ledgerAccountId));
   const total = async (where: ReturnType<typeof and>) =>
-    Number((await db.select({ sum: sql<number>`COALESCE(SUM(${journalLines.amount}), 0)` }).from(journalLines).where(where))[0]?.sum ?? 0);
+    Number(
+      (
+        await db
+          .select({ sum: sql<number>`COALESCE(SUM(${journalLines.amount}), 0)` })
+          .from(journalLines)
+          .where(where)
+      )[0]?.sum ?? 0,
+    );
   const opening = await total(and(own, lt(journalLines.date, query.start)));
   const closing = await total(and(own, lte(journalLines.date, query.end)));
   const picked = await db
-    .select({ id: journalLines.id, entryId: journalLines.entryId, date: journalLines.date, amount: journalLines.amount, reversesId: journalEntries.reversesId })
+    .select({
+      id: journalLines.id,
+      entryId: journalLines.entryId,
+      date: journalLines.date,
+      amount: journalLines.amount,
+      reversesId: journalEntries.reversesId,
+    })
     .from(journalLines)
     .innerJoin(journalEntries, eq(journalEntries.id, journalLines.entryId))
     .where(and(own, gte(journalLines.date, query.start), lte(journalLines.date, query.end)))
@@ -202,7 +256,16 @@ export async function getGeneralLedger(
   const lines = rows.map((r) => {
     const { undoes, ...e } = described.get(r.entryId)!;
     balance += r.amount;
-    return { ...e, refType: undoes ?? e.refType, id: r.id, entryId: r.entryId, date: r.date, amount: r.amount, balance, reversal: r.reversesId != null };
+    return {
+      ...e,
+      refType: undoes ?? e.refType,
+      id: r.id,
+      entryId: r.entryId,
+      date: r.date,
+      amount: r.amount,
+      balance,
+      reversal: r.reversesId != null,
+    };
   });
   return { opening, closing, lines, more: picked.length > LEDGER_LIMIT };
 }
@@ -233,7 +296,13 @@ export async function getJournal(
       await db
         .select({ id: journalEntries.id })
         .from(journalEntries)
-        .where(and(eq(journalEntries.businessId, businessId), gte(journalEntries.date, query.start), lte(journalEntries.date, query.end)))
+        .where(
+          and(
+            eq(journalEntries.businessId, businessId),
+            gte(journalEntries.date, query.start),
+            lte(journalEntries.date, query.end),
+          ),
+        )
         .orderBy(desc(journalEntries.date), desc(journalEntries.createdAt), desc(journalEntries.id))
         .limit(JOURNAL_LIMIT + 1)
     ).map((r) => r.id);
@@ -246,25 +315,47 @@ export async function getJournal(
   for (let i = 0; i < ids.length; i += 500) {
     const chunk = ids.slice(i, i + 500);
     for (const e of await db
-      .select({ id: journalEntries.id, date: journalEntries.date, createdAt: journalEntries.createdAt, reversesId: journalEntries.reversesId })
+      .select({
+        id: journalEntries.id,
+        date: journalEntries.date,
+        createdAt: journalEntries.createdAt,
+        reversesId: journalEntries.reversesId,
+      })
       .from(journalEntries)
       .where(inArray(journalEntries.id, chunk)))
       heads.set(e.id, e);
     for (const l of await db
-      .select({ entryId: journalLines.entryId, ledgerAccountId: journalLines.ledgerAccountId, name: ledgerAccounts.name, amount: journalLines.amount })
+      .select({
+        entryId: journalLines.entryId,
+        ledgerAccountId: journalLines.ledgerAccountId,
+        name: ledgerAccounts.name,
+        amount: journalLines.amount,
+      })
       .from(journalLines)
       .innerJoin(ledgerAccounts, eq(ledgerAccounts.id, journalLines.ledgerAccountId))
       .where(inArray(journalLines.entryId, chunk))
       .orderBy(asc(journalLines.position)))
-      (lines.get(l.entryId) ?? lines.set(l.entryId, []).get(l.entryId)!).push({ ledgerAccountId: l.ledgerAccountId, name: l.name, amount: l.amount });
+      (lines.get(l.entryId) ?? lines.set(l.entryId, []).get(l.entryId)!).push({
+        ledgerAccountId: l.ledgerAccountId,
+        name: l.name,
+        amount: l.amount,
+      });
   }
-  const manualIds = [...new Set([...described.values()].filter((e) => e.refType === "manual_journal" && e.refId).map((e) => e.refId!))];
+  const manualIds = [
+    ...new Set([...described.values()].filter((e) => e.refType === "manual_journal" && e.refId).map((e) => e.refId!)),
+  ];
   const openManual = new Set<string>();
   for (let i = 0; i < manualIds.length; i += 500)
     for (const j of await db
       .select({ id: manualJournals.id })
       .from(manualJournals)
-      .where(and(eq(manualJournals.businessId, businessId), inArray(manualJournals.id, manualIds.slice(i, i + 500)), isNull(manualJournals.voidedAt))))
+      .where(
+        and(
+          eq(manualJournals.businessId, businessId),
+          inArray(manualJournals.id, manualIds.slice(i, i + 500)),
+          isNull(manualJournals.voidedAt),
+        ),
+      ))
       openManual.add(j.id);
   return {
     more,

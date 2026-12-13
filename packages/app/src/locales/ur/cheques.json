@@ -56,7 +56,6 @@
   "bounceCharge": "Bank charge (Rs)",
   "bounceChargeHint": "Added to {{name}}'s khata. Leave blank for none.",
   "cancelTitle": "Cancel cheque {{number}} of {{amount}}?",
-  "cancelDescription": "Use this when the cheque is returned or torn up. It stays in the list as cancelled.",
   "emptyTitle": "No cheques yet",
   "emptyDescription": "Record a cheque from a party's khata: You Got or You Gave, then Cheque.",
   "noMatchTitle": "No cheques here",
@@ -75,7 +74,8 @@
     "bounceMany_other": "{{count}} cheques marked bounced",
     "skipped_one": "{{count}} skipped (cheque {{number}}): {{reason}}",
     "skipped_other": "{{count}} skipped, e.g. cheque {{number}}: {{reason}}",
-    "noneChanged": "None of these cheques could be changed."
+    "noneChanged": "None of these cheques could be changed.",
+    "unclear": "Cheque {{number}} is waiting to clear again"
   },
   "futureDate": "A cheque can't be marked cleared on a future date.",
   "clearManyTitle_one": "Clear {{count}} cheque of {{amount}}?",
@@ -97,5 +97,13 @@
   "markBounced": "Mark bounced",
   "selectAll": "Select all cheques",
   "selectRow": "Select cheque",
-  "clearSelection": "Clear selection"
+  "clearSelection": "Clear selection",
+  "undoClearing": "Undo clearing",
+  "fix": {
+    "undoTitle": "Undo the clearing of cheque {{number}} ({{amount}})?",
+    "khataBack": "{{name}}'s khata goes back to how it was",
+    "waitsAgain": "The cheque waits to be cleared again",
+    "noMoney": "No money moves: it was not cleared",
+    "kept": "It stays in the list, with who did it and why. If the bank returned it, use Bounced instead."
+  }
 }

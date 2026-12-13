@@ -415,7 +415,8 @@ function slotsFor<T>(columns: DataTableColumn<T>[]): Slots<T> {
   return { title, values, details, actions };
 }
 
-const blank = (node: React.ReactNode) => node === null || node === undefined || node === false || node === "";
+/** Nothing to show; a lone "—" (a table's empty cell) is left out of a card's line too. */
+const blank = (node: React.ReactNode) => node === null || node === undefined || node === false || node === "" || node === "—";
 
 /** One line of small values separated by dots; "labelled" columns carry their header. */
 function DetailLine<T>({ columns, cell }: { columns: DataTableColumn<T>[]; cell: (c: DataTableColumn<T>) => React.ReactNode }) {

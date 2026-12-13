@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { deleteReasonSchema } from "./delete.schema";
 import { STOCK_ADJUSTMENT_REASONS, STOCK_ADJUSTMENT_REASONS_BY_DIRECTION, type StockLedgerReason } from "@business-suite/types";
 
 /** A stock transfer (inventory/stock-transfers.ts): one or more items from one place to another. */
@@ -59,6 +60,8 @@ export const closeTransferSchema = z.object({
   date: z.number().int().positive(),
   mode: z.enum(["return", "lost"]),
   note: z.string().trim().max(200).optional(),
+  /** Taking it back ("return") asks why, like a delete; kept with who did it. */
+  why: deleteReasonSchema.optional(),
 });
 export type CloseTransferInput = z.input<typeof closeTransferSchema>;
 
@@ -87,6 +90,8 @@ export const adjustItemStockSchema = z
     reason: z.enum(STOCK_ADJUSTMENT_REASONS, { message: "Choose a reason" }),
     note: z.string().trim().max(200).optional(),
     date: z.number().int().positive(),
+    /** "Bring back": the deleted stock in/out this one is made again from. */
+    remadeFromId: z.string().min(1).optional(),
   })
   .refine((input) => STOCK_ADJUSTMENT_REASONS_BY_DIRECTION[input.direction].includes(input.reason), {
     message: "This reason doesn't fit that direction",
@@ -99,7 +104,7 @@ export type AdjustItemStockInput = z.infer<typeof adjustItemStockSchema>;
 export const STOCK_MOVE_KINDS = {
   sales: ["sale", "sale_void", "sale_return", "sale_return_void"],
   purchases: ["purchase", "purchase_void", "purchase_return", "purchase_return_void"],
-  adjustments: ["manual_adjustment", "opening_stock"],
+  adjustments: ["manual_adjustment", "adjustment_void", "opening_stock"],
   transfers: ["transfer_in", "transfer_out"],
 } as const satisfies Record<string, readonly StockLedgerReason[]>;
 export type StockMoveKind = keyof typeof STOCK_MOVE_KINDS;

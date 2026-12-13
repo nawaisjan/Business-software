@@ -1,10 +1,11 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
 import type { TFunction } from "i18next";
 import { ArrowRight, FileText } from "lucide-react";
 import { Button, ConfirmDialog, DataTable, Drawer, EmptyState, Modal, SkeletonRows, cn } from "@business-suite/ui";
-import type { TransferLine, TransferView } from "@business-suite/core";
+import type { DeleteReasonInput, TransferLine, TransferView } from "@business-suite/core";
 import { formatDateLabel } from "../../lib/date-range";
 import { invalidateBusinessData } from "../../lib/invalidate";
 import { ipcErrorMessage } from "../../lib/errors";
@@ -13,6 +14,7 @@ import { useBranchCount } from "../../lib/use-branch-count";
 import { useSessionStore } from "../../lib/session-store";
 import { PackNote } from "../../lib/line-packs";
 import { QueryView } from "../../components/QueryStates";
+import { DeleteDialog, ENTRY_DELETE_REASONS } from "../../components/DeleteDialog";
 import { QtyInput } from "../returns/return-parts";
 
 /** What a transfer shows as: on the way, partly received, received or cancelled. */
@@ -88,6 +90,7 @@ function TransferDetail({ transfer }: { transfer: TransferView }) {
   const queryClient = useQueryClient();
   const place = usePlaceLabel();
   const worksAt = useWorksAt();
+  const navigate = useNavigate();
   const canAdjust = useCan("inventory.adjust");
   const [receiving, setReceiving] = React.useState(false);
   const [closing, setClosing] = React.useState<"return" | "lost" | null>(null);
@@ -96,13 +99,18 @@ function TransferDetail({ transfer }: { transfer: TransferView }) {
   const show = (key: keyof TransferLine) => transfer.lines.some((l) => (l[key] as number) > 0);
 
   const close = useMutation({
-    mutationFn: (mode: "return" | "lost") => window.api.closeTransfer({ id: transfer.id, date: Date.now(), mode }),
+    mutationFn: ({ mode, why }: { mode: "return" | "lost"; why?: DeleteReasonInput }) =>
+      window.api.closeTransfer({ id: transfer.id, date: Date.now(), mode, why }),
     onSuccess: () => {
       invalidateBusinessData(queryClient);
       setClosing(null);
     },
   });
 
+  const stopClosing = () => {
+    setClosing(null);
+    close.reset();
+  };
   const column = (key: Count) => countColumn(t, key);
 
   return (
@@ -167,41 +175,43 @@ function TransferDetail({ transfer }: { transfer: TransferView }) {
           {t("transfers:close.takeBack")}
         </Button>
       )}
+      {canAdjust &&
+        transfer.betweenBranches &&
+        !onTheWay &&
+        transfer.lines.some((l) => l.received > 0) &&
+        worksAt(transfer.toBranchId) && (
+          <Button variant="outline" className="self-start" onClick={() => navigate(`/items/transfers/new?back=${transfer.id}`)}>
+            {t("transfers:sendBack.action")}
+          </Button>
+        )}
 
       {receiving && <ReceiveModal transfer={transfer} onClose={() => setReceiving(false)} />}
+      <DeleteDialog
+        open={closing === "return"}
+        title={t(transfer.betweenBranches ? "transfers:close.returnTitle" : "transfers:close.takeBackTitle", {
+          number: transfer.number,
+        })}
+        changes={[
+          t(transfer.betweenBranches ? "transfers:close.returnHint" : "transfers:close.takeBackHint", {
+            from: place(transfer.fromName, transfer.fromBranchName),
+          }),
+        ]}
+        reasons={ENTRY_DELETE_REASONS}
+        confirmLabel={t(transfer.betweenBranches ? "transfers:close.return" : "transfers:close.takeBack")}
+        footnote={t("transfers:close.kept")}
+        onConfirm={(why) => close.mutate({ mode: "return", why })}
+        onClose={stopClosing}
+        isLoading={close.isPending}
+        error={close.error ? ipcErrorMessage(close.error) : null}
+      />
       <ConfirmDialog
-        open={!!closing}
-        onOpenChange={(open) => {
-          if (!open) {
-            setClosing(null);
-            close.reset();
-          }
-        }}
-        title={t(
-          !transfer.betweenBranches
-            ? "transfers:close.takeBackTitle"
-            : closing === "lost"
-              ? "transfers:close.lostTitle"
-              : "transfers:close.returnTitle",
-          { number: transfer.number, from: transfer.fromName },
-        )}
-        description={t(
-          !transfer.betweenBranches
-            ? "transfers:close.takeBackHint"
-            : closing === "lost"
-              ? "transfers:close.lostHint"
-              : "transfers:close.returnHint",
-          { from: place(transfer.fromName, transfer.fromBranchName) },
-        )}
-        confirmLabel={t(
-          !transfer.betweenBranches
-            ? "transfers:close.takeBack"
-            : closing === "lost"
-              ? "transfers:close.lost"
-              : "transfers:close.return",
-        )}
-        tone={closing === "lost" ? "danger" : "default"}
-        onConfirm={() => closing && close.mutate(closing)}
+        open={closing === "lost"}
+        onOpenChange={(open) => !open && stopClosing()}
+        title={t("transfers:close.lostTitle", { number: transfer.number })}
+        description={t("transfers:close.lostHint")}
+        confirmLabel={t("transfers:close.lost")}
+        tone="danger"
+        onConfirm={() => close.mutate({ mode: "lost" })}
         isLoading={close.isPending}
         error={close.error ? ipcErrorMessage(close.error) : null}
       />

@@ -14,6 +14,7 @@ import { getTrialBalance } from "./trial-balance";
 import { checkBooks } from "./post-history";
 import { postJournal } from "./post-journal";
 import { updateBooksSettings } from "./month-lock";
+import { getVoidsAndReturns } from "./more-reports";
 import {
   archiveLedgerAccount,
   createManualJournal,
@@ -238,6 +239,9 @@ describe("month lock and accountant tools (integration)", () => {
       await expect(voidManualJournal(db, { businessId }, { id: jv.id, reason: "" })).rejects.toThrow(/why/);
       const undone = await voidManualJournal(db, { businessId }, { id: jv.id, reason: "Entered twice" });
       expect(undone).toMatchObject({ voidReason: "Entered twice" });
+      expect((await getVoidsAndReturns(db, businessId, all)).map((r) => [r.kind, r.number, r.why])).toEqual([
+        ["journal", jv.number, { reason: "other", note: "Entered twice" }],
+      ]);
       await expect(voidManualJournal(db, { businessId }, { id: jv.id, reason: "Again" })).rejects.toThrow(/already undone/);
 
       journal = await getJournal(db, businessId, all);

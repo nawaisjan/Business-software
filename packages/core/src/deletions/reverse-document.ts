@@ -21,11 +21,7 @@ export interface DeleteEffects {
   money: { account: string; amount: number }[];
 }
 
-/**
- * The stock and money a delete moves back. Stock the document added that has since gone out
- * would take the item below zero: allowed with a warning, or refused when the shop stops stock
- * going below zero (Settings → Items; the owner chose this rule on 2026-12-13).
- */
+/** The stock and money a delete moves back (the below-zero rule: `stockComingOut`; owner's choice, 2026-12-13). */
 export async function deleteEffects(tx: Db, businessId: string, doc: DocumentRef): Promise<DeleteEffects> {
   const added = await tx
     .select({
@@ -45,6 +41,32 @@ export async function deleteEffects(tx: Db, businessId: string, doc: DocumentRef
       ),
     )
     .groupBy(stockLedger.warehouseId, stockLedger.itemId, items.name);
+  const money = (
+    await tx
+      .select({ account: accounts.name, amount: sql<number>`-SUM(${accountLedger.amountDelta})` })
+      .from(accountLedger)
+      .innerJoin(accounts, eq(accounts.id, accountLedger.accountId))
+      .where(
+        and(eq(accountLedger.businessId, businessId), eq(accountLedger.refType, doc.refType), eq(accountLedger.refId, doc.refId)),
+      )
+      .groupBy(accounts.name)
+  )
+    .map((r) => ({ account: r.account, amount: Number(r.amount) }))
+    .filter((m) => m.amount !== 0);
+
+  const stock = await stockComingOut(tx, businessId, added);
+  return stock.blocked ? { ...stock, money: [] } : { ...stock, money };
+}
+
+/**
+ * Stock a delete takes back out: what has since been sold or moved would go below zero. Allowed
+ * with a warning, or refused when the shop stops stock going below zero (Settings → Items).
+ */
+export async function stockComingOut(
+  tx: Db,
+  businessId: string,
+  added: { warehouseId: string; itemId: string; name: string; qty: number }[],
+): Promise<Pick<DeleteEffects, "blocked" | "belowZero">> {
   const belowZero: { name: string; have: number; qty: number }[] = [];
   for (const warehouseId of new Set(added.map((a) => a.warehouseId))) {
     const here = added.filter((a) => a.warehouseId === warehouseId);
@@ -59,31 +81,16 @@ export async function deleteEffects(tx: Db, businessId: string, doc: DocumentRef
       if (Number(a.qty) > have) belowZero.push({ name: a.name, have, qty: Number(a.qty) });
     }
   }
-
-  const money = (
-    await tx
-      .select({ account: accounts.name, amount: sql<number>`-SUM(${accountLedger.amountDelta})` })
-      .from(accountLedger)
-      .innerJoin(accounts, eq(accounts.id, accountLedger.accountId))
-      .where(
-        and(eq(accountLedger.businessId, businessId), eq(accountLedger.refType, doc.refType), eq(accountLedger.refId, doc.refId)),
-      )
-      .groupBy(accounts.name)
-  )
-    .map((r) => ({ account: r.account, amount: Number(r.amount) }))
-    .filter((m) => m.amount !== 0);
-
-  if (belowZero.length === 0) return { blocked: null, belowZero: [], money };
+  if (belowZero.length === 0) return { blocked: null, belowZero: [] };
   const [shop] = await tx.select({ on: businesses.stopSaleBelowZero }).from(businesses).where(eq(businesses.id, businessId));
   if (shop?.on) {
     const first = belowZero[0]!;
     return {
       blocked: `${first.name}: only ${Math.max(0, first.have)} left, but this added ${first.qty} (some were sold). Add stock first, or turn off "Stop sale when stock would go below zero" in Settings → Items.`,
       belowZero: [],
-      money: [],
     };
   }
-  return { blocked: null, belowZero: belowZero.map((l) => ({ name: l.name, after: l.have - l.qty })), money };
+  return { blocked: null, belowZero: belowZero.map((l) => ({ name: l.name, after: l.have - l.qty })) };
 }
 
 /**
@@ -110,6 +117,7 @@ export async function reverseDocument(
       reason: doc.stockReason,
       refType: "reversal",
       refId: entry.id,
+      adjustmentReason: entry.adjustmentReason,
     });
   }
 

@@ -10,6 +10,7 @@ import { numberField } from "../lib/form-number";
 import { useErrorToast } from "../lib/use-error-toast";
 import { useUndoAction } from "../lib/use-undo-action";
 import { invalidateBusinessData } from "../lib/invalidate";
+import { RemakingBanner } from "./DeletedView";
 
 interface StockAdjustFormValues {
   warehouseId: string;
@@ -33,12 +34,15 @@ export function StockAdjustModal({
   open,
   itemId: initialItemId,
   itemName,
+  remakeFromId,
   onClose,
 }: {
   open: boolean;
   itemId?: string | null;
   /** Shown in the success toast when the item was chosen by the caller. */
   itemName?: string;
+  /** "Bring back": a deleted stock in/out to fill the form with (made again once, linked). */
+  remakeFromId?: string | null;
   onClose: () => void;
 }) {
   const { t } = useTranslation(["items", "common"]);
@@ -79,6 +83,27 @@ export function StockAdjustModal({
     if (reason && !STOCK_ADJUSTMENT_REASONS_BY_DIRECTION[next].includes(reason)) setValue("reason", "");
   }
 
+  // Bring back: the deleted stock in/out fills the form; "Start empty" drops it.
+  const [remaking, setRemaking] = React.useState<string | null>(null);
+  const { data: deleted } = useQuery({
+    queryKey: ["items", "stock-adjustment", remakeFromId],
+    queryFn: () => window.api.getStockAdjustment(remakeFromId!),
+    enabled: open && !!remakeFromId,
+  });
+  React.useEffect(() => {
+    if (!open || !deleted) return;
+    setPickedItem({ id: deleted.itemId, name: deleted.itemName });
+    setDirection(deleted.direction);
+    reset({ warehouseId: deleted.warehouseId, qty: deleted.qty, reason: deleted.reason ?? "", note: deleted.note ?? "" });
+    setRemaking(deleted.id);
+  }, [open, deleted, reset]);
+  function startEmpty() {
+    setRemaking(null);
+    setPickedItem(null);
+    setDirection("in");
+    reset(EMPTY_FORM);
+  }
+
   // Smart default (plan §5.10): most shops have one warehouse, so pre-pick the first.
   const selectedWarehouse = watch("warehouseId");
   React.useEffect(() => {
@@ -106,6 +131,7 @@ export function StockAdjustModal({
       itemId: itemId!,
       direction,
       date: Date.now(),
+      remadeFromId: remaking ?? undefined,
     } as AdjustItemStockInput);
   }
 
@@ -115,6 +141,7 @@ export function StockAdjustModal({
     reset(EMPTY_FORM);
     setPickedItem(null);
     setDirection("in");
+    setRemaking(null);
     onClose();
   }
 
@@ -140,6 +167,7 @@ export function StockAdjustModal({
         <ItemPicker goodsOnly onSelect={(item: PickedItem) => setPickedItem({ id: item.id, name: item.name })} />
       ) : (
         <form className="flex flex-col gap-4" onSubmit={handleSubmit(submit)}>
+          {remaking && <RemakingBanner text={t("items:deleteStock.remaking")} onStartEmpty={startEmpty} />}
           {pickedItem && <p className="text-body font-medium text-neutral-900">{pickedItem.name}</p>}
           <div className="flex self-start overflow-hidden rounded-full border border-neutral-300 text-caption">
             <button

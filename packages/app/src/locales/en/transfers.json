@@ -58,7 +58,8 @@
     "lostTitle": "Mark the rest of {{number}} as lost?",
     "lostHint": "Whatever hasn't arrived is written off as lost. It counts as a stock loss in the books.",
     "takeBackTitle": "Take back {{number}}?",
-    "takeBackHint": "All of it goes back to {{from}}, and the transfer is cancelled."
+    "takeBackHint": "All of it goes back to {{from}}, and the transfer is cancelled.",
+    "kept": "It shows on Reports → Deleted and returned, with who did it and why."
   },
   "form": {
     "toPlaceholder": "Choose where it goes",
@@ -76,5 +77,9 @@
     "send": "Send stock",
     "move": "Move stock"
   },
-  "view": "View"
+  "view": "View",
+  "sendBack": {
+    "action": "Send back",
+    "note": "Sent back from {{number}}"
+  }
 }

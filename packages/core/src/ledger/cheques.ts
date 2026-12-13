@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
-import { accountLedger, cheques, ledgerEvents, parties, type Cheque, type DbClient } from "@business-suite/db";
+import { accountLedger, accounts, cheques, ledgerEvents, parties, type Cheque, type DbClient } from "@business-suite/db";
 import type { ChequeStatus, PaymentDirection } from "@business-suite/types";
 import { toPaisa } from "@business-suite/types";
 import {
@@ -19,6 +19,8 @@ import { postJournal } from "../books/post-journal";
 import { reverseEntry } from "./record-party-payment";
 import { dayLabel } from "../lib/day-label";
 import { openAccount } from "../lib/owned";
+import { recordDeletion, refuseIfClosed, type DeleteContext } from "../deletions/deletions";
+import { deleteReasonSchema, type DeleteReasonInput } from "../validation/delete.schema";
 
 /**
  * Cheques (plans/research/khata.md). A pending cheque is a promise, not money: the khata and
@@ -28,6 +30,8 @@ import { openAccount } from "../lib/owned";
 
 export interface ChequeWithParty extends Cheque {
   partyName: string;
+  /** The account it cleared into or out of (null until cleared). */
+  accountName: string | null;
 }
 
 /** Tolerates a till's clock running slightly ahead of the server's. */
@@ -202,14 +206,50 @@ export async function redepositCheque(db: DbClient, ctx: { businessId: string },
   });
 }
 
-/** Returned to the party, or our own cheque torn up. Nothing was posted while it waited, so nothing to undo. */
-export async function cancelCheque(db: DbClient, ctx: { businessId: string }, chequeId: string): Promise<Cheque> {
+/**
+ * Returned to the party, or our own cheque torn up. Nothing was posted while it waited, so nothing
+ * to undo; who and why are kept (plans/research/bills.md "Deleted bills", step 4).
+ */
+export async function cancelCheque(
+  db: DbClient,
+  ctx: DeleteContext,
+  chequeId: string,
+  rawWhy: DeleteReasonInput,
+): Promise<Cheque> {
+  const why = deleteReasonSchema.parse(rawWhy);
   return withTransaction(db, async (tx) => {
     const cheque = await findCheque(tx, ctx.businessId, String(chequeId));
     if (cheque.status === "cleared")
-      throw new Error("A cleared cheque can't be cancelled. If the bank returned it, mark it bounced.");
+      throw new Error(
+        "A cleared cheque can't be cancelled. Undo its clearing first, or mark it bounced if the bank returned it.",
+      );
     if (cheque.status === "cancelled") throw new Error("This cheque is already cancelled.");
+    await recordDeletion(tx, ctx, "cheque", cheque.id, why);
     return updateRow(tx, cheques, cheque.id, { status: "cancelled" });
+  });
+}
+
+/**
+ * Cleared by mistake (wrong amount, wrong customer, not really cleared): the khata and the account
+ * go back and the cheque waits again. Not a bounce: nothing is added to the customer's record.
+ * Refused when the clearing day is in a closed month.
+ */
+export async function undoChequeClearing(
+  db: DbClient,
+  ctx: DeleteContext,
+  chequeId: string,
+  rawWhy: DeleteReasonInput,
+): Promise<Cheque> {
+  const why = deleteReasonSchema.parse(rawWhy);
+  return withTransaction(db, async (tx) => {
+    const cheque = await findCheque(tx, ctx.businessId, String(chequeId));
+    if (cheque.status !== "cleared") throw new Error("Only a cleared cheque's clearing can be undone.");
+    await refuseIfClosed(tx, ctx.businessId, cheque.clearedAt ?? Date.now(), "this cheque's clearing");
+    const { entry, accountRow } = await liveClearing(tx, ctx.businessId, cheque.id);
+    await reverseEntry(tx, ctx.businessId, entry, accountRow, Date.now(), cheque.id);
+    // A cheque can clear more than once (clear, bounce, clear again): the record is per clearing.
+    await recordDeletion(tx, ctx, "cheque_clearing", entry.id, why);
+    return updateRow(tx, cheques, cheque.id, { status: "pending", accountId: null, clearedAt: null });
   });
 }
 
@@ -221,9 +261,10 @@ export interface ListChequesInput {
 /** Soonest cheque date first: the order they go to the bank. */
 export async function listCheques(db: DbClient, businessId: string, input: ListChequesInput = {}): Promise<ChequeWithParty[]> {
   const rows = await db
-    .select({ cheque: cheques, partyName: parties.name })
+    .select({ cheque: cheques, partyName: parties.name, accountName: accounts.name })
     .from(cheques)
     .innerJoin(parties, eq(parties.id, cheques.partyId))
+    .leftJoin(accounts, eq(accounts.id, cheques.accountId))
     .where(
       and(
         eq(cheques.businessId, businessId),
@@ -232,7 +273,7 @@ export async function listCheques(db: DbClient, businessId: string, input: ListC
       ),
     )
     .orderBy(asc(cheques.chequeDate), asc(cheques.createdAt), asc(cheques.id));
-  return rows.map((r) => ({ ...r.cheque, partyName: r.partyName }));
+  return rows.map((r) => ({ ...r.cheque, partyName: r.partyName, accountName: r.accountName }));
 }
 
 /** Paisa in received cheques still waiting to clear, per party: they've paid, the money just isn't in yet. */

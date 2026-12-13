@@ -2,6 +2,7 @@ import { recordStockMovement } from "../costing/stock-cost";
 import { withTransaction } from "../lib/db";
 import { postStockAdjustment } from "../books/stock-adjustment";
 import { markSoldAt } from "./item-branches";
+import { markRemade } from "../deletions/deletions";
 import { adjustItemStockSchema, type AdjustItemStockInput } from "../validation/inventory.schema";
 import type { DbClient } from "@business-suite/db";
 
@@ -34,6 +35,7 @@ export async function adjustItemStock(db: DbClient, ctx: AdjustItemStockContext,
       createdAt: input.date,
     });
     await postStockAdjustment(tx, ctx.businessId, entry, input.date);
+    if (input.remadeFromId) await markRemade(tx, ctx.businessId, "stock_adjustment", input.remadeFromId, entry.id);
     if (input.direction === "in") await markSoldAt(tx, ctx.businessId, input.warehouseId, [input.itemId]);
     return entry;
   });

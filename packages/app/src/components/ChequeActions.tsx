@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import { MoreHorizontal } from "lucide-react";
 import {
   Button,
-  ConfirmDialog,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -16,13 +15,14 @@ import {
   useToast,
 } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
-import type { ChequeBatchResult, ChequeWithParty } from "@business-suite/core";
+import type { ChequeBatchResult, ChequeWithParty, DeleteReasonInput } from "@business-suite/core";
 import { dateInputValue, formatDateLabel, parseDateInputStart } from "../lib/date-range";
 import { toOptionalNumber } from "../lib/form-number";
 import { invalidateBusinessData } from "../lib/invalidate";
 import { ipcErrorMessage } from "../lib/errors";
 import { useCan } from "../lib/use-can";
 import { useErrorToast } from "../lib/use-error-toast";
+import { DeleteDialog, ENTRY_DELETE_REASONS } from "./DeleteDialog";
 
 const STATUS_TONE: Record<ChequeWithParty["status"], string> = {
   pending: "bg-warning-50 text-warning-800",
@@ -49,7 +49,7 @@ export function ChequeStatus({ cheque }: { cheque: ChequeWithParty }) {
 export function ChequeActions({ cheque }: { cheque: ChequeWithParty }) {
   const { t } = useTranslation(["cheques", "common"]);
   const canManage = useCan("accounts.manage");
-  const [dialog, setDialog] = React.useState<"clear" | "bounce" | "cancel" | null>(null);
+  const [dialog, setDialog] = React.useState<"clear" | "bounce" | "cancel" | "unclear" | null>(null);
   const run = useChequeMutation();
   if (!canManage || cheque.status === "cancelled") return null;
 
@@ -77,6 +77,9 @@ export function ChequeActions({ cheque }: { cheque: ChequeWithParty }) {
           {cheque.status !== "bounced" && (
             <DropdownMenuItem onSelect={() => setDialog("bounce")}>{t("cheques:bounce")}</DropdownMenuItem>
           )}
+          {cheque.status === "cleared" && (
+            <DropdownMenuItem onSelect={() => setDialog("unclear")}>{t("cheques:undoClearing")}</DropdownMenuItem>
+          )}
           {cheque.status !== "cleared" && (
             <DropdownMenuItem onSelect={() => setDialog("cancel")}>{t("cheques:cancel")}</DropdownMenuItem>
           )}
@@ -85,34 +88,74 @@ export function ChequeActions({ cheque }: { cheque: ChequeWithParty }) {
 
       <ClearChequeModal cheques={dialog === "clear" ? [cheque] : []} onClose={() => setDialog(null)} />
       <BounceChequeModal cheques={dialog === "bounce" ? [cheque] : []} onClose={() => setDialog(null)} />
-      <ConfirmDialog
-        open={dialog === "cancel"}
-        onOpenChange={(open) => {
-          if (!open) {
-            setDialog(null);
-            run.reset();
-          }
+      <ChequeFixDialog
+        cheque={cheque}
+        kind={dialog === "cancel" || dialog === "unclear" ? dialog : null}
+        onClose={() => {
+          setDialog(null);
+          run.reset();
         }}
-        tone="danger"
-        title={t("cheques:cancelTitle", {
-          number: cheque.number,
-          amount: formatMoney(cheque.amount),
-        })}
-        description={t("cheques:cancelDescription")}
-        confirmLabel={t("cheques:cancel")}
-        cancelLabel={t("common:cancelAction")}
+        onConfirm={(kind, why) => run.mutate({ kind, cheque, why }, { onSuccess: () => setDialog(null) })}
         isLoading={run.isPending}
         error={run.error ? ipcErrorMessage(run.error) : null}
-        onConfirm={() => run.mutate({ kind: "cancel", cheque }, { onSuccess: () => setDialog(null) })}
       />
     </div>
+  );
+}
+
+/**
+ * Cancel a waiting cheque, or undo a clearing made by mistake (plans/research/bills.md "Deleted
+ * bills", step 4): asks why, says what changes, and is kept with who did it.
+ */
+function ChequeFixDialog({
+  cheque,
+  kind,
+  onClose,
+  onConfirm,
+  isLoading,
+  error,
+}: {
+  cheque: ChequeWithParty;
+  kind: "cancel" | "unclear" | null;
+  onClose: () => void;
+  onConfirm: (kind: "cancel" | "unclear", why: DeleteReasonInput) => void;
+  isLoading: boolean;
+  error: string | null;
+}) {
+  const { t } = useTranslation(["cheques", "common"]);
+  const amount = formatMoney(cheque.amount);
+  const changes =
+    kind === "unclear"
+      ? [
+          t(cheque.direction === "in" ? "common:deleteDialog.moneyOut" : "common:deleteDialog.moneyIn", {
+            amount,
+            account: cheque.accountName ?? "",
+          }),
+          t("cheques:fix.khataBack", { name: cheque.partyName }),
+          t("cheques:fix.waitsAgain"),
+        ]
+      : [t("cheques:fix.noMoney")];
+  return (
+    <DeleteDialog
+      open={kind !== null}
+      title={t(kind === "unclear" ? "cheques:fix.undoTitle" : "cheques:cancelTitle", { number: cheque.number, amount })}
+      changes={changes}
+      reasons={ENTRY_DELETE_REASONS}
+      confirmLabel={t(kind === "unclear" ? "cheques:undoClearing" : "cheques:cancel")}
+      footnote={t("cheques:fix.kept")}
+      isLoading={isLoading}
+      error={error}
+      onConfirm={(why) => kind && onConfirm(kind, why)}
+      onClose={onClose}
+    />
   );
 }
 
 type ChequeChange =
   | { kind: "clear"; cheques: ChequeWithParty[]; accountId: string; date: number }
   | { kind: "bounce"; cheques: ChequeWithParty[]; reason?: string; charge?: number; date: number }
-  | { kind: "redeposit" | "cancel"; cheque: ChequeWithParty };
+  | { kind: "redeposit"; cheque: ChequeWithParty }
+  | { kind: "cancel" | "unclear"; cheque: ChequeWithParty; why: DeleteReasonInput };
 
 const total = (list: ChequeWithParty[]) => formatMoney(list.reduce((sum, c) => sum + c.amount, 0));
 
@@ -128,7 +171,9 @@ function useChequeMutation() {
   return useMutation({
     mutationFn: async (change: ChequeChange): Promise<ChequeBatchResult | null> => {
       if ("cheque" in change) {
-        await (change.kind === "redeposit" ? window.api.redepositCheque : window.api.cancelCheque)(change.cheque.id);
+        if (change.kind === "redeposit") await window.api.redepositCheque(change.cheque.id);
+        else if (change.kind === "cancel") await window.api.cancelCheque(change.cheque.id, change.why);
+        else await window.api.undoChequeClearing(change.cheque.id, change.why);
         return null;
       }
       const [one] = change.cheques;
@@ -161,8 +206,8 @@ function useChequeMutation() {
           description: skipped || undefined,
         });
     },
-    // The cancel dialog shows its own error; the others toast it.
-    onError: (e, change) => change.kind !== "cancel" && showError(e),
+    // The cancel and undo-clearing boxes show their own error; the others toast it.
+    onError: (e, change) => change.kind !== "cancel" && change.kind !== "unclear" && showError(e),
   });
 }
 

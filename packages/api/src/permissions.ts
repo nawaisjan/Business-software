@@ -44,6 +44,7 @@ export const CHANNEL_PERMISSIONS: Record<ChannelName, ChannelAccess> = {
   chequesBounceMany: "accounts.manage",
   chequesRedeposit: "accounts.manage",
   chequesCancel: "accounts.manage",
+  chequesUndoClearing: "accounts.manage",
 
   itemsList: "items.view", // purchase prices stripped without costs.view
   itemsFindByCode: "items.view",
@@ -129,6 +130,9 @@ export const CHANNEL_PERMISSIONS: Record<ChannelName, ChannelAccess> = {
   purchasesCheckDelete: "sales.void",
   returnsVoid: "sales.void",
   returnsCheckDelete: "sales.void",
+  stockAdjustmentVoid: "sales.void",
+  stockAdjustmentGet: "inventory.adjust",
+  stockAdjustmentCheckDelete: "sales.void",
   // Cashiers too: the handler keeps them to their own sales from today.
   salesList: "sales.create",
   salesNextNumber: "sales.create",

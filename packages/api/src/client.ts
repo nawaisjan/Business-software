@@ -84,6 +84,7 @@ import type {
   CreatePurchaseInput,
   PurchaseDetail,
   DeleteEffects,
+  StockAdjustmentView,
   ReturnKind,
   CreateAccountInput,
   UpdateAccountInput,
@@ -255,7 +256,9 @@ export function createApi(invoke: Invoke) {
     clearCheques: (input: ClearChequesInput): Promise<ChequeBatchResult> => call("chequesClearMany", input),
     bounceCheques: (input: BounceChequesInput): Promise<ChequeBatchResult> => call("chequesBounceMany", input),
     redepositCheque: (chequeId: string): Promise<Cheque> => call("chequesRedeposit", chequeId),
-    cancelCheque: (chequeId: string): Promise<Cheque> => call("chequesCancel", chequeId),
+    cancelCheque: (chequeId: string, why: DeleteReasonInput): Promise<Cheque> => call("chequesCancel", chequeId, why),
+    /** A cheque cleared by mistake: the money and khata go back, and it waits again. */
+    undoChequeClearing: (chequeId: string, why: DeleteReasonInput): Promise<Cheque> => call("chequesUndoClearing", chequeId, why),
     deletePartyPayment: (entryId: string, why: DeleteReasonInput): Promise<{ reversed: true }> =>
       call("partiesDeletePayment", entryId, why),
     /** A party's deleted You gave / You got, with who deleted each and why (reports.view). */
@@ -307,6 +310,11 @@ export function createApi(invoke: Invoke) {
     adjustItemStock: (input: AdjustItemStockInput): Promise<StockLedgerEntry> => call("inventoryAdjustStock", input),
     /** Undo a stock in/out or transfer: pass every ledger row id of that movement. */
     undoStockMovement: (entryIds: string[]): Promise<StockLedgerEntry[]> => call("inventoryUndoMovement", entryIds),
+    /** Delete a stock in/out later (owner/admin): what would change, then the delete. */
+    getStockAdjustment: (rowId: string): Promise<StockAdjustmentView> => call("stockAdjustmentGet", rowId),
+    checkStockAdjustmentDelete: (rowId: string): Promise<DeleteEffects> => call("stockAdjustmentCheckDelete", rowId),
+    voidStockAdjustment: (rowId: string, why: DeleteReasonInput): Promise<StockLedgerEntry> =>
+      call("stockAdjustmentVoid", rowId, why),
     /** Categories, brands and units, archived ones included (pickers hide them). */
     listCategories: (): Promise<Category[]> => call("itemListsList", "categories" satisfies ItemListKind),
     listBrands: (): Promise<Brand[]> => call("itemListsList", "brands" satisfies ItemListKind),

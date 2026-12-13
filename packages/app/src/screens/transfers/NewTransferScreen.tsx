@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Button, Card, DataTable, Input, Select, useToast } from "@business-suite/ui";
 import { ItemPicker, type PickedItem } from "../../components/ItemPicker";
@@ -50,6 +50,26 @@ export function NewTransferScreen() {
   const [note, setNote] = React.useState("");
   const [lines, setLines] = React.useState<Line[]>([]);
   const [error, setError] = React.useState<string | null>(null);
+
+  // "Send back" on a received transfer: the same items, from where they arrived to where they came from.
+  const [params] = useSearchParams();
+  const backId = params.get("back");
+  const { data: back } = useQuery({
+    queryKey: ["items", "transfers", backId],
+    queryFn: () => window.api.getTransfer(backId!),
+    enabled: !!backId,
+  });
+  React.useEffect(() => {
+    if (!back) return;
+    setFromId(back.toWarehouseId);
+    setToId(back.fromWarehouseId);
+    setNote(t("transfers:sendBack.note", { number: back.number }));
+    setLines(
+      back.lines
+        .filter((l) => l.received > 0)
+        .map((l) => ({ itemId: l.itemId, name: l.name, qty: l.received, displayQty: l.received, packs: [], packingId: null })),
+    );
+  }, [back, t]);
 
   // Branch staff send only their own branch's stock.
   const sources = places.filter((p) => !userBranch || p.branchId === userBranch);

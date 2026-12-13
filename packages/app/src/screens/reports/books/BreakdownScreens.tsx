@@ -327,6 +327,7 @@ export function VoidsAndReturnsScreen() {
   });
   // A deleted return is made again on the return screen for the same bill: the items are picked again.
   const bringBack = (r: VoidOrReturnRow) => {
+    if (r.kind === "stockAdjustment") return navigate(`/items/stock?again=${r.id}`);
     const sale = r.kind === "saleReturnDeleted";
     const params = new URLSearchParams(r.billId ? { [sale ? "sale" : "purchase"]: r.billId } : { mode: "no-bill" });
     params.set("again", r.id);
@@ -342,7 +343,7 @@ export function VoidsAndReturnsScreen() {
               setDeleting({
                 kind: r.kind === "saleReturn" ? "sale" : "purchase",
                 id: r.id,
-                amount: r.amount,
+                amount: r.amount ?? 0,
                 partyName: r.partyName,
               })
             }
@@ -353,7 +354,7 @@ export function VoidsAndReturnsScreen() {
           </DropdownMenuItem>
         ),
       };
-    if ((r.kind === "saleReturnDeleted" || r.kind === "purchaseReturnDeleted") && !r.remade)
+    if ((r.kind === "saleReturnDeleted" || r.kind === "purchaseReturnDeleted" || r.kind === "stockAdjustment") && !r.remade)
       return {
         name: r.number,
         items: (
@@ -383,7 +384,7 @@ export function VoidsAndReturnsScreen() {
         bulk={
           canPrint
             ? {
-                amountOf: (r) => r.amount,
+                amountOf: (r) => r.amount ?? 0,
                 printable: (r) => r.kind === "void" || r.kind === "saleReturn" || r.kind === "purchaseReturn",
                 // A deleted sale prints the cancelled bill (marked voided); a return its credit or debit note.
                 load: (r) =>
@@ -422,7 +423,7 @@ export function VoidsAndReturnsScreen() {
           {
             key: "party",
             header: t("voids.party"),
-            render: (r) => <span dir="auto">{r.partyName ?? "—"}</span>,
+            render: (r) => (r.partyName ? <span dir="auto">{r.partyName}</span> : "—"),
             csv: (r) => r.partyName ?? "",
           },
           {
@@ -441,8 +442,8 @@ export function VoidsAndReturnsScreen() {
             key: "amount",
             header: t("voids.amount"),
             align: "end",
-            render: (r) => money(r.amount),
-            csv: (r) => csvMoney(r.amount),
+            render: (r) => (r.amount === null ? "—" : money(r.amount)),
+            csv: (r) => (r.amount === null ? "" : csvMoney(r.amount)),
           },
         ]}
         rowMenu={rowMenu}

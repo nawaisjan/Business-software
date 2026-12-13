@@ -17,6 +17,9 @@ import {
   saleReturns,
   sales,
   stockLedger,
+  stockTransfers,
+  cheques,
+  manualJournals,
   users,
   type DbClient,
 } from "@business-suite/db";
@@ -365,7 +368,16 @@ export interface VoidOrReturnRow {
     | "saleReturn"
     | "purchaseReturn"
     | "saleReturnDeleted"
-    | "purchaseReturnDeleted";
+    | "purchaseReturnDeleted"
+    /** A stock in/out deleted; detail = "Chai Cup +10". */
+    | "stockAdjustment"
+    /** A transfer taken back while on the way. */
+    | "transferTakenBack"
+    | "chequeCancelled"
+    /** A cleared cheque's clearing undone (cleared by mistake). */
+    | "chequeUnclear"
+    /** A manual books entry undone; detail = its note. */
+    | "journal";
   date: number;
   /** The bill or return number; "" for an entry without one. */
   number: string;
@@ -376,8 +388,8 @@ export interface VoidOrReturnRow {
   /** What it was: an expense's category, a money entry's kind (MoneyEntryKind); null otherwise. */
   detail: string | null;
   partyName: string | null;
-  /** Paisa: the deleted bill's total or entry's amount, or the refund. */
-  amount: number;
+  /** Paisa: the deleted bill's total or entry's amount, the refund, or the stock's value; null when there's none (a transfer, a books entry). */
+  amount: number | null;
   /** Who did it, when known. */
   byName: string | null;
   /** A return's reason as typed. */
@@ -491,7 +503,19 @@ async function getDeletedEntries(db: DbClient, businessId: string, period: Perio
   };
   const recorded = (kind: DeletedKind) =>
     and(eq(deletions.businessId, businessId), eq(deletions.kind, kind), inPeriod(deletions.createdAt, period));
-  const [purchaseRows, saleReturnRows, purchaseReturnRows, expenseRows, moneyRows, paymentRows] = await Promise.all([
+  const [
+    purchaseRows,
+    saleReturnRows,
+    purchaseReturnRows,
+    expenseRows,
+    moneyRows,
+    paymentRows,
+    stockRows,
+    transferRows,
+    chequeRows,
+    clearingRows,
+    journalRows,
+  ] = await Promise.all([
     db
       .select({ ...base, number: purchases.billNumber, partyName: parties.name, amount: purchases.total })
       .from(deletions)
@@ -548,6 +572,46 @@ async function getDeletedEntries(db: DbClient, businessId: string, period: Perio
       .leftJoin(accountLedger, and(eq(accountLedger.refType, "payment"), eq(accountLedger.refId, ledgerEvents.id)))
       .leftJoin(users, eq(users.id, deletions.deletedBy))
       .where(recorded("party_payment")),
+    db
+      .select({ ...base, name: items.name, qty: stockLedger.changeQty, amount: stockLedger.valueDelta })
+      .from(deletions)
+      .innerJoin(stockLedger, eq(stockLedger.id, deletions.refId))
+      .innerJoin(items, eq(items.id, stockLedger.itemId))
+      .leftJoin(users, eq(users.id, deletions.deletedBy))
+      .where(recorded("stock_adjustment")),
+    db
+      .select({ ...base, number: stockTransfers.number, amount: sql<null>`NULL` })
+      .from(deletions)
+      .innerJoin(stockTransfers, eq(stockTransfers.id, deletions.refId))
+      .leftJoin(users, eq(users.id, deletions.deletedBy))
+      .where(recorded("stock_transfer")),
+    db
+      .select({ ...base, number: cheques.number, detail: cheques.bank, partyName: parties.name, amount: cheques.amount })
+      .from(deletions)
+      .innerJoin(cheques, eq(cheques.id, deletions.refId))
+      .leftJoin(parties, eq(parties.id, cheques.partyId))
+      .leftJoin(users, eq(users.id, deletions.deletedBy))
+      .where(recorded("cheque")),
+    db
+      .select({
+        ...base,
+        number: cheques.number,
+        detail: cheques.bank,
+        partyName: parties.name,
+        amount: cheques.amount,
+      })
+      .from(deletions)
+      .innerJoin(ledgerEvents, eq(ledgerEvents.id, deletions.refId))
+      .innerJoin(cheques, eq(cheques.id, ledgerEvents.refId))
+      .leftJoin(parties, eq(parties.id, cheques.partyId))
+      .leftJoin(users, eq(users.id, deletions.deletedBy))
+      .where(recorded("cheque_clearing")),
+    db
+      .select({ ...base, number: manualJournals.number, detail: manualJournals.note, amount: sql<null>`NULL` })
+      .from(deletions)
+      .innerJoin(manualJournals, eq(manualJournals.id, deletions.refId))
+      .leftJoin(users, eq(users.id, deletions.deletedBy))
+      .where(recorded("manual_journal")),
   ]);
   const row = (
     kind: VoidOrReturnRow["kind"],
@@ -575,7 +639,7 @@ async function getDeletedEntries(db: DbClient, businessId: string, period: Perio
   ): VoidOrReturnRow => ({
     ...r,
     kind,
-    amount: Math.abs(r.amount ?? 0),
+    amount: r.amount == null ? null : Math.abs(r.amount),
     number: rest.number ?? "",
     against: rest.against ?? null,
     billId: rest.billId ?? null,
@@ -592,6 +656,18 @@ async function getDeletedEntries(db: DbClient, businessId: string, period: Perio
     ...expenseRows.map((r) => row("expense", r, r)),
     ...moneyRows.map((r) => row("money", r, r)),
     ...paymentRows.map((r) => row("payment", r, r)),
+    // Stock with no cost known has no value to show.
+    ...stockRows.map((r) =>
+      row(
+        "stockAdjustment",
+        { ...r, amount: r.amount || null },
+        { detail: `${r.name} ${r.qty > 0 ? "+" : "−"}${Math.abs(r.qty)}` },
+      ),
+    ),
+    ...transferRows.map((r) => row("transferTakenBack", r, r)),
+    ...chequeRows.map((r) => row("chequeCancelled", r, r)),
+    ...clearingRows.map((r) => row("chequeUnclear", r, r)),
+    ...journalRows.map((r) => row("journal", r, r)),
   ];
 }
 

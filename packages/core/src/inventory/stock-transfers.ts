@@ -1,4 +1,5 @@
 import { and, desc, eq, gte, inArray, lt, sql, type SQL } from "drizzle-orm";
+import { recordDeletion } from "../deletions/deletions";
 import {
   branches,
   items,
@@ -335,6 +336,10 @@ export async function closeTransfer(db: DbClient, ctx: TransferContext, rawInput
     checkBranch(ctx, t.fromBranchId, t.toBranchId);
     const lines = await transferLines(tx, t);
     const note = input.note || null;
+    if (input.mode === "return" && !input.why) throw new Error("Say why you are taking it back.");
+    // Who took it back and why, for the owner's report (once: a transfer is taken back only once).
+    const keepWhy = () =>
+      recordDeletion(tx, { businessId: ctx.businessId, userId: ctx.userId }, "stock_transfer", t.id, input.why!);
 
     if (t.fromBranchId === t.toBranchId) {
       if (t.status === "cancelled") throw new Error(`${t.number} has already been taken back.`);
@@ -344,6 +349,7 @@ export async function closeTransfer(db: DbClient, ctx: TransferContext, rawInput
       const back = lines.map((l) => ({ itemId: l.itemId, qty: l.received }));
       await checkStockFor(tx, ctx.businessId, to, back, "transfer");
       await move(tx, t, to.id, from.id, back, input.date, note);
+      await keepWhy();
       await updateRow(tx, stockTransfers, t.id, { status: "cancelled", closedAt: input.date });
       return;
     }
@@ -354,6 +360,7 @@ export async function closeTransfer(db: DbClient, ctx: TransferContext, rawInput
     if (input.mode === "return") {
       const from = await openPlace(tx, ctx.businessId, t.fromWarehouseId);
       await move(tx, t, transit, from.id, left, input.date, note);
+      await keepWhy();
     } else {
       await writeOff(tx, t, transit, left, "lost", input.date, note ?? `Lost on the way (${t.number})`);
     }

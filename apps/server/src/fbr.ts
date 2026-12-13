@@ -5,10 +5,15 @@ import type { MysqlDbClient } from "@business-suite/db/mysql";
 import { FBR_ENVS, type FbrEnv } from "@business-suite/types";
 import {
   FbrNoAnswer,
+  fbrLookupPath,
+  readFbrList,
   sendPendingFbrBills,
   type Db,
   type FbrInvoice,
   type FbrKeyStore,
+  type FbrLookupInput,
+  type FbrOption,
+  type FbrServices,
   type FbrSender,
   type FbrStep,
 } from "@business-suite/core";
@@ -28,6 +33,8 @@ const PATHS: Record<FbrEnv, Record<FbrStep, string>> = {
 };
 /** A reference list every valid key can read: used to check a key before saving it. */
 const KEY_CHECK_PATH = "/pdi/v1/provinces";
+/** Lists asked per HS code or date add up: the oldest copies go first past this many. */
+const MAX_LISTS = 500;
 
 export interface FbrServerOptions {
   /** FBR_SECRET_KEY: 32 bytes, as 64 hex characters or base64. Encrypts the keys at rest. */
@@ -37,6 +44,8 @@ export interface FbrServerOptions {
   gateway?: string;
   /** How long to wait for FBR (default 30 s). */
   timeoutMs?: number;
+  /** How long a copy of an FBR list is used (default a day). */
+  listTtlMs?: number;
 }
 
 /** Reads FBR_SECRET_KEY; anything but 32 bytes is refused at startup, never used weakly. */
@@ -86,9 +95,7 @@ async function callFbr(url: string, key: string, timeoutMs: number, body?: unkno
   }
 }
 
-export interface FbrServer {
-  keys: FbrKeyStore;
-  sender: FbrSender;
+export interface FbrServer extends FbrServices {
   /** Sends waiting bills every `intervalMs`; returns a stop function. */
   startWorker(options?: { intervalMs?: number; onError?: (error: unknown) => void }): () => void;
 }
@@ -97,6 +104,8 @@ export function createFbrServer(db: MysqlDbClient, options: FbrServerOptions): F
   const secret = parseFbrSecret(options.secret);
   const gateway = options.gateway ?? FBR_GATEWAY;
   const timeoutMs = options.timeoutMs ?? 30_000;
+  // FBR's lists change rarely: one copy a day for every shop on this server.
+  const listTtlMs = options.listTtlMs ?? 24 * 60 * 60_000;
   const row = (businessId: string, env: FbrEnv) => and(eq(fbrKeys.businessId, businessId), eq(fbrKeys.env, env));
 
   const keys: FbrKeyStore = {
@@ -169,9 +178,54 @@ export function createFbrServer(db: MysqlDbClient, options: FbrServerOptions): F
     }
   }
 
+  const lists = new Map<string, { at: number; options: FbrOption[] }>();
+  const reading = new Map<string, Promise<FbrOption[]>>();
+
+  /** Reads a list from FBR with the shop's key (production if saved, else sandbox). */
+  async function readList(businessId: string, input: FbrLookupInput, path: string): Promise<FbrOption[]> {
+    const key = (await sender.key(businessId, "live")) ?? (await sender.key(businessId, "sandbox"));
+    if (!key) throw new Error("Save your FBR key first.");
+    const answer = await callFbr(gateway + path, key, timeoutMs).catch(() => null);
+    if (answer?.status === 401 || answer?.status === 403)
+      throw new Error("FBR did not accept the key. Check the key and that this server's address is allowed.");
+    if (answer?.status !== 200) throw new Error("Couldn't get FBR's list. Try again in a few minutes.");
+    let body: unknown;
+    try {
+      body = JSON.parse(answer.body);
+    } catch {
+      throw new Error("FBR sent a list we couldn't read.");
+    }
+    const options = readFbrList(input.list, body);
+    lists.delete(path);
+    lists.set(path, { at: Date.now(), options });
+    if (lists.size > MAX_LISTS) lists.delete(lists.keys().next().value!);
+    return options;
+  }
+
+  /** The day's copy, else FBR's list now; if FBR can't answer, yesterday's copy beats nothing. */
+  async function lookup(businessId: string, input: FbrLookupInput): Promise<FbrOption[]> {
+    const path = fbrLookupPath(input);
+    const saved = lists.get(path);
+    if (saved && Date.now() - saved.at < listTtlMs) return saved.options;
+    // Shops asking at once share one call to FBR; if another shop's call fails (its key), this shop tries with its own.
+    const shared = reading.get(path);
+    const own = () => {
+      const pending: Promise<FbrOption[]> = readList(businessId, input, path).finally(() => {
+        if (reading.get(path) === pending) reading.delete(path);
+      });
+      reading.set(path, pending);
+      return pending;
+    };
+    return (shared ? shared.catch(own) : own()).catch((error: unknown) => {
+      if (saved) return saved.options;
+      throw error;
+    });
+  }
+
   return {
     keys,
     sender,
+    lookup,
     startWorker({ intervalMs = 60_000, onError = (error: unknown) => console.error("FBR sending failed:", error) } = {}) {
       let running = false;
       const tick = () => {

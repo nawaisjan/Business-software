@@ -49,7 +49,7 @@ async function start() {
     webUrl: process.env.WEB_URL,
     webRoot: built ? path.join(here, "web") : undefined,
     logger: true,
-    fbrKeys: fbr?.keys,
+    fbr,
   });
   await app.listen({ port: Number(process.env.PORT ?? 3000), host: process.env.HOST ?? "0.0.0.0" });
   fbr?.startWorker();

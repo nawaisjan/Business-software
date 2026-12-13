@@ -292,7 +292,8 @@ import {
   type ReceiveTransferInput,
   type CloseTransferInput,
   type AdjustItemStockInput,
-  type FbrKeyStore,
+  type FbrServices,
+  type FbrLookupInput,
   type FbrSaveKeyInput,
   type FbrSetModeInput,
   getFbrSetup,
@@ -301,6 +302,7 @@ import {
   setFbrMode,
   resendFbrBill,
   markFbrBillSent,
+  runFbrTest,
 } from "@business-suite/core";
 import { CHANNEL_PERMISSIONS } from "../permissions";
 import type { ChannelName } from "../channels";
@@ -442,8 +444,8 @@ const shiftView = (s: Session, report: ShiftReport) =>
 const draftsKey = (s: Session) => ({ businessId: requireContext(s).business.id, userId: s.user!.id });
 
 export interface ServiceOptions {
-  /** The server's encrypted PRAL keys; a desktop has none (FBR is set up in the online shop). */
-  fbrKeys?: FbrKeyStore;
+  /** The server's FBR link (encrypted PRAL keys, calls to FBR); a desktop has none (FBR is set up in the online shop). */
+  fbr?: FbrServices;
 }
 
 function fbrEnv(env: unknown): FbrEnv {
@@ -452,9 +454,9 @@ function fbrEnv(env: unknown): FbrEnv {
 }
 
 export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>, options: ServiceOptions = {}): Service<Extra> {
-  const fbrKeys = () => {
-    if (!options.fbrKeys) throw new Error("Set up FBR in your online shop.");
-    return options.fbrKeys;
+  const fbr = () => {
+    if (!options.fbr) throw new Error("Set up FBR in your online shop.");
+    return options.fbr;
   };
   /**
    * Appends an activity-log entry (plans/research/audit-and-backups.md). Written right after the
@@ -1940,10 +1942,10 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>, 
       return type;
     },
 
-    fbrStatus: async (s) => getFbrSetup(db, requireContext(s).business.id, fbrKeys()),
+    fbrStatus: async (s) => getFbrSetup(db, requireContext(s).business.id, fbr().keys),
 
     fbrSaveKey: async (s, input: FbrSaveKeyInput) => {
-      const setup = await saveFbrKey(db, requireContext(s).business.id, input, fbrKeys(), s.user?.id ?? null);
+      const setup = await saveFbrKey(db, requireContext(s).business.id, input, fbr().keys, s.user?.id ?? null);
       const env = fbrEnv(input?.env);
       // Only the last four characters are ever logged.
       await audit(s, {
@@ -1957,7 +1959,7 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>, 
 
     fbrRemoveKey: async (s, rawEnv: unknown) => {
       const env = fbrEnv(rawEnv);
-      const setup = await removeFbrKey(db, requireContext(s).business.id, env, fbrKeys());
+      const setup = await removeFbrKey(db, requireContext(s).business.id, env, fbr().keys);
       await audit(s, {
         action: "fbr.key",
         entityType: "business",
@@ -1968,7 +1970,7 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>, 
     },
 
     fbrSetMode: async (s, input: FbrSetModeInput) => {
-      const setup = await setFbrMode(db, requireContext(s).business.id, input, fbrKeys());
+      const setup = await setFbrMode(db, requireContext(s).business.id, input, fbr().keys);
       await audit(s, {
         action: "fbr.mode",
         entityType: "business",
@@ -1979,6 +1981,20 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>, 
         details: { mode: setup.mode },
       });
       return setup;
+    },
+
+    fbrLookup: async (s, input: FbrLookupInput) => fbr().lookup(requireContext(s).business.id, input),
+
+    fbrRunTest: async (s, scenario: unknown) => {
+      const result = await runFbrTest(db, requireContext(s).business.id, scenario, fbr().sender);
+      await audit(s, {
+        action: "fbr.test",
+        entityType: "business",
+        entityId: requireContext(s).business.id,
+        summary: `Ran FBR test ${result.scenario}: ${result.outcome}`,
+        details: { ...result },
+      });
+      return result;
     },
 
     fbrResend: async (s, saleId: string) => {

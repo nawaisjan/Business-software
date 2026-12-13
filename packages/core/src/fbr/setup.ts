@@ -5,10 +5,13 @@ import { updateRow, withTransaction } from "../lib/db";
 import {
   fbrSaveKeySchema,
   fbrSetModeSchema,
+  type FbrLookupInput,
+  type FbrOption,
   type FbrSaveKeyInput,
   type FbrSetModeInput,
   type FbrSetup,
 } from "../validation/fbr.schema";
+import type { FbrSender } from "./send";
 
 /**
  * Where a business's PRAL keys live: only on the server (encrypted), never on a till or a screen.
@@ -22,6 +25,14 @@ export interface FbrKeyStore {
   remove(businessId: string, env: FbrEnv): Promise<void>;
   /** The address FBR must allow (this server's fixed IP); null = not set. */
   serverAddress: string | null;
+}
+
+/** What only the server has for FBR: the keys, the calls to FBR and its reference lists. */
+export interface FbrServices {
+  keys: FbrKeyStore;
+  sender: FbrSender;
+  /** One of FBR's reference lists, read with the shop's key (a copy is kept a day). */
+  lookup(businessId: string, input: FbrLookupInput): Promise<FbrOption[]>;
 }
 
 export async function getFbrSetup(db: DbClient, businessId: string, store: FbrKeyStore): Promise<FbrSetup> {

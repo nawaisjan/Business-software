@@ -52,12 +52,14 @@ describe("FBR on the server (integration, MariaDB)", () => {
   let app: FastifyInstance;
   let gateway: ReturnType<typeof fakeGateway>;
   let fbr: FbrServer;
+  let fbrGateway: string;
 
   beforeEach(async () => {
     db = (await createTestDb()) as unknown as MysqlDbClient;
     gateway = fakeGateway();
-    fbr = createFbrServer(db, { secret: SECRET, serverAddress: "203.0.113.7", gateway: await gateway.start(), timeoutMs: 500 });
-    app = await buildServer({ db, authRateLimit: 1000, fbrKeys: fbr.keys });
+    fbrGateway = await gateway.start();
+    fbr = createFbrServer(db, { secret: SECRET, serverAddress: "203.0.113.7", gateway: fbrGateway, timeoutMs: 500 });
+    app = await buildServer({ db, authRateLimit: 1000, fbr });
   });
   afterEach(async () => {
     await app.close();
@@ -143,6 +145,59 @@ describe("FBR on the server (integration, MariaDB)", () => {
     });
     expect(res.json().error).toBe("Set up FBR in your online shop.");
     await plain.close();
+  });
+
+  describe("FBR's lists and sandbox tests", () => {
+    const UNITS = JSON.stringify([
+      { uoM_ID: 13, description: "KG" },
+      { uoM_ID: 77, description: "Square Metre" },
+    ]);
+    const listCalls = () => gateway.requests.filter((r) => r.path === "/pdi/v1/uom").length;
+
+    it("a list is read from FBR once a day for every shop; the old copy is used when FBR is down", async () => {
+      const { creds, tokens } = await owner();
+      expect((await api("fbrLookup", [{ list: "units" }], tokens)).json().error).toBe("Save your FBR key first.");
+      await result("fbrSaveKey", [{ env: "sandbox", key: KEY }], tokens);
+      gateway.answers.set("/pdi/v1/uom", (res) => res.writeHead(200).end(UNITS));
+      const units = [
+        { id: "13", label: "KG" },
+        { id: "77", label: "Square Metre" },
+      ];
+      expect(await result("fbrLookup", [{ list: "units" }], tokens)).toEqual(units);
+      expect(await result("fbrLookup", [{ list: "units" }], tokens)).toEqual(units);
+      expect(listCalls()).toBe(1);
+
+      // A copy that is out of date: FBR is asked again, and its old answer is used while FBR is down.
+      const stale = createFbrServer(db, { secret: SECRET, gateway: fbrGateway, timeoutMs: 500, listTtlMs: 0 });
+      await stale.lookup(creds.context.business.id, { list: "units" });
+      gateway.answers.set("/pdi/v1/uom", (res) => res.writeHead(503).end());
+      expect(await stale.lookup(creds.context.business.id, { list: "units" })).toEqual(units);
+      expect(listCalls()).toBe(3);
+    });
+
+    it("FBR down with no copy yet: a plain message", async () => {
+      const { tokens } = await owner();
+      await result("fbrSaveKey", [{ env: "live", key: KEY }], tokens);
+      gateway.answers.set("/pdi/v1/itemdesccode", (res) => res.writeHead(500).end());
+      expect((await api("fbrLookup", [{ list: "hsCodes" }], tokens)).json().error).toBe(
+        "Couldn't get FBR's list. Try again in a few minutes.",
+      );
+    });
+
+    it("a sandbox test goes to FBR's sandbox address with the case's id, and is in the activity log", async () => {
+      const { creds, tokens } = await owner();
+      await db
+        .update(businesses)
+        .set({ ntn: "8885801-2", province: "sindh" })
+        .where(eq(businesses.id, creds.context.business.id));
+      await result("fbrSaveKey", [{ env: "sandbox", key: KEY }], tokens);
+      expect(await result("fbrRunTest", ["SN002"], tokens)).toMatchObject({ scenario: "SN002", outcome: "passed" });
+      const call = gateway.requests.at(-1)!;
+      expect(call.path).toBe("/di_data/v1/di/postinvoicedata_sb");
+      expect(JSON.parse(call.body)).toMatchObject({ scenarioId: "SN002", buyerRegistrationType: "Unregistered" });
+      const [log] = await db.select().from(fbrAttempts).where(eq(fbrAttempts.businessId, creds.context.business.id));
+      expect(log).toMatchObject({ env: "sandbox", saleId: null, outcome: "accepted" });
+    });
   });
 
   describe("sending", () => {

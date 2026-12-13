@@ -2,7 +2,15 @@ import { and, asc, eq, inArray, isNull, lt, or } from "drizzle-orm";
 import { businesses, items, parties, saleItems, sales, taxTypes, units, type DbClient } from "@business-suite/db";
 import type { FbrEnv, FbrStatus } from "@business-suite/types";
 import { updateRow } from "../lib/db";
-import { buildFbrInvoice, readFbrResponse, type FbrBill, type FbrInvoice, type FbrOutcome, type FbrProblem } from "./payload";
+import {
+  buildFbrInvoice,
+  readFbrResponse,
+  type FbrBill,
+  type FbrInvoice,
+  type FbrOutcome,
+  type FbrParty,
+  type FbrProblem,
+} from "./payload";
 
 /**
  * Sending bills to FBR (plans/research/fbr-integration.md "Flow"): saved first, sent after. Runs on the
@@ -39,6 +47,13 @@ export interface FbrSender {
   }): Promise<void>;
 }
 
+/** The shop as FBR's seller. */
+export async function loadFbrSeller(db: DbClient, businessId: string): Promise<FbrParty> {
+  const [shop] = await db.select().from(businesses).where(eq(businesses.id, businessId));
+  if (!shop) throw new Error("Business not found.");
+  return { name: shop.name, taxId: shop.ntn, strn: shop.strn, province: shop.province, address: shop.address };
+}
+
 /** A bill as FBR needs it: the shop, the buyer and each line with its item's HS code, unit and tax type. */
 export async function loadFbrBill(db: DbClient, businessId: string, saleId: string): Promise<FbrBill | null> {
   const [sale] = await db
@@ -46,7 +61,7 @@ export async function loadFbrBill(db: DbClient, businessId: string, saleId: stri
     .from(sales)
     .where(and(eq(sales.id, saleId), eq(sales.businessId, businessId)));
   if (!sale) return null;
-  const [shop] = await db.select().from(businesses).where(eq(businesses.id, businessId));
+  const seller = await loadFbrSeller(db, businessId);
   const [buyer] = sale.partyId ? await db.select().from(parties).where(eq(parties.id, sale.partyId)) : [];
   const defaultType = (
     await db
@@ -64,7 +79,7 @@ export async function loadFbrBill(db: DbClient, businessId: string, saleId: stri
     .orderBy(asc(saleItems.position));
   return {
     date: sale.date,
-    seller: { name: shop!.name, taxId: shop!.ntn, strn: shop!.strn, province: shop!.province, address: shop!.address },
+    seller,
     buyer: buyer
       ? { name: buyer.name, taxId: buyer.taxId, strn: buyer.strn, province: buyer.province, address: buyer.address }
       : null,

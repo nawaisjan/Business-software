@@ -181,6 +181,10 @@ import type {
   FbrSetup,
   FbrSaveKeyInput,
   FbrSetModeInput,
+  FbrLookupInput,
+  FbrOption,
+  FbrTestScenario,
+  FbrTestResult,
 } from "@business-suite/core";
 import type {
   Category,
@@ -473,6 +477,10 @@ export function createApi(invoke: Invoke) {
     saveFbrKey: (input: FbrSaveKeyInput): Promise<FbrSetup> => call("fbrSaveKey", input),
     removeFbrKey: (env: FbrEnv): Promise<FbrSetup> => call("fbrRemoveKey", env),
     setFbrMode: (input: FbrSetModeInput): Promise<FbrSetup> => call("fbrSetMode", input),
+    /** One of FBR's lists (HS codes, units, sale types, rates…), as id + text. */
+    fbrLookup: (input: FbrLookupInput): Promise<FbrOption[]> => call("fbrLookup", input),
+    /** Sends one of FBR's sandbox test cases and says how it went. */
+    runFbrTest: (scenario: FbrTestScenario): Promise<FbrTestResult> => call("fbrRunTest", scenario),
     resendFbrBill: (saleId: string): Promise<FbrStatus> => call("fbrResend", saleId),
     markFbrBillSent: (input: { saleId: string; fbrInvoiceNo: string }): Promise<void> => call("fbrMarkSent", input),
     backupNow: (): Promise<BackupResult> => call("settingsBackupNow"),

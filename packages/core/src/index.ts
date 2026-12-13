@@ -157,4 +157,6 @@ export * from "./books/redate-old-deletes";
 export * from "./fbr/payload";
 export * from "./fbr/send";
 export * from "./fbr/setup";
+export * from "./fbr/reference";
+export * from "./fbr/scenarios";
 export * from "./validation/fbr.schema";

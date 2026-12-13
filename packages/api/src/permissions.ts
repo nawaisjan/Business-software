@@ -194,6 +194,9 @@ export const CHANNEL_PERMISSIONS: Record<ChannelName, ChannelAccess> = {
   fbrSaveKey: "fbr.manage",
   fbrRemoveKey: "fbr.manage",
   fbrSetMode: "fbr.manage",
+  // FBR's lists (HS codes, units, sale types): needed by whoever sets up items and tax types.
+  fbrLookup: "settings.manage",
+  fbrRunTest: "fbr.manage",
   // Putting a refused or unanswered bill back in line (after fixing it, or checking FBR's portal).
   fbrResend: "settings.manage",
   fbrMarkSent: "settings.manage",

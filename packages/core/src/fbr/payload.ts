@@ -112,7 +112,7 @@ export function fbrTaxId(value: string | null | undefined): string {
 const rupees = (paisa: number) => Math.round(paisa) / 100;
 const HS_CODE = /^\d{4}\.\d{4}$/;
 /** yyyy-mm-dd in local time (the server runs in the shops' time zone). */
-const day = (at: number) => {
+export const fbrDay = (at: number) => {
   const d = new Date(at);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
@@ -181,7 +181,7 @@ export function buildFbrInvoice(
   const sellerProvince = bill.seller.province ? FBR_PROVINCE_NAMES[bill.seller.province] : "";
   const invoice: FbrInvoice = {
     invoiceType: "Sale Invoice",
-    invoiceDate: day(bill.date),
+    invoiceDate: fbrDay(bill.date),
     sellerNTNCNIC: sellerTaxId,
     sellerBusinessName: bill.seller.name,
     sellerProvince,

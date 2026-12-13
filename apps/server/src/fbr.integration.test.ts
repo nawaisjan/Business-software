@@ -88,6 +88,7 @@ describe("FBR on the server (integration, MariaDB)", () => {
       mode: "off",
       keys: { sandbox: null, live: null },
       serverAddress: "203.0.113.7",
+      tests: [],
     });
 
     const wrong = await api("fbrSaveKey", [{ env: "live", key: "x".repeat(30) }], tokens);
@@ -197,6 +198,16 @@ describe("FBR on the server (integration, MariaDB)", () => {
       expect(JSON.parse(call.body)).toMatchObject({ scenarioId: "SN002", buyerRegistrationType: "Unregistered" });
       const [log] = await db.select().from(fbrAttempts).where(eq(fbrAttempts.businessId, creds.context.business.id));
       expect(log).toMatchObject({ env: "sandbox", saleId: null, outcome: "accepted" });
+      // The first sandbox key started testing; each test's latest result comes back with the status.
+      gateway.answers.set("/di_data/v1/di/postinvoicedata_sb", (res) => res.writeHead(503).end());
+      await result("fbrRunTest", ["SN002"], tokens);
+      await result("fbrRunTest", ["SN001"], tokens);
+      const setup = await result("fbrStatus", [], tokens);
+      expect(setup.mode).toBe("sandbox");
+      expect(setup.tests.map((r: { scenario: string; outcome: string }) => [r.scenario, r.outcome]).sort()).toEqual([
+        ["SN001", "no-answer"],
+        ["SN002", "no-answer"],
+      ]);
     });
   });
 

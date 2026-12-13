@@ -10,6 +10,7 @@ import {
   type FbrSaveKeyInput,
   type FbrSetModeInput,
   type FbrSetup,
+  type FbrTestResult,
 } from "../validation/fbr.schema";
 import type { FbrSender } from "./send";
 
@@ -27,38 +28,45 @@ export interface FbrKeyStore {
   serverAddress: string | null;
 }
 
-/** What only the server has for FBR: the keys, the calls to FBR and its reference lists. */
+/** What only the server has for FBR: the keys, the calls to FBR, its reference lists and the test log. */
 export interface FbrServices {
   keys: FbrKeyStore;
   sender: FbrSender;
   /** One of FBR's reference lists, read with the shop's key (a copy is kept a day). */
   lookup(businessId: string, input: FbrLookupInput): Promise<FbrOption[]>;
+  /** The latest result of each sandbox test this shop ran. */
+  lastTests(businessId: string): Promise<FbrTestResult[]>;
 }
 
-export async function getFbrSetup(db: DbClient, businessId: string, store: FbrKeyStore): Promise<FbrSetup> {
+export async function getFbrSetup(db: DbClient, businessId: string, fbr: FbrServices): Promise<FbrSetup> {
   const [shop] = await db.select({ mode: businesses.fbrMode }).from(businesses).where(eq(businesses.id, businessId));
   if (!shop) throw new Error("Business not found.");
-  return { mode: shop.mode, keys: await store.saved(businessId), serverAddress: store.serverAddress };
+  const [keys, tests] = await Promise.all([fbr.keys.saved(businessId), fbr.lastTests(businessId)]);
+  return { mode: shop.mode, keys, serverAddress: fbr.keys.serverAddress, tests };
 }
 
+/** Saves a key once FBR accepts it; the first sandbox key starts testing. */
 export async function saveFbrKey(
   db: DbClient,
   businessId: string,
   rawInput: FbrSaveKeyInput,
-  store: FbrKeyStore,
+  fbr: FbrServices,
   userId: string | null,
 ) {
   const { env, key } = fbrSaveKeySchema.parse(rawInput);
-  await store.save(businessId, env, key, userId);
-  return getFbrSetup(db, businessId, store);
+  await fbr.keys.save(businessId, env, key, userId);
+  const setup = await getFbrSetup(db, businessId, fbr);
+  if (env !== "sandbox" || setup.mode !== "off") return setup;
+  await updateRow(db, businesses, businessId, { fbrMode: "sandbox" });
+  return { ...setup, mode: "sandbox" as const };
 }
 
 /** Removing the key in use also stops sending with it. */
-export async function removeFbrKey(db: DbClient, businessId: string, env: FbrEnv, store: FbrKeyStore) {
-  const setup = await getFbrSetup(db, businessId, store);
+export async function removeFbrKey(db: DbClient, businessId: string, env: FbrEnv, fbr: FbrServices) {
+  const setup = await getFbrSetup(db, businessId, fbr);
   if (setup.mode === env) await updateRow(db, businesses, businessId, { fbrMode: "off" });
-  await store.remove(businessId, env);
-  return getFbrSetup(db, businessId, store);
+  await fbr.keys.remove(businessId, env);
+  return getFbrSetup(db, businessId, fbr);
 }
 
 /** Switches FBR sending; sandbox and live each need their key saved first. */
@@ -66,14 +74,14 @@ export async function setFbrMode(
   db: DbClient,
   businessId: string,
   rawInput: FbrSetModeInput,
-  store: FbrKeyStore,
+  fbr: FbrServices,
 ): Promise<FbrSetup> {
   const { mode } = fbrSetModeSchema.parse(rawInput);
-  const { keys } = await getFbrSetup(db, businessId, store);
+  const { keys } = await getFbrSetup(db, businessId, fbr);
   if (mode !== "off" && !keys[mode])
     throw new Error(mode === "live" ? "Save your FBR production key first." : "Save your FBR sandbox key first.");
   await updateRow(db, businesses, businessId, { fbrMode: mode });
-  return getFbrSetup(db, businessId, store);
+  return getFbrSetup(db, businessId, fbr);
 }
 
 const RESENDABLE: readonly FbrStatus[] = ["failed", "unknown"];

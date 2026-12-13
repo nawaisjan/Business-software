@@ -298,7 +298,8 @@
       "leave": "Leave without saving",
       "stay": "Stay"
     },
-    "items": "Items"
+    "items": "Items",
+    "fbr": "FBR"
   },
   "items": {
     "titles": {
@@ -463,5 +464,96 @@
     "submit": "Connect computer",
     "done": "{{name}} is connecting",
     "doneHint": "It downloads your shop now. Staff log in there with their PIN. You can close this page."
+  },
+  "fbr": {
+    "title": "FBR Digital Invoicing",
+    "intro": "Send your sales tax bills to FBR. Follow these steps one by one.",
+    "onlineOnly": "Set up FBR in your online shop. Bills from this computer go to FBR through it.",
+    "done": "Done",
+    "mode": {
+      "off": "Off",
+      "sandbox": "Testing",
+      "live": "Sending bills"
+    },
+    "shop": {
+      "title": "Shop details",
+      "ready": "NTN {{ntn}} · {{province}} · Sales tax on",
+      "noNtn": "Add your shop's NTN.",
+      "noProvince": "Choose your shop's province.",
+      "noSalesTax": "Turn on sales tax.",
+      "fix": "Fix"
+    },
+    "address": {
+      "title": "Give FBR this address",
+      "hint": "Send this address to PRAL when you ask for your FBR keys.",
+      "missing": "This server's address is not set yet. Ask your app provider for it.",
+      "copy": "Copy",
+      "copied": "Copied"
+    },
+    "testKey": {
+      "title": "Test key"
+    },
+    "liveKey": {
+      "title": "Production key"
+    },
+    "key": {
+      "label": {
+        "sandbox": "FBR test key (sandbox)",
+        "live": "FBR production key"
+      },
+      "hint": {
+        "sandbox": "Paste the test key from PRAL's email.",
+        "live": "FBR gives this key after your tests pass."
+      },
+      "save": "Save key",
+      "checking": "Checking with FBR…",
+      "saved": "Key ending {{last4}}",
+      "replace": "Replace",
+      "remove": "Remove key",
+      "removeTitle": {
+        "sandbox": "Remove the test key?",
+        "live": "Remove the production key?"
+      },
+      "removeText": {
+        "sandbox": "You can't run FBR's tests until you add a test key again.",
+        "live": "Bills stop going to FBR until you add the production key again."
+      }
+    },
+    "tests": {
+      "title": "Run FBR's tests",
+      "summary": "{{passed}} of {{total}} passed",
+      "hint": "Run the tests FBR's portal asks you for. Test bills go only to FBR's test system.",
+      "needs": "Finish the shop details and add the test key first.",
+      "run": "Run",
+      "again": "Try again",
+      "runAll": "Run all tests",
+      "outcome": {
+        "passed": "Passed",
+        "failed": "Failed",
+        "no-answer": "No answer from FBR"
+      },
+      "cases": {
+        "SN001": "Standard rate goods, registered buyer",
+        "SN002": "Standard rate goods, unregistered buyer",
+        "SN005": "Reduced rate goods",
+        "SN006": "Exempt goods",
+        "SN007": "Zero-rated goods",
+        "SN008": "3rd Schedule goods",
+        "SN026": "Shop: standard rate goods to customers",
+        "SN027": "Shop: 3rd Schedule goods to customers",
+        "SN028": "Shop: reduced rate goods to customers"
+      }
+    },
+    "start": {
+      "title": "Start sending bills",
+      "hint": "Each sales tax bill goes to FBR by itself after you save it. Selling never waits for FBR.",
+      "on": "Your sales tax bills are going to FBR.",
+      "start": "Start sending",
+      "stop": "Stop sending",
+      "startTitle": "Start sending bills to FBR?",
+      "startText": "From now on, every sales tax bill goes to FBR with your production key.",
+      "stopTitle": "Stop sending bills to FBR?",
+      "stopText": "New bills will not go to FBR. FBR's rules may need every bill, so stop only if you must."
+    }
   }
 }

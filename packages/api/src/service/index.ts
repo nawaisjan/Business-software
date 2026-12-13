@@ -1942,10 +1942,10 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>, 
       return type;
     },
 
-    fbrStatus: async (s) => getFbrSetup(db, requireContext(s).business.id, fbr().keys),
+    fbrStatus: async (s) => getFbrSetup(db, requireContext(s).business.id, fbr()),
 
     fbrSaveKey: async (s, input: FbrSaveKeyInput) => {
-      const setup = await saveFbrKey(db, requireContext(s).business.id, input, fbr().keys, s.user?.id ?? null);
+      const setup = await saveFbrKey(db, requireContext(s).business.id, input, fbr(), s.user?.id ?? null);
       const env = fbrEnv(input?.env);
       // Only the last four characters are ever logged.
       await audit(s, {
@@ -1959,7 +1959,7 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>, 
 
     fbrRemoveKey: async (s, rawEnv: unknown) => {
       const env = fbrEnv(rawEnv);
-      const setup = await removeFbrKey(db, requireContext(s).business.id, env, fbr().keys);
+      const setup = await removeFbrKey(db, requireContext(s).business.id, env, fbr());
       await audit(s, {
         action: "fbr.key",
         entityType: "business",
@@ -1970,7 +1970,7 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>, 
     },
 
     fbrSetMode: async (s, input: FbrSetModeInput) => {
-      const setup = await setFbrMode(db, requireContext(s).business.id, input, fbr().keys);
+      const setup = await setFbrMode(db, requireContext(s).business.id, input, fbr());
       await audit(s, {
         action: "fbr.mode",
         entityType: "business",

@@ -1,11 +1,13 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { fbrAttempts, fbrKeys } from "@business-suite/db/server";
 import type { MysqlDbClient } from "@business-suite/db/mysql";
 import { FBR_ENVS, type FbrEnv } from "@business-suite/types";
 import {
   FbrNoAnswer,
+  FBR_TEST_SCENARIOS,
   fbrLookupPath,
+  fbrTestResultOf,
   readFbrList,
   sendPendingFbrBills,
   type Db,
@@ -14,6 +16,8 @@ import {
   type FbrLookupInput,
   type FbrOption,
   type FbrServices,
+  type FbrTestResult,
+  type FbrTestScenario,
   type FbrSender,
   type FbrStep,
 } from "@business-suite/core";
@@ -222,10 +226,28 @@ export function createFbrServer(db: MysqlDbClient, options: FbrServerOptions): F
     });
   }
 
+  /** Each test's latest run, read back from the call log (newest first; the request names the test). */
+  async function lastTests(businessId: string): Promise<FbrTestResult[]> {
+    const runs = await db
+      .select()
+      .from(fbrAttempts)
+      .where(and(eq(fbrAttempts.businessId, businessId), eq(fbrAttempts.env, "sandbox"), isNull(fbrAttempts.saleId)))
+      .orderBy(desc(fbrAttempts.createdAt))
+      .limit(200);
+    const latest = new Map<FbrTestScenario, FbrTestResult>();
+    for (const run of runs) {
+      const scenario = (JSON.parse(run.request) as { scenarioId?: string }).scenarioId as FbrTestScenario;
+      if (!FBR_TEST_SCENARIOS.includes(scenario) || latest.has(scenario)) continue;
+      latest.set(scenario, fbrTestResultOf(scenario, run.httpStatus, run.response ?? "", run.createdAt));
+    }
+    return [...latest.values()];
+  }
+
   return {
     keys,
     sender,
     lookup,
+    lastTests,
     startWorker({ intervalMs = 60_000, onError = (error: unknown) => console.error("FBR sending failed:", error) } = {}) {
       let running = false;
       const tick = () => {

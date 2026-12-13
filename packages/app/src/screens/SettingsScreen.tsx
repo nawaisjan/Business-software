@@ -17,6 +17,7 @@ import {
   History,
   Monitor,
   Package,
+  Landmark,
   Percent,
   Receipt,
   Save,
@@ -57,6 +58,7 @@ import { numberField } from "../lib/form-number";
 import { DeviceSettingsCard } from "../components/DeviceSettingsCard";
 import { BillSettingsCard } from "../components/BillSettingsCard";
 import { TaxSettingsCard } from "../components/TaxSettingsCard";
+import { FbrSettingsCard } from "../components/FbrSettingsCard";
 import { BooksSettingsCard } from "../components/BooksSettingsCard";
 import { AlertSettingsCard } from "../components/AlertSettingsCard";
 import { BackupCard } from "../components/BackupCard";
@@ -304,6 +306,7 @@ type SectionId =
   | "items"
   | "bills"
   | "tax"
+  | "fbr"
   | "books"
   | "notifications"
   | "computer"
@@ -326,6 +329,7 @@ const SECTIONS: Section[] = [
   { id: "items", group: "shop", icon: Package, permission: "items.manage" },
   { id: "bills", group: "money", icon: Receipt },
   { id: "tax", group: "money", icon: Percent },
+  { id: "fbr", group: "money", icon: Landmark, permission: "fbr.manage" },
   { id: "books", group: "money", icon: BookOpen, permission: "accounting.manage" },
   { id: "notifications", group: "app", icon: Bell },
   { id: "computer", group: "app", icon: Monitor, desktopOnly: true },
@@ -379,6 +383,7 @@ export function SettingsScreen() {
     items: () => <ItemListsSection />,
     bills: () => withBusiness((b) => <BillSettingsCard business={b} />),
     tax: () => withBusiness((b) => <TaxSettingsCard business={b} />),
+    fbr: () => withBusiness((b) => <FbrSettingsCard business={b} />),
     books: () => withBusiness((b) => <BooksSettingsCard business={b} />),
     notifications: () => withBusiness((b) => <AlertSettingsCard business={b} />),
     computer: () => <DeviceSettingsCard />,

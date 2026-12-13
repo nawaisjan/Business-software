@@ -8,6 +8,8 @@ export interface FbrSetup {
   keys: Record<FbrEnv, string | null>;
   /** The address FBR must allow (the server's fixed IP), to give to FBR; null = not known on this server. */
   serverAddress: string | null;
+  /** The latest result of each sandbox test run. */
+  tests: FbrTestResult[];
 }
 
 /** A PRAL key as pasted: spaces and line breaks around it are dropped (a common reason for FBR's "invalid key"). */
@@ -36,6 +38,8 @@ export interface FbrTestResult {
   outcome: "passed" | "failed" | "no-answer";
   message: string | null;
   invoiceNumber: string | null;
+  /** When it ran (Unix ms). */
+  at: number;
 }
 
 const fbrDay = z

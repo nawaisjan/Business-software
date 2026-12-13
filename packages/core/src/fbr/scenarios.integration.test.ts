@@ -43,6 +43,7 @@ describe("running FBR's sandbox tests (integration)", () => {
       outcome: "passed",
       message: null,
       invoiceNumber: "8885801DI1747119701593",
+      at: expect.any(Number),
     });
     expect(fbr.calls).toEqual([{ env: "sandbox", step: "post", scenarioId: "SN001", key: "sandbox-key" }]);
     expect(fbr.logs).toEqual([{ saleId: null, env: "sandbox", outcome: "accepted" }]);

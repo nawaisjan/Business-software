@@ -105,14 +105,26 @@ export async function runFbrTest(
     sender.log({ businessId, saleId: null, env: "sandbox", step: "post", request: invoice, httpStatus, response, outcome });
   try {
     const { status, body } = await sender.call("sandbox", "post", invoice, key);
-    const outcome = readFbrResponse(status, body);
-    await log(status, body, outcome.kind);
-    return outcome.kind === "accepted"
-      ? { scenario, outcome: "passed", message: null, invoiceNumber: outcome.invoiceNumber }
-      : { scenario, outcome: outcome.kind === "retry" ? "no-answer" : "failed", message: outcome.message, invoiceNumber: null };
+    await log(status, body, readFbrResponse(status, body).kind);
+    return fbrTestResultOf(scenario, status, body, Date.now());
   } catch (error) {
     if (!(error instanceof FbrNoAnswer)) throw error;
     await log(null, error.message, "retry");
-    return { scenario, outcome: "no-answer", message: `Couldn't reach FBR: ${error.message}`, invoiceNumber: null };
+    return fbrTestResultOf(scenario, null, error.message, Date.now());
   }
+}
+
+/** A test's result from FBR's answer (or, with no HTTP status, why none came), as logged. */
+export function fbrTestResultOf(
+  scenario: FbrTestScenario,
+  httpStatus: number | null,
+  response: string,
+  at: number,
+): FbrTestResult {
+  if (httpStatus == null)
+    return { scenario, outcome: "no-answer", message: `Couldn't reach FBR: ${response}`, invoiceNumber: null, at };
+  const outcome = readFbrResponse(httpStatus, response);
+  return outcome.kind === "accepted"
+    ? { scenario, outcome: "passed", message: null, invoiceNumber: outcome.invoiceNumber, at }
+    : { scenario, outcome: outcome.kind === "retry" ? "no-answer" : "failed", message: outcome.message, invoiceNumber: null, at };
 }

@@ -8,6 +8,7 @@ import { formatDateLabel } from "../lib/date-range";
 import { ipcErrorMessage } from "../lib/errors";
 import { useSessionStore } from "../lib/session-store";
 import { PrintOverlay } from "./PrintOverlay";
+import { useCopy } from "../lib/use-copy";
 
 /**
  * The owner's recovery code for a forgotten PIN, shown once (plans/research/web-app.md): copy it
@@ -15,19 +16,8 @@ import { PrintOverlay } from "./PrintOverlay";
  */
 export function RecoveryCodePanel({ code, ownerName }: { code: string; ownerName: string }) {
   const { t } = useTranslation("auth");
-  const [copied, setCopied] = React.useState(false);
+  const { copied, copy } = useCopy();
   const [printing, setPrinting] = React.useState(false);
-
-  // If the clipboard is refused, the code stays selectable on screen.
-  function copy() {
-    void navigator.clipboard.writeText(code).then(
-      () => {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      },
-      () => {},
-    );
-  }
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-accent-200 bg-accent-50 p-4">
@@ -42,7 +32,7 @@ export function RecoveryCodePanel({ code, ownerName }: { code: string; ownerName
         {code}
       </p>
       <div className="flex flex-wrap justify-end gap-2">
-        <Button type="button" variant="outline" size="sm" onClick={copy}>
+        <Button type="button" variant="outline" size="sm" onClick={() => copy(code)}>
           {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
           {copied ? t("recovery.copied") : t("recovery.copy")}
         </Button>

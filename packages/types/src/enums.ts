@@ -170,6 +170,7 @@ export const LEDGER_ACCOUNT_ROLES = [
   "inventory",
   "input_tax",
   "tax_payable",
+  "advance_tax_payable",
   "customer_credit",
   "sales",
   "other_income",
@@ -205,3 +206,10 @@ export const MONEY_ENTRY_KINDS = [
 export type MoneyEntryKind = (typeof MONEY_ENTRY_KINDS)[number];
 /** Money in / money out, by kind. */
 export const MONEY_IN_KINDS: readonly MoneyEntryKind[] = ["owner_in", "loan_taken", "other_income", "correction_in"];
+
+/**
+ * Where a business or customer is, as FBR lists them (plans/research/fbr-integration.md): a tax
+ * invoice names both provinces, and FBR's Digital Invoicing needs them on every invoice.
+ */
+export const PROVINCES = ["punjab", "sindh", "kpk", "balochistan", "islamabad", "gilgit_baltistan", "ajk"] as const;
+export type Province = (typeof PROVINCES)[number];

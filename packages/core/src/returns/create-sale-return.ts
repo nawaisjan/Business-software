@@ -40,6 +40,8 @@ interface PreparedLine {
   refund: number;
   /** Sales tax inside the refund. */
   tax: number;
+  /** Further tax inside the refund. */
+  furtherTax: number;
   restock: boolean;
   costTotal: number | null;
 }
@@ -66,12 +68,27 @@ export async function createSaleReturn(
     let partyId: string | null;
     let prepared: PreparedLine[];
     let cashCap = Number.POSITIVE_INFINITY;
+    let advanceTax = 0;
 
     if (input.saleId) {
       const sale = await getReturnableSale(tx, ctx.businessId, input.saleId);
       if (!sale) throw new Error("Sale not found.");
       partyId = sale.partyId;
       cashCap = sale.cashRefundCap;
+      // Advance income tax (s.236H) comes back with the goods, in proportion to them; worked out on
+      // the running total so several returns add up to exactly the sale's.
+      if (sale.advanceTax > 0) {
+        const goods = sale.lines.reduce((sum, l) => sum + l.billAmount, 0);
+        const back = sale.lines.reduce((sum, l) => sum + l.refundedAmount, 0);
+        const now = input.lines.reduce((sum, line) => {
+          const sold = sale.lines.find((l) => l.saleItemId === line.saleItemId);
+          if (!sold) return sum;
+          const taken = { lineQty: sold.soldQty, returnedQty: sold.returnedQty, qty: line.qty };
+          return sum + lineShare({ ...taken, lineAmount: sold.billAmount, returnedAmount: sold.refundedAmount });
+        }, 0);
+        advanceTax = goods > 0 ? Math.round((sale.advanceTax * (back + now)) / goods) - sale.advanceTaxReturned : 0;
+        advanceTax = Math.max(0, Math.min(advanceTax, sale.advanceTax - sale.advanceTaxReturned));
+      }
       const linesById = new Map(sale.lines.map((l) => [l.saleItemId, l]));
       const seen = new Set<string>();
 
@@ -90,6 +107,7 @@ export async function createSaleReturn(
           qty: line.qty,
           refund: lineShare({ ...taken, lineAmount: sold.billAmount, returnedAmount: sold.refundedAmount }),
           tax: lineShare({ ...taken, lineAmount: sold.lineTax, returnedAmount: sold.returnedTax }),
+          furtherTax: lineShare({ ...taken, lineAmount: sold.lineFurtherTax, returnedAmount: sold.returnedFurtherTax }),
           restock: line.restock,
           costTotal:
             sold.costTotal == null
@@ -124,6 +142,7 @@ export async function createSaleReturn(
           qty: line.qty,
           refund: toPaisa(line.qty * line.unitRefund!),
           tax: 0,
+          furtherTax: 0,
           restock: line.restock,
           costTotal: null,
         });
@@ -136,7 +155,7 @@ export async function createSaleReturn(
       prepared.forEach((l, i) => (l.tax = taxes[i]!));
     }
 
-    const total = prepared.reduce((sum, l) => sum + l.refund, 0);
+    const total = prepared.reduce((sum, l) => sum + l.refund, 0) + advanceTax;
     if (input.refundMethod === "khata" && !partyId) {
       throw new Error("Choose a customer to give the refund on their khata, or refund in cash.");
     }
@@ -158,6 +177,8 @@ export async function createSaleReturn(
       date: input.date,
       total,
       tax: prepared.reduce((sum, l) => sum + l.tax, 0),
+      furtherTax: prepared.reduce((sum, l) => sum + l.furtherTax, 0),
+      advanceTax,
       refundMethod: input.refundMethod,
       accountId: input.refundMethod === "cash" ? ctx.cashAccountId : null,
       reason: input.reason || null,
@@ -199,6 +220,7 @@ export async function createSaleReturn(
         qty: line.qty,
         refund: line.refund,
         tax: line.tax,
+        furtherTax: line.furtherTax,
         restock,
         costTotal,
       });
@@ -232,8 +254,9 @@ export async function createSaleReturn(
       createdBy: ctx.createdBy,
       fromLedgers: [{ refType: "sale_return", refIds: [saleReturn.id] }],
       lines: [
-        { account: "sales", amount: saleReturn.total - saleReturn.tax },
-        { account: "tax_payable", amount: saleReturn.tax },
+        { account: "sales", amount: saleReturn.total - saleReturn.tax - saleReturn.furtherTax - saleReturn.advanceTax },
+        { account: "tax_payable", amount: saleReturn.tax + saleReturn.furtherTax },
+        { account: "advance_tax_payable", amount: saleReturn.advanceTax },
         { account: "cogs", amount: -restockedValue },
         { account: "customer_credit", amount: input.refundMethod === "exchange" ? -saleReturn.total : 0 },
       ],

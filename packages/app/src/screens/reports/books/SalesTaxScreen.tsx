@@ -59,7 +59,7 @@ export function SalesTaxScreen() {
     });
     downloadTable(
       which === "sales" ? "sales-register-annex-c" : "purchase-register-annex-a",
-      annexColumns(t),
+      annexColumns(t, which),
       numbered(lines),
       format,
     );
@@ -96,7 +96,8 @@ export function SalesTaxScreen() {
 
 function Summary({ report }: { report: SalesTaxReport }) {
   const { t } = useTranslation("salesTax");
-  const differs = Math.abs(report.outputTax - report.books.outputTax) + Math.abs(report.inputTax - report.books.inputTax);
+  const differs =
+    Math.abs(report.outputTax + report.furtherTax - report.books.outputTax) + Math.abs(report.inputTax - report.books.inputTax);
   if (!report.output.length && !report.input.length) {
     return <EmptyState icon={Percent} title={t("empty.title")} description={t("empty.description")} />;
   }
@@ -121,6 +122,7 @@ function Summary({ report }: { report: SalesTaxReport }) {
       <Card className="flex max-w-xl flex-col gap-2">
         <h2 className="text-body font-semibold text-neutral-900">{t("working.title")}</h2>
         <Line label={t("working.output")} paisa={report.outputTax} />
+        {report.furtherTax !== 0 && <Line label={t("working.furtherTax")} paisa={report.furtherTax} />}
         <Line
           label={t("working.claimable")}
           hint={t("working.capHint", { percent: report.capPercent })}
@@ -230,6 +232,7 @@ function RateTable({ title, hint, rows }: { title: string; hint: string; rows: T
 function Register({ lines, more }: { lines: TaxRegisterLine[]; more: boolean }) {
   const { t } = useTranslation("salesTax");
   const rows = React.useMemo(() => numbered(lines), [lines]);
+  const hasFurtherTax = lines.some((l) => l.furtherTax !== 0);
   const money = (paisa: number) => (
     <span dir="ltr" className="tabular-nums">
       {formatMoney(paisa)}
@@ -301,6 +304,16 @@ function Register({ lines, more }: { lines: TaxRegisterLine[]; more: boolean }) 
             align: "end",
             render: (l) => money(l.tax),
           },
+          ...(hasFurtherTax
+            ? [
+                {
+                  key: "furtherTax",
+                  header: t("register.furtherTax"),
+                  align: "end" as const,
+                  render: (l: RegisterRow) => money(l.furtherTax),
+                },
+              ]
+            : []),
         ]}
       />
     </div>
@@ -310,7 +323,7 @@ function Register({ lines, more }: { lines: TaxRegisterLine[]; more: boolean }) 
 const CNIC = /^\d{5}-\d{7}-\d$/;
 
 /** The FBR annex columns (Annex-C for sales, Annex-A for purchases): NTN and CNIC apart, plain numbers for Excel. */
-function annexColumns(t: TFunction) {
+function annexColumns(t: TFunction, which: TaxRegister) {
   return [
     { header: t("salesTax:annex.sr"), get: (l: RegisterRow) => l.sr },
     {
@@ -354,5 +367,6 @@ function annexColumns(t: TFunction) {
       header: t("salesTax:annex.tax"),
       get: (l: RegisterRow) => csvMoney(l.tax),
     },
+    ...(which === "sales" ? [{ header: t("salesTax:annex.furtherTax"), get: (l: RegisterRow) => csvMoney(l.furtherTax) }] : []),
   ];
 }

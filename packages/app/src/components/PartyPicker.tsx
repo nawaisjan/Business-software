@@ -17,6 +17,9 @@ export interface PickedParty {
   creditDays?: number | null;
   /** Customer, supplier or both (reports pick what to show by it). */
   type?: PartyType;
+  /** For the live bill totals: an STRN means no further tax; advanceTax adds 236H. */
+  strn?: string | null;
+  advanceTax?: boolean;
 }
 
 interface PartyPickerProps {
@@ -52,6 +55,8 @@ const toPicked = (party: PartyRow): PickedParty => ({
   address: party.address,
   creditDays: party.creditDays,
   type: party.type,
+  strn: party.strn,
+  advanceTax: party.advanceTax,
 });
 
 /** Shared by New Sale and Purchases — the "none selected" option's label is the only thing that differs. */

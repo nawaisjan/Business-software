@@ -33,18 +33,29 @@ import { useErrorToast } from "../lib/use-error-toast";
 import { ipcErrorMessage } from "../lib/errors";
 import { taxTypeLabel } from "../lib/tax";
 import { useReportUnsaved } from "../lib/unsaved-changes";
+import { ProvinceSelect } from "./ProvinceSelect";
+
+/** A rate field in percent (18, 0.5). */
+const PercentInput = React.forwardRef<HTMLInputElement, React.ComponentProps<typeof Input>>((props, ref) => (
+  <Input ref={ref} type="number" step="0.01" min={0} max={100} className="max-w-40" {...props} />
+));
+PercentInput.displayName = "PercentInput";
 
 function settingsValues(business: BusinessProfile): UpdateTaxSettingsInput {
   return {
     salesTaxEnabled: business.salesTaxEnabled,
     pricesIncludeTax: business.pricesIncludeTax,
     strn: business.strn ?? "",
+    province: business.province,
+    furtherTaxPercent: business.furtherTaxRate / 100,
+    advanceTaxPercent: business.advanceTaxRate / 100,
   };
 }
 
 /**
- * Settings → Sales tax (plans/research/sales-tax.md): off by default; when on, how prices work,
- * the STRN, and the shop's tax types (picked per item).
+ * Settings → Sales tax (plans/research/sales-tax.md, fbr-integration.md): off by default; when on, how
+ * prices work, the STRN, province, further tax and the shop's tax types (picked per item). Advance
+ * income tax (236H) shows always: a shop can collect it without charging sales tax.
  */
 export function TaxSettingsCard({ business }: { business: BusinessProfile }) {
   const { t } = useTranslation(["settings", "common"]);
@@ -57,6 +68,7 @@ export function TaxSettingsCard({ business }: { business: BusinessProfile }) {
     watch,
     setValue,
     reset,
+    control,
     formState: { errors, isDirty },
   } = useForm<UpdateTaxSettingsInput>({
     resolver: zodResolver(updateTaxSettingsSchema),
@@ -114,8 +126,32 @@ export function TaxSettingsCard({ business }: { business: BusinessProfile }) {
               {...register("strn")}
               error={errors.strn?.message}
             />
+            <Controller
+              control={control}
+              name="province"
+              render={({ field }) => (
+                <ProvinceSelect
+                  label={t("settings:tax.province")}
+                  hint={t("settings:tax.provinceHint")}
+                  value={field.value}
+                  onChange={field.onChange}
+                />
+              )}
+            />
+            <PercentInput
+              label={t("settings:tax.furtherTax")}
+              hint={t("settings:tax.furtherTaxHint")}
+              {...register("furtherTaxPercent", numberField)}
+              error={errors.furtherTaxPercent?.message}
+            />
           </>
         )}
+        <PercentInput
+          label={t("settings:tax.advanceTax")}
+          hint={t("settings:tax.advanceTaxHint")}
+          {...register("advanceTaxPercent", numberField)}
+          error={errors.advanceTaxPercent?.message}
+        />
         <div className="flex justify-end">
           <Button type="submit" disabled={!isDirty} isLoading={save.isPending}>
             <Save className="h-4 w-4" aria-hidden="true" />
@@ -341,12 +377,8 @@ function TaxTypeModal({ type, onClose }: { type: TaxType | "new" | null; onClose
           )}
         />
         {kind !== "exempt" && (
-          <Input
+          <PercentInput
             label={t("settings:tax.rate")}
-            type="number"
-            step="0.01"
-            min={0}
-            max={100}
             required
             {...register("ratePercent", numberField)}
             error={errors.ratePercent?.message}

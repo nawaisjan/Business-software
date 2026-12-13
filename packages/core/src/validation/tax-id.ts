@@ -17,3 +17,11 @@ export const taxIdSchema = z
     return z.NEVER;
   })
   .optional();
+
+/** A sales tax registration number (STRN). Blank = not given. */
+export const strnSchema = z
+  .string()
+  .trim()
+  .max(20)
+  .regex(/^[0-9A-Za-z-]*$/, "STRN can only contain letters, digits and dashes")
+  .optional();

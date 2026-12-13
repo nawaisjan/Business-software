@@ -2,7 +2,7 @@
 import { mysqlTable, varchar, bigint, boolean } from "drizzle-orm/mysql-core";
 import { id, createdAt, foreignId, editStamps } from "./_helpers";
 import { businesses } from "./businesses";
-import { PARTY_TYPES } from "@business-suite/types";
+import { PARTY_TYPES, PROVINCES } from "@business-suite/types";
 
 /**
  * Customers and suppliers (khata). openingBalance is in paisa, positive = they owe you.
@@ -20,6 +20,12 @@ export const parties = mysqlTable("parties", {
   address: varchar("address", { length: 255 }),
   /** NTN (1234567-8) or CNIC (12345-1234567-1); null = not given. Printed on tax invoices and the sales tax registers. */
   taxId: varchar("tax_id", { length: 255 }),
+  /** Sales tax registration number; a customer with one is "registered" (no further tax on their bills). */
+  strn: varchar("strn", { length: 255 }),
+  /** FBR province; null = not given (the business's own is used). */
+  province: varchar("province", { length: 32, enum: PROVINCES }),
+  /** Add advance income tax (s.236H) to this customer's bills, at the business's rate. For retailers. */
+  advanceTax: boolean("advance_tax").notNull().default(false),
   openingBalance: bigint("opening_balance", { mode: "number" }).notNull().default(0),
   /** Paisa; null = no limit. Going over only warns (plans/research/credit-control.md). */
   creditLimit: bigint("credit_limit", { mode: "number" }),

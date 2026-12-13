@@ -64,5 +64,9 @@
   "walkIn": "Aam gahak",
   "noteNo": "Note No.",
   "cash": "Naqd",
-  "paidWith": "Ada shuda ({{account}})"
+  "paidWith": "Ada shuda ({{account}})",
+  "furtherTax": "Further tax",
+  "advanceTax": "Advance tax (236H)",
+  "buyerStrn": "STRN: {{value}}",
+  "hsCode": "HS code: {{value}}"
 }

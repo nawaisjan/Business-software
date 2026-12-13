@@ -273,5 +273,17 @@
     "madeAgain": "Made again",
     "open": "Open",
     "startEmpty": "Start empty"
-  }
+  },
+  "provinces": {
+    "punjab": "Punjab",
+    "sindh": "Sindh",
+    "kpk": "Khyber Pakhtunkhwa",
+    "balochistan": "Balochistan",
+    "islamabad": "Islamabad",
+    "gilgit_baltistan": "Gilgit-Baltistan",
+    "ajk": "Azad Jammu and Kashmir",
+    "choose": "Choose province"
+  },
+  "furtherTax": "Further tax",
+  "advanceTax": "Advance tax (236H)"
 }

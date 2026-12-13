@@ -572,7 +572,20 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
 
     partiesUpdate: async (s, input: UpdatePartyInput) => {
       const { before, after } = await updateParty(db, requireContext(s).business.id, input);
-      const fields = ["name", "type", "phone", "address", "area", "creditLimit", "creditDays", "remindersOff"] as const;
+      const fields = [
+        "name",
+        "type",
+        "phone",
+        "address",
+        "taxId",
+        "strn",
+        "province",
+        "advanceTax",
+        "area",
+        "creditLimit",
+        "creditDays",
+        "remindersOff",
+      ] as const;
       const changes = Object.fromEntries(
         fields.filter((f) => before[f] !== after[f]).map((f) => [f, { from: before[f], to: after[f] }]),
       );
@@ -1853,6 +1866,9 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
         salesTaxEnabled: b.salesTaxEnabled,
         pricesIncludeTax: b.pricesIncludeTax,
         strn: b.strn,
+        province: b.province,
+        furtherTaxRate: b.furtherTaxRate,
+        advanceTaxRate: b.advanceTaxRate,
       });
       await audit(s, {
         action: "settings.update",

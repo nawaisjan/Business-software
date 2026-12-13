@@ -7,7 +7,11 @@ import { updateRow, withTransaction } from "../lib/db";
 import { canonicalArea } from "./party-areas";
 
 /** Saves a party's details; returns the row before and after (for the activity log). */
-export async function updateParty(db: DbClient, businessId: string, rawInput: UpdatePartyInput): Promise<{ before: Party; after: Party }> {
+export async function updateParty(
+  db: DbClient,
+  businessId: string,
+  rawInput: UpdatePartyInput,
+): Promise<{ before: Party; after: Party }> {
   const input = updatePartySchema.parse(rawInput);
   return withTransaction(db, async (tx) => {
     const before = (
@@ -23,6 +27,9 @@ export async function updateParty(db: DbClient, businessId: string, rawInput: Up
       phone: blankToNull(input.phone),
       address: blankToNull(input.address),
       taxId: blankToNull(input.taxId),
+      strn: blankToNull(input.strn),
+      province: input.province ?? null,
+      advanceTax: input.advanceTax ?? before.advanceTax,
       creditLimit: input.creditLimit != null ? toPaisa(input.creditLimit) : null,
       creditDays: input.creditDays ?? null,
       area: await canonicalArea(tx, businessId, input.area),

@@ -21,6 +21,9 @@ export interface ReturnableLine {
   /** Paisa of sales tax inside billAmount, and how much of it earlier returns gave back. */
   lineTax: number;
   returnedTax: number;
+  /** Paisa of further tax inside billAmount, and how much of it earlier returns gave back. */
+  lineFurtherTax: number;
+  returnedFurtherTax: number;
   /** Paisa of cost the line carried, and how much earlier returns took (null = unknown). */
   costTotal: number | null;
   returnedCost: number;
@@ -38,6 +41,9 @@ export interface ReturnableSale {
   cashRefunded: number;
   /** Paisa returned so far, any method. */
   returnedTotal: number;
+  /** Advance income tax (s.236H) on the sale, and how much of it earlier returns gave back. */
+  advanceTax: number;
+  advanceTaxReturned: number;
   /** The most that can still be refunded in cash (what was paid minus cash already refunded). */
   cashRefundCap: number;
   lines: ReturnableLine[];
@@ -59,6 +65,7 @@ export async function getReturnableSale(db: Db, businessId: string, saleId: stri
         partyName: parties.name,
         subtotal: sales.subtotal,
         total: sales.total,
+        advanceTax: sales.advanceTax,
         voidedAt: sales.voidedAt,
       })
       .from(sales)
@@ -79,6 +86,7 @@ export async function getReturnableSale(db: Db, businessId: string, saleId: stri
       lineTotal: saleItems.lineTotal,
       amount: saleItems.amount,
       tax: saleItems.tax,
+      furtherTax: saleItems.furtherTax,
       costTotal: saleItems.costTotal,
     })
     .from(saleItems)
@@ -93,6 +101,7 @@ export async function getReturnableSale(db: Db, businessId: string, saleId: stri
           qty: sql<number>`SUM(${saleReturnItems.qty})`,
           refund: sql<number>`SUM(${saleReturnItems.refund})`,
           tax: sql<number>`SUM(${saleReturnItems.tax})`,
+          furtherTax: sql<number>`SUM(${saleReturnItems.furtherTax})`,
           cost: sql<number>`COALESCE(SUM(${saleReturnItems.costTotal}), 0)`,
         })
         .from(saleReturnItems)
@@ -131,6 +140,7 @@ export async function getReturnableSale(db: Db, businessId: string, saleId: stri
       // Cash and exchange credit both gave paid money back (khata only reduced what's owed).
       cash: sql<number>`COALESCE(SUM(CASE WHEN ${saleReturns.refundMethod} IN ('cash', 'exchange') THEN ${saleReturns.total} ELSE 0 END), 0)`,
       all: sql<number>`COALESCE(SUM(${saleReturns.total}), 0)`,
+      advanceTax: sql<number>`COALESCE(SUM(${saleReturns.advanceTax}), 0)`,
     })
     .from(saleReturns)
     .where(and(eq(saleReturns.saleId, saleId), isNull(saleReturns.voidedAt)));
@@ -154,6 +164,8 @@ export async function getReturnableSale(db: Db, businessId: string, saleId: stri
     paid,
     cashRefunded,
     returnedTotal: refunds?.all ?? 0,
+    advanceTax: sale.advanceTax,
+    advanceTaxReturned: Number(refunds?.advanceTax ?? 0),
     cashRefundCap: Math.max(0, paid + creditUsed - cashRefunded),
     lines: lines.map((line, i) => {
       const r = returnedBy.get(line.saleItemId);
@@ -171,6 +183,8 @@ export async function getReturnableSale(db: Db, businessId: string, saleId: stri
         refundedAmount: r?.refund ?? 0,
         lineTax: line.tax,
         returnedTax: r?.tax ?? 0,
+        lineFurtherTax: line.furtherTax,
+        returnedFurtherTax: Number(r?.furtherTax ?? 0),
         costTotal: line.costTotal,
         returnedCost: r?.cost ?? 0,
       };

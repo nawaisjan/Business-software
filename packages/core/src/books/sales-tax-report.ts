@@ -49,6 +49,8 @@ export interface TaxRegisterLine {
   rate: number | null;
   kind: TaxKind | null;
   tax: number;
+  /** Further tax on a sale to an unregistered buyer (paisa); 0 on purchases. */
+  furtherTax: number;
 }
 
 export interface SalesTaxReport {
@@ -57,6 +59,8 @@ export interface SalesTaxReport {
   /** Purchases per rate after debit notes. */
   input: TaxSummaryRow[];
   outputTax: number;
+  /** Further tax charged to unregistered buyers; paid in full, input tax never comes off it. */
+  furtherTax: number;
   inputTax: number;
   /** Input tax set off this period: at most 90% of the output tax (Sales Tax Act s.8B); minus when debit notes outweigh purchases. */
   claimable: number;
@@ -64,9 +68,9 @@ export interface SalesTaxReport {
   capPercent: number;
   /** Input tax left over for later months. */
   carriedForward: number;
-  /** Output tax minus what's claimed; minus = nothing to pay. */
+  /** Output tax plus further tax, minus what's claimed; minus = nothing to pay. */
   toPay: number;
-  /** The same two figures from the books ("Sales tax collected" and "Sales tax paid on purchases"). */
+  /** From the books: "Sales tax collected" (output tax plus further tax) and "Sales tax paid on purchases". */
   books: { outputTax: number; inputTax: number };
 }
 
@@ -104,6 +108,7 @@ async function salesLines(db: DbClient, businessId: string, p: Period): Promise<
     rate: saleItems.taxRate,
     kind: saleItems.taxKind,
     tax: saleItems.tax,
+    furtherTax: saleItems.furtherTax,
   };
   const sold = await db
     .select(line)
@@ -127,6 +132,7 @@ async function salesLines(db: DbClient, businessId: string, p: Period): Promise<
       rate: saleItems.taxRate,
       kind: saleItems.taxKind,
       tax: saleReturnItems.tax,
+      furtherTax: saleReturnItems.furtherTax,
     })
     .from(saleReturns)
     .innerJoin(saleReturnItems, eq(saleReturnItems.returnId, saleReturns.id))
@@ -149,10 +155,11 @@ async function salesLines(db: DbClient, businessId: string, p: Period): Promise<
         partyTaxId: l.partyTaxId,
         itemName: l.itemName,
         qty: sign * l.qty,
-        value: sign * (Number(l.amount ?? 0) - tax) || 0,
+        value: sign * (Number(l.amount ?? 0) - tax - l.furtherTax) || 0,
         rate: l.rate,
         kind: l.kind,
         tax: sign * tax || 0,
+        furtherTax: sign * l.furtherTax || 0,
       };
     }),
     ...returned.map((l): TaxRegisterLine => {
@@ -165,10 +172,11 @@ async function salesLines(db: DbClient, businessId: string, p: Period): Promise<
         partyTaxId: l.partyTaxId,
         itemName: l.itemName,
         qty: sign * l.qty,
-        value: sign * (l.refund - l.tax) || 0,
+        value: sign * (l.refund - l.tax - l.furtherTax) || 0,
         rate: l.rate,
         kind: l.kind,
         tax: sign * l.tax || 0,
+        furtherTax: sign * l.furtherTax || 0,
       };
     }),
   ];
@@ -235,6 +243,7 @@ async function purchaseLines(db: DbClient, businessId: string, p: Period): Promi
         rate: l.rate,
         kind: l.kind,
         tax: sign * l.tax || 0,
+        furtherTax: 0,
       };
     }),
     ...returned.map((l): TaxRegisterLine => {
@@ -251,6 +260,7 @@ async function purchaseLines(db: DbClient, businessId: string, p: Period): Promi
         rate: l.rate,
         kind: l.kind,
         tax: sign * l.tax || 0,
+        furtherTax: 0,
       };
     }),
   ];
@@ -266,9 +276,11 @@ const taxOf = (rows: TaxSummaryRow[]) => rows.reduce((s, r) => s + r.tax, 0);
 /** Output tax, input tax and what to pay FBR for a period, with the books' figures to check against. */
 export async function getSalesTaxReport(db: DbClient, businessId: string, period: Period): Promise<SalesTaxReport> {
   checkPeriod(period);
-  const output = summary(await registerLines(db, businessId, "sales", period));
+  const sold = await registerLines(db, businessId, "sales", period);
+  const output = summary(sold);
   const input = summary(await registerLines(db, businessId, "purchases", period));
   const outputTax = taxOf(output);
+  const furtherTax = sold.reduce((s, l) => s + l.furtherTax, 0);
   const inputTax = taxOf(input);
   // Input tax returned to suppliers (debit notes) with nothing bought this period still comes off what's claimed.
   const cap = Math.floor((Math.max(0, outputTax) * INPUT_TAX_CAP_PERCENT) / 100);
@@ -292,11 +304,12 @@ export async function getSalesTaxReport(db: DbClient, businessId: string, period
     output,
     input,
     outputTax,
+    furtherTax,
     inputTax,
     claimable,
     capPercent: INPUT_TAX_CAP_PERCENT,
     carriedForward: inputTax - claimable,
-    toPay: outputTax - claimable,
+    toPay: outputTax + furtherTax - claimable,
     books: { outputTax: -booked("tax_payable") || 0, inputTax: booked("input_tax") },
   };
 }

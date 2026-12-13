@@ -2,7 +2,7 @@ import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { formatMoney, type BillLanguage } from "@business-suite/types";
+import { formatMoney, type BillLanguage, type Province } from "@business-suite/types";
 import type { SaleDetail } from "@business-suite/core";
 import { billTaxSummary, type TaxedLine, type TaxSummaryRow } from "@business-suite/core/client";
 import { isRtlLanguage } from "./i18n";
@@ -22,16 +22,30 @@ export interface Bill {
     name: string;
     phone?: string | null;
     address?: string | null;
-    /** NTN or CNIC, printed on a tax invoice. */
+    /** NTN or CNIC, STRN and province, printed on a tax invoice. */
     taxId?: string | null;
+    strn?: string | null;
+    province?: Province | null;
   } | null;
   cashierName?: string | null;
-  /** `amount` = qty × rate; `tax` only on a bill that charged sales tax per line. */
+  /** `amount` = qty × rate; `tax` only on a bill that charged sales tax per line, with any further tax beside it. */
   /** qty and unitPrice are per `unit` (a pack such as "Carton") when the line was sold in one. */
-  lines: { name: string; qty: number; unit?: string | null; unitPrice: number; amount: number; tax?: TaxedLine | null }[];
+  lines: {
+    name: string;
+    qty: number;
+    unit?: string | null;
+    unitPrice: number;
+    amount: number;
+    tax?: TaxedLine | null;
+    furtherTax?: number;
+    hsCode?: string | null;
+  }[];
   subtotal: number;
   discount: number;
   tax: number;
+  /** Further tax (a buyer with no STRN) and advance income tax (236H), both inside `total`. */
+  furtherTax?: number;
+  advanceTax?: number;
   /** Extra charges on top of the goods (delivery, packing) and what they were for. */
   charges?: number;
   chargesLabel?: string | null;
@@ -73,6 +87,8 @@ export function billFromSale(sale: SaleDetail, options: { duplicate?: boolean; c
           phone: sale.partyPhone,
           address: sale.partyAddress,
           taxId: sale.partyTaxId,
+          strn: sale.partyStrn,
+          province: sale.partyProvince,
         }
       : null,
     cashierName: sale.cashierName,
@@ -85,12 +101,16 @@ export function billFromSale(sale: SaleDetail, options: { duplicate?: boolean; c
       amount: l.lineTotal,
       tax:
         sale.pricesIncludeTax != null && l.amount != null
-          ? { rate: l.taxRate, kind: l.taxKind, taxable: l.amount - l.tax, tax: l.tax }
+          ? { rate: l.taxRate, kind: l.taxKind, taxable: l.amount - l.tax - l.furtherTax, tax: l.tax }
           : null,
+      furtherTax: l.furtherTax,
+      hsCode: l.hsCode,
     })),
     subtotal: sale.subtotal,
     discount: sale.discount,
     tax: sale.tax,
+    furtherTax: sale.furtherTax,
+    advanceTax: sale.advanceTax,
     charges: sale.charges,
     chargesLabel: sale.chargesLabel,
     dueDate: sale.dueDate,

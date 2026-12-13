@@ -1,7 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import type { TaxType } from "@business-suite/db";
-import { lineTaxRule, type InvoiceTaxMode, type TaxRule } from "@business-suite/core/client";
+import {
+  extraTaxRates,
+  lineTaxRule,
+  type InvoiceExtraTaxes,
+  type InvoiceTaxMode,
+  type TaxRule,
+} from "@business-suite/core/client";
 
 /** "Standard (18%)", "Exempt": how a tax type reads in a list or picker. */
 export function taxTypeLabel(t: TFunction, type: Pick<TaxType, "name" | "rate" | "kind">): string {
@@ -15,6 +21,8 @@ export function taxTypeLabel(t: TFunction, type: Pick<TaxType, "name" | "rate" |
 export function useBillTax(): {
   mode: InvoiceTaxMode | undefined;
   ruleFor: (taxTypeId: string | null | undefined) => TaxRule | null;
+  /** Further tax and 236H for this customer (none for a walk-in). */
+  extraFor: (customer: { strn?: string | null; advanceTax?: boolean } | null) => InvoiceExtraTaxes;
 } {
   const { data: status } = useQuery({ queryKey: ["onboarding-status"], queryFn: () => window.api.getOnboardingStatus() });
   const business = status?.business;
@@ -23,5 +31,6 @@ export function useBillTax(): {
   return {
     mode: enabled ? { pricesIncludeTax: business!.pricesIncludeTax } : undefined,
     ruleFor: (taxTypeId) => (enabled ? lineTaxRule(taxTypeId, types) : null),
+    extraFor: (customer) => (business ? extraTaxRates(business, customer) : {}),
   };
 }

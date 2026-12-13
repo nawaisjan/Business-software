@@ -12,6 +12,7 @@ import type { PartyType } from "@business-suite/types";
 import { numberField } from "../lib/form-number";
 import { invalidateBusinessData } from "../lib/invalidate";
 import { useErrorToast } from "../lib/use-error-toast";
+import { ProvinceSelect } from "./ProvinceSelect";
 
 const NEW_PARTY: CreatePartyInput = {
   name: "",
@@ -28,6 +29,9 @@ function toFormValues(party: Party): CreatePartyInput {
     phone: party.phone ?? "",
     address: party.address ?? "",
     taxId: party.taxId ?? "",
+    strn: party.strn ?? "",
+    province: party.province,
+    advanceTax: party.advanceTax,
     type: party.type,
     openingBalance: 0,
     creditLimit: party.creditLimit != null ? toRupees(party.creditLimit) : undefined,
@@ -89,6 +93,12 @@ export function PartyFormModal({
     queryFn: () => window.api.listPartyAreas(),
     enabled: open,
   });
+  // Tax fields only for a shop that uses them (Settings → Sales tax).
+  const { data: status } = useQuery({
+    queryKey: ["onboarding-status"],
+    queryFn: () => window.api.getOnboardingStatus(),
+    enabled: open,
+  });
 
   const mutation = useMutation({
     mutationFn: ({ openingBalance, ...details }: CreatePartyInput) =>
@@ -109,6 +119,8 @@ export function PartyFormModal({
   const submit = handleSubmit((values) => mutation.mutate(values));
   // Credit terms and reminders are about money they owe us: customers, and parties on both sides.
   const sellsToThem = watch("type") !== "supplier";
+  const salesTax = status?.business.salesTaxEnabled ?? false;
+  const advanceTaxRate = status?.business.advanceTaxRate ?? 0;
 
   return (
     <Modal
@@ -175,14 +187,32 @@ export function PartyFormModal({
               ))}
             </datalist>
           </div>
-          <Input
-            label={t("parties:form.taxId")}
-            maxLength={20}
-            inputMode="numeric"
-            {...register("taxId")}
-            error={errors.taxId?.message}
-            hint={t("parties:form.taxIdHint")}
-          />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Input
+              label={t("parties:form.taxId")}
+              maxLength={20}
+              inputMode="numeric"
+              {...register("taxId")}
+              error={errors.taxId?.message}
+              hint={t("parties:form.taxIdHint")}
+            />
+            {salesTax && (
+              <Input
+                label={t("parties:form.strn")}
+                maxLength={20}
+                {...register("strn")}
+                error={errors.strn?.message}
+                hint={t(sellsToThem ? "parties:form.strnHint" : "parties:form.strnHintSupplier")}
+              />
+            )}
+          </div>
+          {salesTax && (
+            <ProvinceSelect
+              label={t("parties:form.province")}
+              value={watch("province")}
+              onChange={(v) => setValue("province", v, { shouldDirty: true })}
+            />
+          )}
           {!editing && (
             <Input
               label={t("parties:form.openingBalance")}
@@ -215,6 +245,13 @@ export function PartyFormModal({
                 hint={t("parties:form.creditDaysHint")}
               />
             </div>
+          )}
+          {sellsToThem && (advanceTaxRate > 0 || watch("advanceTax")) && (
+            <Checkbox
+              label={t("parties:form.advanceTax", { rate: advanceTaxRate / 100 })}
+              hint={t("parties:form.advanceTaxHint")}
+              {...register("advanceTax")}
+            />
           )}
           {sellsToThem && (
             <Checkbox

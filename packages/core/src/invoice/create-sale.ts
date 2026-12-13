@@ -10,7 +10,7 @@ import { settleSalePayment } from "./settle-sale-payment";
 import { resolveWarehouse } from "../lib/owned";
 import { withTransaction, insertRow, type Db } from "../lib/db";
 import { postJournal } from "../books/post-journal";
-import { billTaxRules } from "../tax/tax-types";
+import { billExtraTaxes, billTaxRules } from "../tax/tax-types";
 import { checkStockFor, serviceItemIds } from "../inventory/service-items";
 import { checkSoldAtBranch } from "../inventory/item-branches";
 import { billDueDate, checkBillDate } from "../lib/bill-date";
@@ -62,6 +62,7 @@ export async function createSaleInTx(tx: Db, ctx: CreateSaleContext, rawInput: C
     { percent: input.discountPercent, flatAmount: input.discountFlat != null ? toPaisa(input.discountFlat) : undefined },
     taxRules.mode,
     input.charges ? toPaisa(input.charges) : 0,
+    await billExtraTaxes(tx, ctx.businessId, input.partyId),
   );
 
   if ((ctx.amountReceived ?? 0) > 0 && !ctx.receivingAccountId) {
@@ -121,6 +122,8 @@ export async function createSaleInTx(tx: Db, ctx: CreateSaleContext, rawInput: C
     tax: totals.taxAmount,
     charges: totals.charges,
     chargesLabel: totals.charges > 0 ? input.chargesLabel || null : null,
+    furtherTax: totals.furtherTax,
+    advanceTax: totals.advanceTax,
     dueDate,
     total: totals.total,
     pricesIncludeTax: taxRules.mode?.pricesIncludeTax ?? null,
@@ -167,6 +170,7 @@ export async function createSaleInTx(tx: Db, ctx: CreateSaleContext, rawInput: C
       taxRate: lineRules[position]?.rate ?? null,
       taxKind: lineRules[position]?.kind ?? null,
       tax: lineTotals.tax,
+      furtherTax: lineTotals.furtherTax,
       amount: lineTotals.amount,
     });
   }
@@ -227,9 +231,11 @@ export async function createSaleInTx(tx: Db, ctx: CreateSaleContext, rawInput: C
     ],
     lines: [
       { account: "customer_credit", amount: payment.credit },
-      // Extra charges (delivery, packing) are sales income like the goods.
-      { account: "sales", amount: -(totals.total - totals.taxAmount) },
-      { account: "tax_payable", amount: -totals.taxAmount },
+      // Extra charges (delivery, packing) are sales income like the goods; the taxes are owed to FBR
+      // (further tax is sales tax; advance income tax has its own account).
+      { account: "sales", amount: -(totals.total - totals.taxAmount - totals.furtherTax - totals.advanceTax) },
+      { account: "tax_payable", amount: -(totals.taxAmount + totals.furtherTax) },
+      { account: "advance_tax_payable", amount: -totals.advanceTax },
       { account: "cogs", amount: cogs },
       // A walk-in has no khata: anything unpaid (only on old bills) is owed without a name.
       { account: "receivable", amount: input.partyId ? 0 : totals.total - payment.paid },

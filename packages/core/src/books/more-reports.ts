@@ -254,7 +254,7 @@ export async function getPartyTotals(
         .select({
           partyId: sales.partyId,
           name: parties.name,
-          amount: countedIn(sales, sql`${sales.total} - ${sales.tax}`, p),
+          amount: countedIn(sales, sql`${sales.total} - ${sales.tax} - ${sales.furtherTax} - ${sales.advanceTax}`, p),
         })
         .from(sales)
         .leftJoin(parties, eq(parties.id, sales.partyId))
@@ -271,7 +271,11 @@ export async function getPartyTotals(
         .select({
           partyId: saleReturns.partyId,
           name: parties.name,
-          amount: countedIn(saleReturns, sql`${saleReturns.total} - ${saleReturns.tax}`, p),
+          amount: countedIn(
+            saleReturns,
+            sql`${saleReturns.total} - ${saleReturns.tax} - ${saleReturns.furtherTax} - ${saleReturns.advanceTax}`,
+            p,
+          ),
         })
         .from(saleReturns)
         .leftJoin(parties, eq(parties.id, saleReturns.partyId))

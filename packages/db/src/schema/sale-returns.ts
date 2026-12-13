@@ -35,6 +35,10 @@ export const saleReturns = sqliteTable(
     total: integer("total").notNull(),
     /** Paisa of sales tax given back (inside total): the tax the returned lines had charged. */
     tax: integer("tax").notNull().default(0),
+    /** Paisa of further tax given back (inside total). */
+    furtherTax: integer("further_tax").notNull().default(0),
+    /** Paisa of advance income tax (s.236H) given back (inside total): the sale's, in proportion. */
+    advanceTax: integer("advance_tax").notNull().default(0),
     refundMethod: text("refund_method", { enum: REFUND_METHODS }).notNull(),
     /** Where cash came from (refundMethod "cash"). */
     accountId: foreignId("account_id").references(() => accounts.id),
@@ -76,6 +80,8 @@ export const saleReturnItems = sqliteTable(
     refund: integer("refund").notNull(),
     /** Paisa of sales tax inside this refund (its share of the sale line's tax). */
     tax: integer("tax").notNull().default(0),
+    /** Paisa of further tax inside this refund (its share of the sale line's). */
+    furtherTax: integer("further_tax").notNull().default(0),
     /** 1 = back on the shelf; 0 = damaged/not resellable (stock doesn't come back). */
     restock: integer("restock", { mode: "boolean" }).notNull(),
     /** Paisa of the sale line's cost these units carried (restocked: put back into stock value;

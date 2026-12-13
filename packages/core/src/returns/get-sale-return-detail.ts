@@ -12,19 +12,22 @@ export interface SaleReturnDetail {
   partyName: string | null;
   partyPhone: string | null;
   total: number;
-  /** Paisa of sales tax inside total. */
+  /** Paisa of sales tax, further tax and advance income tax (236H) inside total. */
   tax: number;
+  furtherTax: number;
+  advanceTax: number;
   /** How the original bill charged tax (null = no sales tax, or no bill): the note prints its tax the same way. */
   pricesIncludeTax: boolean | null;
   refundMethod: string;
   reason: string | null;
-  /** tax: paisa inside refund; taxRate/taxKind: the sale line's (null without the bill or sales tax). */
+  /** tax, furtherTax: paisa inside refund; taxRate/taxKind: the sale line's (null without the bill or sales tax). */
   lines: {
     itemName: string;
     qty: number;
     refund: number;
     restock: boolean;
     tax: number;
+    furtherTax: number;
     taxRate: number | null;
     taxKind: TaxKind | null;
   }[];
@@ -47,6 +50,8 @@ export async function getSaleReturnDetail(
         partyPhone: parties.phone,
         total: saleReturns.total,
         tax: saleReturns.tax,
+        furtherTax: saleReturns.furtherTax,
+        advanceTax: saleReturns.advanceTax,
         pricesIncludeTax: sales.pricesIncludeTax,
         refundMethod: saleReturns.refundMethod,
         reason: saleReturns.reason,
@@ -64,6 +69,7 @@ export async function getSaleReturnDetail(
       refund: saleReturnItems.refund,
       restock: saleReturnItems.restock,
       tax: saleReturnItems.tax,
+      furtherTax: saleReturnItems.furtherTax,
       taxRate: saleItems.taxRate,
       taxKind: saleItems.taxKind,
     })

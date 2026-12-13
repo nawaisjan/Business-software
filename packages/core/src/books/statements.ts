@@ -235,7 +235,7 @@ const CATEGORY_BY_ROLE: [CashFlowCategory, LedgerAccountRole[]][] = [
   ["starting", ["opening_balance_equity"]],
   ["loans", ["loan"]],
   ["owner", ["owner_capital", "drawings"]],
-  ["customers", ["receivable", "sales", "customer_credit", "discount_allowed", "tax_payable"]],
+  ["customers", ["receivable", "sales", "customer_credit", "discount_allowed", "tax_payable", "advance_tax_payable"]],
   ["suppliers", ["payable", "inventory", "input_tax", "discount_received"]],
   ["otherIncome", ["other_income"]],
   ["counted", ["cash_over_short"]],

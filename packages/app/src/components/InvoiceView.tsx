@@ -5,6 +5,7 @@ import { billTaxSummaryOf, useBillDesign, type Bill } from "../lib/bill";
 import { usePrintBusiness } from "../lib/use-print-business";
 import { DocumentHeader, PaymentDetailsBlock } from "./DocumentHeader";
 import {
+  BillAdvanceTaxRow,
   BillAmountInWords,
   BillChargesRow,
   BillFooter,
@@ -43,6 +44,7 @@ export function InvoiceView({ bill, preview }: { bill: Bill; /** On screen only:
   const taxSummary = billTaxSummaryOf(bill);
   const taxed = taxSummary != null;
   const paidBefore = taxSummary?.some((r) => r.kind === "paid_before");
+  const furtherTaxed = taxed && (bill.furtherTax ?? 0) > 0;
   // The bill's facts as label + value rows; a row with no value is left out.
   const details = (
     [
@@ -95,6 +97,10 @@ export function InvoiceView({ bill, preview }: { bill: Bill; /** On screen only:
           </p>
           {bill.party?.phone && <p className="text-caption text-neutral-600">{bill.party.phone}</p>}
           {bill.party?.taxId && <p className="text-caption text-neutral-600">{t("buyerTaxId", { value: bill.party.taxId })}</p>}
+          {bill.party?.strn && <p className="text-caption text-neutral-600">{t("buyerStrn", { value: bill.party.strn })}</p>}
+          {taxed && bill.party?.province && (
+            <p className="text-caption text-neutral-600">{t(`common:provinces.${bill.party.province}`)}</p>
+          )}
           {bill.party?.address && (
             <p dir="auto" className="text-caption text-neutral-600">
               {bill.party.address}
@@ -113,21 +119,29 @@ export function InvoiceView({ bill, preview }: { bill: Bill; /** On screen only:
         </dl>
       </div>
 
-      <table className={taxed ? "w-full table-fixed text-caption [&_td+td]:ps-2 [&_th+th]:ps-2" : "w-full table-fixed text-body"}>
+      {/* A tax invoice has many number columns: each takes the width of its figures and the item name the rest. */}
+      <table
+        className={
+          taxed
+            ? "w-full table-auto text-caption [&_td+td]:ps-2 [&_td:not(:nth-child(2))]:whitespace-nowrap [&_th+th]:ps-2"
+            : "w-full table-fixed text-body"
+        }
+      >
         <thead className="[display:table-header-group]">
           <tr className="bg-neutral-100 text-caption font-semibold text-neutral-700 [&>th]:py-2 [&>th:first-child]:ps-3 [&>th:last-child]:pe-3">
-            <th className="w-10 text-start">#</th>
+            <th className={taxed ? "text-start" : "w-10 text-start"}>#</th>
             <th className="text-start">{t("item")}</th>
-            <th className="w-16 text-end">{t("qty")}</th>
-            <th className={taxed ? "w-24 text-end" : "w-28 text-end"}>{t("rate")}</th>
+            <th className={taxed ? "text-end" : "w-16 text-end"}>{t("qty")}</th>
+            <th className={taxed ? "text-end" : "w-28 text-end"}>{t("rate")}</th>
             {taxed && (
               <>
-                <th className="w-24 text-end">{t("valueExclTax")}</th>
-                <th className="w-16 text-end">{t("taxRate")}</th>
-                <th className="w-20 text-end">{t("tax")}</th>
+                <th className="text-end">{t("valueExclTax")}</th>
+                <th className="text-end">{t("taxRate")}</th>
+                <th className="text-end">{t("tax")}</th>
+                {furtherTaxed && <th className="text-end">{t("furtherTax")}</th>}
               </>
             )}
-            <th className={taxed ? "w-24 text-end" : "w-32 text-end"}>{t("amount")}</th>
+            <th className={taxed ? "text-end" : "w-32 text-end"}>{t("amount")}</th>
           </tr>
         </thead>
         <tbody>
@@ -137,8 +151,13 @@ export function InvoiceView({ bill, preview }: { bill: Bill; /** On screen only:
               className="border-b border-neutral-200 [break-inside:avoid] [&>td:first-child]:ps-3 [&>td:last-child]:pe-3"
             >
               <td className="py-2 align-top text-neutral-500 tabular-nums">{i + 1}</td>
-              <td dir="auto" className="break-words py-2 align-top">
+              <td dir="auto" className="py-2 align-top [overflow-wrap:anywhere]">
                 {line.name}
+                {taxed && line.hsCode && (
+                  <span dir="ltr" className="block text-neutral-500 [overflow-wrap:normal]">
+                    {t("hsCode", { value: line.hsCode })}
+                  </span>
+                )}
               </td>
               <td className="py-2 text-end align-top tabular-nums">
                 {line.qty}
@@ -156,10 +175,13 @@ export function InvoiceView({ bill, preview }: { bill: Bill; /** On screen only:
                   <td className="py-2 text-end align-top">
                     {line.tax.kind === "charged" ? <Money paisa={line.tax.tax} /> : "—"}
                   </td>
+                  {furtherTaxed && (
+                    <td className="py-2 text-end align-top">{line.furtherTax ? <Money paisa={line.furtherTax} /> : "—"}</td>
+                  )}
                 </>
               )}
               <td className="py-2 text-end align-top font-medium">
-                <Money paisa={line.tax ? line.tax.taxable + line.tax.tax : line.amount} />
+                <Money paisa={line.tax ? line.tax.taxable + line.tax.tax + (line.furtherTax ?? 0) : line.amount} />
               </td>
             </tr>
           ))}
@@ -177,7 +199,7 @@ export function InvoiceView({ bill, preview }: { bill: Bill; /** On screen only:
         <BillKhata bill={bill} t={t} className="w-64 rounded-lg border border-neutral-200 p-3 text-caption" />
         <div className="ms-auto flex w-64 flex-col gap-1">
           {/* A tax invoice's lines are already after the discount, so the value without tax and the tax add up to the total. */}
-          {(bill.discount > 0 || (!taxed && bill.tax > 0) || (bill.charges ?? 0) > 0) && (
+          {(bill.discount > 0 || (!taxed && (bill.tax > 0 || (bill.advanceTax ?? 0) > 0)) || (bill.charges ?? 0) > 0) && (
             <BillRow label={t("subtotal")} className="text-neutral-600">
               <Money paisa={bill.subtotal} />
             </BillRow>
@@ -189,6 +211,7 @@ export function InvoiceView({ bill, preview }: { bill: Bill; /** On screen only:
           )}
           <BillTaxRows bill={bill} t={t} invoice className="text-neutral-600" />
           <BillChargesRow bill={bill} t={t} className="text-neutral-600" />
+          <BillAdvanceTaxRow bill={bill} t={t} className="text-neutral-600" />
           <BillRow label={t("total")} strong className="mt-1 border-y-2 border-neutral-900 py-1.5 text-headline">
             <Money paisa={bill.total} />
           </BillRow>

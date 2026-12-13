@@ -26,6 +26,10 @@ export const sales = sqliteTable(
     charges: integer("charges").notNull().default(0),
     /** What the extra charges were for ("Delivery"); null without charges. */
     chargesLabel: text("charges_label"),
+    /** Further tax on the bill (sum of the lines'); part of the total, booked with the sales tax. */
+    furtherTax: integer("further_tax").notNull().default(0),
+    /** Advance income tax (s.236H) added to this bill; part of the total, owed to FBR. */
+    advanceTax: integer("advance_tax").notNull().default(0),
     /** When an unpaid khata bill should be paid by (start of that day); null = paid at the counter or a walk-in. */
     dueDate: integer("due_date"),
     total: integer("total").notNull(),
@@ -92,7 +96,9 @@ export const saleItems = sqliteTable(
     taxKind: text("tax_kind", { enum: TAX_KINDS }),
     /** Sales tax the shop charged on this line (paisa). */
     tax: integer("tax").notNull().default(0),
-    /** What the customer paid for this line: after its discount share, with its tax (paisa). */
+    /** Further tax on this line (paisa): a customer without an STRN; inside amount. */
+    furtherTax: integer("further_tax").notNull().default(0),
+    /** What the customer paid for this line: after its discount share, with its tax and further tax (paisa). */
     amount: integer("amount"),
   },
   (t) => ({

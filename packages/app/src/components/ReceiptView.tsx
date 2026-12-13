@@ -5,6 +5,7 @@ import { businessContactLines, usePrintBusiness } from "../lib/use-print-busines
 import { useDeviceSettings } from "../lib/device-settings";
 import { useBillDesign, type Bill } from "../lib/bill";
 import {
+  BillAdvanceTaxRow,
   BillChargesRow,
   BillDueLine,
   BillBarcode,
@@ -159,6 +160,7 @@ export const ReceiptView = React.forwardRef<
         )}
         <BillTaxRows bill={bill} t={t} className="text-caption" />
         <BillChargesRow bill={bill} t={t} className="text-caption" />
+        <BillAdvanceTaxRow bill={bill} t={t} className="text-caption" />
         <BillRow label={showSubtotal ? t("total") : `${t("total")} · ${t("itemCount", { count: itemCount })}`} strong>
           <Money paisa={bill.total} className="text-headline" />
         </BillRow>

@@ -1026,6 +1026,15 @@ function useExportParties() {
           get: (p: PartyWithBalance) => p.taxId ?? "",
         },
         {
+          header: t("parties:import.fields.strn"),
+          get: (p: PartyWithBalance) => p.strn ?? "",
+        },
+        {
+          header: t("parties:import.fields.province"),
+          // In English whatever the screen language, so the file imports back.
+          get: (p: PartyWithBalance) => (p.province ? t(`common:provinces.${p.province}`, { lng: "en" }) : ""),
+        },
+        {
           header: t("parties:import.fields.area"),
           get: (p: PartyWithBalance) => p.area ?? "",
         },

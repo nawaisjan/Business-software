@@ -36,6 +36,10 @@ export const saleReturns = mysqlTable(
     total: bigint("total", { mode: "number" }).notNull(),
     /** Paisa of sales tax given back (inside total): the tax the returned lines had charged. */
     tax: bigint("tax", { mode: "number" }).notNull().default(0),
+    /** Paisa of further tax given back (inside total). */
+    furtherTax: bigint("further_tax", { mode: "number" }).notNull().default(0),
+    /** Paisa of advance income tax (s.236H) given back (inside total): the sale's, in proportion. */
+    advanceTax: bigint("advance_tax", { mode: "number" }).notNull().default(0),
     refundMethod: varchar("refund_method", { length: 32, enum: REFUND_METHODS }).notNull(),
     /** Where cash came from (refundMethod "cash"). */
     accountId: foreignId("account_id").references(() => accounts.id),
@@ -77,6 +81,8 @@ export const saleReturnItems = mysqlTable(
     refund: bigint("refund", { mode: "number" }).notNull(),
     /** Paisa of sales tax inside this refund (its share of the sale line's tax). */
     tax: bigint("tax", { mode: "number" }).notNull().default(0),
+    /** Paisa of further tax inside this refund (its share of the sale line's). */
+    furtherTax: bigint("further_tax", { mode: "number" }).notNull().default(0),
     /** 1 = back on the shelf; 0 = damaged/not resellable (stock doesn't come back). */
     restock: boolean("restock").notNull(),
     /** Paisa of the sale line's cost these units carried (restocked: put back into stock value;

@@ -151,6 +151,7 @@ export function PosScreen() {
         : undefined,
     billTax.mode,
     toPaisa(charges?.amount ?? 0),
+    billTax.extraFor(party),
   );
   const payment = usePaymentTenders("pos", paisa.total, !!party);
   const showProfit = useShowBillProfit();
@@ -737,7 +738,15 @@ export function PosScreen() {
         defaultName={newCustomer ?? undefined}
         onOpenChange={(open) => !open && setNewCustomer(null)}
         onSaved={(saved) =>
-          setParty({ id: saved.id, name: saved.name, phone: saved.phone, address: saved.address, creditDays: saved.creditDays })
+          setParty({
+            id: saved.id,
+            name: saved.name,
+            phone: saved.phone,
+            address: saved.address,
+            creditDays: saved.creditDays,
+            strn: saved.strn,
+            advanceTax: saved.advanceTax,
+          })
         }
       />
     </div>

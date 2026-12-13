@@ -32,7 +32,8 @@
     "capHint": "Up to {{percent}}% of output tax (Sales Tax Act, section 8B)",
     "toPay": "To pay FBR",
     "carried": "Input tax carried to next month",
-    "earlier": "Input tax carried from earlier months isn't added here. Add it when you file the return."
+    "earlier": "Input tax carried from earlier months isn't added here. Add it when you file the return.",
+    "furtherTax": "Further tax"
   },
   "books": {
     "match": "Matches your books",
@@ -53,7 +54,8 @@
     "value": "Value excl. tax",
     "rate": "Rate",
     "tax": "Tax",
-    "more": "Showing the first {{count}} lines. Choose a shorter period to see them all."
+    "more": "Showing the first {{count}} lines. Choose a shorter period to see them all.",
+    "furtherTax": "Further tax"
   },
   "documents": {
     "invoice": "Sale invoice",
@@ -74,6 +76,7 @@
     "quantity": "Quantity",
     "rate": "Rate",
     "value": "Value excluding sales tax",
-    "tax": "Sales tax"
+    "tax": "Sales tax",
+    "furtherTax": "Further tax"
   }
 }

@@ -93,7 +93,15 @@ export function PosCart({
   charges: BillChargesValue | null;
   onCharges: (charges: BillChargesValue | null) => void;
   /** Paisa. */
-  totals: { subtotal: number; discountAmount: number; taxAmount: number; charges: number; total: number };
+  totals: {
+    subtotal: number;
+    discountAmount: number;
+    taxAmount: number;
+    furtherTax?: number;
+    charges: number;
+    advanceTax?: number;
+    total: number;
+  };
   /** How the bill charges sales tax (none: the shop doesn't). */
   taxMode?: { pricesIncludeTax: boolean };
   /** The owner's profit line (Settings → Bills); null when hidden. */
@@ -151,7 +159,7 @@ export function PosCart({
       )}
 
       <div className="flex flex-col gap-2 border-t border-neutral-200 bg-neutral-50/70 p-4">
-        {(totals.discountAmount > 0 || discount || charges) && (
+        {(totals.discountAmount > 0 || discount || charges || !!totals.furtherTax || !!totals.advanceTax) && (
           <Row label={t("pos:cart.subtotal")} value={formatMoney(totals.subtotal)} />
         )}
         {canDiscount && lines.length > 0 && discount && (
@@ -175,6 +183,8 @@ export function PosCart({
         {taxMode && !taxMode.pricesIncludeTax && totals.taxAmount > 0 && (
           <Row label={t("common:salesTax")} value={formatMoney(totals.taxAmount)} />
         )}
+        {!!totals.furtherTax && <Row label={t("common:furtherTax")} value={formatMoney(totals.furtherTax)} />}
+        {!!totals.advanceTax && <Row label={t("common:advanceTax")} value={formatMoney(totals.advanceTax)} />}
         <div className="flex items-baseline justify-between gap-3 pt-1">
           <span className="text-body text-neutral-600">
             {t("common:total")}{" "}

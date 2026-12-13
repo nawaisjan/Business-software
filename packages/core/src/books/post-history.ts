@@ -169,8 +169,9 @@ export async function postHistoryToBooks(db: DbClient, businessId: string): Prom
         refId: s.id,
         lines: [
           { account: "customer_credit", amount: creditUsed.get(s.id) ?? 0 },
-          { account: "sales", amount: -(s.total - s.tax) },
-          { account: "tax_payable", amount: -s.tax },
+          { account: "sales", amount: -(s.total - s.tax - s.furtherTax - s.advanceTax) },
+          { account: "tax_payable", amount: -(s.tax + s.furtherTax) },
+          { account: "advance_tax_payable", amount: -s.advanceTax },
           { account: "cogs", amount: -stockValue(atSave) },
         ],
         balanceTo: owed,
@@ -197,8 +198,9 @@ export async function postHistoryToBooks(db: DbClient, businessId: string): Prom
           refType: "sale_return",
           refId: r.id,
           lines: [
-            { account: "sales", amount: r.total - r.tax },
-            { account: "tax_payable", amount: r.tax },
+            { account: "sales", amount: r.total - r.tax - r.furtherTax - r.advanceTax },
+            { account: "tax_payable", amount: r.tax + r.furtherTax },
+            { account: "advance_tax_payable", amount: r.advanceTax },
             { account: "cogs", amount: -stockValue(rows) },
             { account: "customer_credit", amount: r.refundMethod === "exchange" ? -r.total : 0 },
           ],

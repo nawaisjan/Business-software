@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { PARTY_TYPES, PAYMENT_DIRECTIONS } from "@business-suite/types";
-import { taxIdSchema } from "./tax-id";
+import { PARTY_TYPES, PAYMENT_DIRECTIONS, PROVINCES } from "@business-suite/types";
+import { strnSchema, taxIdSchema } from "./tax-id";
 
 /**
  * Form-facing contract (rupees, human units) — shared verbatim between the Add Party
@@ -13,6 +13,12 @@ const partyDetailsSchema = z.object({
   address: z.string().trim().max(200).optional(),
   /** NTN or CNIC, printed on tax invoices and in the sales tax registers. */
   taxId: taxIdSchema,
+  /** Sales tax registration: with one, no further tax is added to their bills. */
+  strn: strnSchema,
+  /** FBR province; blank = not given. */
+  province: z.enum(PROVINCES).nullable().optional(),
+  /** Add advance income tax (236H) to their bills (omitted = off for a new party, unchanged on edit). */
+  advanceTax: z.boolean().optional(),
   /** Rupees; blank = no limit. */
   creditLimit: z.number().positive("Credit limit must be more than 0").optional(),
   /** Payment terms; blank = the shop's default. */

@@ -142,6 +142,7 @@ export function SaleScreen() {
     canDiscount ? discountForTotals(discount) : undefined,
     billTax.mode,
     toPaisa(charges.amount ?? 0),
+    billTax.extraFor(party),
   );
   const payment = usePaymentTenders("sale", totals.total, !!party);
   const showProfit = useShowBillProfit();

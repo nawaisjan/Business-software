@@ -1,7 +1,7 @@
 // GENERATED from src/schema/businesses.ts by scripts/generate-mysql-schema.mjs — do not edit by hand.
 import { mysqlTable, varchar, mediumtext, bigint, boolean } from "drizzle-orm/mysql-core";
 import { id, createdAt, editStamps, longblob } from "./_helpers";
-import { BUSINESS_TYPES, LANGUAGES, VIEW_MODES, PRINTER_TYPES, BILL_LANGUAGES } from "@business-suite/types";
+import { BUSINESS_TYPES, LANGUAGES, VIEW_MODES, PRINTER_TYPES, BILL_LANGUAGES, PROVINCES } from "@business-suite/types";
 
 /**
  * A business is a fully isolated setup — its own parties, items, sales, everything.
@@ -67,6 +67,18 @@ export const businesses = mysqlTable("businesses", {
   startingBalancesDate: bigint("starting_balances_date", { mode: "number" }),
   /** Sales tax registration number (FBR), printed with the NTN. */
   strn: varchar("strn", { length: 255 }),
+  /** Where the business is (FBR's province list); printed on tax invoices and sent to FBR. Null = not given. */
+  province: varchar("province", { length: 32, enum: PROVINCES }),
+  /**
+   * Further tax (s.3(1A), hundredths of a percent; 0 = off): added on taxed goods sold to a customer
+   * without an STRN. Walk-in bills are left out (plans/research/fbr-integration.md).
+   */
+  furtherTaxRate: bigint("further_tax_rate", { mode: "number" }).notNull().default(0),
+  /**
+   * Advance income tax (s.236H, hundredths of a percent; 0 = off): added to the bills of customers
+   * switched on for it (retailers), on the goods total with tax. Income tax: works with sales tax off.
+   */
+  advanceTaxRate: bigint("advance_tax_rate", { mode: "number" }).notNull().default(0),
   // The books (plans/research/accounting.md, step 7).
   /** On: the accountant's screens (trial balance, ledger, journal, manual entries). Off by default. */
   accountantTools: boolean("accountant_tools").notNull().default(false),

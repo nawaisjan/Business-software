@@ -22,6 +22,33 @@ export interface InvoiceDiscount {
   flatAmount?: Paisa | number;
 }
 
+/**
+ * Taxes added for who the customer is (plans/research/fbr-integration.md), hundredths of a percent;
+ * leave out (or 0) when they don't apply to this bill.
+ */
+export interface InvoiceExtraTaxes {
+  /** Further tax (s.3(1A)) on each taxed line's value: a customer without an STRN. Needs sales tax on. */
+  furtherTaxRate?: number;
+  /** Advance income tax (s.236H) on the goods total with its taxes: a customer switched on for it. */
+  advanceTaxRate?: number;
+}
+
+/**
+ * Which extra taxes a bill gets: further tax for a customer without an STRN (only while the shop
+ * charges sales tax; a walk-in bill gets none), advance tax for a customer switched on for it.
+ * The same rule on the screens (live totals) and in core (the saved bill).
+ */
+export function extraTaxRates(
+  shop: { salesTaxEnabled: boolean; furtherTaxRate: number; advanceTaxRate: number },
+  customer: { strn?: string | null; advanceTax?: boolean } | null | undefined,
+): InvoiceExtraTaxes {
+  if (!customer) return {};
+  return {
+    furtherTaxRate: shop.salesTaxEnabled && !customer.strn?.trim() ? shop.furtherTaxRate : 0,
+    advanceTaxRate: customer.advanceTax ? shop.advanceTaxRate : 0,
+  };
+}
+
 /** How the shop charges sales tax; leave out when it doesn't (plans/research/sales-tax.md). */
 export interface InvoiceTaxMode {
   /** True: line prices already include the tax. False: the tax is added on top. */
@@ -37,7 +64,9 @@ export interface LineTotals {
   taxable: Paisa;
   /** Sales tax the shop charges on this line (0 for paid-before and exempt goods). */
   tax: Paisa;
-  /** What the customer pays for this line: taxable + tax. */
+  /** Further tax on this line (taxed goods, customer without an STRN). */
+  furtherTax: Paisa;
+  /** What the customer pays for this line: taxable + tax + further tax. */
   amount: Paisa;
 }
 
@@ -48,6 +77,10 @@ export interface InvoiceTotals {
   taxAmount: Paisa;
   /** Extra charges (delivery, packing) on top of the goods: not discounted, not taxed. */
   charges: Paisa;
+  /** Further tax on the bill (sum of the lines'). */
+  furtherTax: Paisa;
+  /** Advance income tax (s.236H) added on the goods total with its taxes (not on charges). */
+  advanceTax: Paisa;
   total: Paisa;
   /** Per line, in the order given. */
   lines: LineTotals[];
@@ -60,7 +93,8 @@ export interface InvoiceTotals {
  * Tax is worked out per line on its value after the bill discount (spread over the lines by
  * their share, whole paisa that add up exactly), rounded per line, so the lines always add
  * up to the total. With tax-inclusive prices the line keeps its price and the tax is the
- * part of it above price ÷ (1 + rate).
+ * part of it above price ÷ (1 + rate). Further tax is added on top of a taxed line's value (also
+ * with tax-inclusive prices: it is never inside the shelf price); advance tax on the goods total.
  */
 export function calculateInvoiceTotals(
   lineItems: InvoiceLineItem[],
@@ -68,6 +102,7 @@ export function calculateInvoiceTotals(
   taxMode?: InvoiceTaxMode,
   /** Paisa; extra charges added after the lines (delivery, packing). */
   charges = 0,
+  extra?: InvoiceExtraTaxes,
 ): InvoiceTotals {
   const gross = lineItems.map((line) => Math.round(line.qty * line.unitPrice));
   const subtotal = gross.reduce((sum, g) => sum + g, 0);
@@ -92,18 +127,32 @@ export function calculateInvoiceTotals(
     } else if (rate > 0) {
       tax = Math.round((afterDiscount * rate) / 10000);
     }
-    return { gross: gross[i]!, discount: discounts[i]!, taxable, tax, amount: taxable + tax } as LineTotals;
+    const furtherRate = rate > 0 ? (extra?.furtherTaxRate ?? 0) : 0;
+    const furtherTax = furtherRate > 0 ? Math.round((taxable * furtherRate) / 10000) : 0;
+    return {
+      gross: gross[i]!,
+      discount: discounts[i]!,
+      taxable,
+      tax,
+      furtherTax,
+      amount: taxable + tax + furtherTax,
+    } as LineTotals;
   });
 
   const taxAmount = lines.reduce((sum, l) => sum + l.tax, 0);
-  const total = lines.reduce((sum, l) => sum + l.amount, 0) + Math.max(0, Math.round(charges));
+  const furtherTax = lines.reduce((sum, l) => sum + l.furtherTax, 0);
+  const goods = lines.reduce((sum, l) => sum + l.amount, 0);
+  const advanceTax = extra?.advanceTaxRate ? Math.round((goods * extra.advanceTaxRate) / 10000) : 0;
+  const extraCharges = Math.max(0, Math.round(charges));
 
   return {
     subtotal: subtotal as Paisa,
     discountAmount: discountAmount as Paisa,
     taxAmount: taxAmount as Paisa,
-    charges: Math.max(0, Math.round(charges)) as Paisa,
-    total: total as Paisa,
+    charges: extraCharges as Paisa,
+    furtherTax: furtherTax as Paisa,
+    advanceTax: advanceTax as Paisa,
+    total: (goods + extraCharges + advanceTax) as Paisa,
     lines,
   };
 }

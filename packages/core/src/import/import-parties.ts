@@ -62,6 +62,8 @@ export async function importParties(
             ...(row.phone !== undefined && { phone: blankToNull(row.phone) }),
             ...(row.address !== undefined && { address: blankToNull(row.address) }),
             ...(row.taxId !== undefined && { taxId: blankToNull(row.taxId) }),
+            ...(row.strn !== undefined && { strn: blankToNull(row.strn) }),
+            ...(row.province !== undefined && { province: row.province }),
             ...(row.area !== undefined && { area: await canonicalArea(tx, businessId, row.area) }),
             ...(row.creditLimit !== undefined && { creditLimit: toPaisa(row.creditLimit) }),
             ...(row.creditDays !== undefined && { creditDays: row.creditDays }),

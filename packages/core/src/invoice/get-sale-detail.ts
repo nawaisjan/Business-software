@@ -1,6 +1,6 @@
 import { billPaymentStatus, partyBillOwed } from "../ledger/bill-matching";
 import { eq, and, asc, lte, ne, or, isNull, sql, min } from "drizzle-orm";
-import type { AccountType, DeleteReason, TaxKind } from "@business-suite/types";
+import type { AccountType, DeleteReason, Province, TaxKind } from "@business-suite/types";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   sales,
@@ -33,8 +33,12 @@ export interface SaleDetailLine {
   taxRate: number | null;
   taxKind: TaxKind | null;
   tax: number;
+  /** Further tax on it (a buyer with no STRN). */
+  furtherTax: number;
   /** What the customer paid for the line (after discount, with tax); null on bills from before per-line tax. */
   amount: number | null;
+  /** The item's HS code, printed on a tax invoice. */
+  hsCode: string | null;
 }
 
 export interface SaleDetail {
@@ -48,9 +52,16 @@ export interface SaleDetail {
   partyPhone: string | null;
   partyAddress: string | null;
   partyTaxId: string | null;
+  partyStrn: string | null;
+  partyProvince: Province | null;
+  /** The customer is set to pay advance income tax (236H) now (for a bill made again from this one). */
+  partyAdvanceTax: boolean | null;
   subtotal: number;
   discount: number;
   tax: number;
+  /** Further tax (a buyer with no STRN) and advance income tax (236H), both in `total`. */
+  furtherTax: number;
+  advanceTax: number;
   /** Extra charges on top of the goods (paisa) and what they were for. */
   charges: number;
   chargesLabel: string | null;
@@ -132,6 +143,8 @@ export async function getSaleDetail(db: DbClient, input: GetSaleDetailInput): Pr
       subtotal: sales.subtotal,
       discount: sales.discount,
       tax: sales.tax,
+      furtherTax: sales.furtherTax,
+      advanceTax: sales.advanceTax,
       charges: sales.charges,
       chargesLabel: sales.chargesLabel,
       dueDate: sales.dueDate,
@@ -151,6 +164,9 @@ export async function getSaleDetail(db: DbClient, input: GetSaleDetailInput): Pr
       partyPhone: parties.phone,
       partyAddress: parties.address,
       partyTaxId: parties.taxId,
+      partyStrn: parties.strn,
+      partyProvince: parties.province,
+      partyAdvanceTax: parties.advanceTax,
     })
     .from(sales)
     .leftJoin(parties, eq(parties.id, sales.partyId))
@@ -174,7 +190,9 @@ export async function getSaleDetail(db: DbClient, input: GetSaleDetailInput): Pr
       taxRate: saleItems.taxRate,
       taxKind: saleItems.taxKind,
       tax: saleItems.tax,
+      furtherTax: saleItems.furtherTax,
       amount: saleItems.amount,
+      hsCode: items.hsnCode,
     })
     .from(saleItems)
     .innerJoin(items, eq(items.id, saleItems.itemId))

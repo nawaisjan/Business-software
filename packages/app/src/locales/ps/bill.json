@@ -64,5 +64,9 @@
   "walkIn": "Walk-in customer",
   "noteNo": "Note no.",
   "cash": "Cash",
-  "paidWith": "Paid ({{account}})"
+  "paidWith": "Paid ({{account}})",
+  "furtherTax": "Further tax",
+  "advanceTax": "Advance tax (236H)",
+  "buyerStrn": "STRN: {{value}}",
+  "hsCode": "HS code: {{value}}"
 }

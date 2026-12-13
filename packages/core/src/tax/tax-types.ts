@@ -1,8 +1,15 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
-import { businesses, items, taxTypes, type DbClient, type TaxType } from "@business-suite/db";
+import { businesses, items, parties, taxTypes, type DbClient, type TaxType } from "@business-suite/db";
 import type { TaxKind } from "@business-suite/types";
 import { blankToNull } from "../lib/image";
-import { calculateInvoiceTotals, lineTaxRule, type InvoiceTaxMode, type TaxRule } from "../invoice/calculate-totals";
+import {
+  calculateInvoiceTotals,
+  extraTaxRates,
+  lineTaxRule,
+  type InvoiceExtraTaxes,
+  type InvoiceTaxMode,
+  type TaxRule,
+} from "../invoice/calculate-totals";
 import { insertRow, updateRow, withTransaction } from "../lib/db";
 import { fixedId } from "../lib/fixed-id";
 import { toBusinessProfile, type BusinessProfile } from "../onboarding/get-onboarding-status";
@@ -40,6 +47,13 @@ export async function listTaxTypes(db: DbClient, ctx: Ctx, options: { archived?:
     .orderBy(desc(taxTypes.isDefault), asc(taxTypes.createdAt), asc(taxTypes.id));
 }
 
+/** A percent (18, 0.5) as stored: hundredths of a percent. */
+function toRate(percent: number): number;
+function toRate(percent: number | undefined): number | undefined;
+function toRate(percent: number | undefined) {
+  return percent == null ? undefined : Math.round(percent * 100);
+}
+
 /** Turns sales tax on or off and sets how prices work; the first time on, adds the starter types. */
 export async function updateTaxSettings(
   db: DbClient,
@@ -70,6 +84,9 @@ export async function updateTaxSettings(
       salesTaxEnabled: input.salesTaxEnabled,
       pricesIncludeTax: input.pricesIncludeTax,
       strn: blankToNull(input.strn),
+      province: input.province,
+      furtherTaxRate: toRate(input.furtherTaxPercent),
+      advanceTaxRate: toRate(input.advanceTaxPercent),
     });
     if (!business) throw new Error("Business not found");
     return toBusinessProfile(business);
@@ -89,7 +106,7 @@ async function findType(db: DbClient, ctx: Ctx, id: string): Promise<TaxType> {
 export async function saveTaxType(db: DbClient, ctx: Ctx, rawInput: SaveTaxTypeInput): Promise<TaxType> {
   const input = saveTaxTypeSchema.parse(rawInput);
   return withTransaction(db, async (tx) => {
-    const fields = { name: input.name, rate: Math.round(input.ratePercent * 100), kind: input.kind };
+    const fields = { name: input.name, rate: toRate(input.ratePercent), kind: input.kind };
     let saved: TaxType;
     if (input.id) {
       const current = await findType(tx, ctx, input.id);
@@ -172,6 +189,28 @@ export async function billTaxRules(
     : [];
   const typeOf = new Map(rows.map((r) => [r.id, r.taxTypeId]));
   return { mode: { pricesIncludeTax: business.pricesIncludeTax }, ruleFor: (itemId) => lineTaxRule(typeOf.get(itemId), types) };
+}
+
+/** The extra taxes (further, advance) a new bill for this customer gets, read from the database. */
+export async function billExtraTaxes(
+  db: DbClient,
+  businessId: string,
+  partyId: string | null | undefined,
+): Promise<InvoiceExtraTaxes> {
+  if (!partyId) return {};
+  const [shop] = await db
+    .select({
+      salesTaxEnabled: businesses.salesTaxEnabled,
+      furtherTaxRate: businesses.furtherTaxRate,
+      advanceTaxRate: businesses.advanceTaxRate,
+    })
+    .from(businesses)
+    .where(eq(businesses.id, businessId));
+  const [customer] = await db
+    .select({ strn: parties.strn, advanceTax: parties.advanceTax })
+    .from(parties)
+    .where(and(eq(parties.id, partyId), eq(parties.businessId, businessId)));
+  return shop ? extraTaxRates(shop, customer) : {};
 }
 
 /**

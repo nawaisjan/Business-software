@@ -64,5 +64,9 @@
   "walkIn": "عام گاہک",
   "noteNo": "نوٹ نمبر",
   "cash": "نقد",
-  "paidWith": "ادا شدہ ({{account}})"
+  "paidWith": "ادا شدہ ({{account}})",
+  "furtherTax": "Further tax",
+  "advanceTax": "ایڈوانس ٹیکس (236H)",
+  "buyerStrn": "STRN: {{value}}",
+  "hsCode": "HS code: {{value}}"
 }

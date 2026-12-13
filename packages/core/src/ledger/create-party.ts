@@ -23,6 +23,9 @@ export async function insertParty(tx: Db, businessId: string, input: CreateParty
     type: input.type,
     address: blankToNull(input.address),
     taxId: blankToNull(input.taxId),
+    strn: blankToNull(input.strn),
+    province: input.province ?? null,
+    advanceTax: input.advanceTax ?? false,
     openingBalance: toPaisa(input.openingBalance),
     creditLimit: input.creditLimit != null ? toPaisa(input.creditLimit) : null,
     creditDays: input.creditDays ?? null,
@@ -30,9 +33,13 @@ export async function insertParty(tx: Db, businessId: string, input: CreateParty
     remindersOff: input.remindersOff ?? false,
   });
   if (input.openingBalance !== 0) {
-    await tx
-      .insert(ledgerEvents)
-      .values({ businessId, partyId: party.id, amountDelta: toPaisa(input.openingBalance), refType: "opening_balance", refId: party.id });
+    await tx.insert(ledgerEvents).values({
+      businessId,
+      partyId: party.id,
+      amountDelta: toPaisa(input.openingBalance),
+      refType: "opening_balance",
+      refId: party.id,
+    });
     await postOpeningBalance(tx, { businessId, refType: "opening_balance", refId: party.id });
   }
   return party;

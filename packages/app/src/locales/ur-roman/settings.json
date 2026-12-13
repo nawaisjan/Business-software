@@ -228,7 +228,13 @@
       "charged": "You charge this tax on the bill and pay it to FBR.",
       "paid_before": "The maker or importer already paid it (printed-price goods, medicines). You charge nothing more.",
       "exempt": "No sales tax on these items (fresh food, flour, books…)."
-    }
+    },
+    "province": "Province",
+    "provinceHint": "Where your shop is. Printed on tax bills and sent to FBR.",
+    "furtherTax": "Further tax (%)",
+    "furtherTaxHint": "Added on bills to customers who have no STRN. Walk-in bills don't get it. Ask your tax adviser for the rate. Leave 0 if you don't charge it.",
+    "advanceTax": "Advance income tax, 236H (%)",
+    "advanceTaxHint": "Added only on bills to customers you mark for it (in the customer's details). Ask your tax adviser for the rate. Leave 0 if you don't collect it."
   },
   "online": {
     "title": "Online & sync",

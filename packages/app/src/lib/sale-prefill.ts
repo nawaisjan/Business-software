@@ -31,7 +31,14 @@ export async function loadSalePrefill(
     charges: detail.charges > 0 ? { label: detail.chargesLabel ?? "", amount: toRupees(detail.charges) } : undefined,
     party:
       detail.partyId && detail.partyName
-        ? { id: detail.partyId, name: detail.partyName, phone: detail.partyPhone, address: detail.partyAddress }
+        ? {
+            id: detail.partyId,
+            name: detail.partyName,
+            phone: detail.partyPhone,
+            address: detail.partyAddress,
+            strn: detail.partyStrn,
+            advanceTax: detail.partyAdvanceTax ?? false,
+          }
         : null,
     lines: detail.lines.map((l) => {
       const current = itemsById.get(l.itemId);

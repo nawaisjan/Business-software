@@ -12,7 +12,7 @@ import { Barcode } from "./Barcode";
 /** Money stays left to right inside an Urdu bill ("Rs 600", not "600 Rs"). */
 export function Money({ paisa, negative, className }: { paisa: number; negative?: boolean; className?: string }) {
   return (
-    <span dir="ltr" className={cn("tabular-nums", className)}>
+    <span dir="ltr" className={cn("whitespace-nowrap tabular-nums", className)}>
       {negative ? "−" : ""}
       {formatMoney(paisa)}
     </span>
@@ -176,7 +176,12 @@ export function BillFooter({
 
 /** Show the subtotal above the total: only when something sits between them (a discount, tax added on top, extra charges). */
 export function billShowsSubtotal(bill: Bill): boolean {
-  return bill.discount > 0 || (bill.tax > 0 && bill.pricesIncludeTax !== true) || (bill.charges ?? 0) > 0;
+  return bill.discount > 0 || (bill.tax > 0 && bill.pricesIncludeTax !== true) || billAddsOnTop(bill);
+}
+
+/** Charges, further tax or advance income tax added above the goods. */
+export function billAddsOnTop(bill: Bill): boolean {
+  return (bill.charges ?? 0) > 0 || (bill.furtherTax ?? 0) > 0 || (bill.advanceTax ?? 0) > 0;
 }
 
 /** Extra charges above the total, under their own name ("Delivery"). */
@@ -185,6 +190,16 @@ export function BillChargesRow({ bill, t, className }: { bill: Bill; t: TFunctio
   return (
     <BillRow label={bill.chargesLabel || t("charges")} className={className}>
       <Money paisa={bill.charges} />
+    </BillRow>
+  );
+}
+
+/** Advance income tax (236H) above the total, after the charges. */
+export function BillAdvanceTaxRow({ bill, t, className }: { bill: Bill; t: TFunction; className?: string }) {
+  if (!bill.advanceTax) return null;
+  return (
+    <BillRow label={t("advanceTax")} className={className}>
+      <Money paisa={bill.advanceTax} />
     </BillRow>
   );
 }
@@ -229,8 +244,9 @@ export function BillSignatures({ bill, t }: { bill: Bill; t: TFunction }) {
 }
 
 /**
- * The tax rows above the total: one per rate added on top, or an older bill's one Tax row. The A4
- * tax invoice (`invoice`) always lists the value without tax and the tax at each rate, inside the prices or not.
+ * The tax rows above the total: one per rate added on top, or an older bill's one Tax row, then any further
+ * tax (always on top). The A4 tax invoice (`invoice`) always lists the value without tax and the tax at each
+ * rate, inside the prices or not.
  */
 export function BillTaxRows({
   bill,
@@ -250,7 +266,12 @@ export function BillTaxRows({
         <Money paisa={bill.tax} />
       </BillRow>
     ) : null;
-  if (bill.pricesIncludeTax && !invoice) return null;
+  const furtherTax = bill.furtherTax ? (
+    <BillRow label={t("furtherTax")} className={className}>
+      <Money paisa={bill.furtherTax} />
+    </BillRow>
+  ) : null;
+  if (bill.pricesIncludeTax && !invoice) return furtherTax;
   return (
     <>
       {invoice && (
@@ -265,6 +286,7 @@ export function BillTaxRows({
             <Money paisa={r.tax} />
           </BillRow>
         ))}
+      {furtherTax}
     </>
   );
 }

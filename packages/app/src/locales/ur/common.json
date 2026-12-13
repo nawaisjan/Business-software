@@ -273,5 +273,17 @@
     "madeAgain": "Made again",
     "open": "Open",
     "startEmpty": "Start empty"
-  }
+  },
+  "provinces": {
+    "punjab": "پنجاب",
+    "sindh": "سندھ",
+    "kpk": "خیبر پختونخوا",
+    "balochistan": "بلوچستان",
+    "islamabad": "اسلام آباد",
+    "gilgit_baltistan": "گلگت بلتستان",
+    "ajk": "آزاد جموں و کشمیر",
+    "choose": "صوبہ چنیں"
+  },
+  "furtherTax": "Further tax",
+  "advanceTax": "ایڈوانس ٹیکس (236H)"
 }

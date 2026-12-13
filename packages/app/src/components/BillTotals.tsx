@@ -55,7 +55,7 @@ export function BillTotals({
   discount,
   charges,
 }: {
-  totals: Pick<InvoiceTotals, "subtotal" | "discountAmount" | "taxAmount" | "charges" | "total">;
+  totals: Pick<InvoiceTotals, "subtotal" | "discountAmount" | "taxAmount" | "furtherTax" | "charges" | "advanceTax" | "total">;
   taxMode?: InvoiceTaxMode;
   /** The owner's profit line (see useShowBillProfit); left out otherwise. */
   profit?: BillProfit | null;
@@ -82,12 +82,19 @@ export function BillTotals({
   );
   const taxOnTop = !!taxMode && !taxMode.pricesIncludeTax && totals.taxAmount > 0;
   const taxIncluded = !!taxMode?.pricesIncludeTax && totals.taxAmount > 0;
+  const amountRow = (label: string, paisa: number) =>
+    paisa > 0 && (
+      <div className={row}>
+        <span>{label}</span>
+        <span className="tabular-nums">{formatMoney(paisa)}</span>
+      </div>
+    );
   const row = "flex w-full max-w-md items-center justify-between gap-3 text-body text-neutral-500";
   // Phones: a row with boxes puts them on a line of their own, under its name and amount.
   const rowWithBoxes = cn(row, "max-sm:flex-wrap max-sm:gap-y-1");
   return (
     <div className="flex flex-col items-end gap-1 border-t border-neutral-200 pt-4">
-      {(discount || totals.discountAmount > 0 || taxOnTop) && (
+      {(discount || totals.discountAmount > 0 || taxOnTop || totals.furtherTax > 0 || totals.advanceTax > 0) && (
         <div className={row}>
           <span>{t("subtotal")}</span>
           <span className="tabular-nums">{formatMoney(totals.subtotal)}</span>
@@ -102,12 +109,8 @@ export function BillTotals({
           </span>
         </div>
       )}
-      {taxOnTop && (
-        <div className={row}>
-          <span>{t("salesTax")}</span>
-          <span className="tabular-nums">{formatMoney(totals.taxAmount)}</span>
-        </div>
-      )}
+      {taxOnTop && amountRow(t("salesTax"), totals.taxAmount)}
+      {amountRow(t("furtherTax"), totals.furtherTax)}
       {chargesShown && (
         <div className={rowWithBoxes}>
           <span>{t("billCharges.label")}</span>
@@ -117,6 +120,7 @@ export function BillTotals({
           </span>
         </div>
       )}
+      {amountRow(t("advanceTax"), totals.advanceTax)}
       {((discount && !discountShown) || (charges && !chargesShown)) && (
         <div className="flex w-full gap-2 py-1">
           {discount && !discountShown && link("discount", t("discount"))}

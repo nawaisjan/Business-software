@@ -30,7 +30,13 @@
     "areaPlaceholder": "e.g. Saddar or Route 3",
     "remindersOff": "Don't send payment reminders",
     "remindersOffHint": "They asked not to get reminders. They stay off the reminders list.",
-    "moreDetails": "More details"
+    "moreDetails": "More details",
+    "strn": "STRN (sales tax number)",
+    "strnHint": "Customers with an STRN pay no further tax.",
+    "strnHintSupplier": "Printed on their bills to you.",
+    "province": "Province",
+    "advanceTax": "Add advance income tax 236H ({{rate}}%) to their bills",
+    "advanceTaxHint": "For dealers and retailers who buy from you for resale. Ask your tax adviser."
   },
   "selectPartyTitle": "یوه پارتي غوره کړئ",
   "selectPartyDescription": "د کھاتې لیدو لپاره له لیست څخه یو پیرودونکی یا عرضه کوونکی غوره کړئ.",
@@ -176,7 +182,9 @@
       "openingBalance": "Opening balance",
       "creditLimit": "Credit limit",
       "creditDays": "Credit days",
-      "area": "Area"
+      "area": "Area",
+      "strn": "STRN",
+      "province": "Province"
     }
   },
   "exportBalance": "Balance (+ they owe you)",

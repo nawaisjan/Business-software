@@ -344,6 +344,13 @@
       "when": 1797116591839,
       "tag": "0048_ordinary_ironclad",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "5",
+      "when": 1797165413285,
+      "tag": "0049_silent_franklin_storm",
+      "breakpoints": true
     }
   ]
 }

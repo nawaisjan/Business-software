@@ -36,6 +36,13 @@ export function PartiesImportScreen() {
       example: "1234567-8",
     },
     {
+      key: "strn",
+      label: t("parties:import.fields.strn"),
+      synonyms: ["salestaxnumber", "stregno", "gst"],
+      example: "3277876123456",
+    },
+    { key: "province", label: t("parties:import.fields.province"), synonyms: ["state", "صوبہ"], example: "Punjab" },
+    {
       key: "openingBalance",
       label: t("parties:import.fields.openingBalance"),
       synonyms: ["balance", "amount", "due", "receivable", "outstanding", "بقایا"],

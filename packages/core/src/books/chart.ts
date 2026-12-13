@@ -13,6 +13,7 @@ export const SYSTEM_ACCOUNTS: Record<SingleRole, { name: string; type: LedgerAcc
   input_tax: { name: "Sales tax paid on purchases", type: "asset" },
   payable: { name: "You owe suppliers", type: "liability" },
   tax_payable: { name: "Sales tax collected", type: "liability" },
+  advance_tax_payable: { name: "Advance income tax collected", type: "liability" },
   customer_credit: { name: "Customers' exchange credit", type: "liability" },
   sales: { name: "Sales", type: "income" },
   other_income: { name: "Other income", type: "income" },

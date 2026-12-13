@@ -1,7 +1,7 @@
 import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core";
 import { id, createdAt, foreignId, editStamps } from "./_helpers";
 import { businesses } from "./businesses";
-import { PARTY_TYPES } from "@business-suite/types";
+import { PARTY_TYPES, PROVINCES } from "@business-suite/types";
 
 /**
  * Customers and suppliers (khata). openingBalance is in paisa, positive = they owe you.
@@ -19,6 +19,12 @@ export const parties = sqliteTable("parties", {
   address: text("address"),
   /** NTN (1234567-8) or CNIC (12345-1234567-1); null = not given. Printed on tax invoices and the sales tax registers. */
   taxId: text("tax_id"),
+  /** Sales tax registration number; a customer with one is "registered" (no further tax on their bills). */
+  strn: text("strn"),
+  /** FBR province; null = not given (the business's own is used). */
+  province: text("province", { enum: PROVINCES }),
+  /** Add advance income tax (s.236H) to this customer's bills, at the business's rate. For retailers. */
+  advanceTax: integer("advance_tax", { mode: "boolean" }).notNull().default(false),
   openingBalance: integer("opening_balance").notNull().default(0),
   /** Paisa; null = no limit. Going over only warns (plans/research/credit-control.md). */
   creditLimit: integer("credit_limit"),

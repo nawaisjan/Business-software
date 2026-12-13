@@ -40,8 +40,8 @@ export interface Bill {
   /** How the bill charged sales tax per line: true = in the prices, false = on top; null = no sales tax, or an older bill (one Tax row). */
   pricesIncludeTax?: boolean | null;
   total: number;
-  /** Per account; negative = paid back to the customer. */
-  payments: { account: string; amount: number }[];
+  /** Per account; negative = paid back to the customer. `cash`: a cash account, printed as "Cash" whatever its name. */
+  payments: { account: string; cash?: boolean; amount: number }[];
   exchangeCredit: number;
   /** Cash handed over and change, known only on the receipt printed right after the sale. */
   cash?: { received: number; change: number } | null;
@@ -98,6 +98,7 @@ export function billFromSale(sale: SaleDetail, options: { duplicate?: boolean; c
     total: sale.total,
     payments: sale.payments.map((p) => ({
       account: p.accountName,
+      cash: p.accountType === "cash",
       amount: p.amount,
     })),
     exchangeCredit: sale.exchangeCredit,

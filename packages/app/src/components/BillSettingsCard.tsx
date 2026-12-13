@@ -69,7 +69,7 @@ function sampleBill(t: (key: string) => string, own: { name: string; salePrice: 
     chargesLabel: t("settings:bills.sampleCharge"),
     dueDate: now + 15 * 86_400_000,
     total,
-    payments: [{ account: t("settings:bills.sampleCash"), amount: paid }],
+    payments: [{ account: t("settings:bills.sampleCash"), cash: true, amount: paid }],
     exchangeCredit: 0,
     balanceDue: total - paid,
     khata: { before: 250_000, after: 250_000 + total - paid },

@@ -62,5 +62,7 @@
   "dueOn": "Due date",
   "cashierLabel": "Cashier",
   "walkIn": "Walk-in customer",
-  "noteNo": "Note no."
+  "noteNo": "Note no.",
+  "cash": "Cash",
+  "paidWith": "Paid ({{account}})"
 }

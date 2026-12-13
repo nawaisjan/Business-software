@@ -67,7 +67,11 @@ export function InvoiceView({ bill, preview }: { bill: Bill; /** On screen only:
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-0 -z-10 flex h-[297mm] max-h-full items-center justify-center"
         >
-          <img src={business.logo} alt="" className="w-1/2 max-w-sm object-contain opacity-[0.07]" />
+          <img
+            src={business.logo}
+            alt=""
+            className="w-1/2 max-w-sm object-contain opacity-[0.07] mix-blend-multiply [filter:brightness(1.06)]"
+          />
         </div>
       )}
 

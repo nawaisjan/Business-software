@@ -62,5 +62,7 @@
   "dueOn": "آخری تاریخ",
   "cashierLabel": "کیشیئر",
   "walkIn": "عام گاہک",
-  "noteNo": "نوٹ نمبر"
+  "noteNo": "نوٹ نمبر",
+  "cash": "نقد",
+  "paidWith": "ادا شدہ ({{account}})"
 }

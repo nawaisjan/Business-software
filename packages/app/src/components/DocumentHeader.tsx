@@ -28,7 +28,13 @@ export function DocumentHeader({
   return (
     <header className="flex flex-col gap-5">
       <div className="flex items-center gap-4 border-b-2 border-neutral-900 pb-4">
-        {showLogo && business.logo && <img src={business.logo} alt="" className="h-16 w-16 shrink-0 object-contain" />}
+        {showLogo && business.logo && (
+          <img
+            src={business.logo}
+            alt=""
+            className="h-16 w-16 shrink-0 object-contain mix-blend-multiply [filter:brightness(1.06)]"
+          />
+        )}
         <div className="min-w-0">
           <p dir="auto" className="text-headline font-bold text-neutral-900">
             {business.name}
@@ -38,8 +44,14 @@ export function DocumentHeader({
               {tagline}
             </p>
           )}
+          {/* Each detail stays whole: "Phone: 0308…" moves down together rather than splitting. */}
           <p dir="auto" className="text-caption text-neutral-600">
-            {businessContactLines(business, t).join("  ·  ")}
+            {businessContactLines(business, t).map((line, i) => (
+              <React.Fragment key={line}>
+                {i > 0 && " · "}
+                <span className="whitespace-nowrap">{line}</span>
+              </React.Fragment>
+            ))}
           </p>
         </div>
       </div>

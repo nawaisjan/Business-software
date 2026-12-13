@@ -60,11 +60,15 @@ export function BillPayments({ bill, t }: { bill: Bill; t: TFunction }) {
   if (bill.voided || (bill.payments.length === 0 && !bill.exchangeCredit && !bill.balanceDue)) return null;
   return (
     <>
-      {bill.payments.map((p) => (
-        <BillRow key={p.account} label={p.amount < 0 ? t("paidBack", { account: p.account }) : p.account}>
-          <Money paisa={Math.abs(p.amount)} negative={p.amount < 0} />
-        </BillRow>
-      ))}
+      {bill.payments.map((p, i) => {
+        // The customer sees how they paid ("Paid (Cash)", "Paid (JazzCash)"), not the shop's account name ("Cash In Hand").
+        const account = p.cash ? t("cash") : p.account;
+        return (
+          <BillRow key={i} label={t(p.amount < 0 ? "paidBack" : "paidWith", { account })}>
+            <Money paisa={Math.abs(p.amount)} negative={p.amount < 0} />
+          </BillRow>
+        );
+      })}
       {bill.exchangeCredit > 0 && (
         <BillRow label={t("returnCredit")}>
           <Money paisa={bill.exchangeCredit} />

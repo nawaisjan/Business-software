@@ -1,6 +1,6 @@
 import { billPaymentStatus, partyBillOwed } from "../ledger/bill-matching";
 import { eq, and, asc, lte, ne, or, isNull, sql, min } from "drizzle-orm";
-import type { DeleteReason, TaxKind } from "@business-suite/types";
+import type { AccountType, DeleteReason, TaxKind } from "@business-suite/types";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   sales,
@@ -68,7 +68,7 @@ export interface SaleDetail {
   /** Who made the sale, when known. */
   cashierName: string | null;
   /** Paisa per account (cash, bank, wallet) taken against this bill, in the order first used; negative = paid out. */
-  payments: { accountName: string; amount: number }[];
+  payments: { accountName: string; accountType: AccountType; amount: number }[];
   /** Paisa of a return's credit used on this bill (an exchange). */
   exchangeCredit: number;
   /** The customer's khata balance before this bill (+ = they owed us); null without a customer. */
@@ -184,6 +184,7 @@ export async function getSaleDetail(db: DbClient, input: GetSaleDetailInput): Pr
   const payments = await db
     .select({
       accountName: accounts.name,
+      accountType: accounts.type,
       amount: sql<number>`SUM(${accountLedger.amountDelta})`,
       firstAt: min(accountLedger.createdAt),
     })
@@ -192,7 +193,7 @@ export async function getSaleDetail(db: DbClient, input: GetSaleDetailInput): Pr
     .where(
       and(eq(accountLedger.businessId, input.businessId), eq(accountLedger.refType, "sale"), eq(accountLedger.refId, sale.id)),
     )
-    .groupBy(accountLedger.accountId, accounts.name)
+    .groupBy(accountLedger.accountId, accounts.name, accounts.type)
     .orderBy(asc(min(accountLedger.createdAt)), asc(accounts.name));
 
   const [exchange] = await db
@@ -241,7 +242,9 @@ export async function getSaleDetail(db: DbClient, input: GetSaleDetailInput): Pr
     remadeFrom: links?.remadeFrom ?? null,
     paymentStatus: owed === null ? sale.paymentStatus : billPaymentStatus(owed.owed, sale.total - owed.returned),
     owed: owed?.owed ?? null,
-    payments: payments.map((p) => ({ accountName: p.accountName, amount: Number(p.amount) })).filter((p) => p.amount !== 0),
+    payments: payments
+      .map((p) => ({ accountName: p.accountName, accountType: p.accountType, amount: Number(p.amount) }))
+      .filter((p) => p.amount !== 0),
     exchangeCredit: Number(exchange?.total ?? 0),
     partyBalanceBefore,
     lines,

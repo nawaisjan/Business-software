@@ -62,5 +62,7 @@
   "dueOn": "Aakhri tareekh",
   "cashierLabel": "Cashier",
   "walkIn": "Aam gahak",
-  "noteNo": "Note No."
+  "noteNo": "Note No.",
+  "cash": "Naqd",
+  "paidWith": "Ada shuda ({{account}})"
 }

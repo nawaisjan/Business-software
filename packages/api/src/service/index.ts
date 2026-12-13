@@ -12,7 +12,7 @@ import type {
   DuplicateMode,
   ImportResult,
 } from "@business-suite/core";
-import { formatMoney, MONEY_IN_KINDS, type PartyType } from "@business-suite/types";
+import { FBR_ENVS, formatMoney, MONEY_IN_KINDS, type FbrEnv, type PartyType } from "@business-suite/types";
 import {
   getBusinessContext,
   findBranch,
@@ -292,6 +292,15 @@ import {
   type ReceiveTransferInput,
   type CloseTransferInput,
   type AdjustItemStockInput,
+  type FbrKeyStore,
+  type FbrSaveKeyInput,
+  type FbrSetModeInput,
+  getFbrSetup,
+  saveFbrKey,
+  removeFbrKey,
+  setFbrMode,
+  resendFbrBill,
+  markFbrBillSent,
 } from "@business-suite/core";
 import { CHANNEL_PERMISSIONS } from "../permissions";
 import type { ChannelName } from "../channels";
@@ -432,7 +441,21 @@ const shiftView = (s: Session, report: ShiftReport) =>
 /** Drafts are always the signed-in user's own (the user comes from the session, never the caller). */
 const draftsKey = (s: Session) => ({ businessId: requireContext(s).business.id, userId: s.user!.id });
 
-export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>): Service<Extra> {
+export interface ServiceOptions {
+  /** The server's encrypted PRAL keys; a desktop has none (FBR is set up in the online shop). */
+  fbrKeys?: FbrKeyStore;
+}
+
+function fbrEnv(env: unknown): FbrEnv {
+  if (!FBR_ENVS.includes(env as FbrEnv)) throw new Error("Unknown FBR key.");
+  return env as FbrEnv;
+}
+
+export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>, options: ServiceOptions = {}): Service<Extra> {
+  const fbrKeys = () => {
+    if (!options.fbrKeys) throw new Error("Set up FBR in your online shop.");
+    return options.fbrKeys;
+  };
   /**
    * Appends an activity-log entry (plans/research/audit-and-backups.md). Written right after the
    * action succeeds; a failed audit write is logged but never undoes or blocks the action itself.
@@ -1915,6 +1938,66 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>):
         summary: `Restored the tax type ${type.name}`,
       });
       return type;
+    },
+
+    fbrStatus: async (s) => getFbrSetup(db, requireContext(s).business.id, fbrKeys()),
+
+    fbrSaveKey: async (s, input: FbrSaveKeyInput) => {
+      const setup = await saveFbrKey(db, requireContext(s).business.id, input, fbrKeys(), s.user?.id ?? null);
+      const env = fbrEnv(input?.env);
+      // Only the last four characters are ever logged.
+      await audit(s, {
+        action: "fbr.key",
+        entityType: "business",
+        entityId: requireContext(s).business.id,
+        summary: `Saved the FBR ${env === "live" ? "production" : "sandbox"} key ending ${setup.keys[env]}`,
+      });
+      return setup;
+    },
+
+    fbrRemoveKey: async (s, rawEnv: unknown) => {
+      const env = fbrEnv(rawEnv);
+      const setup = await removeFbrKey(db, requireContext(s).business.id, env, fbrKeys());
+      await audit(s, {
+        action: "fbr.key",
+        entityType: "business",
+        entityId: requireContext(s).business.id,
+        summary: `Removed the FBR ${env === "live" ? "production" : "sandbox"} key`,
+      });
+      return setup;
+    },
+
+    fbrSetMode: async (s, input: FbrSetModeInput) => {
+      const setup = await setFbrMode(db, requireContext(s).business.id, input, fbrKeys());
+      await audit(s, {
+        action: "fbr.mode",
+        entityType: "business",
+        entityId: requireContext(s).business.id,
+        summary: { off: "Stopped sending bills to FBR", sandbox: "Started FBR testing", live: "Started sending bills to FBR" }[
+          setup.mode
+        ],
+        details: { mode: setup.mode },
+      });
+      return setup;
+    },
+
+    fbrResend: async (s, saleId: string) => {
+      const status = await resendFbrBill(db, requireContext(s).business.id, String(saleId));
+      await audit(s, { action: "fbr.resend", entityType: "sale", entityId: String(saleId), summary: "Sent a bill to FBR again" });
+      return status;
+    },
+
+    fbrMarkSent: async (s, input: { saleId: string; fbrInvoiceNo: string }) => {
+      const saleId = String(input?.saleId);
+      const fbrInvoiceNo = String(input?.fbrInvoiceNo ?? "");
+      await markFbrBillSent(db, requireContext(s).business.id, { saleId, fbrInvoiceNo });
+      await audit(s, {
+        action: "fbr.mark-sent",
+        entityType: "sale",
+        entityId: saleId,
+        summary: "Marked a bill as received by FBR",
+        details: { fbrInvoiceNo: fbrInvoiceNo.trim().toUpperCase() },
+      });
     },
 
     draftsLoad: async (s) => getUserDrafts(db, draftsKey(s)),

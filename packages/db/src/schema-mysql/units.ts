@@ -9,6 +9,8 @@ export const units = mysqlTable("units", {
     .notNull()
     .references(() => businesses.id),
   name: varchar("name", { length: 255 }).notNull(),
+  /** FBR's name for this unit ("Numbers, pieces, units", "KG"); null = FBR's "Numbers, pieces, units". */
+  fbrUom: varchar("fbr_uom", { length: 255 }),
   archivedAt: bigint("archived_at", { mode: "number" }),
   createdAt: createdAt(),
   ...editStamps(),

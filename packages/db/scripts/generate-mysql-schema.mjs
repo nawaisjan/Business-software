@@ -17,7 +17,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCE = join(root, "src/schema");
 const TARGET = join(root, "src/schema-mysql");
 /** Text columns that hold JSON or long text: too big (and never indexed) for varchar. */
-const LONG_TEXT = new Set(["data", "details", "payload", "fbr_qr_data", "bill_footer"]);
+const LONG_TEXT = new Set(["data", "details", "payload", "fbr_qr_data", "fbr_error", "bill_footer"]);
 /** Hand-written per dialect (column helpers), not generated. */
 const HAND_WRITTEN = new Set(["_helpers.ts"]);
 /** Desktop-only tables (the outbox, the pull cursor, which device this install is): not on the server. */

@@ -127,6 +127,8 @@ export async function createSaleInTx(tx: Db, ctx: CreateSaleContext, rawInput: C
     dueDate,
     total: totals.total,
     pricesIncludeTax: taxRules.mode?.pricesIncludeTax ?? null,
+    // A sales tax bill of a shop on FBR Digital Invoicing waits for the server to send it.
+    fbrStatus: taxRules.sendsToFbr ? "pending" : null,
     paymentStatus,
     paymentMode: payment.paymentMode ?? input.paymentMode,
     channel: input.channel,

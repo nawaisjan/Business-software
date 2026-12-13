@@ -213,3 +213,18 @@ export const MONEY_IN_KINDS: readonly MoneyEntryKind[] = ["owner_in", "loan_take
  */
 export const PROVINCES = ["punjab", "sindh", "kpk", "balochistan", "islamabad", "gilgit_baltistan", "ajk"] as const;
 export type Province = (typeof PROVINCES)[number];
+
+/** FBR Digital Invoicing for a business: off, testing with FBR's sandbox key, or sending real bills. */
+export const FBR_MODES = ["off", "sandbox", "live"] as const;
+export type FbrMode = (typeof FBR_MODES)[number];
+
+/** Which FBR key: the sandbox (test) one or the production one. */
+export const FBR_ENVS = ["sandbox", "live"] as const;
+export type FbrEnv = (typeof FBR_ENVS)[number];
+
+/**
+ * A bill's FBR state (null = not for FBR): waiting, being sent, sent (has FBR's number), refused by
+ * FBR (fix and send again), or unknown (sent but no answer came back: check FBR's portal; never resent automatically).
+ */
+export const FBR_STATUSES = ["pending", "sending", "sent", "failed", "unknown"] as const;
+export type FbrStatus = (typeof FBR_STATUSES)[number];

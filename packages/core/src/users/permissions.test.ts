@@ -15,9 +15,9 @@ describe("permissions", () => {
     for (const p of PERMISSIONS) expect(hasPermission("owner", p)).toBe(true);
   });
 
-  it("admin can do everything except manage staff and restore backups", async () => {
+  it("admin can do everything except manage staff, restore backups and set up FBR (the shop's tax keys)", async () => {
     const denied = PERMISSIONS.filter((p) => !hasPermission("admin", p));
-    expect(denied.sort()).toEqual(["data.restore", "users.manage"]);
+    expect(denied.sort()).toEqual(["data.restore", "fbr.manage", "users.manage"]);
   });
 
   it("cashier can sell, collect, take returns against a bill, record expenses, run shifts, view items and run the khata — nothing else", async () => {

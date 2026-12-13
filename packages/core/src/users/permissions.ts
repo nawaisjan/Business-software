@@ -35,6 +35,7 @@ export const PERMISSIONS = [
   "users.manage",
   "audit.view",
   "accounting.manage", // the books: chart of accounts, journal, trial balance, month lock
+  "fbr.manage", // FBR Digital Invoicing: the shop's FBR keys and sending mode (owner only)
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -76,7 +77,7 @@ const STOCK_KEEPER: readonly Permission[] = [
   "costs.view", // purchase prices are on every purchase bill
 ];
 
-const ADMIN_EXCLUDED: readonly Permission[] = ["users.manage", "data.restore"];
+const ADMIN_EXCLUDED: readonly Permission[] = ["users.manage", "data.restore", "fbr.manage"];
 
 export const ROLE_PERMISSIONS: Record<UserRole, ReadonlySet<Permission>> = {
   owner: new Set(PERMISSIONS),
@@ -117,6 +118,7 @@ const PERMISSION_LABELS: Record<Permission, string> = {
   "users.manage": "manage staff",
   "audit.view": "view the activity log",
   "accounting.manage": "manage the books",
+  "fbr.manage": "set up FBR",
 };
 
 export function hasPermission(role: UserRole | null | undefined, permission: Permission): boolean {

@@ -178,6 +178,9 @@ import type {
   ItemListKind,
   SaveItemListEntryInput,
   ArchiveItemListEntryInput,
+  FbrSetup,
+  FbrSaveKeyInput,
+  FbrSetModeInput,
 } from "@business-suite/core";
 import type {
   Category,
@@ -192,7 +195,7 @@ import type {
   LedgerAccount,
   ManualJournal,
 } from "@business-suite/db";
-import type { PartyType } from "@business-suite/types";
+import type { FbrEnv, FbrStatus, PartyType } from "@business-suite/types";
 import { API_CHANNELS, type ChannelName } from "./channels";
 import type { LinkApproveInput, ScannerPushInput, ScannerPushResult, ScannerReceive, ScannerSession } from "./http";
 import type {
@@ -465,6 +468,13 @@ export function createApi(invoke: Invoke) {
     saveTaxType: (input: SaveTaxTypeInput): Promise<TaxType> => call("taxTypesSave", input),
     archiveTaxType: (id: string): Promise<TaxType> => call("taxTypesArchive", id),
     restoreTaxType: (id: string): Promise<TaxType> => call("taxTypesRestore", id),
+    /** FBR Digital Invoicing (online shops; the keys stay on the server). */
+    getFbrSetup: (): Promise<FbrSetup> => call("fbrStatus"),
+    saveFbrKey: (input: FbrSaveKeyInput): Promise<FbrSetup> => call("fbrSaveKey", input),
+    removeFbrKey: (env: FbrEnv): Promise<FbrSetup> => call("fbrRemoveKey", env),
+    setFbrMode: (input: FbrSetModeInput): Promise<FbrSetup> => call("fbrSetMode", input),
+    resendFbrBill: (saleId: string): Promise<FbrStatus> => call("fbrResend", saleId),
+    markFbrBillSent: (input: { saleId: string; fbrInvoiceNo: string }): Promise<void> => call("fbrMarkSent", input),
     backupNow: (): Promise<BackupResult> => call("settingsBackupNow"),
     restoreBackup: (): Promise<RestoreResult> => call("settingsRestoreBackup"),
     getBackupStatus: (): Promise<BackupStatus> => call("settingsBackupStatus"),

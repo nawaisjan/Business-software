@@ -10,6 +10,7 @@ import {
   index,
   primaryKey,
 } from "drizzle-orm/mysql-core";
+import { FBR_ENVS } from "@business-suite/types";
 import { id, foreignId, createdAt } from "../schema-mysql/_helpers";
 import { branches, businesses, users, devices } from "../schema-mysql";
 
@@ -181,5 +182,51 @@ export const syncDevices = mysqlTable("sync_devices", {
   lastPullAt: bigint("last_pull_at", { mode: "number" }),
 });
 
+/**
+ * A business's FBR Digital Invoicing keys (plans/research/fbr-integration.md): one per environment,
+ * encrypted with the server's key (AES-256-GCM); only the last four characters are ever shown.
+ * Replaced, never kept in the clear, never synced.
+ */
+export const fbrKeys = mysqlTable(
+  "fbr_keys",
+  {
+    businessId: foreignId("business_id")
+      .notNull()
+      .references(() => businesses.id),
+    env: varchar("env", { length: 16, enum: FBR_ENVS }).notNull(),
+    /** iv.tag.ciphertext, base64 parts. */
+    secret: varchar("secret", { length: 1024 }).notNull(),
+    last4: char("last4", { length: 4 }).notNull(),
+    createdAt: createdAt(),
+    createdBy: foreignId("created_by").references(() => users.id),
+  },
+  (t) => ({ pk: primaryKey({ columns: [t.businessId, t.env] }) }),
+);
+
+/** Every call made to FBR for a bill: what was sent, what came back (kept for checking; never the key). */
+export const fbrAttempts = mysqlTable(
+  "fbr_attempts",
+  {
+    id: id(),
+    businessId: foreignId("business_id")
+      .notNull()
+      .references(() => businesses.id),
+    /** The bill (null for a sandbox test scenario). */
+    saleId: foreignId("sale_id"),
+    env: varchar("env", { length: 16, enum: FBR_ENVS }).notNull(),
+    /** "validate" or "post". */
+    step: varchar("step", { length: 16 }).notNull(),
+    request: mediumtext("request").notNull(),
+    httpStatus: int("http_status"),
+    response: mediumtext("response"),
+    /** What it meant: accepted, refused, retry, unknown, key (a key or IP problem). */
+    outcome: varchar("outcome", { length: 16 }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => ({ sale: index("fbr_attempts_sale_idx").on(t.businessId, t.saleId) }),
+);
+
+export type FbrKey = typeof fbrKeys.$inferSelect;
+export type FbrAttempt = typeof fbrAttempts.$inferSelect;
 export type OwnerLogin = typeof ownerLogins.$inferSelect;
 export type AuthSession = typeof authSessions.$inferSelect;

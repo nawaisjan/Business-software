@@ -12,6 +12,7 @@ import {
   PinLockedError,
   type CompleteOnboardingInput,
   type Db,
+  type FbrKeyStore,
 } from "@business-suite/core";
 import {
   API_CHANNELS,
@@ -85,6 +86,8 @@ export interface ServerOptions {
   /** The built web app (apps/web/dist) to serve at "/", so the page and the API share one address. */
   webRoot?: string;
   logger?: boolean;
+  /** The PRAL keys (FBR Digital Invoicing); without them the FBR setup calls are refused. */
+  fbrKeys?: FbrKeyStore;
 }
 
 const CHANNEL_BY_VALUE = new Map(Object.entries(API_CHANNELS).map(([name, value]) => [value as string, name as ChannelName]));
@@ -163,7 +166,7 @@ function sendError(reply: FastifyReply, request: FastifyRequest, error: unknown)
 export async function buildServer(options: ServerOptions): Promise<FastifyInstance> {
   const { db } = options;
   const app = Fastify({ logger: options.logger ?? false, trustProxy: options.trustProxy ?? false, bodyLimit: 10 * 1024 * 1024 });
-  const service = createService<FastifyRequest>(db as unknown as Db, SERVER_PLATFORM);
+  const service = createService<FastifyRequest>(db as unknown as Db, SERVER_PLATFORM, { fbrKeys: options.fbrKeys });
 
   await app.register(rateLimit, { global: false });
   app.setErrorHandler((error, request, reply) => sendError(reply, request, error));

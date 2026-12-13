@@ -351,6 +351,13 @@
       "when": 1797165413285,
       "tag": "0049_silent_franklin_storm",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "5",
+      "when": 1797168622779,
+      "tag": "0050_bright_george_stacy",
+      "breakpoints": true
     }
   ]
 }

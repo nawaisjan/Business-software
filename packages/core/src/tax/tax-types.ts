@@ -174,9 +174,18 @@ export async function billTaxRules(
   db: DbClient,
   businessId: string,
   itemIds: string[],
-): Promise<{ mode: InvoiceTaxMode | undefined; ruleFor: (itemId: string) => TaxRule | null }> {
+): Promise<{
+  mode: InvoiceTaxMode | undefined;
+  ruleFor: (itemId: string) => TaxRule | null;
+  /** The shop sends its sales tax bills to FBR (Digital Invoicing live). */
+  sendsToFbr?: boolean;
+}> {
   const [business] = await db
-    .select({ salesTaxEnabled: businesses.salesTaxEnabled, pricesIncludeTax: businesses.pricesIncludeTax })
+    .select({
+      salesTaxEnabled: businesses.salesTaxEnabled,
+      pricesIncludeTax: businesses.pricesIncludeTax,
+      fbrMode: businesses.fbrMode,
+    })
     .from(businesses)
     .where(eq(businesses.id, businessId));
   if (!business?.salesTaxEnabled) return { mode: undefined, ruleFor: () => null };
@@ -188,7 +197,11 @@ export async function billTaxRules(
         .where(and(eq(items.businessId, businessId), inArray(items.id, [...new Set(itemIds)])))
     : [];
   const typeOf = new Map(rows.map((r) => [r.id, r.taxTypeId]));
-  return { mode: { pricesIncludeTax: business.pricesIncludeTax }, ruleFor: (itemId) => lineTaxRule(typeOf.get(itemId), types) };
+  return {
+    mode: { pricesIncludeTax: business.pricesIncludeTax },
+    ruleFor: (itemId) => lineTaxRule(typeOf.get(itemId), types),
+    sendsToFbr: business.fbrMode === "live",
+  };
 }
 
 /** The extra taxes (further, advance) a new bill for this customer gets, read from the database. */

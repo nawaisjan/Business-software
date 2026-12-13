@@ -189,6 +189,14 @@ export const CHANNEL_PERMISSIONS: Record<ChannelName, ChannelAccess> = {
   taxTypesSave: "settings.manage",
   taxTypesArchive: "settings.manage",
   taxTypesRestore: "settings.manage",
+  // The PRAL keys sign bills in the owner's name: the owner alone.
+  fbrStatus: "fbr.manage",
+  fbrSaveKey: "fbr.manage",
+  fbrRemoveKey: "fbr.manage",
+  fbrSetMode: "fbr.manage",
+  // Putting a refused or unanswered bill back in line (after fixing it, or checking FBR's portal).
+  fbrResend: "settings.manage",
+  fbrMarkSent: "settings.manage",
   businessGetImage: "authenticated", // logo and payment QR, printed on invoices, receipts and statements
   businessSetImage: "settings.manage",
   settingsBackupNow: "settings.manage",

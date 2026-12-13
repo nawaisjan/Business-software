@@ -1,6 +1,14 @@
 import { sqliteTable, text, blob, integer } from "drizzle-orm/sqlite-core";
 import { id, createdAt, editStamps } from "./_helpers";
-import { BUSINESS_TYPES, LANGUAGES, VIEW_MODES, PRINTER_TYPES, BILL_LANGUAGES, PROVINCES } from "@business-suite/types";
+import {
+  BUSINESS_TYPES,
+  LANGUAGES,
+  VIEW_MODES,
+  PRINTER_TYPES,
+  BILL_LANGUAGES,
+  PROVINCES,
+  FBR_MODES,
+} from "@business-suite/types";
 
 /**
  * A business is a fully isolated setup — its own parties, items, sales, everything.
@@ -78,6 +86,8 @@ export const businesses = sqliteTable("businesses", {
    * switched on for it (retailers), on the goods total with tax. Income tax: works with sales tax off.
    */
   advanceTaxRate: integer("advance_tax_rate").notNull().default(0),
+  /** FBR Digital Invoicing: off, sandbox (testing) or live (every sales tax bill is sent to FBR). */
+  fbrMode: text("fbr_mode", { enum: FBR_MODES }).notNull().default("off"),
   // The books (plans/research/accounting.md, step 7).
   /** On: the accountant's screens (trial balance, ledger, journal, manual entries). Off by default. */
   accountantTools: integer("accountant_tools", { mode: "boolean" }).notNull().default(false),

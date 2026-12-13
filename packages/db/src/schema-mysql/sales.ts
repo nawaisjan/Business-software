@@ -6,7 +6,7 @@ import { branches } from "./branches";
 import { parties } from "./parties";
 import { items } from "./items";
 import { users } from "./users";
-import { DELETE_REASONS, PAYMENT_STATUSES, PAYMENT_MODES, SALE_CHANNELS, TAX_KINDS } from "@business-suite/types";
+import { DELETE_REASONS, FBR_STATUSES, PAYMENT_STATUSES, PAYMENT_MODES, SALE_CHANNELS, TAX_KINDS } from "@business-suite/types";
 
 export const sales = mysqlTable(
   "sales",
@@ -39,8 +39,15 @@ export const sales = mysqlTable(
     paymentStatus: varchar("payment_status", { length: 32, enum: PAYMENT_STATUSES }).notNull().default("unpaid"),
     paymentMode: varchar("payment_mode", { length: 32, enum: PAYMENT_MODES }),
     channel: varchar("channel", { length: 32, enum: SALE_CHANNELS }).notNull().default("invoice"),
+    /** FBR's number for this bill, once sent (printed with the QR code). */
     fbrInvoiceNo: varchar("fbr_invoice_no", { length: 255 }),
     fbrQrData: mediumtext("fbr_qr_data"),
+    /** Its FBR state (null = not for FBR); see FBR_STATUSES. Set by the till when saved, then by the server's sender. */
+    fbrStatus: varchar("fbr_status", { length: 32, enum: FBR_STATUSES }),
+    /** FBR's reason when it refused the bill, or why it couldn't be sent. */
+    fbrError: mediumtext("fbr_error"),
+    /** When FBR accepted it. */
+    fbrSentAt: bigint("fbr_sent_at", { mode: "number" }),
     createdBy: foreignId("created_by").references(() => users.id),
     /** Set once, never cleared — a voided sale stays in the ledger forever (append-only),
      * this just marks it as reversed. See invoice/void-sale.ts. */

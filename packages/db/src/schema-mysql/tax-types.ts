@@ -19,6 +19,13 @@ export const taxTypes = mysqlTable("tax_types", {
   kind: varchar("kind", { length: 32, enum: TAX_KINDS }).notNull(),
   /** Items without their own tax type use this one; exactly one per shop. */
   isDefault: boolean("is_default").notNull().default(false),
+  /**
+   * How FBR names this tax (its sale type, e.g. "Goods at Reduced Rate") and the schedule and serial
+   * it comes under, for reduced, exempt and zero-rated goods. Null = worked out from the kind.
+   */
+  fbrSaleType: varchar("fbr_sale_type", { length: 255 }),
+  fbrSroScheduleNo: varchar("fbr_sro_schedule_no", { length: 255 }),
+  fbrSroItemSerialNo: varchar("fbr_sro_item_serial_no", { length: 255 }),
   archivedAt: bigint("archived_at", { mode: "number" }),
   createdAt: createdAt(),
   ...editStamps(),

@@ -8,6 +8,8 @@ export const units = sqliteTable("units", {
     .notNull()
     .references(() => businesses.id),
   name: text("name").notNull(),
+  /** FBR's name for this unit ("Numbers, pieces, units", "KG"); null = FBR's "Numbers, pieces, units". */
+  fbrUom: text("fbr_uom"),
   archivedAt: integer("archived_at"),
   createdAt: createdAt(),
   ...editStamps(),

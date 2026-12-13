@@ -5,7 +5,7 @@ import { branches } from "./branches";
 import { parties } from "./parties";
 import { items } from "./items";
 import { users } from "./users";
-import { DELETE_REASONS, PAYMENT_STATUSES, PAYMENT_MODES, SALE_CHANNELS, TAX_KINDS } from "@business-suite/types";
+import { DELETE_REASONS, FBR_STATUSES, PAYMENT_STATUSES, PAYMENT_MODES, SALE_CHANNELS, TAX_KINDS } from "@business-suite/types";
 
 export const sales = sqliteTable(
   "sales",
@@ -38,8 +38,15 @@ export const sales = sqliteTable(
     paymentStatus: text("payment_status", { enum: PAYMENT_STATUSES }).notNull().default("unpaid"),
     paymentMode: text("payment_mode", { enum: PAYMENT_MODES }),
     channel: text("channel", { enum: SALE_CHANNELS }).notNull().default("invoice"),
+    /** FBR's number for this bill, once sent (printed with the QR code). */
     fbrInvoiceNo: text("fbr_invoice_no"),
     fbrQrData: text("fbr_qr_data"),
+    /** Its FBR state (null = not for FBR); see FBR_STATUSES. Set by the till when saved, then by the server's sender. */
+    fbrStatus: text("fbr_status", { enum: FBR_STATUSES }),
+    /** FBR's reason when it refused the bill, or why it couldn't be sent. */
+    fbrError: text("fbr_error"),
+    /** When FBR accepted it. */
+    fbrSentAt: integer("fbr_sent_at"),
     createdBy: foreignId("created_by").references(() => users.id),
     /** Set once, never cleared — a voided sale stays in the ledger forever (append-only),
      * this just marks it as reversed. See invoice/void-sale.ts. */

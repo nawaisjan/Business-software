@@ -49,3 +49,4 @@ export * from "./invoice/quick-cash";
 export * from "./import/match-key";
 export * from "./validation/device-settings.schema";
 export * from "./validation/owner-login.schema";
+export * from "./validation/fbr.schema";

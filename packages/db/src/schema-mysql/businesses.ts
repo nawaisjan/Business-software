@@ -1,7 +1,15 @@
 // GENERATED from src/schema/businesses.ts by scripts/generate-mysql-schema.mjs — do not edit by hand.
 import { mysqlTable, varchar, mediumtext, bigint, boolean } from "drizzle-orm/mysql-core";
 import { id, createdAt, editStamps, longblob } from "./_helpers";
-import { BUSINESS_TYPES, LANGUAGES, VIEW_MODES, PRINTER_TYPES, BILL_LANGUAGES, PROVINCES } from "@business-suite/types";
+import {
+  BUSINESS_TYPES,
+  LANGUAGES,
+  VIEW_MODES,
+  PRINTER_TYPES,
+  BILL_LANGUAGES,
+  PROVINCES,
+  FBR_MODES,
+} from "@business-suite/types";
 
 /**
  * A business is a fully isolated setup — its own parties, items, sales, everything.
@@ -79,6 +87,8 @@ export const businesses = mysqlTable("businesses", {
    * switched on for it (retailers), on the goods total with tax. Income tax: works with sales tax off.
    */
   advanceTaxRate: bigint("advance_tax_rate", { mode: "number" }).notNull().default(0),
+  /** FBR Digital Invoicing: off, sandbox (testing) or live (every sales tax bill is sent to FBR). */
+  fbrMode: varchar("fbr_mode", { length: 32, enum: FBR_MODES }).notNull().default("off"),
   // The books (plans/research/accounting.md, step 7).
   /** On: the accountant's screens (trial balance, ledger, journal, manual entries). Off by default. */
   accountantTools: boolean("accountant_tools").notNull().default(false),

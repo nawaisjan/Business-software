@@ -18,6 +18,13 @@ export const taxTypes = sqliteTable("tax_types", {
   kind: text("kind", { enum: TAX_KINDS }).notNull(),
   /** Items without their own tax type use this one; exactly one per shop. */
   isDefault: integer("is_default", { mode: "boolean" }).notNull().default(false),
+  /**
+   * How FBR names this tax (its sale type, e.g. "Goods at Reduced Rate") and the schedule and serial
+   * it comes under, for reduced, exempt and zero-rated goods. Null = worked out from the kind.
+   */
+  fbrSaleType: text("fbr_sale_type"),
+  fbrSroScheduleNo: text("fbr_sro_schedule_no"),
+  fbrSroItemSerialNo: text("fbr_sro_item_serial_no"),
   archivedAt: integer("archived_at"),
   createdAt: createdAt(),
   ...editStamps(),

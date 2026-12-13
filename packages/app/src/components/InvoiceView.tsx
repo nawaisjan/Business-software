@@ -17,6 +17,7 @@ import {
   BillTerms,
   BillStamp,
   BillBarcode,
+  BillFbr,
   BillTaxRows,
   Money,
   billDateLine,
@@ -230,6 +231,7 @@ export function InvoiceView({ bill, preview }: { bill: Bill; /** On screen only:
         </div>
       )}
 
+      <BillFbr bill={bill} t={t} className="border-t border-neutral-200 pt-4 text-body" />
       {owes && <PaymentDetailsBlock heading={t("howToPay")} />}
       <BillTerms className="flex flex-col gap-0.5 border-t border-neutral-200 pt-4 text-body text-neutral-800" />
       <BillSignatures bill={bill} t={t} />

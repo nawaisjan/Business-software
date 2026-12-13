@@ -9,6 +9,7 @@ import {
   BillChargesRow,
   BillDueLine,
   BillBarcode,
+  BillFbr,
   BillFooter,
   BillSaved,
   BillIncludedTax,
@@ -176,6 +177,7 @@ export const ReceiptView = React.forwardRef<
       <div className="border-t border-dashed border-black pt-2 text-caption empty:hidden">
         <BillKhata bill={bill} t={t} />
       </div>
+      <BillFbr bill={bill} t={t} stacked className="border-t border-dashed border-black pt-2 text-center text-caption" />
       <BillFooter bill={bill} t={t} className="pt-1 text-caption" />
       <BillBarcode bill={bill} className="mx-auto h-10 w-auto max-w-[85%]" />
     </ReceiptPaper>

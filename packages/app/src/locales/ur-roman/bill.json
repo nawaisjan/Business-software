@@ -68,5 +68,9 @@
   "furtherTax": "Further tax",
   "advanceTax": "Advance tax (236H)",
   "buyerStrn": "STRN: {{value}}",
-  "hsCode": "HS code: {{value}}"
+  "hsCode": "HS code: {{value}}",
+  "fbrWaiting": "FBR number: waiting",
+  "fbrQr": "FBR QR code",
+  "fbrMark": "FBR Digital Invoicing",
+  "fbrInvoiceNo": "FBR Invoice No."
 }

@@ -6,6 +6,7 @@ import { balanceLabel, billTaxSummaryOf, billTime, useBillDesign, type Bill } fr
 import { amountInWords } from "@business-suite/core/client";
 import { formatDateLabel } from "../lib/date-range";
 import { Barcode } from "./Barcode";
+import { QrCode } from "./QrCode";
 
 /** Pieces every printed bill shares, receipt or A4 (plans/research/bills.md). */
 
@@ -131,6 +132,33 @@ export function BillKhata({ bill, t, className }: { bill: Bill; t: TFunction; cl
 export function BillBarcode({ bill, className }: { bill: Bill; className?: string }) {
   if (bill.kind !== "invoice" || bill.voided) return null;
   return <Barcode value={bill.number} height={40} width={2} margin={0} displayValue={false} className={className} />;
+}
+
+/**
+ * FBR's printing rule (plans/research/fbr-integration.md §5): FBR's invoice number, its QR code (1 inch,
+ * version 2) and the Digital Invoicing mark (text until the shop has FBR's logo file). Before FBR
+ * answers: "waiting", and a reprint later carries the number. `stacked`: one column (till receipts).
+ */
+export function BillFbr({ bill, t, stacked, className }: { bill: Bill; t: TFunction; stacked?: boolean; className?: string }) {
+  if (!bill.fbr || bill.kind !== "invoice" || bill.voided) return null;
+  const number = bill.fbr.invoiceNo;
+  if (!number) return <p className={className}>{t("fbrWaiting")}</p>;
+  return (
+    <div
+      className={cn("flex gap-3 [break-inside:avoid]", stacked ? "flex-col items-center text-center" : "items-center", className)}
+    >
+      <QrCode value={number} label={t("fbrQr")} className="h-[1in] w-[1in] shrink-0" />
+      <div className={cn("flex min-w-0 flex-col gap-0.5", stacked && "items-center")}>
+        <span className="w-fit rounded border border-current px-1.5 py-0.5 text-caption font-bold uppercase tracking-wide">
+          {t("fbrMark")}
+        </span>
+        <span className="text-caption">{t("fbrInvoiceNo")}</span>
+        <span dir="ltr" className="break-all font-mono font-semibold">
+          {number}
+        </span>
+      </div>
+    </div>
+  );
 }
 
 /**

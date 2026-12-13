@@ -64,6 +64,8 @@ export interface Bill {
   /** A khata customer's balance before and after this bill (+ = they owe us). */
   khata?: { before: number; after: number } | null;
   notes?: string | null;
+  /** A bill for FBR: FBR's number once FBR took it (printed with its QR code), null while waiting. */
+  fbr?: { invoiceNo: string | null } | null;
   /** Printed again later: marked so nobody takes it for a second sale. */
   duplicate?: boolean;
   voided?: boolean;
@@ -131,6 +133,7 @@ export function billFromSale(sale: SaleDetail, options: { duplicate?: boolean; c
             after: sale.partyBalanceBefore + sale.total - paid,
           }
         : null,
+    fbr: sale.fbr ? { invoiceNo: sale.fbr.status === "sent" ? sale.fbr.invoiceNo : null } : null,
     duplicate: options.duplicate,
     voided,
   };

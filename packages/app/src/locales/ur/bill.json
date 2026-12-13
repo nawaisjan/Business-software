@@ -55,5 +55,12 @@
   "dueDate": "ادائیگی کی آخری تاریخ: {{date}}",
   "youSaved": "آپ نے {{amount}} بچائے",
   "receivedBy": "وصول کنندہ",
-  "deliveredBy": "حوالے کنندہ"
+  "deliveredBy": "حوالے کنندہ",
+  "invoiceNo": "بل نمبر",
+  "againstBill": "اصل بل",
+  "date": "تاریخ",
+  "dueOn": "آخری تاریخ",
+  "cashierLabel": "کیشیئر",
+  "walkIn": "عام گاہک",
+  "noteNo": "نوٹ نمبر"
 }

@@ -129,17 +129,43 @@ export function BillBarcode({ bill, className }: { bill: Bill; className?: strin
   return <Barcode value={bill.number} height={40} width={2} margin={0} displayValue={false} className={className} />;
 }
 
-export function BillFooter({ bill, t, className }: { bill: Bill; t: TFunction; className?: string }) {
+/**
+ * The shop's terms, a paragraph per line, each in its own direction: an Urdu line reads right to
+ * left beside an English one ("خریدا ہوا مال واپس یا تبدیل ہو سکتا ہے۔" over "No return without the bill.").
+ */
+export function BillTerms({ className }: { className?: string }) {
   const { footer } = useBillDesign();
-  if (!footer && bill.kind !== "invoice") return null;
+  if (!footer) return null;
+  return (
+    <div className={className}>
+      {footer.split("\n").map((line, i) => (
+        <p key={i} dir="auto">
+          {line || " "}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+/** The bill's closing: the terms (unless printed elsewhere) and the thank-you line. */
+export function BillFooter({
+  bill,
+  t,
+  className,
+  withTerms = true,
+}: {
+  bill: Bill;
+  t: TFunction;
+  className?: string;
+  withTerms?: boolean;
+}) {
+  const { footer } = useBillDesign();
+  const thanks = bill.kind === "invoice" && !bill.voided;
+  if (!(withTerms && footer) && !thanks) return null;
   return (
     <div className={cn("flex flex-col gap-1 text-center", className)}>
-      {footer && (
-        <p dir="auto" className="whitespace-pre-line">
-          {footer}
-        </p>
-      )}
-      {bill.kind === "invoice" && !bill.voided && <p>{t("thankYou")}</p>}
+      {withTerms && <BillTerms />}
+      {thanks && <p>{t("thankYou")}</p>}
     </div>
   );
 }

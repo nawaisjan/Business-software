@@ -55,5 +55,12 @@
   "dueDate": "Adaigi ki aakhri tareekh: {{date}}",
   "youSaved": "Aap ne {{amount}} bachaye",
   "receivedBy": "Wasool kunanda",
-  "deliveredBy": "Hawale kunanda"
+  "deliveredBy": "Hawale kunanda",
+  "invoiceNo": "Bill No.",
+  "againstBill": "Asal bill",
+  "date": "Tareekh",
+  "dueOn": "Aakhri tareekh",
+  "cashierLabel": "Cashier",
+  "walkIn": "Aam gahak",
+  "noteNo": "Note No."
 }

@@ -4,8 +4,9 @@ import type { TFunction } from "i18next";
 import { businessContactLines, useBusinessImage, usePrintBusiness } from "../lib/use-print-business";
 
 /**
- * The top of every printed A4 document: the shop (logo, name, contact lines) and, opposite, what
- * this document is. Bills pass their own design (bill language, logo switch, the line under the name).
+ * The letterhead of every printed A4 document: logo, the shop's name on its own full-width line,
+ * the contact details on one line, a heavy rule, then what this document is (`children`). Bills
+ * pass their own design (bill language, logo switch, the line under the name).
  */
 export function DocumentHeader({
   children,
@@ -25,27 +26,25 @@ export function DocumentHeader({
   const t = billT ?? appT;
   const business = usePrintBusiness(branchId);
   return (
-    <div className="flex items-start justify-between gap-6 border-b border-neutral-200 pb-6">
-      <div className="flex items-start gap-4">
-        {showLogo && business.logo && <img src={business.logo} alt="" className="h-16 w-16 object-contain" />}
-        <div>
-          <p dir="auto" className="text-display text-neutral-900">
+    <header className="flex flex-col gap-5">
+      <div className="flex items-center gap-4 border-b-2 border-neutral-900 pb-4">
+        {showLogo && business.logo && <img src={business.logo} alt="" className="h-16 w-16 shrink-0 object-contain" />}
+        <div className="min-w-0">
+          <p dir="auto" className="text-headline font-bold text-neutral-900">
             {business.name}
           </p>
           {tagline && (
-            <p dir="auto" className="text-body text-neutral-700">
+            <p dir="auto" className="text-body font-medium text-neutral-700">
               {tagline}
             </p>
           )}
-          {businessContactLines(business, t).map((line) => (
-            <p key={line} dir="auto" className="text-caption text-neutral-600">
-              {line}
-            </p>
-          ))}
+          <p dir="auto" className="text-caption text-neutral-600">
+            {businessContactLines(business, t).join("  ·  ")}
+          </p>
         </div>
       </div>
-      <div className="text-end">{children}</div>
-    </div>
+      <div>{children}</div>
+    </header>
   );
 }
 

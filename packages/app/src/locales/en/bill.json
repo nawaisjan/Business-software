@@ -55,5 +55,12 @@
   "dueDate": "Due date: {{date}}",
   "youSaved": "You saved {{amount}}",
   "receivedBy": "Received by",
-  "deliveredBy": "Delivered by"
+  "deliveredBy": "Delivered by",
+  "invoiceNo": "Invoice no.",
+  "againstBill": "Against bill",
+  "date": "Date",
+  "dueOn": "Due date",
+  "cashierLabel": "Cashier",
+  "walkIn": "Walk-in customer",
+  "noteNo": "Note no."
 }

@@ -1,17 +1,19 @@
+import * as React from "react";
 import type { TFunction } from "i18next";
+import { formatDateLabel } from "../lib/date-range";
 import { billTaxSummaryOf, useBillDesign, type Bill } from "../lib/bill";
 import { usePrintBusiness } from "../lib/use-print-business";
 import { DocumentHeader, PaymentDetailsBlock } from "./DocumentHeader";
 import {
   BillAmountInWords,
   BillChargesRow,
-  BillDueLine,
   BillFooter,
   BillKhata,
   BillPayments,
   BillRow,
   BillSaved,
   BillSignatures,
+  BillTerms,
   BillStamp,
   BillBarcode,
   BillTaxRows,
@@ -41,73 +43,95 @@ export function InvoiceView({ bill, preview }: { bill: Bill; /** On screen only:
   const taxSummary = billTaxSummaryOf(bill);
   const taxed = taxSummary != null;
   const paidBefore = taxSummary?.some((r) => r.kind === "paid_before");
+  // The bill's facts as label + value rows; a row with no value is left out.
+  const details = (
+    [
+      [bill.kind === "invoice" ? t("invoiceNo") : t("noteNo"), bill.number],
+      [t("againstBill"), bill.against],
+      [t("date"), <span dir="ltr">{billDateLine(bill)}</span>],
+      [t("dueOn"), bill.dueDate && bill.balanceDue > 0 && !bill.voided ? formatDateLabel(bill.dueDate) : null],
+      [t("cashierLabel"), bill.cashierName],
+    ] as [string, React.ReactNode][]
+  ).filter(([, value]) => value);
   return (
     <div
       dir={design.dir}
       lang={design.language}
-      className="invoice-view mx-auto flex w-full max-w-2xl flex-col gap-6 bg-white p-10 text-body text-neutral-900"
+      className="invoice-view relative isolate mx-auto flex w-full max-w-2xl flex-col gap-6 bg-white p-10 text-body text-neutral-900 [print-color-adjust:exact] print:max-w-none print:p-[14mm] print:[box-decoration-break:clone]"
     >
-      {!preview && <style>{"@page { size: A4; margin: 20mm; }"}</style>}
-
-      <DocumentHeader t={t} showLogo={design.showLogo} tagline={design.header} branchId={bill.branchId}>
-        <p className="text-headline text-neutral-900">
-          {taxed && bill.kind === "invoice" && business.strn ? t("taxInvoice") : t(bill.kind)}
-        </p>
-        <p className="text-caption text-neutral-600">{t("number", { number: bill.number })}</p>
-        {bill.against && <p className="text-caption text-neutral-600">{t("against", { number: bill.against })}</p>}
-        <p dir="ltr" className="text-caption text-neutral-600">
-          {billDateLine(bill)}
-        </p>
-        <BillDueLine bill={bill} t={t} className="text-caption font-semibold text-neutral-900" />
-        <BillStamp bill={bill} t={t} />
-        <BillBarcode bill={bill} className="mt-1 h-9 w-auto max-w-full self-end" />
-      </DocumentHeader>
-
-      {(bill.party || bill.cashierName) && (
-        <div className="flex items-start justify-between gap-6">
-          {bill.party ? (
-            <div>
-              <p className="text-caption font-medium uppercase text-neutral-500">{t("billTo")}</p>
-              <p dir="auto" className="text-body font-medium">
-                {bill.party.name}
-              </p>
-              {bill.party.phone && <p className="text-caption text-neutral-600">{bill.party.phone}</p>}
-              {bill.party.taxId && (
-                <p className="text-caption text-neutral-600">{t("buyerTaxId", { value: bill.party.taxId })}</p>
-              )}
-              {bill.party.address && (
-                <p dir="auto" className="text-caption text-neutral-600">
-                  {bill.party.address}
-                </p>
-              )}
-            </div>
-          ) : (
-            <span />
-          )}
-          {bill.cashierName && <p className="text-caption text-neutral-600">{t("cashier", { name: bill.cashierName })}</p>}
+      {/* No page margin, so the browser has no room for its own date, title and link; the padding is the margin. */}
+      {!preview && <style>{"@page { size: A4; margin: 0; }"}</style>}
+      {design.showLogo && business.logo && (
+        // The logo, large and faint, in the middle of the first page (like a printed bill book's).
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 -z-10 flex h-[297mm] max-h-full items-center justify-center"
+        >
+          <img src={business.logo} alt="" className="w-1/2 max-w-sm object-contain opacity-[0.07]" />
         </div>
       )}
 
+      <DocumentHeader t={t} showLogo={design.showLogo} tagline={design.header} branchId={bill.branchId}>
+        <div className="flex items-start justify-between gap-6">
+          <div className="flex flex-col items-start gap-1">
+            <p className="text-headline font-bold text-neutral-900">
+              {taxed && bill.kind === "invoice" && business.strn ? t("taxInvoice") : t(bill.kind)}
+            </p>
+            <BillStamp bill={bill} t={t} />
+          </div>
+          <BillBarcode bill={bill} className="h-10 w-auto max-w-[45%]" />
+        </div>
+      </DocumentHeader>
+
+      <div className="grid grid-cols-2 items-start gap-8">
+        <div className="min-w-0">
+          <p className="text-caption font-semibold uppercase text-neutral-500">{t("billTo")}</p>
+          <p dir="auto" className="text-body font-semibold">
+            {bill.party?.name ?? t("walkIn")}
+          </p>
+          {bill.party?.phone && <p className="text-caption text-neutral-600">{bill.party.phone}</p>}
+          {bill.party?.taxId && <p className="text-caption text-neutral-600">{t("buyerTaxId", { value: bill.party.taxId })}</p>}
+          {bill.party?.address && (
+            <p dir="auto" className="text-caption text-neutral-600">
+              {bill.party.address}
+            </p>
+          )}
+        </div>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 justify-self-end rounded-lg border border-neutral-200 px-4 py-3 text-caption">
+          {details.map(([label, value]) => (
+            <React.Fragment key={label}>
+              <dt className="text-neutral-500">{label}</dt>
+              <dd dir="auto" className="whitespace-nowrap text-end font-medium text-neutral-900">
+                {value}
+              </dd>
+            </React.Fragment>
+          ))}
+        </dl>
+      </div>
+
       <table className={taxed ? "w-full table-fixed text-caption [&_td+td]:ps-2 [&_th+th]:ps-2" : "w-full table-fixed text-body"}>
         <thead className="[display:table-header-group]">
-          <tr className="border-b border-neutral-300 text-caption text-neutral-500">
-            <th className="w-8 py-2 text-start">#</th>
-            <th className="py-2 text-start">{t("item")}</th>
-            <th className="w-16 py-2 text-end">{t("qty")}</th>
-            <th className={taxed ? "w-24 py-2 text-end" : "w-28 py-2 text-end"}>{t("rate")}</th>
+          <tr className="bg-neutral-100 text-caption font-semibold text-neutral-700 [&>th]:py-2 [&>th:first-child]:ps-3 [&>th:last-child]:pe-3">
+            <th className="w-10 text-start">#</th>
+            <th className="text-start">{t("item")}</th>
+            <th className="w-16 text-end">{t("qty")}</th>
+            <th className={taxed ? "w-24 text-end" : "w-28 text-end"}>{t("rate")}</th>
             {taxed && (
               <>
-                <th className="w-24 py-2 text-end">{t("valueExclTax")}</th>
-                <th className="w-16 py-2 text-end">{t("taxRate")}</th>
-                <th className="w-20 py-2 text-end">{t("tax")}</th>
+                <th className="w-24 text-end">{t("valueExclTax")}</th>
+                <th className="w-16 text-end">{t("taxRate")}</th>
+                <th className="w-20 text-end">{t("tax")}</th>
               </>
             )}
-            <th className={taxed ? "w-24 py-2 text-end" : "w-32 py-2 text-end"}>{t("amount")}</th>
+            <th className={taxed ? "w-24 text-end" : "w-32 text-end"}>{t("amount")}</th>
           </tr>
         </thead>
         <tbody>
           {bill.lines.map((line, i) => (
-            <tr key={`${i}:${line.name}`} className="border-b border-neutral-100 [break-inside:avoid]">
+            <tr
+              key={`${i}:${line.name}`}
+              className="border-b border-neutral-200 [break-inside:avoid] [&>td:first-child]:ps-3 [&>td:last-child]:pe-3"
+            >
               <td className="py-2 align-top text-neutral-500 tabular-nums">{i + 1}</td>
               <td dir="auto" className="break-words py-2 align-top">
                 {line.name}
@@ -161,7 +185,7 @@ export function InvoiceView({ bill, preview }: { bill: Bill; /** On screen only:
           )}
           <BillTaxRows bill={bill} t={t} invoice className="text-neutral-600" />
           <BillChargesRow bill={bill} t={t} className="text-neutral-600" />
-          <BillRow label={t("total")} strong className="border-t border-neutral-300 pt-1 text-headline">
+          <BillRow label={t("total")} strong className="mt-1 border-y-2 border-neutral-900 py-1.5 text-headline">
             <Money paisa={bill.total} />
           </BillRow>
           <BillAmountInWords bill={bill} className="text-end text-caption italic text-neutral-600" />
@@ -180,8 +204,9 @@ export function InvoiceView({ bill, preview }: { bill: Bill; /** On screen only:
       )}
 
       {owes && <PaymentDetailsBlock heading={t("howToPay")} />}
+      <BillTerms className="flex flex-col gap-0.5 border-t border-neutral-200 pt-4 text-body text-neutral-800" />
       <BillSignatures bill={bill} t={t} />
-      <BillFooter bill={bill} t={t} className="border-t border-neutral-200 pt-4 text-caption text-neutral-700" />
+      <BillFooter bill={bill} t={t} withTerms={false} className="pt-2 text-caption text-neutral-600" />
     </div>
   );
 }

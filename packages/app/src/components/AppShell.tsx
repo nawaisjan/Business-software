@@ -116,7 +116,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ref={main.ref}
           onScroll={main.onScroll}
           className={cn(
-            "flex-1 overflow-y-auto overscroll-contain p-4 md:pb-6 md:pe-6 md:pt-6 md:ps-3",
+            "flex-1 overflow-y-auto overscroll-contain p-4 md:pb-6 md:pe-6 md:pt-6 md:ps-3 print:p-0",
             // Room under the last card for the "+" button.
             quickAddShown && "max-md:pb-24",
           )}

@@ -201,6 +201,9 @@ export const CHANNEL_PERMISSIONS: Record<ChannelName, ChannelAccess> = {
   // Putting a refused or unanswered bill back in line (after fixing it, or checking FBR's portal).
   fbrResend: "settings.manage",
   fbrMarkSent: "settings.manage",
+  fbrBills: "reports.view",
+  // Like the bill itself (its drawer shows them).
+  fbrBillProblems: "parties.view",
   businessGetImage: "authenticated", // logo and payment QR, printed on invoices, receipts and statements
   businessSetImage: "settings.manage",
   settingsBackupNow: "settings.manage",

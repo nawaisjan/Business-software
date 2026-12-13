@@ -32,6 +32,8 @@ export interface FbrParty {
 }
 
 export interface FbrBillLine {
+  /** Our item (a problem's Fix link opens it); not sent to FBR. */
+  itemId?: string;
   name: string;
   hsCode: string | null;
   /** FBR's unit name; null = FBR_DEFAULT_UOM. */

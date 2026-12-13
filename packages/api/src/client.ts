@@ -186,6 +186,8 @@ import type {
   FbrTestScenario,
   FbrTestResult,
   FbrReadiness,
+  FbrBills,
+  FbrBillProblem,
 } from "@business-suite/core";
 import type {
   Category,
@@ -486,6 +488,10 @@ export function createApi(invoke: Invoke) {
     getFbrReadiness: (): Promise<FbrReadiness> => call("fbrReadiness"),
     resendFbrBill: (saleId: string): Promise<FbrStatus> => call("fbrResend", saleId),
     markFbrBillSent: (input: { saleId: string; fbrInvoiceNo: string }): Promise<void> => call("fbrMarkSent", input),
+    /** Reports → FBR bills: bills FBR doesn't have yet, with counts. */
+    listFbrBills: (): Promise<FbrBills> => call("fbrBills"),
+    /** What stops a bill going to FBR with today's details (each with what to fix). */
+    getFbrBillProblems: (saleId: string): Promise<FbrBillProblem[]> => call("fbrBillProblems", saleId),
     backupNow: (): Promise<BackupResult> => call("settingsBackupNow"),
     restoreBackup: (): Promise<RestoreResult> => call("settingsRestoreBackup"),
     getBackupStatus: (): Promise<BackupStatus> => call("settingsBackupStatus"),

@@ -26,10 +26,15 @@
       "cheques": "Cheques due within a week",
       "transfers": "Stock transfers on the way to this branch",
       "deleted_bills": "Bills and entries deleted by staff",
-      "backup": "Backup problems on this computer"
+      "backup": "Backup problems on this computer",
+      "fbr": "Bills not sent to FBR"
     },
     "save": "Save",
     "saved": "Notifications saved"
   },
-  "recoveryCode": "Save your recovery code, in case you forget your PIN"
+  "recoveryCode": "Save your recovery code, in case you forget your PIN",
+  "fbrProblems_one": "{{count}} bill needs your help to go to FBR",
+  "fbrProblems_other": "{{count}} bills need your help to go to FBR",
+  "fbrLate_one": "{{count}} bill waiting for FBR over 12 hours",
+  "fbrLate_other": "{{count}} bills waiting for FBR over 12 hours"
 }

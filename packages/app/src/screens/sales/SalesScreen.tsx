@@ -20,6 +20,7 @@ import {
 } from "@business-suite/ui";
 import { RowMenu } from "../../components/RowMenu";
 import {
+  type FbrStatus,
   formatMoney,
   toRupees,
   PAYMENT_MODES,
@@ -65,6 +66,8 @@ import { DeletedSales } from "./DeletedSales";
 import { DeletedViewNote, useDeletedView } from "../../components/DeletedView";
 import { SaleDeleteDialog } from "./SaleDeleteDialog";
 import { invalidateBusinessData } from "../../lib/invalidate";
+import { FbrBadge } from "../../components/FbrBill";
+import { useFbrOn } from "../../lib/fbr";
 
 const capitalized = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -160,6 +163,14 @@ function RecordPaymentModal({ open, sale, onClose }: { open: boolean; sale: Sale
  * "Add Sale" opens the invoice form and a row opens the bill. Owners and admins see any range;
  * a cashier (no reports.view) gets only their own sales from today, enforced by the backend.
  */
+/** The FBR filter's choices and the states each shows. */
+const FBR_VIEWS = {
+  problems: ["failed", "unknown"],
+  waiting: ["pending", "sending"],
+  sent: ["sent"],
+} satisfies Record<string, FbrStatus[]>;
+type FbrView = keyof typeof FBR_VIEWS;
+
 export function SalesScreen() {
   const { t } = useTranslation(["reports", "common"]);
   const navigate = useNavigate();
@@ -171,7 +182,8 @@ export function SalesScreen() {
   const canCollect = useCan("sales.collectPayment");
   // The bill's history needs what opening a bill's details needs.
   const canSeeHistory = useCan("parties.view");
-  const [historyOf, setHistoryOf] = React.useState<string | null>(null);
+  // The bill drawer: from "View history" (opens on the history) or an FBR badge.
+  const [drawer, setDrawer] = React.useState<{ id: string; history: boolean } | null>(null);
   const canVoid = useCan("sales.void");
   // Sales → ⋯ → Deleted bills (plans/research/bills.md "Deleted bills"); ?view=deleted from the bell.
   const { on: deletedView, show: showDeleted } = useDeletedView();
@@ -180,6 +192,9 @@ export function SalesScreen() {
   const [channels, setChannels] = React.useState<Set<SaleChannel>>(new Set());
   const [statuses, setStatuses] = React.useState<Set<PaymentStatus>>(new Set());
   const [paymentModes, setPaymentModes] = React.useState<Set<PaymentMode>>(new Set());
+  // FBR filter (only while the shop is on FBR).
+  const fbrOn = useFbrOn();
+  const [fbrView, setFbrView] = React.useState<FbrView | "">("");
   // "" = everyone. Staff who have left stay listed (after the others) so their old sales can be found.
   const [staffId, setStaffId] = React.useState("");
   const staffQuery = useQuery({ queryKey: ["users"], queryFn: () => window.api.listUsers(), enabled: canSeeAll });
@@ -264,6 +279,7 @@ export function SalesScreen() {
     search: search || undefined,
     sortBy,
     deleted: deletedView || undefined,
+    fbrStatuses: fbrView ? FBR_VIEWS[fbrView] : undefined,
   };
 
   const saleQuery = useQuery({
@@ -277,6 +293,7 @@ export function SalesScreen() {
     statuses.size > 0 ||
     paymentModes.size > 0 ||
     !!staffId ||
+    !!fbrView ||
     amountMin != null ||
     amountMax != null ||
     !!search;
@@ -378,6 +395,18 @@ export function SalesScreen() {
                 onChange={setPaymentModes}
               />
             </ToolbarFilter>
+            {fbrOn && (
+              <ChoiceFilter
+                label={t("sales:fbr.filter.label")}
+                active={!!fbrView}
+                value={fbrView}
+                onChange={setFbrView}
+                options={[
+                  { value: "" as const, label: t("sales:fbr.filter.all") },
+                  ...(Object.keys(FBR_VIEWS) as FbrView[]).map((v) => ({ value: v, label: t(`sales:fbr.filter.${v}`) })),
+                ]}
+              />
+            )}
             {staff.length > 1 && (
               <ChoiceFilter
                 label={t("reports:sale.filters.staff")}
@@ -567,7 +596,14 @@ export function SalesScreen() {
                     {
                       key: "status",
                       header: t("reports:sale.status"),
-                      render: statusLabel,
+                      render: (r) => (
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          {statusLabel(r)}
+                          {r.fbrStatus && (
+                            <FbrBadge status={r.fbrStatus} onClick={() => setDrawer({ id: r.id, history: false })} />
+                          )}
+                        </span>
+                      ),
                     },
                     {
                       key: "total",
@@ -609,7 +645,7 @@ export function SalesScreen() {
                             {t("reports:sale.actions.downloadInvoice")}
                           </DropdownMenuItem>
                           {canSeeHistory && (
-                            <DropdownMenuItem onSelect={() => setHistoryOf(r.id)}>
+                            <DropdownMenuItem onSelect={() => setDrawer({ id: r.id, history: true })}>
                               <History className="h-4 w-4 text-neutral-400" aria-hidden="true" />
                               {t("common:billHistory.view")}
                             </DropdownMenuItem>
@@ -656,7 +692,7 @@ export function SalesScreen() {
         </QueryView>
       </Card>
 
-      <SaleDetailDrawer saleId={historyOf} historyOpen onClose={() => setHistoryOf(null)} />
+      <SaleDetailDrawer saleId={drawer?.id ?? null} historyOpen={drawer?.history} onClose={() => setDrawer(null)} />
       <RecordPaymentModal open={paymentTarget !== null} sale={paymentTarget} onClose={() => setPaymentTarget(null)} />
       <SaleDeleteDialog
         sale={voidTarget}

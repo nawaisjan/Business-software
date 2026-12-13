@@ -16,6 +16,7 @@ import {
   ArrowLeftRight,
   CircleDollarSign,
   Percent,
+  ReceiptText,
   List,
   Wallet,
   Coins,
@@ -49,6 +50,8 @@ type ReportLink = {
   salesTax?: boolean;
   /** Shown only while the accountant tools are on (Settings → Books). */
   accountant?: boolean;
+  /** Shown only while the shop is on FBR (Settings → FBR). */
+  fbr?: boolean;
 };
 
 /** The three main statements from the books (plans/research/accounting.md step 5). */
@@ -81,6 +84,14 @@ const BUSINESS_REPORTS: ReportLink[] = [
     icon: Percent,
     permission: "costs.view",
     salesTax: true,
+  },
+  {
+    to: "/reports/fbr-bills",
+    labelKey: "sales:fbr.bills.title",
+    descriptionKey: "sales:fbr.bills.landing",
+    icon: ReceiptText,
+    permission: "reports.view",
+    fbr: true,
   },
 ];
 
@@ -255,7 +266,7 @@ const ACCOUNTANT_REPORTS: ReportLink[] = [
 }));
 
 export function ReportsLandingScreen() {
-  const { t } = useTranslation(["reports", "nav", "books", "salesTax", "moreReports", "accountant"]);
+  const { t } = useTranslation(["reports", "nav", "books", "salesTax", "moreReports", "accountant", "sales"]);
   const role = useSessionStore((s) => s.user?.role);
   const { data: status } = useQuery({
     queryKey: ["onboarding-status"],
@@ -263,6 +274,7 @@ export function ReportsLandingScreen() {
   });
   const salesTax = status?.business?.salesTaxEnabled ?? false;
   const accountantTools = status?.business?.accountantTools ?? false;
+  const fbrOn = (status?.business?.fbrMode ?? "off") !== "off";
   const [search, setSearch] = React.useState("");
   // Every word typed must be in the report's name or description.
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
@@ -272,6 +284,7 @@ export function ReportsLandingScreen() {
         (!r.permission || hasPermission(role, r.permission)) &&
         (!r.salesTax || salesTax) &&
         (!r.accountant || accountantTools) &&
+        (!r.fbr || fbrOn) &&
         words.every((w) => `${t(r.labelKey)} ${t(r.descriptionKey)}`.toLowerCase().includes(w)),
     );
   const business = allowed(BUSINESS_REPORTS);

@@ -1,6 +1,6 @@
 import { billPaymentStatus, partyBillOwed } from "../ledger/bill-matching";
 import { eq, and, asc, lte, ne, or, isNull, sql, min } from "drizzle-orm";
-import type { AccountType, DeleteReason, Province, TaxKind } from "@business-suite/types";
+import type { AccountType, DeleteReason, FbrStatus, Province, TaxKind } from "@business-suite/types";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   sales,
@@ -90,6 +90,8 @@ export interface SaleDetail {
   deleted: { byName: string | null; reason: DeleteReason | null; note: string | null; remadeAs: string | null } | null;
   /** "Bring back": the number of the deleted bill this one was made again from. */
   remadeFrom: string | null;
+  /** The bill at FBR (null = not a bill for FBR): its state, FBR's number once sent, or why it didn't go. */
+  fbr: { status: FbrStatus; invoiceNo: string | null; error: string | null; sentAt: number | null } | null;
   lines: SaleDetailLine[];
 }
 
@@ -158,6 +160,10 @@ export async function getSaleDetail(db: DbClient, input: GetSaleDetailInput): Pr
       voidReason: sales.voidReason,
       voidNote: sales.voidNote,
       remadeFromSaleId: sales.remadeFromSaleId,
+      fbrStatus: sales.fbrStatus,
+      fbrInvoiceNo: sales.fbrInvoiceNo,
+      fbrError: sales.fbrError,
+      fbrSentAt: sales.fbrSentAt,
       cashierName: users.name,
       partyId: sales.partyId,
       partyName: parties.name,
@@ -246,7 +252,7 @@ export async function getSaleDetail(db: DbClient, input: GetSaleDetailInput): Pr
     partyId: sale.partyId,
     voidedAt: sale.voidedAt,
   });
-  const { voidedByName, voidReason, voidNote, remadeFromSaleId, ...bill } = sale;
+  const { voidedByName, voidReason, voidNote, remadeFromSaleId, fbrStatus, fbrInvoiceNo, fbrError, fbrSentAt, ...bill } = sale;
   const links =
     sale.voidedAt || remadeFromSaleId
       ? await linkedBills(db, input.businessId, { id: sale.id, voidedAt: sale.voidedAt, remadeFromSaleId })
@@ -258,6 +264,7 @@ export async function getSaleDetail(db: DbClient, input: GetSaleDetailInput): Pr
         ? { byName: voidedByName, reason: voidReason, note: voidNote, remadeAs: links?.remadeAs ?? null }
         : null,
     remadeFrom: links?.remadeFrom ?? null,
+    fbr: fbrStatus ? { status: fbrStatus, invoiceNo: fbrInvoiceNo, error: fbrError, sentAt: fbrSentAt } : null,
     paymentStatus: owed === null ? sale.paymentStatus : billPaymentStatus(owed.owed, sale.total - owed.returned),
     owed: owed?.owed ?? null,
     payments: payments

@@ -5,7 +5,7 @@ import { toPaisa } from "@business-suite/types";
 import { searchPartyIds } from "../search/full-text";
 import { billKey, billPaymentStatus, matchPartyBills, owedOnBill } from "../ledger/bill-matching";
 import { containsPattern, documentOrder, likeEscaped, type DocumentSort } from "../lib/sql";
-import type { DeleteReason, PaymentStatus, PaymentMode, SaleChannel } from "@business-suite/types";
+import type { DeleteReason, FbrStatus, PaymentStatus, PaymentMode, SaleChannel } from "@business-suite/types";
 
 export interface SaleReportRow {
   id: string;
@@ -21,6 +21,8 @@ export interface SaleReportRow {
   channel: string;
   voidedAt: number | null;
   branchId: string | null;
+  /** Its FBR state; null = not a bill for FBR. */
+  fbrStatus: FbrStatus | null;
   /** Deleted bills only: who deleted it, why, and the bill it was made again as ("Bring back"). */
   deleted?: { byName: string | null; reason: DeleteReason | null; note: string | null; remadeAs: string | null };
 }
@@ -54,6 +56,8 @@ export interface GetSaleReportInput {
   /** The Deleted bills view (plans/research/bills.md "Deleted bills"): only bills a person deleted.
    * Off: only live bills. An edit's old bill is in neither (its new bill's history shows it). */
   deleted?: boolean;
+  /** Only bills in these FBR states (the "FBR" filter). */
+  fbrStatuses?: FbrStatus[];
   sortBy?: SaleReportSort;
 }
 
@@ -96,6 +100,7 @@ export async function getSaleReport(db: DbClient, input: GetSaleReportInput): Pr
     conditions.push(lte(sales.total, toPaisa(input.amountMax)));
   }
   if (input.branchId) conditions.push(eq(sales.branchId, input.branchId));
+  if (input.fbrStatuses?.length) conditions.push(inArray(sales.fbrStatus, input.fbrStatuses));
   if (input.createdBy) {
     conditions.push(eq(sales.createdBy, input.createdBy));
   }
@@ -122,6 +127,7 @@ export async function getSaleReport(db: DbClient, input: GetSaleReportInput): Pr
       paymentMode: sales.paymentMode,
       channel: sales.channel,
       voidedAt: sales.voidedAt,
+      fbrStatus: sales.fbrStatus,
       partyId: sales.partyId,
       partyName: parties.name,
       voidedByName: users.name,

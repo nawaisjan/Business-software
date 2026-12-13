@@ -1,6 +1,7 @@
 import { and, eq, gte, isNotNull, lte, ne, notExists, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { businesses, cheques, deletions, sales, users, type DbClient } from "@business-suite/db";
+import { countFbrAlerts } from "../fbr/bills";
 import { countIncomingTransfers } from "../inventory/stock-transfers";
 import { updateRow } from "../lib/db";
 import { getReorderList } from "../inventory/get-reorder-list";
@@ -75,6 +76,8 @@ export interface Alerts {
   transfers?: { count: number };
   /** Bills and entries staff deleted this week. */
   deleted?: { count: number };
+  /** Bills waiting for FBR over 12 hours, and bills FBR refused or didn't answer. */
+  fbr?: { late: number; problems: number };
 }
 
 /** Worked out live from the reports behind each, so an alert goes away once it is dealt with. */
@@ -107,6 +110,10 @@ export async function getAlerts(
   if (kinds.includes("deleted_bills")) {
     const count = await countDeletedByStaff(db, businessId, viewerId, asOf);
     if (count > 0) alerts.deleted = { count };
+  }
+  if (kinds.includes("fbr")) {
+    const fbr = await countFbrAlerts(db, businessId, asOf);
+    if (fbr.late + fbr.problems > 0) alerts.fbr = fbr;
   }
   return alerts;
 }

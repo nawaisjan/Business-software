@@ -45,7 +45,9 @@ export function AlertSettingsCard({ business }: { business: BusinessProfile }) {
         }}
       >
         <p className="text-body text-neutral-600">{t("settings.hint")}</p>
-        {ALERT_KINDS.filter((kind) => kind !== "transfers" || multiBranch).map((kind) => (
+        {ALERT_KINDS.filter(
+          (kind) => (kind !== "transfers" || multiBranch) && (kind !== "fbr" || business.fbrMode !== "off"),
+        ).map((kind) => (
           <Checkbox
             key={kind}
             label={t(`settings.kinds.${kind}`)}

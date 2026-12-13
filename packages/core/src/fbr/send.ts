@@ -87,6 +87,7 @@ export async function loadFbrBill(db: DbClient, businessId: string, saleId: stri
       // The item's tax type today, or the shop's default (as a bill picks it): FBR's names for the tax come from it.
       const fbr = type ?? defaultType;
       return {
+        itemId: item.id,
         name: line.lineName ?? item.name,
         hsCode: item.hsnCode,
         uom: unit?.fbrUom ?? null,

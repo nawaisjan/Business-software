@@ -30,6 +30,7 @@ import { ProfitLossScreen } from "./screens/reports/books/ProfitLossScreen";
 import { BalanceSheetScreen } from "./screens/reports/books/BalanceSheetScreen";
 import { CashFlowStatementScreen } from "./screens/reports/books/CashFlowStatementScreen";
 import { SalesTaxScreen } from "./screens/reports/books/SalesTaxScreen";
+import { FbrBillsScreen } from "./screens/reports/FbrBillsScreen";
 import {
   AllTransactionsScreen,
   CategoryScreen,
@@ -481,6 +482,14 @@ export function App({ devTools = false }: { devTools?: boolean }) {
             element={
               <RequirePermission permission="costs.view">
                 <CashFlowStatementScreen />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/reports/fbr-bills"
+            element={
+              <RequirePermission permission="reports.view">
+                <FbrBillsScreen />
               </RequirePermission>
             }
           />

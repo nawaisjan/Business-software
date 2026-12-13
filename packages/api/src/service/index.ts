@@ -302,6 +302,8 @@ import {
   setFbrMode,
   resendFbrBill,
   markFbrBillSent,
+  listFbrBills,
+  getFbrBillProblems,
   runFbrTest,
   getFbrReadiness,
 } from "@business-suite/core";
@@ -524,6 +526,8 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>, 
         ["transfers", "inventory.adjust"],
         // Whoever may delete bills is told when staff do (plans/research/bills.md "Deleted bills").
         ["deleted_bills", "sales.void"],
+        // Whoever may send a bill again (Reports → FBR bills).
+        ["fbr", "settings.manage"],
       ];
       const kinds = allowed.filter(([k, p]) => !off.includes(k) && hasPermission(s.user?.role, p)).map(([k]) => k);
       return getAlerts(db, business.id, kinds, Date.now(), requireContext(s).branchId, s.user?.id ?? null);
@@ -2007,6 +2011,8 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>, 
       return status;
     },
 
+    fbrBills: async (s) => listFbrBills(db, requireContext(s).business.id),
+    fbrBillProblems: async (s, saleId: string) => getFbrBillProblems(db, requireContext(s).business.id, String(saleId)),
     fbrMarkSent: async (s, input: { saleId: string; fbrInvoiceNo: string }) => {
       const saleId = String(input?.saleId);
       const fbrInvoiceNo = String(input?.fbrInvoiceNo ?? "");

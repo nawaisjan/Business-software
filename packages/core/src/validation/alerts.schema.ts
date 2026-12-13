@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /** Notification types (plans/research/notifications.md); "backup" exists only on the desktop. */
-export const ALERT_KINDS = ["low_stock", "overdue", "cheques", "transfers", "deleted_bills", "backup"] as const;
+export const ALERT_KINDS = ["low_stock", "overdue", "cheques", "transfers", "deleted_bills", "fbr", "backup"] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 
 export const alertSettingsSchema = z.object({ off: z.array(z.enum(ALERT_KINDS)).max(ALERT_KINDS.length) });

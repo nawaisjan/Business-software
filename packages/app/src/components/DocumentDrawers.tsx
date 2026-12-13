@@ -10,6 +10,7 @@ import { useDeleteReasonText } from "./DeleteDialog";
 import { QueryView, type QueryLike } from "./QueryStates";
 import { PackNote } from "../lib/line-packs";
 import { BillHistory } from "./BillHistory";
+import { FbrBillPanel } from "./FbrBill";
 
 /** Side drawers showing one sale or purchase bill (khata history, Purchases page). */
 
@@ -219,6 +220,7 @@ export function SaleDetailDrawer({
           </DetailRow>
           <DetailRow label={t("common:date")}>{formatDateLabel(sale.date)}</DetailRow>
           {sale.partyName && <DetailRow label={t("invoice:billTo")}>{sale.partyName}</DetailRow>}
+          {sale.fbr && !sale.deleted && <FbrBillPanel saleId={sale.id} fbr={sale.fbr} />}
           <DocumentLinesTable lines={sale.lines} kind="sold" />
           <div className={TOTALS_CLASS}>
             <TotalRow label={t("common:subtotal")} value={formatMoney(sale.subtotal)} />

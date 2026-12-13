@@ -17,6 +17,8 @@ const BUSINESS_DATA_KEYS = [
   ["dashboard-summary"],
   ["shifts"],
   ["alerts"],
+  // Reports → FBR bills (a new tax bill waits for FBR; a deleted one leaves the list).
+  ["fbr-bills"],
 ] as const;
 
 export function invalidateBusinessData(queryClient: QueryClient) {

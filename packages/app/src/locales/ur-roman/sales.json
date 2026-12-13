@@ -86,5 +86,57 @@
     "notCounted": "It is not counted in sales anymore",
     "hasReturn": "This bill has a return, so it can't be deleted. Delete the return first."
   },
-  "remakingBanner": "Making again from deleted bill {{invoiceNumber}}. Check it, then save."
+  "remakingBanner": "Making again from deleted bill {{invoiceNumber}}. Check it, then save.",
+  "fbr": {
+    "title": "FBR",
+    "badge": {
+      "sent": "FBR sent",
+      "waiting": "Waiting for FBR",
+      "failed": "FBR problem",
+      "unknown": "Check on FBR"
+    },
+    "sentOn": "Sent to FBR on {{date}}.",
+    "number": "FBR number:",
+    "explain": {
+      "pending": "Waiting to go to FBR. It goes by itself.",
+      "sending": "Sending to FBR now.",
+      "failed": "FBR did not take this bill.",
+      "unknown": "We don't know if FBR got this bill. Look for it on FBR's portal."
+    },
+    "sendAgain": "Send again",
+    "resent": "The bill will go to FBR again.",
+    "resendFailed": "Couldn't send again",
+    "markedSent": "Saved with FBR's number.",
+    "foundOnPortal": "I found it on FBR's portal",
+    "notOnPortal": "Not on FBR, send again",
+    "numberLabel": "FBR invoice number",
+    "numberHint": "Copy it from FBR's portal.",
+    "confirmTitle": "Send this bill to FBR again?",
+    "confirmText": "Only do this if the bill is not on FBR's portal. Sending it twice makes two bills at FBR.",
+    "filter": {
+      "label": "FBR",
+      "all": "FBR: all bills",
+      "problems": "FBR problems",
+      "waiting": "Waiting for FBR",
+      "sent": "Sent to FBR"
+    },
+    "bills": {
+      "title": "FBR bills",
+      "landing": "Bills not sent to FBR yet, and what to do.",
+      "failed": "FBR problems",
+      "unknown": "Check on FBR",
+      "waiting": "Waiting",
+      "status": "FBR",
+      "reason": "Reason",
+      "state": {
+        "pending": "Waiting for FBR",
+        "sending": "Waiting for FBR",
+        "failed": "FBR problem",
+        "unknown": "Check on FBR"
+      },
+      "emptyTitle": "All bills are with FBR",
+      "emptyText": "Every sales tax bill has an FBR number."
+    },
+    "lastReason": "Last reason: {{reason}}"
+  }
 }

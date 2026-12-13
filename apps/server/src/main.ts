@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createMysqlDbClient, migrateMysql } from "@business-suite/db/mysql";
+import { redateOldDeletesForAllBusinesses, type Db } from "@business-suite/core";
 import { buildServer } from "./app";
 
 /**
@@ -31,6 +32,10 @@ const built = existsSync(path.join(here, "migrations-mysql"));
 async function start() {
   const db = createMysqlDbClient({ uri: url! });
   await migrateMysql(db, built ? path.join(here, "migrations-mysql") : undefined);
+  // One-time fix: deletes made before 2026-12-13 move to their own date in the books (same ids as the tills make).
+  await redateOldDeletesForAllBusinesses(db as unknown as Db)
+    .then((moved) => Object.keys(moved).length && console.log("Old deletes moved to their own date:", moved))
+    .catch((error: unknown) => console.error("Couldn't move old deletes to their own date:", error));
   const app = await buildServer({
     db,
     trustProxy: process.env.TRUST_PROXY === "true",

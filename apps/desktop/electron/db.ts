@@ -3,7 +3,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import { createDbClient, migrateSqlite, type DbClient } from "@business-suite/db";
-import { postHistoryForAllBusinesses } from "@business-suite/core";
+import { postHistoryForAllBusinesses, redateOldDeletesForAllBusinesses } from "@business-suite/core";
 import Database from "better-sqlite3";
 import { backupInto } from "./backups";
 
@@ -73,6 +73,26 @@ async function postHistory(db: DbClient): Promise<void> {
   }
 }
 
+/**
+ * One-time fix: deletes made before 2026-12-13 move to their own date in the books
+ * (core books/redate-old-deletes.ts). A backup comes first. Never stops the app from starting.
+ */
+async function redateOldDeletes(db: DbClient, dbPath: string): Promise<void> {
+  try {
+    if (!Object.keys(await redateOldDeletesForAllBusinesses(db, { dryRun: true })).length) return;
+    const sqlite = new Database(dbPath);
+    try {
+      await backupInto(sqlite, "pre-update");
+    } finally {
+      sqlite.close();
+    }
+    for (const [businessId, moved] of Object.entries(await redateOldDeletesForAllBusinesses(db)))
+      console.log(`Books for ${businessId}: ${moved} deleted entries moved to their own date`);
+  } catch (error) {
+    console.error("Couldn't move old deletes to their own date:", error);
+  }
+}
+
 export async function initDb(): Promise<DbClient> {
   const userDataDir = app.getPath("userData");
   fs.mkdirSync(userDataDir, { recursive: true });
@@ -96,5 +116,6 @@ export async function initDb(): Promise<DbClient> {
 
   dbClient = createDbClient(dbPath);
   await postHistory(dbClient);
+  await redateOldDeletes(dbClient, dbPath);
   return dbClient;
 }

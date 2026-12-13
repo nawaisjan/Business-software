@@ -53,6 +53,8 @@ export interface PostJournalInput {
   balanceTo?: LedgerAccountTarget;
   /** Posted from history (step 3): ids fixed by the rows posted, so tills rebuilding the same history agree. */
   history?: boolean;
+  /** A fixed id for an entry every till makes the same way (a one-time fix), so sync merges it instead of doubling it. */
+  fixedKey?: string;
   /** The branch it belongs to, when the caller knows better than the document and rows (see entryBranch). */
   branchId?: string | null;
 }
@@ -147,7 +149,9 @@ export async function postJournal(db: DbClient, input: PostJournalInput): Promis
   const firstRow = posted.flatMap((l) => (l.sourceRowId ? [l.sourceRowId] : [])).sort()[0];
   const entryId = input.history
     ? fixedId("journal-history", input.businessId, `${input.refType}:${firstRow ?? input.refId}`)
-    : undefined;
+    : input.fixedKey
+      ? fixedId("journal-fix", input.businessId, input.fixedKey)
+      : undefined;
   const entry = await insertRow(db, journalEntries, {
     id: entryId,
     businessId: input.businessId,

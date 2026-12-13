@@ -117,6 +117,7 @@ export async function importItems(
             ...(row.purchasePrice !== undefined && { purchasePrice: toPaisa(row.purchasePrice) }),
             ...(row.minStockAlert !== undefined && { minStockAlert: row.minStockAlert }),
             ...(taxTypeId && { taxTypeId }),
+            ...(row.hsCode && { hsnCode: row.hsCode }),
           })
           .where(and(eq(items.id, matchId), eq(items.businessId, ctx.businessId)));
         result.updated++;
@@ -134,6 +135,7 @@ export async function importItems(
         openingStock: row.openingStock,
         minStockAlert: row.minStockAlert,
         taxTypeId: taxTypeId ?? null,
+        hsnCode: row.hsCode ?? null,
       });
       if (row.openingStock !== 0) {
         // Valued at the purchase price on the row (cost unknown if none).

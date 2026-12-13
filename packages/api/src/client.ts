@@ -185,6 +185,7 @@ import type {
   FbrOption,
   FbrTestScenario,
   FbrTestResult,
+  FbrReadiness,
 } from "@business-suite/core";
 import type {
   Category,
@@ -481,6 +482,8 @@ export function createApi(invoke: Invoke) {
     fbrLookup: (input: FbrLookupInput): Promise<FbrOption[]> => call("fbrLookup", input),
     /** Sends one of FBR's sandbox test cases and says how it went. */
     runFbrTest: (scenario: FbrTestScenario): Promise<FbrTestResult> => call("fbrRunTest", scenario),
+    /** What FBR would refuse: items without an HS code, customers without an NTN, tax types without SRO details. */
+    getFbrReadiness: (): Promise<FbrReadiness> => call("fbrReadiness"),
     resendFbrBill: (saleId: string): Promise<FbrStatus> => call("fbrResend", saleId),
     markFbrBillSent: (input: { saleId: string; fbrInvoiceNo: string }): Promise<void> => call("fbrMarkSent", input),
     backupNow: (): Promise<BackupResult> => call("settingsBackupNow"),

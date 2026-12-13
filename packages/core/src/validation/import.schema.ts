@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { PARTY_TYPES, PROVINCES, type Province } from "@business-suite/types";
 import { strnSchema, taxIdSchema } from "./tax-id";
+import { hsCodeSchema } from "./item.schema";
 
 /** A text cell: numbers become text, a missing cell stays missing (never the word "undefined"). */
 const text = (max: number) => z.preprocess((v) => (v == null ? undefined : String(v)), z.string().trim().max(max).optional());
@@ -40,6 +41,8 @@ export const importItemRowSchema = z.object({
     .optional(),
   /** A tax type's name, as in Settings → Sales tax; blank = the shop's default. */
   taxType: text(60),
+  /** FBR's HS code; blank keeps what an existing item has. */
+  hsCode: hsCodeSchema.optional(),
 });
 
 export type ImportItemRow = z.infer<typeof importItemRowSchema>;

@@ -10,6 +10,7 @@ import { CreatableSelect } from "./CreatableSelect";
 import { CameraScanButton } from "./CameraScanner";
 import { ToggleGroup } from "./ToggleGroup";
 import { ItemPacksField } from "./ItemPacksField";
+import { HsCodeField } from "./FbrFields";
 import { categoryPath, pickerOptions, useAddListEntry, useItemList } from "../lib/item-lists";
 import { numberField } from "../lib/form-number";
 import { resizeImageDataUrl } from "../lib/image";
@@ -307,6 +308,14 @@ export function ItemFormModal({
                   { value: DEFAULT_TAX, label: t("items:form.taxTypeDefault", { name: taxTypeLabel(t, defaultTaxType) }) },
                   ...taxTypes.map((tt) => ({ value: tt.id, label: taxTypeLabel(t, tt) })),
                 ]}
+              />
+            )}
+            {/* FBR needs it on every tax bill (plans/research/fbr-integration.md). */}
+            {salesTax && (
+              <HsCodeField
+                value={watch("hsnCode") ?? ""}
+                onChange={(value) => setValue("hsnCode", value, { shouldDirty: true, shouldValidate: !!errors.hsnCode })}
+                error={errors.hsnCode?.message}
               />
             )}
             {wholesaleOpen || hasWholesale ? (

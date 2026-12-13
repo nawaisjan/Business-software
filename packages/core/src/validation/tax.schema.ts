@@ -24,6 +24,16 @@ export const updateTaxSettingsSchema = z.object({
 export type UpdateTaxSettingsInput = z.infer<typeof updateTaxSettingsSchema>;
 
 /** Add (no id) or edit a tax type. The rate is a percent, e.g. 18 or 0.5. */
+/** An FBR detail: trimmed, blank = none (null); left out = unchanged. */
+const fbrText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((s) => s || null)
+    .nullable()
+    .optional();
+
 export const saveTaxTypeSchema = z
   .object({
     id: z.string().min(1).optional(),
@@ -32,6 +42,11 @@ export const saveTaxTypeSchema = z
     kind: z.enum(TAX_KINDS),
     /** Make this the type for items that have none of their own. */
     isDefault: z.boolean().optional(),
+    /** FBR's sale type, exactly as FBR's list has it; blank = from the kind and rate. Left out = unchanged. */
+    fbrSaleType: fbrText(120),
+    /** FBR's SRO / schedule and its item serial number (reduced, zero-rated and exempt goods). */
+    fbrSroScheduleNo: fbrText(60),
+    fbrSroItemSerialNo: fbrText(60),
   })
   .refine((t) => t.kind !== "exempt" || t.ratePercent === 0, { message: "Exempt items have no tax rate", path: ["ratePercent"] });
 

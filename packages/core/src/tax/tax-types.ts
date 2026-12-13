@@ -106,7 +106,14 @@ async function findType(db: DbClient, ctx: Ctx, id: string): Promise<TaxType> {
 export async function saveTaxType(db: DbClient, ctx: Ctx, rawInput: SaveTaxTypeInput): Promise<TaxType> {
   const input = saveTaxTypeSchema.parse(rawInput);
   return withTransaction(db, async (tx) => {
-    const fields = { name: input.name, rate: toRate(input.ratePercent), kind: input.kind };
+    const fields = {
+      name: input.name,
+      rate: toRate(input.ratePercent),
+      kind: input.kind,
+      ...(input.fbrSaleType !== undefined && { fbrSaleType: input.fbrSaleType }),
+      ...(input.fbrSroScheduleNo !== undefined && { fbrSroScheduleNo: input.fbrSroScheduleNo }),
+      ...(input.fbrSroItemSerialNo !== undefined && { fbrSroItemSerialNo: input.fbrSroItemSerialNo }),
+    };
     let saved: TaxType;
     if (input.id) {
       const current = await findType(tx, ctx, input.id);

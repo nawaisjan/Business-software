@@ -19,10 +19,12 @@ import { ITEM_LIST_KINDS, type ItemListKind } from "@business-suite/core/client"
 import type { Category } from "@business-suite/db";
 import { QueryView } from "./QueryStates";
 import { useItemList } from "../lib/item-lists";
+import { FbrListField } from "./FbrFields";
+import { useFbrOn } from "../lib/fbr";
 import { useErrorToast } from "../lib/use-error-toast";
 
 /** Any list's row; only categories have a parent. */
-type Entry = Pick<Category, "id" | "name" | "archivedAt"> & { parentId?: string | null };
+type Entry = Pick<Category, "id" | "name" | "archivedAt"> & { parentId?: string | null; fbrUom?: string | null };
 const TOP_LEVEL = " top";
 
 /** Settings → Items (plans/research/items-and-stock.md): categories, brands and units. */
@@ -181,11 +183,14 @@ function EntryModal({
   const existing = entry && entry !== "new" ? entry : null;
   const [name, setName] = React.useState("");
   const [parentId, setParentId] = React.useState(TOP_LEVEL);
+  const [fbrUom, setFbrUom] = React.useState("");
+  const fbrOn = useFbrOn();
 
   React.useEffect(() => {
     if (entry) {
       setName(existing?.name ?? "");
       setParentId(existing?.parentId ?? TOP_LEVEL);
+      setFbrUom(existing?.fbrUom ?? "");
     }
   }, [entry, existing]);
 
@@ -196,6 +201,7 @@ function EntryModal({
         id: existing?.id,
         name,
         ...(kind === "categories" ? { parentId: parentId === TOP_LEVEL ? null : parentId } : {}),
+        ...(kind === "units" && fbrOn ? { fbrUom } : {}),
       }),
     onSuccess: (saved) => {
       void queryClient.invalidateQueries({ queryKey: [kind] });
@@ -249,6 +255,15 @@ function EntryModal({
               { value: TOP_LEVEL, label: t("settings:items.parentNone") },
               ...parents.map((p) => ({ value: p.id, label: p.name })),
             ]}
+          />
+        )}
+        {kind === "units" && fbrOn && (
+          <FbrListField
+            list="units"
+            label={t("settings:items.fbrUnit")}
+            hint={t("settings:items.fbrUnitHint")}
+            value={fbrUom}
+            onChange={setFbrUom}
           />
         )}
       </form>

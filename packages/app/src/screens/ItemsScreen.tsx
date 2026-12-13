@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   Package,
@@ -36,7 +36,7 @@ import {
 import { RowMenu } from "../components/RowMenu";
 import { formatMoney } from "@business-suite/types";
 import type { ItemWithStock } from "@business-suite/core";
-import { packBreakdown, stockStatus } from "@business-suite/core/client";
+import { HS_CODE_PATTERN, packBreakdown, stockStatus } from "@business-suite/core/client";
 import { csvMoney } from "../lib/csv";
 import { downloadTable, type TableFormat } from "../lib/spreadsheet";
 import { ExportMenu } from "../components/ExportMenu";
@@ -143,8 +143,18 @@ export function ItemsScreen() {
   }, [itemsQuery.data]);
   const [showShared, setShowShared] = React.useState(false);
   const sharesCode = (item: ItemWithStock) => !!item.sku && sharedCodes.has(item.sku.trim().toLowerCase());
+  // Items FBR would refuse (Settings → FBR links here: /items?hs=missing).
+  const [searchParams, setSearchParams] = useSearchParams();
+  const missingHs = searchParams.get("hs") === "missing";
+  const { data: status } = useQuery({ queryKey: ["onboarding-status"], queryFn: () => window.api.getOnboardingStatus() });
+  const salesTax = status?.business.salesTaxEnabled ?? false;
   const filtered = (itemsQuery.data ?? []).filter(
-    (i) => inCategory(i) && inBrand(i) && inStock(i) && (!showShared || sharesCode(i)),
+    (i) =>
+      inCategory(i) &&
+      inBrand(i) &&
+      inStock(i) &&
+      (!showShared || sharesCode(i)) &&
+      (!missingHs || !HS_CODE_PATTERN.test(i.hsnCode ?? "")),
   );
   // Items sharing a code sit next to each other.
   const items = showShared
@@ -160,7 +170,7 @@ export function ItemsScreen() {
   React.useEffect(() => {
     setPage(1);
     setSelected(new Set());
-  }, [search, branchId, view, categoryId, brandId, stockFilter, pageSize, showShared]);
+  }, [search, branchId, view, categoryId, brandId, stockFilter, pageSize, showShared, missingHs]);
 
   const summaryQuery = useQuery({
     queryKey: ["reports", "stock-summary", branchId],
@@ -199,6 +209,8 @@ export function ItemsScreen() {
         { header: t("items:columns.availableStock"), get: (r: ItemWithStock) => r.currentStock },
         ...(canSeeCosts ? [{ header: t("items:columns.costPrice"), get: (r: ItemWithStock) => csvMoney(r.purchasePrice) }] : []),
         { header: t("items:columns.sellPrice"), get: (r: ItemWithStock) => csvMoney(r.salePrice) },
+        // Filled in a spreadsheet and imported back (FBR needs one per item).
+        ...(salesTax ? [{ header: t("items:form.hsCode"), get: (r: ItemWithStock) => r.hsnCode ?? "" }] : []),
       ],
       rows,
       format,
@@ -412,6 +424,15 @@ export function ItemsScreen() {
           {showShared ? t("items:sharedCodes.showing") : t("items:sharedCodes.banner", { count: sharedCodes.size })}
           <Button variant="ghost" size="sm" onClick={() => setShowShared(!showShared)}>
             {showShared ? t("items:view.backToItems") : t("items:sharedCodes.show")}
+          </Button>
+        </div>
+      )}
+
+      {missingHs && !deletedView && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-warning-50 px-4 py-2.5 text-body text-warning-800">
+          {t("items:missingHs.showing", { count: filtered.length })}
+          <Button variant="ghost" size="sm" onClick={() => setSearchParams({}, { replace: true })}>
+            {t("items:view.backToItems")}
           </Button>
         </div>
       )}

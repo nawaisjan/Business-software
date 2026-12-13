@@ -18,6 +18,7 @@ import {
   useToast,
 } from "@business-suite/ui";
 import {
+  fbrSaleTypeOf,
   saveTaxTypeSchema,
   updateTaxSettingsSchema,
   type SaveTaxTypeInput,
@@ -34,6 +35,8 @@ import { ipcErrorMessage } from "../lib/errors";
 import { taxTypeLabel } from "../lib/tax";
 import { useReportUnsaved } from "../lib/unsaved-changes";
 import { ProvinceSelect } from "./ProvinceSelect";
+import { FbrListField } from "./FbrFields";
+import { useFbrOn } from "../lib/fbr";
 
 /** A rate field in percent (18, 0.5). */
 const PercentInput = React.forwardRef<HTMLInputElement, React.ComponentProps<typeof Input>>((props, ref) => (
@@ -319,6 +322,9 @@ function TaxTypeModal({ type, onClose }: { type: TaxType | "new" | null; onClose
               ratePercent: existing.rate / 100,
               kind: existing.kind,
               isDefault: existing.isDefault,
+              fbrSaleType: existing.fbrSaleType ?? "",
+              fbrSroScheduleNo: existing.fbrSroScheduleNo ?? "",
+              fbrSroItemSerialNo: existing.fbrSroItemSerialNo ?? "",
             }
           : NEW_TYPE,
       );
@@ -337,6 +343,18 @@ function TaxTypeModal({ type, onClose }: { type: TaxType | "new" | null; onClose
 
   const kind = watch("kind");
   const submit = handleSubmit((values) => save.mutate(values));
+  const fbrOn = useFbrOn();
+  // What FBR is told when the sale type is left blank, and whether FBR then needs the SRO details.
+  const autoSaleType = fbrSaleTypeOf({
+    saleType: null,
+    taxKind: kind,
+    taxRate: Math.round((Number(watch("ratePercent")) || 0) * 100),
+  });
+  const { needsSro } = fbrSaleTypeOf({
+    saleType: watch("fbrSaleType"),
+    taxKind: kind,
+    taxRate: Math.round((Number(watch("ratePercent")) || 0) * 100),
+  });
 
   return (
     <Modal
@@ -386,6 +404,42 @@ function TaxTypeModal({ type, onClose }: { type: TaxType | "new" | null; onClose
         )}
         {!existing?.isDefault && (
           <Checkbox label={t("settings:tax.makeDefault")} hint={t("settings:tax.makeDefaultHint")} {...register("isDefault")} />
+        )}
+        {fbrOn && (
+          <fieldset className="flex flex-col gap-4 border-t border-neutral-100 pt-4">
+            <legend className="pb-2 text-body font-semibold text-neutral-900">{t("settings:tax.fbr.title")}</legend>
+            <Controller
+              control={control}
+              name="fbrSaleType"
+              render={({ field }) => (
+                <FbrListField
+                  list="saleTypes"
+                  label={t("settings:tax.fbr.saleType")}
+                  hint={t("settings:tax.fbr.saleTypeHint", { auto: autoSaleType.saleType })}
+                  value={field.value ?? ""}
+                  onChange={field.onChange}
+                  error={errors.fbrSaleType?.message}
+                />
+              )}
+            />
+            {needsSro && <p className="text-caption text-neutral-600">{t("settings:tax.fbr.sroNeeded")}</p>}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Input
+                label={t("settings:tax.fbr.sroSchedule")}
+                placeholder="EIGHTH SCHEDULE Table 1"
+                maxLength={60}
+                {...register("fbrSroScheduleNo")}
+                error={errors.fbrSroScheduleNo?.message}
+              />
+              <Input
+                label={t("settings:tax.fbr.sroSerial")}
+                placeholder="82"
+                maxLength={60}
+                {...register("fbrSroItemSerialNo")}
+                error={errors.fbrSroItemSerialNo?.message}
+              />
+            </div>
+          </fieldset>
         )}
       </form>
     </Modal>

@@ -122,6 +122,7 @@ function EditItemModal({ open, item, onClose }: { open: boolean; item: ItemWithS
       minWholesaleQty: item.minWholesaleQty ?? undefined,
       minStockAlert: item.minStockAlert ?? undefined,
       taxTypeId: item.taxTypeId,
+      hsnCode: item.hsnCode ?? "",
       isService: item.isService,
     },
   });

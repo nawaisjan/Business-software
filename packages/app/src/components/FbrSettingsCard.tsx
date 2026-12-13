@@ -69,6 +69,7 @@ function FbrSteps({ business, setup }: { business: BusinessProfile; setup: FbrSe
           title={t("fbr.tests.title")}
           summary={setup.tests.length ? t("fbr.tests.summary", { passed, total: FBR_TEST_SCENARIOS.length }) : undefined}
         >
+          <Readiness />
           <TestList results={setup.tests} canRun={shopReady && hasTestKey} />
         </Step>
         <Step n={5} done={!!setup.keys.live} title={t("fbr.liveKey.title")}>
@@ -148,18 +149,58 @@ function ShopDetails({ business }: { business: BusinessProfile }) {
         {t("settings:fbr.shop.ready", { ntn: business.ntn, province: t(`common:provinces.${business.province}`) })}
       </p>
     );
+  return <FixList items={missing} />;
+}
+
+/** Things to fix, each with a link to where it's fixed. */
+function FixList({ items }: { items: { text: string; to: string }[] }) {
+  const { t } = useTranslation("settings");
   return (
     <ul className="flex flex-col gap-1.5">
-      {missing.map((m) => (
-        <li key={m.text} className="flex flex-wrap items-center gap-2 text-body text-neutral-700">
-          <CircleAlert className="h-4 w-4 shrink-0 text-warning-600" aria-hidden="true" />
-          {m.text}
-          <Link to={m.to} className="font-medium text-accent-700 hover:underline">
-            {t("settings:fbr.shop.fix")}
-          </Link>
+      {items.map((m) => (
+        <li key={m.text} className="flex items-start gap-2 text-body text-neutral-700">
+          <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning-600" aria-hidden="true" />
+          <span>
+            {m.text}{" "}
+            <Link to={m.to} className="whitespace-nowrap font-medium text-accent-700 hover:underline">
+              {t("fbr.shop.fix")}
+            </Link>
+          </span>
         </li>
       ))}
     </ul>
+  );
+}
+
+/** What FBR would refuse on real bills, with the way to fix each (checked again each time the page opens). */
+function Readiness() {
+  const { t } = useTranslation("settings");
+  const query = useQuery({ queryKey: ["fbr-readiness"], queryFn: () => window.api.getFbrReadiness(), refetchOnMount: "always" });
+  const r = query.data;
+  if (!r) return null;
+  const problems = [
+    r.itemsWithoutHsCode > 0 && { text: t("fbr.ready.items", { count: r.itemsWithoutHsCode }), to: "/items?hs=missing" },
+    r.customersWithoutTaxId > 0 && { text: t("fbr.ready.customers", { count: r.customersWithoutTaxId }), to: "/customers" },
+    r.taxTypesWithoutSro.length > 0 && {
+      text: t("fbr.ready.taxTypes", {
+        count: r.taxTypesWithoutSro.length,
+        names: r.taxTypesWithoutSro.map((x) => x.name).join(", "),
+      }),
+      to: "/settings/tax",
+    },
+  ].filter((p): p is { text: string; to: string } => !!p);
+  if (!problems.length)
+    return (
+      <p className="flex items-center gap-2 text-body text-success-700">
+        <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+        {t("fbr.ready.all")}
+      </p>
+    );
+  return (
+    <div className="flex flex-col gap-1.5 rounded-lg bg-warning-50 px-3 py-2.5">
+      <p className="text-caption font-medium text-warning-800">{t("fbr.ready.title")}</p>
+      <FixList items={problems} />
+    </div>
   );
 }
 

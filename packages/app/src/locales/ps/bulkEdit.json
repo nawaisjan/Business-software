@@ -7,7 +7,9 @@
     "currentStock": "اوسنۍ ذخیره",
     "salePrice": "د پلور بیه",
     "purchasePrice": "د پیرود بیه",
-    "stockAdjustment": "د ذخیرې سمون (+/-)"
+    "stockAdjustment": "د ذخیرې سمون (+/-)",
+    "hsCode": "HS code",
+    "hsCodeFor": "HS code for {{name}}"
   },
   "emptyTitle": "No items to edit",
   "emptyDescription": "Add items first, then come back here to change prices and stock in one go.",
@@ -15,5 +17,6 @@
   "importFromExcel": "Import from Excel",
   "editingSelected_one": "Editing {{count}} selected item.",
   "editingSelected_other": "Editing {{count}} selected items.",
-  "showAll": "Show all items"
+  "showAll": "Show all items",
+  "badHsCode": "Some HS codes are not right. Type them like 3401.1100."
 }

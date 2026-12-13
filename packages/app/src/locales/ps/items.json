@@ -66,7 +66,10 @@
     "saveAndAdd": "Save & add another",
     "addPhoto": "Add photo",
     "changePhoto": "Change",
-    "removePhoto": "Remove"
+    "removePhoto": "Remove",
+    "hsCode": "HS code",
+    "hsCodeHint": "FBR needs the 8-digit HS code on tax bills, like 3401.1100.",
+    "hsCodeSearchHint": "Type the code or the item kind (like soap) to search FBR's list."
   },
   "image": {
     "add": "انځور زیات کړئ (اختیاري)",
@@ -366,5 +369,9 @@
     "comesBack_other": "{{count}} {{name}} come back into stock",
     "done": "Stock change for {{name}} deleted",
     "remaking": "You are making a deleted stock in/out again. Check it, then save."
+  },
+  "missingHs": {
+    "showing_one": "{{count}} item has no HS code. Open it to add one, or tick items and use Bulk edit.",
+    "showing_other": "{{count}} items have no HS code. Open each to add one, or tick items and use Bulk edit."
   }
 }

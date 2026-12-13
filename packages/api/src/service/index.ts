@@ -303,6 +303,7 @@ import {
   resendFbrBill,
   markFbrBillSent,
   runFbrTest,
+  getFbrReadiness,
 } from "@business-suite/core";
 import { CHANNEL_PERMISSIONS } from "../permissions";
 import type { ChannelName } from "../channels";
@@ -1982,6 +1983,9 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>, 
       });
       return setup;
     },
+
+    // Core only: works on the desktop too (its data syncs from the shop).
+    fbrReadiness: async (s) => getFbrReadiness(db, requireContext(s).business.id),
 
     fbrLookup: async (s, input: FbrLookupInput) => fbr().lookup(requireContext(s).business.id, input),
 

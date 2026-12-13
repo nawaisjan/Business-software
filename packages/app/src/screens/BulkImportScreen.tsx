@@ -56,6 +56,12 @@ export function BulkImportScreen() {
       synonyms: ["tax", "taxtype", "taxrate", "gst", "salestax", "ٹیکس"],
       example: "Standard",
     },
+    {
+      key: "hsCode",
+      label: t("bulkImport:fields.hsCode"),
+      synonyms: ["hscode", "hs", "pctcode", "pct", "hsncode", "hsn"],
+      example: "3401.1100",
+    },
   ];
 
   return (

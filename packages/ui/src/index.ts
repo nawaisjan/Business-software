@@ -4,6 +4,7 @@ export * from "./lib/use-back-closes";
 export * from "./lib/brand-band";
 export * from "./components/Button";
 export * from "./components/Input";
+export * from "./components/SuggestInput";
 export * from "./components/Checkbox";
 export * from "./components/Select";
 export * from "./components/Card";

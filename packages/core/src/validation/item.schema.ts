@@ -1,5 +1,21 @@
 import { z } from "zod";
 
+/** FBR's form of an HS code (PCT code): 3401.1100. */
+export const HS_CODE_PATTERN = /^\d{4}\.\d{4}$/;
+
+/**
+ * FBR's HS code (PCT code), 8 digits as 3401.1100. Typed without the dot it gets one; a
+ * spreadsheet cell Excel turned into the number 3401.11 gets its zeros back. Blank = none (null).
+ */
+export const hsCodeSchema = z
+  .preprocess(
+    (v) => (typeof v === "number" ? (Number.isInteger(v) ? String(v) : v.toFixed(4)) : v == null ? "" : v),
+    z.string().transform((s) => s.replace(/\s/g, "")),
+  )
+  .transform((s) => (/^\d{8}$/.test(s) ? `${s.slice(0, 4)}.${s.slice(4)}` : s))
+  .pipe(z.union([z.literal(""), z.string().regex(HS_CODE_PATTERN, "Enter the HS code like 3401.1100.")]))
+  .transform((s) => s || null);
+
 /** One pack on the item form: which unit, how many base units in it, its own barcode. */
 export const itemPackSchema = z.object({
   id: z.string().min(1).optional(),
@@ -35,7 +51,7 @@ export const createItemSchema = z.object({
   minWholesaleQty: z.number().int().positive().optional(),
   openingStock: z.number().int().nonnegative().default(0),
   minStockAlert: z.number().int().nonnegative().optional(),
-  hsnCode: z.string().trim().optional(),
+  hsnCode: hsCodeSchema.optional(),
   /** Sales tax type; null = the shop's default type. */
   taxTypeId: z.string().min(1).nullable().optional(),
 });
@@ -63,6 +79,8 @@ export const updateItemSchema = z.object({
   wholesalePrice: z.number().nonnegative().optional(),
   minWholesaleQty: z.number().int().positive().optional(),
   minStockAlert: z.number().int().nonnegative().optional(),
+  /** FBR's HS code; left out = unchanged, blank = none. */
+  hsnCode: hsCodeSchema.optional(),
   /** Sales tax type; null = the shop's default type. */
   taxTypeId: z.string().min(1).nullable().optional(),
 });

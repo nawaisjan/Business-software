@@ -45,7 +45,8 @@ export async function saveItemListEntry(db: DbClient, businessId: string, raw: S
       );
     }
 
-    const fields: { name: string; parentId?: string | null } = { name: input.name };
+    const fields: { name: string; parentId?: string | null; fbrUom?: string | null } = { name: input.name };
+    if (input.kind === "units" && input.fbrUom !== undefined) fields.fbrUom = input.fbrUom;
     if (input.kind === "categories" && input.parentId !== undefined) {
       const parent = input.parentId ? rows.find((r) => r.id === input.parentId) : null;
       if (input.parentId) {

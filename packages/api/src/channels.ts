@@ -168,6 +168,7 @@ export const API_CHANNELS = {
   fbrRemoveKey: "fbr:remove-key",
   fbrSetMode: "fbr:set-mode",
   fbrLookup: "fbr:lookup",
+  fbrReadiness: "fbr:readiness",
   fbrRunTest: "fbr:run-test",
   fbrResend: "fbr:resend",
   fbrMarkSent: "fbr:mark-sent",

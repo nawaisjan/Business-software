@@ -159,4 +159,5 @@ export * from "./fbr/send";
 export * from "./fbr/setup";
 export * from "./fbr/reference";
 export * from "./fbr/scenarios";
+export * from "./fbr/readiness";
 export * from "./validation/fbr.schema";

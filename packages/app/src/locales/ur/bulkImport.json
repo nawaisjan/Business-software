@@ -11,6 +11,7 @@
     "purchasePrice": "Purchase Price",
     "openingStock": "Opening Stock",
     "reorderLevel": "Reorder Level",
-    "taxType": "ٹیکس کی قسم"
+    "taxType": "ٹیکس کی قسم",
+    "hsCode": "HS code"
   }
 }

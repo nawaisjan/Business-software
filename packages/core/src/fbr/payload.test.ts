@@ -143,6 +143,24 @@ describe("FBR invoice JSON", () => {
     });
   });
 
+  it("a sale type FBR ties to an SRO needs its details even when the tax type names it; others don't", () => {
+    const named = buildFbrInvoice(bill({ lines: [line({ taxRate: 1800, saleType: "Goods at Reduced Rate" })] }), { env: "live" });
+    expect(named.problems).toEqual([{ code: "saleTypeDetails", line: 0, item: "Soap" }]);
+    const other = buildFbrInvoice(bill({ lines: [line({ saleType: "Goods at standard rate (default)" })] }), { env: "live" });
+    expect(other.problems).toEqual([]);
+  });
+
+  it("a registered buyer needs an NTN or CNIC: the STRN is never sent in its place", () => {
+    const { invoice, problems } = buildFbrInvoice(
+      bill({ buyer: { name: "X", taxId: null, strn: "3277876123456", province: "sindh", address: "" } }),
+      {
+        env: "live",
+      },
+    );
+    expect(problems).toEqual([{ code: "buyerTaxId" }]);
+    expect(invoice.buyerNTNCNIC).toBe("");
+  });
+
   it("an exempt line's rate reads Exempt", () => {
     const { invoice } = buildFbrInvoice(bill({ lines: [line({ taxKind: "exempt", taxRate: 0, tax: 0 })] }), { env: "live" });
     expect(invoice.items[0]).toMatchObject({ rate: "Exempt", saleType: "Exempt goods", salesTaxApplicable: 0 });

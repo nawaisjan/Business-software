@@ -1,4 +1,5 @@
 import type { FbrEnv, Province, TaxKind } from "@business-suite/types";
+import { HS_CODE_PATTERN } from "../validation/item.schema";
 
 /**
  * A bill in FBR Digital Invoicing's shape (PRAL DI API v1.12, plans/research/fbr-integration.md).
@@ -110,27 +111,38 @@ export function fbrTaxId(value: string | null | undefined): string {
 }
 
 const rupees = (paisa: number) => Math.round(paisa) / 100;
-const HS_CODE = /^\d{4}\.\d{4}$/;
 /** yyyy-mm-dd in local time (the server runs in the shops' time zone). */
 export const fbrDay = (at: number) => {
   const d = new Date(at);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-/** FBR's sale type for a line: the tax type's own, else from its kind and rate. */
-function saleTypeOf(line: FbrBillLine): { saleType: string; needsSro: boolean } {
-  if (line.saleType) return { saleType: line.saleType, needsSro: false };
-  if (line.taxKind === "exempt") return { saleType: "Exempt goods", needsSro: true };
-  if (line.taxKind === "paid_before") return { saleType: "3rd Schedule Goods", needsSro: false };
+/** FBR's sale types that need the SRO / schedule and its item serial number. */
+const NEEDS_SRO = new Set(["goods at reduced rate", "exempt goods", "goods at zero-rate"]);
+
+/** FBR's sale type for a line (or a tax type): its own, else from its kind and rate; and whether it needs SRO details. */
+export function fbrSaleTypeOf(line: Pick<FbrBillLine, "saleType" | "taxKind" | "taxRate">): {
+  saleType: string;
+  needsSro: boolean;
+} {
   const rate = line.taxRate ?? 0;
-  if (rate === 0) return { saleType: "Goods at zero-rate", needsSro: true };
-  if (rate < FBR_STANDARD_RATE) return { saleType: "Goods at Reduced Rate", needsSro: true };
-  return { saleType: "Goods at standard rate (default)", needsSro: false };
+  const saleType =
+    line.saleType?.trim() ||
+    (line.taxKind === "exempt"
+      ? "Exempt goods"
+      : line.taxKind === "paid_before"
+        ? "3rd Schedule Goods"
+        : rate === 0
+          ? "Goods at zero-rate"
+          : rate < FBR_STANDARD_RATE
+            ? "Goods at Reduced Rate"
+            : "Goods at standard rate (default)");
+  return { saleType, needsSro: NEEDS_SRO.has(saleType.toLowerCase()) };
 }
 
 function itemOf(line: FbrBillLine): FbrInvoiceItem {
   const rate = line.taxRate ?? 0;
-  const { saleType } = saleTypeOf(line);
+  const { saleType } = fbrSaleTypeOf(line);
   // 3rd Schedule goods: taxed by the maker on the printed retail price; the bill reports that price and the tax inside it.
   const thirdSchedule = line.taxKind === "paid_before";
   const retail = line.taxable + line.tax;
@@ -169,12 +181,13 @@ export function buildFbrInvoice(
 
   const buyer = bill.buyer;
   const registered = !!buyer?.strn?.trim();
-  const buyerTaxId = fbrTaxId(buyer?.taxId) || (registered ? fbrTaxId(buyer?.strn) : "");
+  // FBR wants the buyer's NTN or CNIC here, never the STRN.
+  const buyerTaxId = fbrTaxId(buyer?.taxId);
   if (registered && !buyerTaxId) problems.push({ code: "buyerTaxId" });
 
   bill.lines.forEach((line, i) => {
-    if (!HS_CODE.test(line.hsCode?.trim() ?? "")) problems.push({ code: "hsCode", line: i, item: line.name });
-    if (saleTypeOf(line).needsSro && !(line.sroScheduleNo?.trim() && line.sroItemSerialNo?.trim()))
+    if (!HS_CODE_PATTERN.test(line.hsCode?.trim() ?? "")) problems.push({ code: "hsCode", line: i, item: line.name });
+    if (fbrSaleTypeOf(line).needsSro && !(line.sroScheduleNo?.trim() && line.sroItemSerialNo?.trim()))
       problems.push({ code: "saleTypeDetails", line: i, item: line.name });
   });
 

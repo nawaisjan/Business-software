@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { HS_CODE_PATTERN } from "./item.schema";
 import { FBR_ENVS, FBR_MODES, type FbrEnv, type FbrMode } from "@business-suite/types";
 
 /** A business's FBR setup as the owner sees it (never the keys themselves). */
@@ -64,7 +65,7 @@ export const fbrLookupSchema = z.discriminatedUnion("list", [
   /** The units FBR allows for an HS code. */
   z.object({
     list: z.literal("hsUnits"),
-    hsCode: z.string().regex(/^\d{4}\.\d{4}$/, "Enter the HS code like 3401.1100."),
+    hsCode: z.string().regex(HS_CODE_PATTERN, "Enter the HS code like 3401.1100."),
     annexureId: fbrId.default(3),
   }),
 ]);

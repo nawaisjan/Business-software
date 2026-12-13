@@ -15,6 +15,14 @@ export const saveItemListEntrySchema = z.object({
     .max(60)
     .transform((s) => s.replace(/\s+/g, " ")),
   parentId: z.string().min(1).nullable().optional(),
+  /** Units only: FBR's unit name (its list), blank = FBR's "Numbers, pieces, units"; left out = unchanged. */
+  fbrUom: z
+    .string()
+    .trim()
+    .max(100)
+    .transform((s) => s || null)
+    .nullable()
+    .optional(),
 });
 export type SaveItemListEntryInput = z.input<typeof saveItemListEntrySchema>;
 

@@ -11,6 +11,7 @@
     "purchasePrice": "Purchase Price",
     "openingStock": "Opening Stock",
     "reorderLevel": "Reorder Level",
-    "taxType": "Tax type"
+    "taxType": "Tax type",
+    "hsCode": "HS code"
   }
 }

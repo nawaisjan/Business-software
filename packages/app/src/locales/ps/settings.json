@@ -234,7 +234,15 @@
     "furtherTax": "Further tax (%)",
     "furtherTaxHint": "Added on bills to customers who have no STRN. Walk-in bills don't get it. Ask your tax adviser for the rate. Leave 0 if you don't charge it.",
     "advanceTax": "Advance income tax, 236H (%)",
-    "advanceTaxHint": "Added only on bills to customers you mark for it (in the customer's details). Ask your tax adviser for the rate. Leave 0 if you don't collect it."
+    "advanceTaxHint": "Added only on bills to customers you mark for it (in the customer's details). Ask your tax adviser for the rate. Leave 0 if you don't collect it.",
+    "fbr": {
+      "title": "For FBR",
+      "saleType": "FBR sale type",
+      "saleTypeHint": "Leave blank to use: {{auto}}",
+      "sroNeeded": "FBR needs the schedule and serial number for this sale type. Ask your tax adviser if you are not sure.",
+      "sroSchedule": "SRO or schedule",
+      "sroSerial": "Serial number"
+    }
   },
   "online": {
     "title": "Online & sync",
@@ -346,7 +354,9 @@
       "stopSaleBelowZeroHint": "A bill can't sell more than the warehouse has. Services are never stopped. Off: selling into minus is allowed.",
       "on": "Sales can no longer go below zero stock",
       "off": "Sales may go below zero stock again"
-    }
+    },
+    "fbrUnit": "FBR unit",
+    "fbrUnitHint": "The unit name FBR uses, like KG. Leave blank for pieces (Numbers, pieces, units)."
   },
   "branches": {
     "addTill": {
@@ -554,6 +564,16 @@
       "startText": "From now on, every sales tax bill goes to FBR with your production key.",
       "stopTitle": "Stop sending bills to FBR?",
       "stopText": "New bills will not go to FBR. FBR's rules may need every bill, so stop only if you must."
+    },
+    "ready": {
+      "title": "FBR will refuse bills until you fix these:",
+      "all": "Your items, customers and tax types are ready for FBR.",
+      "items_one": "{{count}} item has no HS code.",
+      "items_other": "{{count}} items have no HS code.",
+      "customers_one": "{{count}} registered customer has no NTN or CNIC.",
+      "customers_other": "{{count}} registered customers have no NTN or CNIC.",
+      "taxTypes_one": "This tax type needs SRO details: {{names}}.",
+      "taxTypes_other": "These tax types need SRO details: {{names}}."
     }
   }
 }

@@ -48,6 +48,7 @@ export async function updateItem(db: DbClient, ctx: UpdateItemContext, itemId: s
         minStockAlert: isService ? null : input.minStockAlert,
         isService,
         taxTypeId: input.taxTypeId,
+        ...(input.hsnCode !== undefined && { hsnCode: input.hsnCode }),
       })
       .where(scope);
     const [item] = await tx.select().from(items).where(scope);

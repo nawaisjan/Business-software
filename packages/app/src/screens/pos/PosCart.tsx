@@ -6,10 +6,10 @@ import { QtyStepper } from "../../components/QtyStepper";
 import { Button, EmptyState, Kbd, cn } from "@business-suite/ui";
 import { formatMoney, toPaisa } from "@business-suite/types";
 import { useItemList } from "../../lib/item-lists";
-import { LinePackSwitch, linePacksOf, useItemPacks } from "../../lib/line-packs";
+import { LinePackSwitch, linePacksOf, useItemPacks, type LinePack } from "../../lib/line-packs";
 import { pricedPerPack, type BillProfit } from "@business-suite/core/client";
 import { BillProfitRow } from "../../components/BillTotals";
-import { LineCostText, LineCostTip, useCostTip } from "../../components/LineCostTip";
+import { LineCostTip, useCostTip } from "../../components/LineCostTip";
 import { useSellHereItems } from "./ProductBrowser";
 import { BillChargesField, NO_CHARGES, type BillChargesValue } from "../../components/BillFields";
 
@@ -116,6 +116,13 @@ export function PosCart({
   const problem = discountProblem(discount, totals.subtotal);
   // Warn-only: what this bill takes of each item vs what this branch has (services have no stock).
   const { data: items } = useSellHereItems();
+  // Each line's units (its own and its packs); the Unit column shows only when a line has a choice.
+  const { data: units = [] } = useItemList("units");
+  const allPacks = useItemPacks();
+  const packsOf = new Map(
+    lines.map((l) => [l.rowId, linePacksOf(l.itemId, units.find((u) => u.id === l.unitId)?.name ?? null, allPacks)]),
+  );
+  const showUnit = [...packsOf.values()].some((p) => p.length > 1);
   const stockOf = new Map(items?.filter((i) => !i.isService).map((i) => [i.id, i.currentStock]));
   const taking = new Map<string, number>();
   for (const l of lines) taking.set(l.itemId, (taking.get(l.itemId) ?? 0) + baseQty(l));
@@ -127,7 +134,7 @@ export function PosCart({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex flex-col gap-3 border-b border-neutral-200 p-4">{header}</div>
+      <div className="flex flex-col gap-2 border-b border-neutral-200 px-4 py-3">{header}</div>
 
       {lines.length === 0 ? (
         <EmptyState
@@ -138,24 +145,46 @@ export function PosCart({
           className="flex-1 justify-center"
         />
       ) : (
-        <ul ref={listRef} className="min-h-0 flex-1 divide-y divide-neutral-100 overflow-y-auto" aria-label={t("pos:cart.label")}>
-          {lines.map((line) => (
-            <CartLine
-              key={line.rowId}
-              line={line}
-              selected={line.rowId === selectedRowId}
-              flashN={flash?.rowId === line.rowId ? flash.n : 0}
-              onSelect={() => onSelect(line.rowId === selectedRowId ? null : line.rowId)}
-              onQty={(qty) => onQty(line.rowId, qty)}
-              onPrice={(price) => onPrice(line.rowId, price)}
-              onPack={(pack) => onPack(line.rowId, pack)}
-              onRemove={() => onRemove(line.rowId)}
-              canDiscount={canDiscount}
-              shortBy={stockOf.has(line.itemId) ? (taking.get(line.itemId) ?? 0) - stockOf.get(line.itemId)! : 0}
-              inStock={stockOf.get(line.itemId) ?? 0}
-            />
-          ))}
-        </ul>
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div
+            aria-hidden="true"
+            className={cn(
+              LINE_ROW,
+              "border-b border-neutral-200 bg-neutral-50 py-2 text-micro font-semibold uppercase tracking-wide text-neutral-500 max-md:hidden",
+            )}
+          >
+            <span className="flex-1">{t("pos:cart.item")}</span>
+            {showUnit && <span className={UNIT_COL}>{t("pos:cart.unit")}</span>}
+            <span className={cn(PRICE_COL, "text-end")}>{t("pos:cart.price")}</span>
+            <span className={cn(QTY_COL, "text-center")}>{t("pos:cart.qty")}</span>
+            <span className={cn(TOTAL_COL, "text-end")}>{t("common:total")}</span>
+            <span className={REMOVE_COL} />
+          </div>
+          <ul
+            ref={listRef}
+            className="min-h-0 flex-1 divide-y divide-neutral-100 overflow-y-auto"
+            aria-label={t("pos:cart.label")}
+          >
+            {lines.map((line) => (
+              <CartLine
+                key={line.rowId}
+                line={line}
+                selected={line.rowId === selectedRowId}
+                flashN={flash?.rowId === line.rowId ? flash.n : 0}
+                onSelect={() => onSelect(line.rowId === selectedRowId ? null : line.rowId)}
+                onQty={(qty) => onQty(line.rowId, qty)}
+                onPrice={(price) => onPrice(line.rowId, price)}
+                onPack={(pack) => onPack(line.rowId, pack)}
+                onRemove={() => onRemove(line.rowId)}
+                canDiscount={canDiscount}
+                shortBy={stockOf.has(line.itemId) ? (taking.get(line.itemId) ?? 0) - stockOf.get(line.itemId)! : 0}
+                inStock={stockOf.get(line.itemId) ?? 0}
+                packs={packsOf.get(line.rowId)!}
+                showUnit={showUnit}
+              />
+            ))}
+          </ul>
+        </div>
       )}
 
       <div className="flex flex-col gap-2 border-t border-neutral-200 bg-neutral-50/70 p-4">
@@ -228,6 +257,8 @@ function CartLine({
   canDiscount,
   shortBy,
   inStock,
+  packs,
+  showUnit,
 }: {
   line: PosLine;
   selected: boolean;
@@ -241,19 +272,24 @@ function CartLine({
   /** Base units this bill takes beyond the branch's stock (0 or less: enough). */
   shortBy: number;
   inStock: number;
+  /** The line's units (its own and its packs); fewer than two = no choice. */
+  packs: LinePack[];
+  /** The bill has a Unit column (some line has packs): keep this line's cell, empty or not. */
+  showUnit: boolean;
 }) {
   const { t } = useTranslation(["pos", "common"]);
   const listPrice = line.listPrice ?? line.unitPrice;
   const changed = line.unitPrice !== listPrice;
   const belowCost = line.cost != null && toPaisa(line.unitPrice) < line.cost;
-  const { data: units = [] } = useItemList("units");
-  const packs = linePacksOf(line.itemId, units.find((u) => u.id === line.unitId)?.name ?? null, useItemPacks());
   const factor = line.pack?.factor ?? 1;
   const showCostTip = useCostTip("pos");
   const lineCost = { cost: line.cost, factor, baseQty: baseQty(line), amount: lineAmount(line) };
 
   return (
-    <li data-row={line.rowId} className={cn("relative", selected && "bg-accent-50/60")}>
+    <li
+      data-row={line.rowId}
+      className={cn(LINE_ROW, "relative py-1.5 hover:bg-neutral-50/70", selected && "bg-accent-50/60 hover:bg-accent-50/60")}
+    >
       {/* Remounted on every add, so the highlight plays again. */}
       {flashN > 0 && (
         <span
@@ -262,118 +298,121 @@ function CartLine({
           className="pointer-events-none absolute inset-0 bg-accent-100 opacity-0 motion-safe:animate-flash"
         />
       )}
+      {/* Selecting a line points F2 / F4 at it. */}
       <button
         type="button"
         onClick={onSelect}
-        aria-expanded={selected}
-        className="relative flex w-full items-start gap-3 px-4 py-3 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-500"
+        aria-pressed={selected}
+        title={line.name}
+        className="relative flex min-w-0 flex-1 items-center gap-1.5 rounded text-start max-md:order-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
       >
-        <span className="mt-0.5 min-w-[2.25rem] rounded-md bg-neutral-100 px-1.5 py-0.5 text-center text-caption font-semibold tabular-nums text-neutral-800">
-          {line.qty}×
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-body font-medium text-neutral-900">
-            {line.name}
-            {line.pack && (
-              <span className="font-normal text-neutral-500">
-                {" "}
-                · {line.pack.name} ×{line.pack.factor}
-              </span>
-            )}
-          </span>
-          <span className="text-caption text-neutral-500">
-            {line.custom && <span>{t("pos:custom.tag")} · </span>}
-            {changed && (
-              <span className="me-1 tabular-nums text-neutral-400 line-through">{formatMoney(toPaisa(listPrice))}</span>
-            )}
-            <span className="tabular-nums">{t("pos:cart.each", { price: formatMoney(toPaisa(line.unitPrice * factor)) })}</span>
-            {showCostTip && (
-              <span className="ms-1.5 inline-flex align-middle">
-                <LineCostTip name={line.name} interactive={false} {...lineCost} />
-              </span>
-            )}
-          </span>
-          {shortBy > 0 && (
-            <span className="mt-0.5 flex items-center gap-1 text-caption text-warning-800">
-              <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              {inStock > 0 ? t("pos:cart.onlyInStock", { count: inStock }) : t("pos:cart.noneInStock")}
+        <span className="line-clamp-2 break-words text-body font-medium leading-5 text-neutral-900">
+          {line.custom && <span className="font-normal text-neutral-500">{t("pos:custom.tag")} · </span>}
+          {line.name}
+          {line.pack && packs.length < 2 && (
+            <span className="font-normal text-neutral-500">
+              {" "}
+              · {line.pack.name} ×{line.pack.factor}
             </span>
           )}
         </span>
-        <span className="text-body font-semibold tabular-nums text-neutral-900">{formatMoney(lineAmount(line))}</span>
-      </button>
-
-      {selected && (
-        <div className="relative flex flex-wrap items-end gap-3 px-4 pb-3">
-          <div className="flex flex-col gap-1">
-            <span className="text-micro font-medium uppercase tracking-wide text-neutral-500">{t("pos:cart.qty")}</span>
-            <QtyStepper
-              id={`qty-${line.rowId}`}
-              value={line.qty}
-              onChange={onQty}
-              labels={{
-                qty: t("pos:quantityFor", { name: line.name }),
-                less: t("pos:cart.less", { name: line.name }),
-                more: t("pos:cart.more", { name: line.name }),
-              }}
-            />
-          </div>
-          {packs.length > 1 && (
-            <div className="flex flex-col gap-1">
-              <span className="text-micro font-medium uppercase tracking-wide text-neutral-500">{t("pos:cart.unit")}</span>
-              <LinePackSwitch
-                line={{ qty: line.qty, displayQty: line.qty, packs, packingId: line.pack?.packingId ?? null }}
-                itemName={line.name}
-                onChange={(packingId) => {
-                  const pack = packs.find((p) => p.packingId && p.packingId === packingId);
-                  onPack(pack?.packingId ? { packingId: pack.packingId, name: pack.name ?? "", factor: pack.factor } : null);
-                }}
-              />
-            </div>
-          )}
-          {canDiscount && (
-            <label className="flex flex-col gap-1">
-              <span className="text-micro font-medium uppercase tracking-wide text-neutral-500">
-                {line.pack ? t("pos:cart.pricePerBase") : t("pos:cart.price")}
-              </span>
-              <input
-                type="number"
-                min={0}
-                step="any"
-                value={line.unitPrice}
-                onChange={(e) => onPrice(Math.max(0, Number(e.target.value) || 0))}
-                onWheel={(e) => e.currentTarget.blur()}
-                onFocus={(e) => e.currentTarget.select()}
-                aria-label={t("pos:cart.priceFor", { name: line.name })}
-                className="h-[42px] w-24 rounded-lg border border-neutral-300 px-2 text-end text-body tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
-              />
-            </label>
-          )}
-          <button
-            type="button"
-            onClick={onRemove}
-            aria-label={t("pos:cart.removeLine", { name: line.name })}
-            title={t("pos:cart.remove")}
-            className="ms-auto flex h-10 w-10 items-center justify-center rounded-lg text-neutral-400 hover:bg-danger-50 hover:text-danger-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500"
+        {shortBy > 0 && (
+          <span
+            role="img"
+            aria-label={inStock > 0 ? t("pos:cart.onlyInStock", { count: inStock }) : t("pos:cart.noneInStock")}
+            title={inStock > 0 ? t("pos:cart.onlyInStock", { count: inStock }) : t("pos:cart.noneInStock")}
+            className="shrink-0 text-danger-600"
           >
-            <Trash2 className="h-4 w-4" aria-hidden="true" />
-          </button>
-          {showCostTip && (
-            <p className="w-full text-caption text-neutral-600">
-              <LineCostText inline {...lineCost} />
-            </p>
-          )}
-          {belowCost && (
-            <p role="status" className="flex w-full items-center gap-1.5 text-caption text-warning-800">
-              <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              {t("pos:cart.belowCost")}
-            </p>
-          )}
-        </div>
+            <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+          </span>
+        )}
+        {showCostTip && (
+          <span className="inline-flex shrink-0">
+            <LineCostTip name={line.name} interactive={false} {...lineCost} />
+          </span>
+        )}
+      </button>
+      {showUnit && (
+        <span className={cn(UNIT_COL, PHONE_LINE_2, "relative")}>
+          <LinePackSwitch
+            compact
+            line={{ qty: line.qty, displayQty: line.qty, packs, packingId: line.pack?.packingId ?? null }}
+            itemName={line.name}
+            onChange={(packingId) => {
+              const pack = packs.find((p) => p.packingId && p.packingId === packingId);
+              onPack(pack?.packingId ? { packingId: pack.packingId, name: pack.name ?? "", factor: pack.factor } : null);
+            }}
+          />
+        </span>
       )}
+      {/* The price of what the line is sold in (a carton's price for a carton line), kept per single unit. */}
+      <span className={cn(PRICE_COL, PHONE_LINE_2, "relative text-end")}>
+        {canDiscount ? (
+          <input
+            type="number"
+            min={0}
+            step="any"
+            value={Math.round(line.unitPrice * factor * 100) / 100}
+            onChange={(e) => onPrice(Math.max(0, Number(e.target.value) || 0) / factor)}
+            onWheel={(e) => e.currentTarget.blur()}
+            onFocus={(e) => e.currentTarget.select()}
+            aria-label={t("pos:cart.priceFor", { name: line.name })}
+            aria-invalid={belowCost}
+            title={belowCost ? t("pos:cart.belowCost") : changed ? formatMoney(toPaisa(listPrice * factor)) : undefined}
+            className={cn(
+              "h-8 w-full rounded-md border bg-white px-1.5 text-end text-body tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 max-md:h-10",
+              belowCost ? "border-warning-500 text-warning-800" : "border-neutral-300",
+            )}
+          />
+        ) : (
+          <span className="text-body tabular-nums text-neutral-700">{formatMoney(toPaisa(line.unitPrice * factor))}</span>
+        )}
+      </span>
+      <QtyStepper
+        compact
+        className={cn(QTY_COL, PHONE_LINE_2, "relative justify-between")}
+        id={`qty-${line.rowId}`}
+        value={line.qty}
+        onChange={onQty}
+        labels={{
+          qty: t("pos:quantityFor", { name: line.name }),
+          less: t("pos:cart.less", { name: line.name }),
+          more: t("pos:cart.more", { name: line.name }),
+        }}
+      />
+      <span className={cn(TOTAL_COL, "relative text-end text-body font-semibold tabular-nums text-neutral-900")}>
+        {formatMoney(lineAmount(line))}
+      </span>
+      <span aria-hidden="true" className="hidden h-0 basis-full max-md:order-3 max-md:block" />
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={t("pos:cart.removeLine", { name: line.name })}
+        title={t("pos:cart.remove")}
+        className={cn(
+          REMOVE_COL,
+          PHONE_LINE_2,
+          "relative flex h-8 items-center justify-center rounded-lg text-neutral-400 hover:bg-danger-50 hover:text-danger-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 max-md:h-10",
+        )}
+      >
+        <Trash2 className="h-4 w-4" aria-hidden="true" />
+      </button>
     </li>
   );
 }
+
+/**
+ * The bill's columns: the header and every line share these, so they line up like a table.
+ * Phones are too narrow for the columns, so the cells wrap under the name.
+ */
+const LINE_ROW = "flex items-center gap-2 px-4 max-md:flex-wrap";
+/** Phones: the line's editing cells, on a second line under the name and total. */
+const PHONE_LINE_2 = "max-md:order-4";
+const UNIT_COL = "w-[5.5rem] shrink-0 max-md:w-20";
+const PRICE_COL = "w-[4.5rem] shrink-0";
+const QTY_COL = "w-[5.75rem] shrink-0 max-md:w-auto";
+const TOTAL_COL = "w-[5.75rem] shrink-0 truncate max-md:order-2 max-md:w-auto";
+const REMOVE_COL = "w-7 shrink-0 max-md:ms-auto max-md:w-10";
 
 const DISCOUNT_INPUT = "pos-discount";
 const CHARGE_INPUT = "pos-charge";

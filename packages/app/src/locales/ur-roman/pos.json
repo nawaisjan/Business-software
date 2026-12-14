@@ -1,5 +1,5 @@
 {
-  "searchPlaceholder": "Scan a barcode, or search by name or code",
+  "searchPlaceholder": "Scan or search by name or code",
   "searchLabel": "Search items",
   "clearSearch": "Clear search",
   "products": "Products",
@@ -62,7 +62,6 @@
     "emptyTitle": "Start a sale",
     "emptyHint": "Scan a barcode, search, or tap an item.",
     "each": "{{price}} each",
-    "qty": "Quantity",
     "price": "Price",
     "less": "One less {{name}}",
     "more": "One more {{name}}",
@@ -82,14 +81,15 @@
     "pay": "Pay {{amount}}",
     "viewBill_one": "View bill · {{count}} item",
     "viewBill_other": "View bill · {{count}} items",
-    "unit": "Unit",
-    "pricePerBase": "Price per single unit",
     "onlyInStock_one": "Only {{count}} in stock",
     "onlyInStock_other": "Only {{count}} in stock",
     "noneInStock": "None in stock",
     "removeLine": "Remove {{name}}",
     "addCharge": "Add charge",
-    "removeCharge": "Remove charge"
+    "removeCharge": "Remove charge",
+    "item": "Item",
+    "qty": "Qty",
+    "unit": "Unit"
   },
   "clear": {
     "title": "Clear this sale?",

@@ -152,7 +152,7 @@ for (const [width, height] of [
     if (width < 1100) await page.getByRole("button", { name: /View bill/ }).click();
     await page.getByRole("button", { name: "Add discount" }).click();
     await page.getByLabel("Discount amount").fill("20");
-    await page.locator("li[data-row] button[aria-expanded]").first().click();
+    await page.locator("li[data-row] button[aria-pressed]").first().click();
     await settled();
     await expect(page).toHaveScreenshot(`pos-cart-${width}.png`);
 

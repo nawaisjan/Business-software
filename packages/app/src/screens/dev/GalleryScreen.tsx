@@ -422,7 +422,7 @@ function PosPieces() {
       </Section>
       <Section title="Register bill and payment">
         <div className="flex flex-wrap gap-6">
-          <div className="h-[640px] w-[380px] overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-card">
+          <div className="h-[640px] w-[560px] overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-card">
             <PosCart
               lines={CART}
               selectedRowId={selected}
@@ -442,7 +442,7 @@ function PosPieces() {
               header={<p className="text-body font-semibold text-neutral-900">Current sale</p>}
             />
           </div>
-          <div className="h-[640px] w-[380px] overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-card">
+          <div className="h-[640px] w-[560px] overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-card">
             <PosPayment
               payment={payment}
               partyId={null}

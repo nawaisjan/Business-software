@@ -47,19 +47,41 @@ export function withPack<L extends PackedLine>(line: L, packingId: string | null
   return withDisplayQty({ ...line, packingId }, line.displayQty);
 }
 
-/** The pack switch on a bill line ("Piece | Carton ×12"); hidden for items without packs. */
+/**
+ * The pack switch on a bill line ("Piece | Carton ×12"); hidden for items without packs.
+ * `compact`: a small dropdown that fits in a one-row line (the register's bill).
+ */
 export function LinePackSwitch({
   line,
   itemName,
   onChange,
+  compact,
 }: {
   line: PackedLine;
   itemName: string;
   onChange: (packingId: string | null) => void;
+  compact?: boolean;
 }) {
   const { t } = useTranslation("items");
   const packs = line.packs ?? [];
   if (packs.length < 2) return null;
+  const label = (pack: LinePack) => `${pack.name ?? t("packs.each")}${pack.factor > 1 ? ` ×${pack.factor}` : ""}`;
+  if (compact) {
+    return (
+      <select
+        value={line.packingId ?? ""}
+        onChange={(e) => onChange(e.target.value || null)}
+        aria-label={t("packs.switchFor", { name: itemName })}
+        className="h-8 w-full min-w-0 rounded-md border border-neutral-300 bg-white px-1.5 text-caption text-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 max-md:h-10"
+      >
+        {packs.map((pack) => (
+          <option key={pack.packingId ?? "base"} value={pack.packingId ?? ""}>
+            {label(pack)}
+          </option>
+        ))}
+      </select>
+    );
+  }
   return (
     <div
       role="group"

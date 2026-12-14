@@ -31,6 +31,10 @@ interface PartyPickerProps {
   onChange: (party: PickedParty | null) => void;
   /** Shown to staff who may add customers: opens Add customer with what was typed. */
   onAddNew?: (name: string) => void;
+  /** Fills its panel (the register's bill) instead of a form field's width. */
+  fullWidth?: boolean;
+  /** Inside the box, at its end (a key hint); big screens only. */
+  trailing?: React.ReactNode;
 }
 
 /** The parties matching what's typed, while the list is open. */
@@ -64,17 +68,18 @@ export function PartyPicker(props: PartyPickerProps) {
   return useIsPhone() ? <PhonePartyPicker {...props} /> : <DropdownPartyPicker {...props} />;
 }
 
-function DropdownPartyPicker({ label, hideLabel, noneLabel, value, onChange, onAddNew }: PartyPickerProps) {
+function DropdownPartyPicker({ label, hideLabel, noneLabel, value, onChange, onAddNew, fullWidth, trailing }: PartyPickerProps) {
   const { t } = useTranslation("parties");
   const [open, setOpen] = React.useState(false);
   const { search, setSearch, debouncedSearch, query, results } = usePartySearch(open);
 
   return (
-    <div className="relative max-w-sm">
+    <div className={cn("relative", !fullWidth && "max-w-sm")}>
       <Input
         label={hideLabel ? undefined : label}
         aria-label={hideLabel ? label : undefined}
         placeholder={noneLabel}
+        trailing={trailing}
         value={open ? search : (value?.name ?? "")}
         onFocus={() => {
           setOpen(true);

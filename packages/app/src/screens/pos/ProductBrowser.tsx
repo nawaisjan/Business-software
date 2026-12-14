@@ -305,30 +305,74 @@ function MoreSentinel({ onSeen }: { onSeen: () => void }) {
   return <div ref={ref} className="h-8" aria-hidden="true" />;
 }
 
-export function StockBadge({ item }: { item: ItemWithStock }) {
+/** How much stock this branch has, in words, and how loudly to say it. */
+function useStockText(item: ItemWithStock) {
   const { t } = useTranslation("pos");
-  if (item.isService) return <ServiceTag />;
   const status = stockStatus(item.currentStock, item.minStockAlert);
-  if (status === "ok")
-    return <span className="shrink-0 text-micro text-neutral-500">{t("stock.inStock", { count: item.currentStock })}</span>;
-  const badge =
-    status === "out" ? (
-      <span className="shrink-0 rounded bg-danger-50 px-1.5 py-0.5 text-micro font-medium text-danger-700">{t("stock.out")}</span>
-    ) : (
-      <span className="shrink-0 rounded bg-warning-50 px-1.5 py-0.5 text-micro font-medium text-warning-800">
-        {t("stock.low", { count: item.currentStock })}
-      </span>
-    );
-  // Short here: say which other branch has it, so the cashier can tell the customer.
+  const label =
+    status === "out"
+      ? t("stock.out")
+      : status === "low"
+        ? t("stock.low", { count: item.currentStock })
+        : t("stock.inStock", { count: item.currentStock });
+  return { status, label };
+}
+
+/** Short here: which other branch has it, so the cashier can tell the customer. */
+function StockElsewhere({ item }: { item: ItemWithStock }) {
+  const { t } = useTranslation("pos");
   const [best] = item.stockElsewhere;
-  if (!best) return badge;
+  if (!best) return null;
+  return (
+    <span className="text-micro text-neutral-500">{t("stock.elsewhere", { count: best.qty, branch: best.branchName })}</span>
+  );
+}
+
+export function StockBadge({ item }: { item: ItemWithStock }) {
+  const { status, label } = useStockText(item);
+  if (item.isService) return <ServiceTag />;
+  if (status === "ok") return <span className="shrink-0 text-micro text-neutral-500">{label}</span>;
+  const badge = (
+    <span
+      className={cn(
+        "shrink-0 rounded px-1.5 py-0.5 text-micro font-medium",
+        status === "out" ? "bg-danger-50 text-danger-700" : "bg-warning-50 text-warning-800",
+      )}
+    >
+      {label}
+    </span>
+  );
+  if (!item.stockElsewhere.length) return badge;
   return (
     <span className="flex shrink-0 flex-col items-end gap-0.5">
       {badge}
-      <span className="text-micro text-neutral-500">{t("stock.elsewhere", { count: best.qty, branch: best.branchName })}</span>
+      <StockElsewhere item={item} />
     </span>
   );
 }
+
+/** The stock tag in a card's corner: quiet when there's enough, red when out, amber when low. */
+function StockTag({ item }: { item: ItemWithStock }) {
+  const { status, label } = useStockText(item);
+  if (item.isService) return <ServiceTag />;
+  return (
+    <span
+      className={cn(
+        "max-w-full truncate rounded-md px-1.5 py-px text-micro font-semibold tabular-nums shadow-card",
+        status === "out"
+          ? "bg-danger-600 text-white"
+          : status === "low"
+            ? "bg-warning-500 text-white"
+            : "bg-white/90 text-neutral-600",
+      )}
+    >
+      {label}
+    </span>
+  );
+}
+
+/** Whole rupees without ".00" (cards are read at a glance); paisa always shown. */
+const cardPrice = (paisa: number) => formatMoney(paisa, { whole: paisa % 100 === 0 });
 
 export interface ProductProps {
   item: ItemWithStock;
@@ -346,18 +390,25 @@ export function ProductCard({ item, index, onAdd, canPin }: ProductProps) {
         onClick={() => onAdd(item)}
         className="flex h-full w-full flex-col overflow-hidden rounded-lg border border-neutral-200 bg-white text-start shadow-card transition duration-150 hover:-translate-y-px hover:border-neutral-300 hover:shadow-popover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 active:translate-y-0 active:scale-[0.98]"
       >
-        <ItemThumb item={item} className="aspect-[4/3] w-full text-headline" />
-        <span className="flex flex-1 flex-col gap-1.5 p-3">
-          <span className="line-clamp-2 min-h-[3rem] text-body font-medium text-neutral-900">{item.name}</span>
-          <span className="mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-            <span className="whitespace-nowrap text-body font-semibold tabular-nums text-neutral-900">
-              {formatMoney(item.salePrice)}
-            </span>
-            <StockBadge item={item} />
+        <span className="relative block w-full border-b border-neutral-100">
+          <ItemThumb item={item} className="h-20 w-full text-headline" />
+          <span className="absolute end-1.5 top-1.5 flex max-w-[calc(100%-2.5rem)] justify-end">
+            <StockTag item={item} />
           </span>
         </span>
+        <span className="flex w-full flex-1 flex-col items-center px-2.5 pb-3 pt-2.5 text-center">
+          <span className="line-clamp-2 max-w-full text-body font-medium leading-5 text-neutral-800">{item.name}</span>
+          {item.sku && <span className="mt-1 max-w-full truncate text-micro tabular-nums text-neutral-500">{item.sku}</span>}
+          {/* Pushed to the bottom, so prices line up across a row whatever the names' length. */}
+          <span className="mt-auto w-full pt-2">
+            <span className="block whitespace-nowrap rounded-md border border-accent-100 bg-accent-50 py-1 text-body font-bold tabular-nums text-accent-700">
+              {cardPrice(item.salePrice)}
+            </span>
+          </span>
+          <StockElsewhere item={item} />
+        </span>
       </button>
-      {canPin && <PinButton item={item} className="absolute end-2 top-2" />}
+      {canPin && <PinButton item={item} className="absolute start-1.5 top-1.5" />}
     </div>
   );
 }
@@ -431,8 +482,8 @@ function CatalogueSkeleton({ view }: { view: "grid" | "list" }) {
       {Array.from({ length: 12 }, (_, i) =>
         view === "grid" ? (
           <div key={i} className="overflow-hidden rounded-lg border border-neutral-200 bg-white">
-            <Skeleton className="aspect-[4/3] w-full rounded-none" />
-            <div className="flex flex-col gap-2 p-3">
+            <Skeleton className="h-20 w-full rounded-none" />
+            <div className="flex flex-col items-center gap-2 p-3">
               <Skeleton className="h-4 w-3/4" />
               <Skeleton className="h-4 w-1/3" />
             </div>

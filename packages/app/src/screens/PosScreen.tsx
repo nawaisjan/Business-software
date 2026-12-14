@@ -450,43 +450,46 @@ export function PosScreen() {
   const startReturn = (saleId: string | null) =>
     navigate(saleId ? `/returns?sale=${encodeURIComponent(saleId)}&from=pos` : "/returns?from=pos");
 
+  // One line: customer, hold/held and clear, so the bill gets the room.
   const cartHeader = (
     <>
-      <div className="flex items-center justify-between gap-2">
-        {/* In the drawer (narrow windows) its own title says this. */}
-        <h2 className={wide ? "text-body font-semibold text-neutral-900" : "sr-only"}>{t("pos:cart.title")}</h2>
-        <div className="flex items-center gap-1">
-          {hasNetworkDrawer && (
-            <Button variant="ghost" size="sm" onClick={() => void openDrawer("manual")} title={t("pos:openDrawer")}>
-              <Inbox className="h-4 w-4" aria-hidden="true" />
-              <Kbd>F10</Kbd>
-              <span className="sr-only">{t("pos:openDrawer")}</span>
-            </Button>
-          )}
-          {lines.length > 0 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setConfirmClear(true)}
-              className="text-neutral-500 hover:text-danger-600"
-            >
-              <Trash2 className="h-4 w-4" aria-hidden="true" />
-              {t("pos:cart.clear")}
-            </Button>
-          )}
+      {/* In the drawer (narrow windows) its own title says this. */}
+      {wide && <h2 className="sr-only">{t("pos:cart.title")}</h2>}
+      <div className="flex flex-wrap items-center gap-2">
+        <div id="pos-customer" className="min-w-0 flex-1 max-md:basis-full">
+          <PartyPicker
+            hideLabel
+            label={isPhone ? t("pos:customer") : `${t("pos:customer")} (F3)`}
+            noneLabel={t("common:walkInCustomer")}
+            value={party}
+            onChange={setParty}
+            onAddNew={canAddCustomers ? setNewCustomer : undefined}
+            fullWidth
+            trailing={<Kbd className="pointer-events-none me-2">F3</Kbd>}
+          />
         </div>
+        <HeldBills screen="pos" cart={lines.length ? { itemCount, total: paisa.total, partyName: party?.name ?? null } : null} />
+        {hasNetworkDrawer && (
+          <Button variant="ghost" size="sm" onClick={() => void openDrawer("manual")} title={t("pos:openDrawer")}>
+            <Inbox className="h-4 w-4" aria-hidden="true" />
+            <Kbd>F10</Kbd>
+            <span className="sr-only">{t("pos:openDrawer")}</span>
+          </Button>
+        )}
+        {lines.length > 0 && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setConfirmClear(true)}
+            aria-label={t("pos:cart.clear")}
+            title={t("pos:cart.clear")}
+            className="px-2 text-neutral-500 hover:text-danger-600 max-md:ms-auto"
+          >
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        )}
       </div>
-      <HeldBills screen="pos" cart={lines.length ? { itemCount, total: paisa.total, partyName: party?.name ?? null } : null} />
-      <div id="pos-customer" className="flex flex-col gap-1">
-        <PartyPicker
-          label={isPhone ? t("pos:customer") : `${t("pos:customer")} (F3)`}
-          noneLabel={t("common:walkInCustomer")}
-          value={party}
-          onChange={setParty}
-          onAddNew={canAddCustomers ? setNewCustomer : undefined}
-        />
-        {party && <PartyBalanceLine partyId={party.id} />}
-      </div>
+      {party && <PartyBalanceLine partyId={party.id} />}
       <WarehousePicker value={warehouseId} onChange={setWarehouseId} />
     </>
   );
@@ -536,7 +539,7 @@ export function PosScreen() {
     <div className="flex h-full min-h-0 gap-4">
       <section className="flex min-w-0 flex-1 flex-col gap-3" aria-label={t("pos:products")}>
         {/* On a phone the search and camera get their own line; the other buttons wrap below. */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 md:flex-nowrap">
           <div className="flex min-w-0 basis-full gap-2 sm:flex-1 sm:basis-auto">
             <div className="relative flex-1">
               <ScanBarcode
@@ -691,7 +694,7 @@ export function PosScreen() {
 
       {wide ? (
         <aside
-          className="flex w-[380px] shrink-0 flex-col overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-card 2xl:w-[440px]"
+          className="flex w-[560px] shrink-0 flex-col overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-card 2xl:w-[640px]"
           aria-label={t("pos:cart.title")}
         >
           {panel}

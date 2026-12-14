@@ -21,7 +21,7 @@ export function ShiftStatusChip() {
     <Link
       to="/shift"
       className={cn(
-        "flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-caption font-medium",
+        "flex shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-caption font-medium",
         shift ? "bg-success-50 text-success-800 hover:bg-success-100" : "bg-warning-50 text-warning-800 hover:bg-warning-100",
       )}
     >

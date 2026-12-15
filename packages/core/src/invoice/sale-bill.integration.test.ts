@@ -160,6 +160,29 @@ describe("bill data and bill settings (integration)", () => {
     expect(await getSaleDetail(db, { businessId: other, saleId: sale.id })).toBeNull();
   });
 
+  it("a line's description is saved trimmed, read back with the bill, and blank or left out is none", async () => {
+    const line = { itemId: cupId, qty: 1, unitPrice: 200 };
+    const sale = await sell([{ accountId: cashId, amount: 800 }], {
+      items: [
+        { ...line, description: "  Red, 1 year warranty " },
+        { ...line, description: "   " },
+        line,
+        { name: "Plastic bag", qty: 1, unitPrice: 200, description: "Large" },
+      ],
+    });
+    expect((await detail(sale.id)).lines.map((l) => [l.itemName, l.description])).toEqual([
+      ["Cup", "Red, 1 year warranty"],
+      ["Cup", null],
+      ["Cup", null],
+      ["Plastic bag", "Large"],
+    ]);
+  });
+
+  it("a description over 200 characters is refused", async () => {
+    const items = [{ itemId: cupId, qty: 1, unitPrice: 200, description: "x".repeat(201) }];
+    await expect(sell([{ accountId: cashId, amount: 200 }], { items })).rejects.toThrow(/under 200 characters/);
+  });
+
   describe("bill settings", () => {
     it("profit while billing is off for a new shop; it saves on and off, and a save without it leaves it as it was", async () => {
       const base = { billLanguage: "en" as const, billShowLogo: true, billShowBalance: true };
@@ -168,6 +191,20 @@ describe("bill data and bill settings (integration)", () => {
       expect((await updateBillSettings(db, businessId, { ...base, showSaleProfit: true })).showSaleProfit).toBe(true);
       expect((await updateBillSettings(db, businessId, base)).showSaleProfit).toBe(true);
       expect((await updateBillSettings(db, businessId, { ...base, showSaleProfit: false })).showSaleProfit).toBe(false);
+    });
+
+    it("extra item fields are off for a new shop, save one by one, and a save without them leaves them", async () => {
+      const base = { billLanguage: "en" as const, billShowLogo: true, billShowBalance: true };
+      const [shop] = await db.select().from(businesses);
+      expect(shop).toMatchObject({ billLineCode: false, billLineCategory: false, billLineDescription: false });
+      const withCode = await updateBillSettings(db, businessId, { ...base, billLineCode: true });
+      expect(withCode).toMatchObject({ billLineCode: true, billLineCategory: false });
+      const both = await updateBillSettings(db, businessId, { ...base, billLineCategory: true });
+      expect(both).toMatchObject({ billLineCode: true, billLineCategory: true });
+      expect(await updateBillSettings(db, businessId, base)).toMatchObject({ billLineCode: true, billLineCategory: true });
+      expect(await updateBillSettings(db, businessId, { ...base, billLineCode: false })).toMatchObject({ billLineCode: false });
+      const withNote = await updateBillSettings(db, businessId, { ...base, billLineDescription: true });
+      expect(withNote).toMatchObject({ billLineCode: false, billLineCategory: true, billLineDescription: true });
     });
 
     it("saves header, footer, language and switches; blank text prints nothing", async () => {

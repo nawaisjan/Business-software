@@ -21,13 +21,13 @@ export function BillProfitRow({ profit, className }: { profit: BillProfit; class
   // No line has a known cost: say so, never "Rs 0" (it isn't zero, it's unknown).
   if (profit.percent == null && profit.costUnknown > 0) {
     return (
-      <p className={cn("w-full max-w-md text-end text-caption text-neutral-500", className)}>
+      <p className={cn("w-full text-end text-caption text-neutral-500", className)}>
         {t("billProfit.unknown", { count: profit.costUnknown })}
       </p>
     );
   }
   return (
-    <div className={cn("flex w-full max-w-md flex-col items-end gap-0.5", className)}>
+    <div className={cn("flex w-full flex-col items-end gap-0.5", className)}>
       <div className={cn("flex w-full justify-between text-body", loss ? "text-danger-600" : "text-success-700")}>
         <span>{t(loss ? "billProfit.loss" : "billProfit.profit")}</span>
         <span className="tabular-nums">
@@ -46,7 +46,7 @@ export function BillProfitRow({ profit, className }: { profit: BillProfit; class
  * The totals under a bill being entered (Sale, Purchase): subtotal and discount when they
  * differ from the total, sales tax added on top as its own row, or "includes sales tax"
  * under the total when prices include it (plans/research/sales-tax.md). Amounts in paisa.
- * With `discount` (the discount box) the Subtotal and Discount rows always show, the box between label and amount.
+ * With `discount` (a DiscountInput) the Subtotal and Discount rows always show, the box between label and amount.
  */
 export function BillTotals({
   totals,
@@ -59,7 +59,7 @@ export function BillTotals({
   taxMode?: InvoiceTaxMode;
   /** The owner's profit line (see useShowBillProfit); left out otherwise. */
   profit?: BillProfit | null;
-  /** The bill discount box (BillDiscountField), for a bill being entered. */
+  /** The bill discount box (DiscountInput), for a bill being entered. */
   discount?: React.ReactNode;
   /** The extra charges boxes (BillChargesField), for a bill being entered. */
   charges?: React.ReactNode;
@@ -89,11 +89,11 @@ export function BillTotals({
         <span className="tabular-nums">{formatMoney(paisa)}</span>
       </div>
     );
-  const row = "flex w-full max-w-md items-center justify-between gap-3 text-body text-neutral-500";
+  const row = "flex w-full items-center justify-between gap-3 text-body text-neutral-500";
   // Phones: a row with boxes puts them on a line of their own, under its name and amount.
   const rowWithBoxes = cn(row, "max-sm:flex-wrap max-sm:gap-y-1");
   return (
-    <div className="flex flex-col items-end gap-1 border-t border-neutral-200 pt-4">
+    <div className="flex flex-col items-end gap-1.5 max-md:border-t max-md:border-neutral-200 max-md:pt-4">
       {(discount || totals.discountAmount > 0 || taxOnTop || totals.furtherTax > 0 || totals.advanceTax > 0) && (
         <div className={row}>
           <span>{t("subtotal")}</span>
@@ -103,9 +103,12 @@ export function BillTotals({
       {discountShown && (
         <div className={rowWithBoxes}>
           <span>{t("discount")}</span>
-          <span className="flex items-center gap-3 max-sm:contents">
+          <span className="flex items-center gap-2 max-sm:contents">
             <span className="empty:hidden max-sm:order-last max-sm:basis-full">{discount}</span>
-            <span className="min-w-20 text-end tabular-nums">-{formatMoney(totals.discountAmount)}</span>
+            <span className={cn("min-w-24 text-end tabular-nums", totals.discountAmount > 0 && "text-neutral-900")}>
+              {totals.discountAmount > 0 && "−"}
+              {formatMoney(totals.discountAmount)}
+            </span>
           </span>
         </div>
       )}
@@ -114,9 +117,10 @@ export function BillTotals({
       {chargesShown && (
         <div className={rowWithBoxes}>
           <span>{t("billCharges.label")}</span>
-          <span className="flex items-center gap-3 max-sm:contents">
+          <span className="flex items-center gap-2 max-sm:contents">
             <span className="empty:hidden max-sm:order-last max-sm:basis-full">{charges}</span>
-            <span className="min-w-20 text-end tabular-nums">{formatMoney(totals.charges)}</span>
+            {/* Being entered, its box is the amount. */}
+            {!charges && <span className="min-w-24 text-end tabular-nums">{formatMoney(totals.charges)}</span>}
           </span>
         </div>
       )}
@@ -127,7 +131,7 @@ export function BillTotals({
           {charges && !chargesShown && link("charges", t("billCharges.label"))}
         </div>
       )}
-      <div className="flex w-full max-w-md justify-between text-headline text-neutral-900">
+      <div className="flex w-full justify-between text-headline text-neutral-900 md:mt-2 md:-mx-4 md:w-auto md:self-stretch md:bg-neutral-50 md:px-4 md:py-2.5 md:ring-1 md:ring-neutral-200">
         <span>{t("total")}</span>
         <span className="tabular-nums">{formatMoney(totals.total)}</span>
       </div>
@@ -135,6 +139,33 @@ export function BillTotals({
         <p className="text-caption text-neutral-500">{t("includesSalesTax", { amount: formatMoney(totals.taxAmount) })}</p>
       )}
       {profit && <BillProfitRow profit={profit} />}
+    </div>
+  );
+}
+
+/** A bill page: its header already leaves room under itself, so the bill starts right there. */
+export const BILL_PAGE = "flex flex-col gap-6 md:gap-4 md:[&>header]:-mb-3";
+
+/**
+ * The end of a bill being entered (Sale, Purchase): the less-used fields on the left, and on the
+ * right one box with the totals and the payment, its buttons under it. Phones: one column, no box.
+ */
+export function BillSummary({
+  aside,
+  actions,
+  children,
+}: {
+  aside: React.ReactNode;
+  actions: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between md:gap-8">
+      <div className="flex min-w-0 flex-1 flex-col gap-4">{aside}</div>
+      <div className="flex shrink-0 flex-col gap-4 md:w-[26rem]">
+        <div className="flex flex-col gap-4 md:rounded-lg md:border md:border-neutral-200 md:p-4">{children}</div>
+        <div className="flex gap-2 empty:hidden md:[&>*]:flex-1 max-md:justify-end">{actions}</div>
+      </div>
     </div>
   );
 }

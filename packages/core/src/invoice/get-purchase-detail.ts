@@ -6,12 +6,16 @@ import { deletedInfoFor, deletedInfoOf, type DeletedInfo } from "../deletions/de
 export interface PurchaseDetailLine {
   itemId: string;
   itemName: string;
+  /** The line's own note. */
+  description: string | null;
   qty: number;
   /** The pack it was entered in (null = the base unit) and its size; qty is in base units. */
   unitName: string | null;
   unitFactor: number;
   unitCost: number;
+  /** qty × cost, less the item's own discount (itemDiscount). */
   lineTotal: number;
+  itemDiscount: number;
 }
 
 export interface PurchaseDetail {
@@ -80,11 +84,13 @@ export async function getPurchaseDetail(db: DbClient, input: GetPurchaseDetailIn
     .select({
       itemId: purchaseItems.itemId,
       itemName: items.name,
+      description: purchaseItems.description,
       qty: purchaseItems.qty,
       unitName: purchaseItems.unitName,
       unitFactor: purchaseItems.unitFactor,
       unitCost: purchaseItems.unitCost,
       lineTotal: purchaseItems.lineTotal,
+      itemDiscount: purchaseItems.itemDiscount,
     })
     .from(purchaseItems)
     .innerJoin(items, eq(items.id, purchaseItems.itemId))

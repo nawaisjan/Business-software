@@ -2,6 +2,7 @@ import * as React from "react";
 import { useTranslation } from "react-i18next";
 import type { LucideIcon } from "lucide-react";
 import { AlertTriangle, Percent, ScanLine, Trash2, Truck, X } from "lucide-react";
+import { LinePriceInput } from "../../components/LinePriceInput";
 import { QtyStepper } from "../../components/QtyStepper";
 import { Button, EmptyState, Kbd, cn } from "@business-suite/ui";
 import { formatMoney, toPaisa } from "@business-suite/types";
@@ -348,21 +349,13 @@ function CartLine({
       {/* The price of what the line is sold in (a carton's price for a carton line), kept per single unit. */}
       <span className={cn(PRICE_COL, PHONE_LINE_2, "relative text-end")}>
         {canDiscount ? (
-          <input
-            type="number"
-            min={0}
-            step="any"
-            value={Math.round(line.unitPrice * factor * 100) / 100}
-            onChange={(e) => onPrice(Math.max(0, Number(e.target.value) || 0) / factor)}
-            onWheel={(e) => e.currentTarget.blur()}
-            onFocus={(e) => e.currentTarget.select()}
-            aria-label={t("pos:cart.priceFor", { name: line.name })}
-            aria-invalid={belowCost}
+          <LinePriceInput
+            price={line.unitPrice}
+            factor={factor}
+            onPrice={onPrice}
+            label={t("pos:cart.priceFor", { name: line.name })}
             title={belowCost ? t("pos:cart.belowCost") : changed ? formatMoney(toPaisa(listPrice * factor)) : undefined}
-            className={cn(
-              "h-8 w-full rounded-md border bg-white px-1.5 text-end text-body tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 max-md:h-10",
-              belowCost ? "border-warning-500 text-warning-800" : "border-neutral-300",
-            )}
+            warn={belowCost}
           />
         ) : (
           <span className="text-body tabular-nums text-neutral-700">{formatMoney(toPaisa(line.unitPrice * factor))}</span>

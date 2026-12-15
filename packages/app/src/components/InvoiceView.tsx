@@ -13,6 +13,7 @@ import {
   BillPayments,
   BillRow,
   BillSaved,
+  LineDiscount,
   BillSignatures,
   BillTerms,
   BillStamp,
@@ -154,6 +155,12 @@ export function InvoiceView({ bill, preview }: { bill: Bill; /** On screen only:
               <td className="py-2 align-top text-neutral-500 tabular-nums">{i + 1}</td>
               <td dir="auto" className="py-2 align-top [overflow-wrap:anywhere]">
                 {line.name}
+                {line.description && (
+                  <span dir="auto" className="block text-caption text-neutral-500">
+                    {line.description}
+                  </span>
+                )}
+                <LineDiscount line={line} t={t} className="text-neutral-500" />
                 {taxed && line.hsCode && (
                   <span dir="ltr" className="block text-neutral-500 [overflow-wrap:normal]">
                     {t("hsCode", { value: line.hsCode })}

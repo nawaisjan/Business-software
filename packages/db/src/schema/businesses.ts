@@ -62,6 +62,11 @@ export const businesses = sqliteTable("businesses", {
    */
   costHintOnSale: integer("cost_hint_on_sale", { mode: "boolean" }).notNull().default(false),
   costHintOnPos: integer("cost_hint_on_pos", { mode: "boolean" }).notNull().default(false),
+  // Extra fields in the item table while entering a sale or purchase (the table's ⊕ menu). Off by default.
+  billLineCode: integer("bill_line_code", { mode: "boolean" }).notNull().default(false),
+  billLineCategory: integer("bill_line_category", { mode: "boolean" }).notNull().default(false),
+  billLineDescription: integer("bill_line_description", { mode: "boolean" }).notNull().default(false),
+  billLineDiscount: integer("bill_line_discount", { mode: "boolean" }).notNull().default(false),
   /** Refuse a sale that would take an item's stock below zero in that warehouse. Off by default (selling into minus is allowed). */
   stopSaleBelowZero: integer("stop_sale_below_zero", { mode: "boolean" }).notNull().default(false),
   // Sales tax (plans/research/sales-tax.md). Off: nothing about tax shows anywhere.

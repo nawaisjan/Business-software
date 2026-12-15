@@ -80,10 +80,18 @@ function DocumentLinesTable({
   lines,
   kind,
 }: {
-  lines: { itemName: string; qty: number; lineTotal: number; unitName: string | null; unitFactor: number }[];
+  lines: {
+    itemName: string;
+    description: string | null;
+    qty: number;
+    lineTotal: number;
+    itemDiscount: number;
+    unitName: string | null;
+    unitFactor: number;
+  }[];
   kind: "sold" | "bought";
 }) {
-  const { t } = useTranslation("invoice");
+  const { t } = useTranslation(["invoice", "common"]);
   return (
     <table className="w-full text-body">
       <thead>
@@ -98,7 +106,13 @@ function DocumentLinesTable({
           <tr key={i} className="border-b border-neutral-100">
             <td className="py-2">
               {line.itemName}
+              {line.description && <span className="block text-caption text-neutral-500">{line.description}</span>}
               <PackNote qty={line.qty} unitName={line.unitName} unitFactor={line.unitFactor} kind={kind} />
+              {line.itemDiscount > 0 && (
+                <span className="block text-caption text-neutral-500">
+                  {t("common:discount")} -{formatMoney(line.itemDiscount)}
+                </span>
+              )}
             </td>
             <td className="py-2 text-end">{line.qty}</td>
             <td className="py-2 text-end">{formatMoney(line.lineTotal)}</td>

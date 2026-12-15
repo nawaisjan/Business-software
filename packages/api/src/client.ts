@@ -154,6 +154,8 @@ import type {
   DeletePartiesResult,
   SetPartiesDetailsInput,
   SetItemsCategoryInput,
+  SetItemUnitInput,
+  ItemUnitResult,
   CreateWarehouseInput,
   ListTransfersInput,
   TransferListRow,
@@ -287,6 +289,7 @@ export function createApi(invoke: Invoke) {
     deleteItems: (itemIds: string[]): Promise<DeleteItemsResult> => call("itemsDelete", itemIds),
     restoreItems: (itemIds: string[]): Promise<number> => call("itemsRestore", itemIds),
     setItemsCategory: (input: SetItemsCategoryInput): Promise<number> => call("itemsSetCategory", input),
+    setItemUnit: (input: SetItemUnitInput): Promise<ItemUnitResult> => call("itemsSetUnit", input),
     getItemLedger: (itemId: string): Promise<ItemLedgerRow[]> => call("itemsGetLedger", itemId),
     /** Every item's active packs (Carton = 12), for bill lines and scanning. */
     listItemPacks: (): Promise<ItemPack[]> => call("itemsPacks"),

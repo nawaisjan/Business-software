@@ -1,7 +1,8 @@
 import { toRupees } from "@business-suite/types";
 import type { PickedItem } from "../components/ItemPicker";
 import type { PickedParty } from "../components/PartyPicker";
-import type { BillChargesValue, BillDiscountValue } from "../components/BillFields";
+import type { BillChargesValue } from "../components/BillFields";
+import type { BillDiscountValue } from "./bill-discount";
 import { linePacksOf, withPack, type PackedLine } from "./line-packs";
 
 /** One line of the Purchase draft (kept in the draft store under "purchase.lines"). */
@@ -9,6 +10,10 @@ export interface PurchaseLine extends PackedLine {
   rowId: string;
   itemId: string;
   name: string;
+  /** The line's own note; unset = none. */
+  description?: string;
+  /** The line's own discount, before the bill discount; unset = none. */
+  discount?: BillDiscountValue;
   unitCost: number; // rupees, per base unit
   unitId: string | null;
   unitName: string | null;
@@ -79,6 +84,8 @@ export async function loadPurchasePrefill(purchaseId: string): Promise<PurchaseP
       return {
         itemId: l.itemId,
         name: l.itemName,
+        description: l.description ?? undefined,
+        discount: l.itemDiscount > 0 ? { kind: "flat", value: toRupees(l.itemDiscount) } : undefined,
         qty: l.qty,
         displayQty: pack ? l.qty / pack.factor : l.qty,
         unitCost: toRupees(l.unitCost),

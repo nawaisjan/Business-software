@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, Plus, Repeat, X } from "lucide-react";
+import { AlertTriangle, ChevronDown, Plus, Repeat, X } from "lucide-react";
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, cn } from "@business-suite/ui";
 import { formatMoney, toPaisa, toRupees } from "@business-suite/types";
 import type { HeldScreen } from "@business-suite/core";
@@ -143,18 +143,24 @@ export function PaymentTenders({
       {summary.due > 0 &&
         tenders.map((tender, i) => (
           <div key={i} className="flex items-center gap-2">
-            <select
-              value={tender.accountId}
-              onChange={(e) => update(i, { accountId: e.target.value })}
-              aria-label={t("payment.methodFor", { n: i + 1 })}
-              className="h-10 min-w-0 flex-1 rounded border border-neutral-300 bg-white px-2 text-body max-md:h-12 max-md:rounded-xl max-md:px-3 max-md:text-[16px]"
-            >
-              {accounts.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
+            <span className="relative flex min-w-0 flex-1">
+              <select
+                value={tender.accountId}
+                onChange={(e) => update(i, { accountId: e.target.value })}
+                aria-label={t("payment.methodFor", { n: i + 1 })}
+                className="h-10 w-full appearance-none truncate rounded border border-neutral-300 bg-white pe-9 ps-3 text-body max-md:h-12 max-md:rounded-xl max-md:text-[16px]"
+              >
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute end-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500"
+                aria-hidden="true"
+              />
+            </span>
             <input
               type="number"
               min={0}
@@ -182,7 +188,8 @@ export function PaymentTenders({
           </div>
         ))}
 
-      <div className="flex flex-wrap gap-2">
+      {/* Pulled back by the buttons' own padding, so their text lines up with the boxes. */}
+      <div className="-ms-3 flex flex-wrap gap-2">
         {summary.due > 0 && (
           <Button
             type="button"
@@ -249,7 +256,7 @@ export function PaymentTenders({
       </div>
 
       {showStatus && (
-        <div role="status" className="flex flex-col gap-0.5 text-body">
+        <div role="status" className="flex flex-col gap-0.5 text-body empty:-mt-3">
           {summary.problem ? (
             <span className="text-danger-600">{t(`payment.problem.${summary.problem}`)}</span>
           ) : summary.paidOut > 0 ? (

@@ -50,8 +50,8 @@ export function QtyStepper({
         onFocus={(e) => e.currentTarget.select()}
         aria-label={labels.qty}
         className={cn(
-          "border-x border-neutral-200 bg-transparent text-center text-body tabular-nums focus-visible:outline-none max-md:text-[16px]",
-          compact ? "h-8 w-9 max-md:h-10 max-md:w-14" : "h-10 w-14",
+          "no-spinner border-x border-neutral-200 bg-transparent text-center text-body tabular-nums focus-visible:outline-none max-md:text-[16px]",
+          compact ? "h-8 w-9 grow max-md:h-10 max-md:w-14" : "h-10 w-14",
         )}
       />
       <button

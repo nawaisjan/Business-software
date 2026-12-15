@@ -95,7 +95,7 @@ export async function loadFbrBill(db: DbClient, businessId: string, saleId: stri
         taxable: (line.amount ?? line.lineTotal - line.discount) - line.tax - line.furtherTax,
         tax: line.tax,
         furtherTax: line.furtherTax,
-        discount: line.discount,
+        discount: line.itemDiscount + line.discount,
         taxRate: line.taxRate,
         taxKind: line.taxKind,
         saleType: fbr?.fbrSaleType,

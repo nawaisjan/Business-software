@@ -48,6 +48,8 @@ export const purchaseItems = mysqlTable("purchase_items", {
   itemId: foreignId("item_id")
     .notNull()
     .references(() => items.id),
+  /** A note on this line ("Red, batch 12"), shown under the item's name. */
+  description: varchar("description", { length: 255 }),
   /** Place on the bill (0, 1, 2…): lines always show in the order they were entered, on any database. */
   position: bigint("position", { mode: "number" }).notNull().default(0),
   qty: bigint("qty", { mode: "number" }).notNull(),
@@ -55,7 +57,10 @@ export const purchaseItems = mysqlTable("purchase_items", {
   unitName: varchar("unit_name", { length: 255 }),
   unitFactor: bigint("unit_factor", { mode: "number" }).notNull().default(1),
   unitCost: bigint("unit_cost", { mode: "number" }).notNull(),
+  /** qty × cost, less the line's own discount. */
   lineTotal: bigint("line_total", { mode: "number" }).notNull(),
+  /** The supplier's discount on this item alone (paisa), already off lineTotal. */
+  itemDiscount: bigint("item_discount", { mode: "number" }).notNull().default(0),
   // Per-line tax (plans/research/sales-tax.md), copied when saved; lines from before: no tax, amount null.
   /** The tax type's rate (hundredths of a percent) and kind on the day; null = no sales tax. */
   taxRate: bigint("tax_rate", { mode: "number" }),

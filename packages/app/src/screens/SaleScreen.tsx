@@ -8,7 +8,7 @@ import { MessageCircle, Undo2 } from "lucide-react";
 import { Button, Input, Card, useToast } from "@business-suite/ui";
 import { toPaisa } from "@business-suite/types";
 import { billProfit, calculateInvoiceTotals, pricedPerPack, type CreateSaleInput } from "@business-suite/core/client";
-import { BillLineRow } from "../components/BillLineRow";
+import { BillLines } from "../components/BillLines";
 import { LineCostTip, useCostTip } from "../components/LineCostTip";
 import { PhoneSaveBar } from "../components/PhoneActionBar";
 import { ItemPicker, type PickedItem } from "../components/ItemPicker";
@@ -20,28 +20,25 @@ import { ipcErrorMessage } from "../lib/errors";
 import { useErrorToast } from "../lib/use-error-toast";
 import { useDraftState, useDraftStore } from "../lib/draft-store";
 import { useBillTax } from "../lib/tax";
-import { BillTotals, useShowBillProfit } from "../components/BillTotals";
+import { DiscountInput } from "../components/DiscountInput";
+import { NO_DISCOUNT, discountForSave, discountForTotals, type BillDiscountValue } from "../lib/bill-discount";
+import { BILL_PAGE, BillSummary, BillTotals, useShowBillProfit } from "../components/BillTotals";
 import { HeldBills } from "../components/HeldBills";
 import { PaymentTenders, usePaymentTenders } from "../components/PaymentTenders";
 import { WarehousePicker } from "../components/BillPickers";
 import { invalidateBusinessData } from "../lib/invalidate";
 import { billWhatsAppText, whatsAppUrl } from "../lib/whatsapp";
-import { factorOf, withDisplayQty, withPack, type PackedLine } from "../lib/line-packs";
+import { factorOf, withDisplayQty, withPack, withUnit, type PackedLine } from "../lib/line-packs";
 import {
   BillChargesField,
   BillDateField,
-  BillDiscountField,
   BillDueDateField,
   NO_CHARGES,
   type BillChargesValue,
   BillMeta,
   BillMetaRow,
   MoreOptions,
-  NO_DISCOUNT,
   billDateTimestamp,
-  discountForSave,
-  discountForTotals,
-  type BillDiscountValue,
 } from "../components/BillFields";
 import { dateInputValue, parseDateInputStart } from "../lib/date-range";
 import { RemakingBanner } from "../components/DeletedView";
@@ -50,6 +47,10 @@ export interface LineItem extends PackedLine {
   rowId: string;
   itemId: string;
   name: string;
+  /** The line's own note, printed under the name; unset = none. */
+  description?: string;
+  /** The line's own discount, before the bill discount; unset = none. */
+  discount?: BillDiscountValue;
   unitPrice: number; // rupees, per base unit
   unitId: string | null;
   unitName: string | null;
@@ -80,7 +81,7 @@ export interface SalePrefill {
 }
 
 export function SaleScreen() {
-  const { t } = useTranslation(["sales", "common"]);
+  const { t } = useTranslation(["sales", "pos", "common"]);
   const walkInLabel = t("common:walkInCustomer");
   const queryClient = useQueryClient();
   const canReturn = useCan("sales.return");
@@ -138,7 +139,11 @@ export function SaleScreen() {
   // In paisa, exactly as createSale works it out.
   const billTax = useBillTax();
   const totals = calculateInvoiceTotals(
-    lines.map((l) => ({ ...pricedPerPack(l.qty, l.unitPrice, factorOf(l)), tax: billTax.ruleFor(l.taxTypeId) })),
+    lines.map((l) => ({
+      ...pricedPerPack(l.qty, l.unitPrice, factorOf(l)),
+      tax: billTax.ruleFor(l.taxTypeId),
+      discount: canDiscount && l.discount ? discountForTotals(l.discount) : undefined,
+    })),
     canDiscount ? discountForTotals(discount) : undefined,
     billTax.mode,
     toPaisa(charges.amount ?? 0),
@@ -187,11 +192,18 @@ export function SaleScreen() {
       cost: item.cost,
     };
     // A scanned carton barcode adds a carton. The same item in the same pack again (picked twice,
-    // a second scan) counts up its line, as on purchases, unless that line's price was changed.
+    // a second scan) counts up its line, as on purchases, unless that line's price was changed
+    // or it has a note (a serial number, a colour) or a discount of its own.
     const packingId = item.packingId ?? null;
     setLines((prev) => {
       const same = prev.find(
-        (l) => !l.custom && l.itemId === item.id && (l.packingId ?? null) === packingId && l.unitPrice === item.salePrice,
+        (l) =>
+          !l.custom &&
+          !l.description &&
+          !l.discount?.value &&
+          l.itemId === item.id &&
+          (l.packingId ?? null) === packingId &&
+          l.unitPrice === item.salePrice,
       );
       if (same) return prev.map((l) => (l === same ? withDisplayQty(l, l.displayQty + 1) : l));
       return [...prev, packingId ? withPack(line, packingId) : line];
@@ -218,11 +230,13 @@ export function SaleScreen() {
     return {
       partyId: party?.id ?? null,
       date: billDateTimestamp(billDate),
-      items: lines.map((l) =>
-        l.custom
-          ? { name: l.name, qty: l.qty, unitPrice: l.unitPrice }
-          : { itemId: l.itemId, qty: l.qty, unitPrice: l.unitPrice, packingId: l.packingId ?? undefined },
-      ),
+      items: lines.map((l) => ({
+        ...(l.custom ? { name: l.name } : { itemId: l.itemId, packingId: l.packingId ?? undefined }),
+        qty: l.qty,
+        unitPrice: l.unitPrice,
+        description: l.description,
+        ...(canDiscount && l.discount ? discountForSave(l.discount) : {}),
+      })),
       ...(canDiscount ? discountForSave(discount) : {}),
       charges: charges.amount || undefined,
       chargesLabel: charges.label.trim() || undefined,
@@ -262,7 +276,7 @@ export function SaleScreen() {
     const message = billWhatsAppText(
       t,
       party?.name ?? walkInLabel,
-      lines.map((l, i) => ({ name: l.name, qty: l.qty, amount: totals.lines[i]!.gross })),
+      lines.map((l, i) => ({ name: l.name, qty: l.qty, amount: totals.lines[i]!.lineTotal })),
       totals.total,
     );
     const url = whatsAppUrl(message, party?.phone);
@@ -278,7 +292,7 @@ export function SaleScreen() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className={BILL_PAGE}>
       <PageHeader
         title={replacing ? t("sales:editTitle", { invoiceNumber: replacing.invoiceNumber ?? "" }) : t("sales:title")}
         back={{ to: "/sales", label: t("sales:backToList") }}
@@ -353,37 +367,37 @@ export function SaleScreen() {
         <WarehousePicker value={warehouseId} onChange={setWarehouseId} />
 
         <div className="flex flex-col gap-2">
-          {lines.map((line, index) => (
-            <BillLineRow
-              key={line.rowId}
-              line={line}
-              name={line.name}
-              price={line.unitPrice}
-              amount={totals.lines[index]!.gross}
-              onQty={(qty) => updateLineQtyInput(line.rowId, qty)}
-              onPack={(id) => setLinePack(line.rowId, id)}
-              onPrice={(unitPrice) => updateLine(line.rowId, { unitPrice })}
-              onRemove={() => removeLine(line.rowId)}
-              labels={{
+          <BillLines
+            lines={lines}
+            priceTitle={t("pos:cart.price")}
+            picker={<ItemPicker sellHere price="sale" onSelect={addLine} />}
+            line={(line, index) => ({
+              price: line.unitPrice,
+              amount: totals.lines[index]!.lineTotal,
+              onQty: (qty) => updateLineQtyInput(line.rowId, qty),
+              onPack: (id) => setLinePack(line.rowId, id),
+              onUnit: (unit) => setLines((prev) => prev.map((l) => withUnit(l, line.itemId, unit))),
+              onPrice: (unitPrice) => updateLine(line.rowId, { unitPrice }),
+              onDescription: (description) => updateLine(line.rowId, { description }),
+              onDiscount: canDiscount ? (discount) => updateLine(line.rowId, { discount }) : undefined,
+              onRemove: () => removeLine(line.rowId),
+              labels: {
                 qty: t("sales:quantityFor", { name: line.name }),
                 price: t("sales:unitPriceFor", { name: line.name }),
                 remove: t("sales:removeItem", { name: line.name }),
-              }}
-              priceLocked={canDiscount ? undefined : t("sales:priceLocked")}
-              costTip={
-                showCostTip && (
-                  <LineCostTip
-                    name={line.name}
-                    cost={line.cost}
-                    factor={factorOf(line)}
-                    baseQty={line.qty}
-                    amount={totals.lines[index]!.gross}
-                  />
-                )
-              }
-            />
-          ))}
-          <ItemPicker sellHere price="sale" onSelect={addLine} />
+              },
+              priceLocked: canDiscount ? undefined : t("sales:priceLocked"),
+              costTip: showCostTip && (
+                <LineCostTip
+                  name={line.name}
+                  cost={line.cost}
+                  factor={factorOf(line)}
+                  baseQty={line.qty}
+                  amount={totals.lines[index]!.lineTotal}
+                />
+              ),
+            })}
+          />
           {itemsError && (
             <p role="alert" aria-live="polite" className="text-caption text-danger-600">
               {itemsError}
@@ -391,29 +405,42 @@ export function SaleScreen() {
           )}
         </div>
 
-        <MoreOptions open={moreOpen} onToggle={() => setMoreOpen((v) => !v)}>
-          <Input label={t("common:notes")} value={notes} onChange={(e) => setNotes(e.target.value)} />
-        </MoreOptions>
-
-        <BillTotals
-          totals={totals}
-          taxMode={billTax.mode}
-          discount={canDiscount && <BillDiscountField value={discount} onChange={setDiscount} />}
-          charges={<BillChargesField value={charges} onChange={setCharges} placeholder={t("sales:chargesExample")} />}
-          profit={showProfit && lines.length ? billProfit(totals, lines) : null}
-        />
-
-        <PaymentTenders state={payment} partyId={party?.id ?? null} className="w-full max-w-md self-end" />
-
-        <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={handleWhatsAppShare}>
-            <MessageCircle className="h-4 w-4" aria-hidden="true" />
-            {t("sales:whatsappShare")}
-          </Button>
-          <Button onClick={handleSave} isLoading={saveMutation.isPending} className="max-md:hidden">
-            {t("sales:saveSale")} <span className="text-caption opacity-75">[F9]</span>
-          </Button>
-        </div>
+        <BillSummary
+          aside={
+            <MoreOptions open={moreOpen} onToggle={() => setMoreOpen((v) => !v)}>
+              <Input label={t("common:notes")} value={notes} onChange={(e) => setNotes(e.target.value)} />
+            </MoreOptions>
+          }
+          actions={
+            <>
+              <Button variant="outline" onClick={handleWhatsAppShare}>
+                <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                {t("sales:whatsappShare")}
+              </Button>
+              <Button onClick={handleSave} isLoading={saveMutation.isPending} className="max-md:hidden">
+                {t("sales:saveSale")} <span className="text-caption opacity-75">[F9]</span>
+              </Button>
+            </>
+          }
+        >
+          <BillTotals
+            totals={totals}
+            taxMode={billTax.mode}
+            discount={
+              canDiscount && (
+                <DiscountInput
+                  label={t("common:discount")}
+                  value={discount}
+                  onChange={setDiscount}
+                  className="h-10 w-32 max-md:h-12 max-md:rounded-xl"
+                />
+              )
+            }
+            charges={<BillChargesField value={charges} onChange={setCharges} placeholder={t("sales:chargesExample")} />}
+            profit={showProfit && lines.length ? billProfit(totals, lines) : null}
+          />
+          <PaymentTenders state={payment} partyId={party?.id ?? null} />
+        </BillSummary>
       </Card>
       <PhoneSaveBar total={totals.total} label={t("sales:saveSale")} onSave={handleSave} isLoading={saveMutation.isPending} />
     </div>

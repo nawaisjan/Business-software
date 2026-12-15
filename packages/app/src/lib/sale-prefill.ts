@@ -26,7 +26,7 @@ export async function loadSalePrefill(
     ...(edit
       ? { replacesSaleId: sale.id, replacesInvoiceNumber: sale.invoiceNumber, date: detail.date, dueDate: detail.dueDate }
       : { remadeFrom: { saleId: sale.id, invoiceNumber: sale.invoiceNumber } }),
-    // The bill discount comes back as the rupees it was (a percent is kept as its amount).
+    // Discounts (the bill's, and each line's) come back as the rupees they were (a percent is kept as its amount).
     discount: detail.discount > 0 ? { kind: "flat", value: toRupees(detail.discount) } : undefined,
     charges: detail.charges > 0 ? { label: detail.chargesLabel ?? "", amount: toRupees(detail.charges) } : undefined,
     party:
@@ -49,6 +49,8 @@ export async function loadSalePrefill(
       return {
         itemId: l.itemId,
         name: l.itemName,
+        description: l.description ?? undefined,
+        discount: l.itemDiscount > 0 ? { kind: "flat", value: toRupees(l.itemDiscount) } : undefined,
         qty: l.qty,
         displayQty: pack ? l.qty / pack.factor : l.qty,
         unitPrice: toRupees(l.unitPrice),

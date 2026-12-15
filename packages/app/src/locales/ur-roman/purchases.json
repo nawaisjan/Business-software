@@ -6,6 +6,7 @@
   "billNumber": "Bill number",
   "quantityFor": "{{name}} ki Miqdar",
   "unitCostFor": "{{name}} ki Unit Lagat",
+  "cost": "Cost",
   "removeItem": "{{name}} Hataein",
   "searchItemPlaceholder": "Shamil karne ke liye item talaash karein...",
   "addItemBeforeSaving": "Mehfooz karne se pehle kam az kam ek item shamil karein.",

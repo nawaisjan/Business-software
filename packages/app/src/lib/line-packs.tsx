@@ -37,6 +37,15 @@ export function linePacksOf(itemId: string, unitName: string | null, packs: Item
 /** Base units in the line's pack (1 for the base unit). */
 export const factorOf = (line: PackedLine) => line.packs?.find((p) => p.packingId === (line.packingId ?? null))?.factor ?? 1;
 
+/** The item's unit, just picked on the bill: shown on every line of that item. */
+export function withUnit<L extends PackedLine & { itemId: string; unitId: string | null; unitName: string | null }>(
+  line: L,
+  itemId: string,
+  unit: { unitId: string; unitName: string },
+): L {
+  return line.itemId === itemId ? { ...line, unitId: unit.unitId, unitName: unit.unitName } : line;
+}
+
 /** The typed quantity, in the line's pack; qty follows in base units. */
 export function withDisplayQty<L extends PackedLine>(line: L, displayQty: number): L {
   return { ...line, displayQty, qty: displayQty * factorOf(line) };

@@ -33,6 +33,11 @@ export const updateBillSettingsSchema = z.object({
   /** An ⓘ with the purchase price on each line, on the Sale invoice / POS (owner's view). Left out: unchanged. */
   costHintOnSale: z.boolean().optional(),
   costHintOnPos: z.boolean().optional(),
+  /** Extra fields in the item table of a sale or purchase being entered. Left out: unchanged. */
+  billLineCode: z.boolean().optional(),
+  billLineCategory: z.boolean().optional(),
+  billLineDescription: z.boolean().optional(),
+  billLineDiscount: z.boolean().optional(),
 });
 
 export type UpdateBillSettingsInput = z.infer<typeof updateBillSettingsSchema>;

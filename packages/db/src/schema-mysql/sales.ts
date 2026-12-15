@@ -82,6 +82,8 @@ export const saleItems = mysqlTable(
       .references(() => items.id),
     /** A custom line's own name ("Plastic bag"): sold as the shop's "Other item"; null = the item's name. */
     lineName: varchar("line_name", { length: 255 }),
+    /** A note on this line ("Red, 1 year warranty"), printed under the item's name. */
+    description: varchar("description", { length: 255 }),
     /** Place on the bill (0, 1, 2…): lines always show in the order they were entered, on any database. */
     position: bigint("position", { mode: "number" }).notNull().default(0),
     qty: bigint("qty", { mode: "number" }).notNull(),
@@ -89,7 +91,10 @@ export const saleItems = mysqlTable(
     unitName: varchar("unit_name", { length: 255 }),
     unitFactor: bigint("unit_factor", { mode: "number" }).notNull().default(1),
     unitPrice: bigint("unit_price", { mode: "number" }).notNull(),
+    /** qty × price, less the line's own discount. */
     lineTotal: bigint("line_total", { mode: "number" }).notNull(),
+    /** The discount given on this item alone (paisa), already off lineTotal; the bill discount's share is `discount`. */
+    itemDiscount: bigint("item_discount", { mode: "number" }).notNull().default(0),
     /** Weighted average cost per unit at the moment of sale (paisa, rounded). NULL = cost
      * unknown (item never purchased and no purchase price) or a sale from before costing. */
     unitCost: bigint("unit_cost", { mode: "number" }),

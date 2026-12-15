@@ -26,3 +26,15 @@
     min-height: 2.5rem;
   }
 }
+
+@layer utilities {
+  /* A number box without the browser's tiny arrows, which hide part of the number. */
+  .no-spinner {
+    appearance: textfield;
+  }
+  .no-spinner::-webkit-inner-spin-button,
+  .no-spinner::-webkit-outer-spin-button {
+    appearance: none;
+    margin: 0;
+  }
+}

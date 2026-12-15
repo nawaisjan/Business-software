@@ -163,9 +163,9 @@
     "unknown_other": "Profit unknown: these items have no cost yet"
   },
   "billDiscount": {
-    "label": "Discount",
-    "kind": "Discount in percent or rupees",
-    "rupees": "Rs"
+    "rupees": "Rs",
+    "inRupees": "Rs mein badlein",
+    "inPercent": "% mein badlein"
   },
   "moreOptions": "More options",
   "billCharges": {
@@ -285,5 +285,26 @@
     "choose": "Suba chunein"
   },
   "furtherTax": "Further tax",
-  "advanceTax": "Advance tax (236H)"
+  "advanceTax": "Advance tax (236H)",
+  "billLines": {
+    "columns": "Show in this list",
+    "code": "Item code",
+    "category": "Category",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items",
+    "totalQty": "Qty {{qty}}",
+    "description": "Description",
+    "addDescription": "+ Description",
+    "descriptionFor": "Description for {{name}}",
+    "discountFor": "{{name}} par riayat"
+  },
+  "unitPicker": {
+    "choose": "Unit",
+    "chooseFor": "{{name}} ka unit chunein",
+    "addNew": "+ Naya unit shamil karein",
+    "addNamed": "+ “{{name}}” shamil karein",
+    "typeName": "Naye unit ka naam",
+    "alreadySet": "{{name}} ka unit pehle se hai: {{unit}}",
+    "changeFor": "{{name}} ka unit: {{unit}}. Badlein"
+  }
 }

@@ -3,7 +3,7 @@ import { linePack } from "../inventory/item-packings";
 import { sales, saleItems, saleReturns, ledgerEvents, accountLedger, type DbClient } from "@business-suite/db";
 import { toPaisa } from "@business-suite/types";
 import { createSaleSchema, type CreateSaleInput } from "../validation/sale.schema";
-import { calculateInvoiceTotals, pricedPerPack } from "./calculate-totals";
+import { calculateInvoiceTotals, discountInPaisa, pricedPerPack } from "./calculate-totals";
 import { nextDocumentNumber } from "../numbering/next-document-number";
 import { recordStockMovement } from "../costing/stock-cost";
 import { settleSalePayment } from "./settle-sale-payment";
@@ -58,8 +58,12 @@ export async function createSaleInTx(tx: Db, ctx: CreateSaleContext, rawInput: C
   const linePacks: Awaited<ReturnType<typeof linePack>>[] = [];
   for (const line of input.items) linePacks.push(await linePack(tx, ctx.businessId, line.itemId, line.packingId));
   const totals = calculateInvoiceTotals(
-    input.items.map((line, i) => ({ ...pricedPerPack(line.qty, line.unitPrice, linePacks[i]!.unitFactor), tax: lineRules[i] })),
-    { percent: input.discountPercent, flatAmount: input.discountFlat != null ? toPaisa(input.discountFlat) : undefined },
+    input.items.map((line, i) => ({
+      ...pricedPerPack(line.qty, line.unitPrice, linePacks[i]!.unitFactor),
+      tax: lineRules[i],
+      discount: discountInPaisa(line),
+    })),
+    discountInPaisa(input),
     taxRules.mode,
     input.charges ? toPaisa(input.charges) : 0,
     await billExtraTaxes(tx, ctx.businessId, input.partyId),
@@ -162,10 +166,12 @@ export async function createSaleInTx(tx: Db, ctx: CreateSaleContext, rawInput: C
       position,
       itemId: line.itemId,
       lineName: line.lineName,
+      description: line.description || null,
       qty: line.qty,
       ...linePacks[position]!,
       unitPrice: toPaisa(line.unitPrice),
-      lineTotal: lineTotals.gross,
+      lineTotal: lineTotals.lineTotal,
+      itemDiscount: lineTotals.itemDiscount,
       unitCost: movement.unitCost,
       costTotal: movement.costTotal,
       discount: lineTotals.discount,

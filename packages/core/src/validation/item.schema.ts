@@ -97,3 +97,13 @@ export const setItemsCategorySchema = z.object({
 });
 
 export type SetItemsCategoryInput = z.infer<typeof setItemsCategorySchema>;
+
+/** A bill's Unit column: an item's unit, picked or changed. */
+export const setItemUnitSchema = z.object({
+  itemId: z.string().min(1),
+  unitId: z.string().min(1),
+  /** The unit the person saw when changing it; null = none. */
+  currentUnitId: z.string().min(1).nullable(),
+});
+
+export type SetItemUnitInput = z.infer<typeof setItemUnitSchema>;

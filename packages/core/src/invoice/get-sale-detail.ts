@@ -20,13 +20,17 @@ export interface SaleDetailLine {
   itemName: string;
   /** Set on a custom line (sold as the shop's "Other item" under this name). */
   lineName: string | null;
+  /** The line's own note, printed under its name. */
+  description: string | null;
   qty: number;
   /** The pack it was entered in (null = the base unit) and its size; qty is in base units. */
   unitName: string | null;
   unitFactor: number;
   unitPrice: number;
   /** qty × unit price. */
+  /** qty × price, less the item's own discount (itemDiscount). */
   lineTotal: number;
+  itemDiscount: number;
   /** This line's share of the bill discount. */
   discount: number;
   /** Its tax rule on the day (null = no sales tax), and the tax charged on it. */
@@ -187,11 +191,13 @@ export async function getSaleDetail(db: DbClient, input: GetSaleDetailInput): Pr
       itemId: saleItems.itemId,
       itemName: sql<string>`COALESCE(${saleItems.lineName}, ${items.name})`,
       lineName: saleItems.lineName,
+      description: saleItems.description,
       qty: saleItems.qty,
       unitName: saleItems.unitName,
       unitFactor: saleItems.unitFactor,
       unitPrice: saleItems.unitPrice,
       lineTotal: saleItems.lineTotal,
+      itemDiscount: saleItems.itemDiscount,
       discount: saleItems.discount,
       taxRate: saleItems.taxRate,
       taxKind: saleItems.taxKind,

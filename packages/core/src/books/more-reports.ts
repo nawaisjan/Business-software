@@ -3,6 +3,7 @@ import {
   asc,
   desc,
   eq,
+  gt,
   gte,
   inArray,
   isNotNull,
@@ -30,6 +31,7 @@ import {
   purchaseReturns,
   purchases,
   saleReturns,
+  saleItems,
   sales,
   stockLedger,
   stockTransfers,
@@ -345,10 +347,18 @@ export interface DiscountsReport {
 export async function getDiscounts(db: DbClient, businessId: string, periods: Period[]): Promise<DiscountsReport> {
   checkPeriods(periods);
   const report: DiscountsReport = { onBills: [], onSettling: [], fromSuppliers: [] };
+  // Discounts on single items, per bill.
+  const onItems = db
+    .select({ saleId: saleItems.saleId, total: sql<number>`SUM(${saleItems.itemDiscount})`.as("item_discounts") })
+    .from(saleItems)
+    .where(gt(saleItems.itemDiscount, 0))
+    .groupBy(saleItems.saleId)
+    .as("on_items");
   for (const p of periods) {
     const [bills] = await db
-      .select({ total: countedIn(sales, sales.discount, p) })
+      .select({ total: countedIn(sales, sql`(${sales.discount} + COALESCE(${onItems.total}, 0))`, p) })
       .from(sales)
+      .leftJoin(onItems, eq(onItems.saleId, sales.id))
       .where(eq(sales.businessId, businessId));
     const books = await db
       .select({ role: ledgerAccounts.role, total: sql<number>`COALESCE(SUM(${journalLines.amount}), 0)` })

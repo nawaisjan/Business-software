@@ -63,6 +63,7 @@ import {
   setPartiesDetails,
   restoreItems,
   setItemsCategory,
+  setItemUnit,
   createWarehouse,
   listWarehouses,
   listTransfers,
@@ -285,6 +286,7 @@ import {
   type RecoverPinInput,
   type BulkItemUpdate,
   type SetItemsCategoryInput,
+  type SetItemUnitInput,
   type SetPartiesDetailsInput,
   type CreateWarehouseInput,
   type ListTransfersInput,
@@ -975,6 +977,20 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>, 
         details: { before, categoryId: input.categoryId },
       });
       return changed;
+    },
+
+    itemsSetUnit: async (s, input: SetItemUnitInput) => {
+      const result = await setItemUnit(db, { businessId: requireContext(s).business.id }, input);
+      if (result.changed) {
+        await audit(s, {
+          action: "item.update",
+          entityType: "item",
+          entityId: input.itemId,
+          summary: `Set the unit of ${result.itemName} to ${result.unitName}`,
+          details: { unitId: result.unitId, unitName: result.unitName, beforeUnitId: input.currentUnitId },
+        });
+      }
+      return result;
     },
 
     itemsGetLedger: async (s, itemId: string) => {
@@ -1825,6 +1841,10 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>, 
         showSaleProfit: b.showSaleProfit,
         costHintOnSale: b.costHintOnSale,
         costHintOnPos: b.costHintOnPos,
+        billLineCode: b.billLineCode,
+        billLineCategory: b.billLineCategory,
+        billLineDescription: b.billLineDescription,
+        billLineDiscount: b.billLineDiscount,
       });
       await audit(s, {
         action: "settings.update",

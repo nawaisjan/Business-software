@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { discountFields } from "./discount";
+import { lineDescriptionSchema } from "./line-description";
 
 const purchaseLineItemSchema = z.object({
   itemId: z.string().min(1),
@@ -6,6 +8,9 @@ const purchaseLineItemSchema = z.object({
   unitCost: z.number().nonnegative(),
   /** The pack it was entered in (qty is still in base units); none = the base unit. */
   packingId: z.string().min(1).optional(),
+  description: lineDescriptionSchema,
+  /** On this line alone, before the bill discount. */
+  ...discountFields,
 });
 
 /** items.min(1) mirrors the sale schema's "can't save with zero items" rule. */
@@ -13,9 +18,7 @@ export const createPurchaseSchema = z.object({
   partyId: z.string().min(1).nullable(),
   billNumber: z.string().trim().optional(),
   date: z.number().int().positive(),
-  /** A discount on the whole bill: percent, or flat rupees (flat wins when both are given). */
-  discountPercent: z.number().min(0).max(100).optional(),
-  discountFlat: z.number().nonnegative().optional(),
+  ...discountFields,
   /** Extra charges on the supplier's bill (rupees), e.g. cartage; not taxed, added to the stock's cost. */
   charges: z.number().nonnegative().optional(),
   chargesLabel: z.string().trim().max(40, "Keep the charge name under 40 characters").optional(),

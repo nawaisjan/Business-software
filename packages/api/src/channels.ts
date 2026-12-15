@@ -45,6 +45,7 @@ export const API_CHANNELS = {
   itemsDelete: "items:delete",
   itemsRestore: "items:restore",
   itemsSetCategory: "items:set-category",
+  itemsSetUnit: "items:set-unit",
   itemsGetLedger: "items:get-ledger",
   itemsStockMoves: "items:stock-moves",
   itemsPacks: "items:packs",

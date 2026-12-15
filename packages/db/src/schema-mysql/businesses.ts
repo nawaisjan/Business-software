@@ -63,6 +63,11 @@ export const businesses = mysqlTable("businesses", {
    */
   costHintOnSale: boolean("cost_hint_on_sale").notNull().default(false),
   costHintOnPos: boolean("cost_hint_on_pos").notNull().default(false),
+  // Extra fields in the item table while entering a sale or purchase (the table's ⊕ menu). Off by default.
+  billLineCode: boolean("bill_line_code").notNull().default(false),
+  billLineCategory: boolean("bill_line_category").notNull().default(false),
+  billLineDescription: boolean("bill_line_description").notNull().default(false),
+  billLineDiscount: boolean("bill_line_discount").notNull().default(false),
   /** Refuse a sale that would take an item's stock below zero in that warehouse. Off by default (selling into minus is allowed). */
   stopSaleBelowZero: boolean("stop_sale_below_zero").notNull().default(false),
   // Sales tax (plans/research/sales-tax.md). Off: nothing about tax shows anywhere.

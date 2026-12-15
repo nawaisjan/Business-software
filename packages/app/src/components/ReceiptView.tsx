@@ -12,6 +12,7 @@ import {
   BillFbr,
   BillFooter,
   BillSaved,
+  LineDiscount,
   BillIncludedTax,
   BillKhata,
   BillPayments,
@@ -136,6 +137,11 @@ export const ReceiptView = React.forwardRef<
               {line.name}
               {line.tax?.kind === "exempt" && <span className="font-normal"> {t("exemptMark")}</span>}
             </p>
+            {line.description && (
+              <p dir="auto" className="break-words text-caption">
+                {line.description}
+              </p>
+            )}
             <div className="flex items-baseline justify-between gap-2 text-caption">
               <span dir="ltr" className="tabular-nums">
                 {line.qty}
@@ -143,6 +149,7 @@ export const ReceiptView = React.forwardRef<
               </span>
               <Money paisa={line.amount} className="text-body font-semibold" />
             </div>
+            <LineDiscount line={line} t={t} />
           </li>
         ))}
       </ul>

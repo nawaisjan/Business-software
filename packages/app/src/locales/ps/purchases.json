@@ -6,6 +6,7 @@
   "billNumber": "د بل شمېره",
   "quantityFor": "د {{name}} مقدار",
   "unitCostFor": "د {{name}} د یوې واحد لګښت",
+  "cost": "Cost",
   "removeItem": "{{name}} لرې کړئ",
   "searchItemPlaceholder": "د زیاتولو لپاره توکی ولټوئ...",
   "addItemBeforeSaving": "خوندي کولو دمخه لږ تر لږه یو توکی زیات کړئ.",

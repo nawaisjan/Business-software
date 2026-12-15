@@ -28,6 +28,7 @@ export * from "./import/import-parties";
 export * from "./import/match-key";
 export * from "./inventory/bulk-update-items";
 export * from "./inventory/item-bulk-actions";
+export * from "./inventory/set-item-unit";
 export * from "./inventory/stock-transfers";
 export * from "./inventory/void-stock-adjustment";
 export * from "./inventory/get-item-stock-by-warehouse";

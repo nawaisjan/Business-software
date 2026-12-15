@@ -81,6 +81,8 @@ export const saleItems = sqliteTable(
       .references(() => items.id),
     /** A custom line's own name ("Plastic bag"): sold as the shop's "Other item"; null = the item's name. */
     lineName: text("line_name"),
+    /** A note on this line ("Red, 1 year warranty"), printed under the item's name. */
+    description: text("description"),
     /** Place on the bill (0, 1, 2…): lines always show in the order they were entered, on any database. */
     position: integer("position").notNull().default(0),
     qty: integer("qty").notNull(),
@@ -88,7 +90,10 @@ export const saleItems = sqliteTable(
     unitName: text("unit_name"),
     unitFactor: integer("unit_factor").notNull().default(1),
     unitPrice: integer("unit_price").notNull(),
+    /** qty × price, less the line's own discount. */
     lineTotal: integer("line_total").notNull(),
+    /** The discount given on this item alone (paisa), already off lineTotal; the bill discount's share is `discount`. */
+    itemDiscount: integer("item_discount").notNull().default(0),
     /** Weighted average cost per unit at the moment of sale (paisa, rounded). NULL = cost
      * unknown (item never purchased and no purchase price) or a sale from before costing. */
     unitCost: integer("unit_cost"),

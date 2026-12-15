@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { businesses, warehouses, items, parties, accounts } from "@business-suite/db/schema";
 import { createTestDb } from "../test-utils/create-test-db";
 import { createPurchase } from "./create-purchase";
+import { getPurchaseDetail } from "./get-purchase-detail";
 import { getStockLevel } from "../inventory/get-stock-level";
 import { getPartyBalance } from "../ledger/get-party-balance";
 import { getAccountBalance } from "../accounts/get-account-balance";
@@ -30,7 +31,11 @@ describe("createPurchase (integration)", () => {
   });
 
   it("increases stock and puts the full amount on the supplier's balance as payable when unpaid", async () => {
-    await createPurchase(db, { businessId, warehouseId }, { partyId: supplierId, date: Date.now(), items: [{ itemId, qty: 5, unitCost: 300 }] });
+    await createPurchase(
+      db,
+      { businessId, warehouseId },
+      { partyId: supplierId, date: Date.now(), items: [{ itemId, qty: 5, unitCost: 300 }] },
+    );
     expect(await getStockLevel(db, { businessId, itemId, warehouseId })).toBe(5);
     expect(await getPartyBalance(db, { businessId, partyId: supplierId })).toBe(-150000);
   });
@@ -76,7 +81,20 @@ describe("createPurchase (integration)", () => {
   });
 
   it("rejects a purchase with zero items", async () => {
-    await expect(createPurchase(db, { businessId, warehouseId }, { partyId: supplierId, date: Date.now(), items: [] })).rejects.toThrow();
+    await expect(
+      createPurchase(db, { businessId, warehouseId }, { partyId: supplierId, date: Date.now(), items: [] }),
+    ).rejects.toThrow();
+  });
+
+  it("keeps each line's description, trimmed; none when left out", async () => {
+    const line = { itemId, qty: 1, unitCost: 300 };
+    const purchase = await createPurchase(
+      db,
+      { businessId, warehouseId },
+      { partyId: supplierId, date: Date.now(), items: [{ ...line, description: " Batch 12 " }, line] },
+    );
+    const detail = await getPurchaseDetail(db, { businessId, purchaseId: purchase.id });
+    expect(detail!.lines.map((l) => l.description)).toEqual(["Batch 12", null]);
   });
 
   it("pays from the account chosen on the bill, into the chosen warehouse", async () => {
@@ -85,7 +103,13 @@ describe("createPurchase (integration)", () => {
     await createPurchase(
       db,
       { businessId, warehouseId, amountPaid: 1500, payingAccountId: cashAccountId },
-      { partyId: supplierId, date: Date.now(), items: [{ itemId, qty: 5, unitCost: 300 }], payingAccountId: bank!.id, warehouseId: godown!.id },
+      {
+        partyId: supplierId,
+        date: Date.now(),
+        items: [{ itemId, qty: 5, unitCost: 300 }],
+        payingAccountId: bank!.id,
+        warehouseId: godown!.id,
+      },
     );
     expect(await getAccountBalance(db, { businessId, accountId: bank!.id })).toBe(-150000);
     expect(await getAccountBalance(db, { businessId, accountId: cashAccountId })).toBe(0);

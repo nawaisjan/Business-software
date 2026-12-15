@@ -39,7 +39,7 @@ export interface FbrBillLine {
   /** FBR's unit name; null = FBR_DEFAULT_UOM. */
   uom: string | null;
   qty: number;
-  /** Paisa: value without tax (after the bill discount), sales tax, further tax, the line's share of the discount. */
+  /** Paisa: value without tax (after the bill discount), sales tax, further tax, its own discount with its share of the bill's. */
   taxable: number;
   tax: number;
   furtherTax: number;

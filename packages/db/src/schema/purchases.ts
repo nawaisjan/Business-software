@@ -47,6 +47,8 @@ export const purchaseItems = sqliteTable("purchase_items", {
   itemId: foreignId("item_id")
     .notNull()
     .references(() => items.id),
+  /** A note on this line ("Red, batch 12"), shown under the item's name. */
+  description: text("description"),
   /** Place on the bill (0, 1, 2…): lines always show in the order they were entered, on any database. */
   position: integer("position").notNull().default(0),
   qty: integer("qty").notNull(),
@@ -54,7 +56,10 @@ export const purchaseItems = sqliteTable("purchase_items", {
   unitName: text("unit_name"),
   unitFactor: integer("unit_factor").notNull().default(1),
   unitCost: integer("unit_cost").notNull(),
+  /** qty × cost, less the line's own discount. */
   lineTotal: integer("line_total").notNull(),
+  /** The supplier's discount on this item alone (paisa), already off lineTotal. */
+  itemDiscount: integer("item_discount").notNull().default(0),
   // Per-line tax (plans/research/sales-tax.md), copied when saved; lines from before: no tax, amount null.
   /** The tax type's rate (hundredths of a percent) and kind on the day; null = no sales tax. */
   taxRate: integer("tax_rate"),

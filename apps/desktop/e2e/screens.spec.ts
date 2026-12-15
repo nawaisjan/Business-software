@@ -180,6 +180,28 @@ test("register list view and all items", async () => {
   await page.getByRole("button", { name: "Cards" }).click();
 });
 
+// A bill being entered on the Sale page: the item table with an extra column switched on.
+test("sale table at 1366×768", async () => {
+  await resize(1366, 768);
+  await go("#/sales/new");
+  const search = page.getByPlaceholder(/Search an item/);
+  for (const name of ["Chai Cup", "Surf Excel 1kg Washing Powder Family Pack", "Panadol 500mg"]) {
+    await search.fill(name);
+    await page.locator("main").getByRole("button", { name }).last().click();
+  }
+  await page.getByRole("button", { name: "Show in this list" }).click();
+  const code = page.getByRole("menuitemcheckbox", { name: "Item code" });
+  await code.click();
+  await expect(code).toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("columnheader", { name: "Item code" })).toBeVisible();
+  await settled();
+  // Today's date changes daily.
+  await expect(page).toHaveScreenshot("sale-table-1366.png", { mask: [page.locator("input[type=date]")] });
+  for (const name of ["Chai Cup", "Surf Excel", "Panadol"])
+    await page.getByRole("button", { name: new RegExp(`Remove ${name}`, "i") }).click();
+});
+
 // The phone frame (plans/research/mobile-web.md): tabs, "+" and More, below the md breakpoint.
 test("phone frame at 390×844", async () => {
   // The desktop window has a minimum size; the same screens are checked here at a phone's width.

@@ -63,3 +63,29 @@ export const BUSINESS_PRESETS: Record<BusinessType, BusinessPreset> = {
   retail: { categories: [], units: ["Piece"], sampleLines: [{ name: "Item", unit: "Piece", price: 500 }] },
   service: { categories: [], units: ["Piece"], sampleLines: [{ name: "Service", unit: "Piece", price: 1000 }] },
 };
+
+/** Units most shops use, offered while picking one even if the shop's own list doesn't have them yet. */
+export const COMMON_UNITS = [
+  "Bag",
+  "Bottle",
+  "Box",
+  "Bundle",
+  "Can",
+  "Carton",
+  "Dozen",
+  "Feet",
+  "Gram",
+  "Jar",
+  "Kg",
+  "Litre",
+  "Meter",
+  "Packet",
+  "Pair",
+  "Piece",
+  "Roll",
+  "Set",
+  "Strip",
+  "Suit",
+  "Tube",
+  "Yard",
+];

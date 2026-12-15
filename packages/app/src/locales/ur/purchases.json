@@ -6,6 +6,7 @@
   "billNumber": "بل نمبر",
   "quantityFor": "{{name}} کی مقدار",
   "unitCostFor": "{{name}} کی یونٹ لاگت",
+  "cost": "Cost",
   "removeItem": "{{name}} ہٹائیں",
   "searchItemPlaceholder": "شامل کرنے کے لیے آئٹم تلاش کریں...",
   "addItemBeforeSaving": "محفوظ کرنے سے پہلے کم از کم ایک آئٹم شامل کریں۔",

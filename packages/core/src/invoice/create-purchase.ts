@@ -7,7 +7,7 @@ import { resolveAccount, resolveWarehouse } from "../lib/owned";
 import { toPaisa } from "@business-suite/types";
 import { createPurchaseSchema, type CreatePurchaseInput } from "../validation/purchase.schema";
 import { withTransaction, insertRow } from "../lib/db";
-import { calculateInvoiceTotals, pricedPerPack } from "./calculate-totals";
+import { calculateInvoiceTotals, discountInPaisa, pricedPerPack } from "./calculate-totals";
 import { postJournal } from "../books/post-journal";
 import { billTaxRules } from "../tax/tax-types";
 import { serviceItemIds } from "../inventory/service-items";
@@ -49,8 +49,12 @@ export async function createPurchase(db: DbClient, ctx: CreatePurchaseContext, r
     const linePacks: Awaited<ReturnType<typeof linePack>>[] = [];
     for (const line of input.items) linePacks.push(await linePack(tx, ctx.businessId, line.itemId, line.packingId));
     const totals = calculateInvoiceTotals(
-      input.items.map((line, i) => ({ ...pricedPerPack(line.qty, line.unitCost, linePacks[i]!.unitFactor), tax: lineRules[i] })),
-      { percent: input.discountPercent, flatAmount: input.discountFlat != null ? toPaisa(input.discountFlat) : undefined },
+      input.items.map((line, i) => ({
+        ...pricedPerPack(line.qty, line.unitCost, linePacks[i]!.unitFactor),
+        tax: lineRules[i],
+        discount: discountInPaisa(line),
+      })),
+      discountInPaisa(input),
       taxMode,
       input.charges ? toPaisa(input.charges) : 0,
     );
@@ -121,10 +125,12 @@ export async function createPurchase(db: DbClient, ctx: CreatePurchaseContext, r
         purchaseId: purchase.id,
         position,
         itemId: line.itemId,
+        description: line.description || null,
         qty: line.qty,
         ...linePacks[position]!,
         unitCost: toPaisa(line.unitCost),
-        lineTotal: lineTotals.gross,
+        lineTotal: lineTotals.lineTotal,
+        itemDiscount: lineTotals.itemDiscount,
         taxRate: lineRules[position]?.rate ?? null,
         taxKind: lineRules[position]?.kind ?? null,
         tax: lineTotals.tax,

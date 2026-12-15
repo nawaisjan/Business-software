@@ -126,7 +126,8 @@ export async function profitLines(db: DbClient, input: ProfitInput) {
       refund: saleReturnItems.refund,
       restock: saleReturnItems.restock,
       costTotal: saleReturnItems.costTotal,
-      unitPrice: saleItems.unitPrice,
+      soldQty: saleItems.qty,
+      lineTotal: saleItems.lineTotal,
       subtotal: originalSale.subtotal,
       discount: originalSale.discount,
     })
@@ -158,7 +159,9 @@ export async function profitLines(db: DbClient, input: ProfitInput) {
       ...r,
       // Against a bill: what that line earned per unit; without a bill: what was refunded.
       back:
-        r.unitPrice != null && r.subtotal != null ? afterDiscount(r.qty * r.unitPrice, r.subtotal, r.discount ?? 0) : r.refund,
+        r.soldQty != null && r.lineTotal != null && r.subtotal != null
+          ? afterDiscount((r.qty * r.lineTotal) / r.soldQty, r.subtotal, r.discount ?? 0)
+          : r.refund,
       costBack: r.restock ? (r.costTotal ?? 0) : 0,
     })),
   };

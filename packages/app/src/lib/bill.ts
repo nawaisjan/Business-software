@@ -28,13 +28,16 @@ export interface Bill {
     province?: Province | null;
   } | null;
   cashierName?: string | null;
-  /** `amount` = qty × rate; `tax` only on a bill that charged sales tax per line, with any further tax beside it. */
+  /** `amount` = qty × rate, less `discount` (the item's own); `tax` only on a bill that charged sales tax per line, with any further tax beside it. */
   /** qty and unitPrice are per `unit` (a pack such as "Carton") when the line was sold in one. */
   lines: {
     name: string;
+    /** The line's own note, under its name. */
+    description?: string | null;
     qty: number;
     unit?: string | null;
     unitPrice: number;
+    discount?: number;
     amount: number;
     tax?: TaxedLine | null;
     furtherTax?: number;
@@ -96,10 +99,12 @@ export function billFromSale(sale: SaleDetail, options: { duplicate?: boolean; c
     cashierName: sale.cashierName,
     lines: sale.lines.map((l) => ({
       name: l.itemName,
+      description: l.description,
       // Sold in packs: "2 Carton × Rs 1,200" (the line keeps base units and the price per base unit).
       qty: l.qty / l.unitFactor,
       unit: l.unitName,
       unitPrice: l.unitPrice * l.unitFactor,
+      discount: l.itemDiscount,
       amount: l.lineTotal,
       tax:
         sale.pricesIncludeTax != null && l.amount != null

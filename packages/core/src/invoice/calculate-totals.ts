@@ -14,6 +14,8 @@ export interface InvoiceLineItem {
   unitPrice: Paisa | number;
   /** No rule (or a shop without sales tax): no tax on this line. */
   tax?: TaxRule | null;
+  /** The line's own discount, taken off before the bill discount is shared out. */
+  discount?: InvoiceDiscount;
 }
 
 export interface InvoiceDiscount {
@@ -56,8 +58,10 @@ export interface InvoiceTaxMode {
 }
 
 export interface LineTotals {
-  /** qty × unit price. */
-  gross: Paisa;
+  /** The line's own discount. */
+  itemDiscount: Paisa;
+  /** qty × unit price, less the line's own discount. */
+  lineTotal: Paisa;
   /** This line's share of the bill discount. */
   discount: Paisa;
   /** Value of the goods without the tax (what the tax is worked out on). */
@@ -71,7 +75,9 @@ export interface LineTotals {
 }
 
 export interface InvoiceTotals {
+  /** The lines added up, after their own discounts. */
   subtotal: Paisa;
+  /** The bill discount only. */
   discountAmount: Paisa;
   /** Sales tax on the bill: inside the total when prices include tax, added to it otherwise. */
   taxAmount: Paisa;
@@ -84,6 +90,17 @@ export interface InvoiceTotals {
   total: Paisa;
   /** Per line, in the order given. */
   lines: LineTotals[];
+}
+
+/** A typed discount (rupees) for calculateInvoiceTotals (paisa). */
+export function discountInPaisa(d: { discountPercent?: number; discountFlat?: number }): InvoiceDiscount {
+  return { percent: d.discountPercent, flatAmount: d.discountFlat != null ? toPaisa(d.discountFlat) : undefined };
+}
+
+/** What a discount takes off `amount` (paisa), never more than all of it. */
+function discountOn(amount: number, discount?: InvoiceDiscount): number {
+  const off = discount?.flatAmount ?? (amount * (discount?.percent ?? 0)) / 100;
+  return Math.min(Math.round(off), amount);
 }
 
 /**
@@ -105,19 +122,14 @@ export function calculateInvoiceTotals(
   extra?: InvoiceExtraTaxes,
 ): InvoiceTotals {
   const gross = lineItems.map((line) => Math.round(line.qty * line.unitPrice));
-  const subtotal = gross.reduce((sum, g) => sum + g, 0);
-
-  let discountAmount = 0;
-  if (discount?.flatAmount != null) {
-    discountAmount = Math.round(discount.flatAmount);
-  } else if (discount?.percent) {
-    discountAmount = Math.round((subtotal * discount.percent) / 100);
-  }
-  discountAmount = Math.min(discountAmount, subtotal);
-  const discounts = billShares(gross, subtotal, discountAmount);
+  const itemDiscounts = lineItems.map((line, i) => discountOn(gross[i]!, line.discount));
+  const lineTotals = gross.map((g, i) => g - itemDiscounts[i]!);
+  const subtotal = lineTotals.reduce((sum, l) => sum + l, 0);
+  const discountAmount = discountOn(subtotal, discount);
+  const discounts = billShares(lineTotals, subtotal, discountAmount);
 
   const lines = lineItems.map((line, i): LineTotals => {
-    const afterDiscount = gross[i]! - discounts[i]!;
+    const afterDiscount = lineTotals[i]! - discounts[i]!;
     const rate = taxMode && line.tax?.kind === "charged" ? line.tax.rate : 0;
     let taxable = afterDiscount;
     let tax = 0;
@@ -130,7 +142,8 @@ export function calculateInvoiceTotals(
     const furtherRate = rate > 0 ? (extra?.furtherTaxRate ?? 0) : 0;
     const furtherTax = furtherRate > 0 ? Math.round((taxable * furtherRate) / 10000) : 0;
     return {
-      gross: gross[i]!,
+      itemDiscount: itemDiscounts[i]!,
+      lineTotal: lineTotals[i]!,
       discount: discounts[i]!,
       taxable,
       tax,

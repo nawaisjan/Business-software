@@ -7,6 +7,7 @@ import { Save } from "lucide-react";
 import { Button, Card, CardHeader, CardTitle, Checkbox, Input, Select, Textarea, useToast } from "@business-suite/ui";
 import { updateBillSettingsSchema, type UpdateBillSettingsInput } from "@business-suite/core/client";
 import type { BusinessProfile } from "@business-suite/core";
+import { billSettingsOf } from "../lib/bill-settings";
 import { BillDesignPreview, type Bill } from "../lib/bill";
 import { BILL_LANGUAGE_OPTIONS } from "../lib/options";
 import { useErrorToast } from "../lib/use-error-toast";
@@ -16,22 +17,6 @@ import { InvoiceView } from "./InvoiceView";
 import { useReportUnsaved } from "../lib/unsaved-changes";
 
 type Paper = "58" | "80" | "a4";
-
-function formValues(business: BusinessProfile): UpdateBillSettingsInput {
-  return {
-    billHeader: business.billHeader ?? "",
-    billFooter: business.billFooter ?? "",
-    billLanguage: business.billLanguage,
-    billShowLogo: business.billShowLogo,
-    billShowBalance: business.billShowBalance,
-    billShowSaved: business.billShowSaved,
-    billAmountInWords: business.billAmountInWords,
-    billSignatureLines: business.billSignatureLines,
-    showSaleProfit: business.showSaleProfit,
-    costHintOnSale: business.costHintOnSale,
-    costHintOnPos: business.costHintOnPos,
-  };
-}
 
 /**
  * A believable bill for the preview, a khata customer who pays part: the shop's own first two
@@ -96,7 +81,7 @@ export function BillSettingsCard({ business }: { business: BusinessProfile }) {
     formState: { errors, isDirty },
   } = useForm<UpdateBillSettingsInput>({
     resolver: zodResolver(updateBillSettingsSchema),
-    values: formValues(business),
+    values: billSettingsOf(business),
     // A background refetch (another till saved, window refocused) must not wipe what's being typed.
     resetOptions: { keepDirtyValues: true },
   });
@@ -106,7 +91,7 @@ export function BillSettingsCard({ business }: { business: BusinessProfile }) {
     mutationFn: (input: UpdateBillSettingsInput) => window.api.updateBillSettings(input),
     onSuccess: (updated) => {
       void queryClient.invalidateQueries({ queryKey: ["onboarding-status"] });
-      reset(formValues(updated));
+      reset(billSettingsOf(updated));
       toast.success(t("settings:bills.saved"));
     },
     onError: (e) => showError(e),

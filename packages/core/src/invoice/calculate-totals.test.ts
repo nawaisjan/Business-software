@@ -51,13 +51,29 @@ describe("calculateInvoiceTotals", () => {
 
     it("prices include tax: the price stays, the tax is the part above price ÷ 1.18", () => {
       const r = calculateInvoiceTotals([{ qty: 1, unitPrice: 11800, tax: std }], undefined, inclusive);
-      expect(r.lines[0]).toEqual({ gross: 11800, discount: 0, taxable: 10000, tax: 1800, furtherTax: 0, amount: 11800 });
+      expect(r.lines[0]).toEqual({
+        itemDiscount: 0,
+        lineTotal: 11800,
+        discount: 0,
+        taxable: 10000,
+        tax: 1800,
+        furtherTax: 0,
+        amount: 11800,
+      });
       expect(r).toMatchObject({ subtotal: 11800, taxAmount: 1800, total: 11800 });
     });
 
     it("tax on top: added to the price", () => {
       const r = calculateInvoiceTotals([{ qty: 2, unitPrice: 5000, tax: std }], undefined, onTop);
-      expect(r.lines[0]).toEqual({ gross: 10000, discount: 0, taxable: 10000, tax: 1800, furtherTax: 0, amount: 11800 });
+      expect(r.lines[0]).toEqual({
+        itemDiscount: 0,
+        lineTotal: 10000,
+        discount: 0,
+        taxable: 10000,
+        tax: 1800,
+        furtherTax: 0,
+        amount: 11800,
+      });
       expect(r).toMatchObject({ subtotal: 10000, taxAmount: 1800, total: 11800 });
     });
 
@@ -124,7 +140,7 @@ describe("calculateInvoiceTotals", () => {
       );
       for (const l of r.lines) {
         expect(l.taxable + l.tax).toBe(l.amount);
-        expect(l.gross - l.discount).toBe(l.amount); // inclusive: the tax is inside the price
+        expect(l.lineTotal - l.discount).toBe(l.amount); // inclusive: the tax is inside the price
       }
       expect(r.total).toBe(r.subtotal - r.discountAmount);
       expect(r.lines.reduce((s, l) => s + l.tax, 0)).toBe(r.taxAmount);

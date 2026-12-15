@@ -163,9 +163,9 @@
     "unknown_other": "Profit unknown: these items have no cost yet"
   },
   "billDiscount": {
-    "label": "Discount",
-    "kind": "Discount in percent or rupees",
-    "rupees": "Rs"
+    "rupees": "Rs",
+    "inRupees": "روپے میں بدلیں",
+    "inPercent": "فیصد میں بدلیں"
   },
   "moreOptions": "More options",
   "billCharges": {
@@ -285,5 +285,26 @@
     "choose": "صوبہ چنیں"
   },
   "furtherTax": "Further tax",
-  "advanceTax": "ایڈوانس ٹیکس (236H)"
+  "advanceTax": "ایڈوانس ٹیکس (236H)",
+  "billLines": {
+    "columns": "Show in this list",
+    "code": "Item code",
+    "category": "Category",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items",
+    "totalQty": "Qty {{qty}}",
+    "description": "Description",
+    "addDescription": "+ Description",
+    "descriptionFor": "Description for {{name}}",
+    "discountFor": "{{name}} پر رعایت"
+  },
+  "unitPicker": {
+    "choose": "یونٹ",
+    "chooseFor": "{{name}} کا یونٹ چنیں",
+    "addNew": "+ نیا یونٹ شامل کریں",
+    "addNamed": "+ “{{name}}” شامل کریں",
+    "typeName": "نئے یونٹ کا نام",
+    "alreadySet": "{{name}} کا یونٹ پہلے سے ہے: {{unit}}",
+    "changeFor": "{{name}} کا یونٹ: {{unit}}۔ بدلیں"
+  }
 }

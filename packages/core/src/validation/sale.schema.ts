@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { PAYMENT_MODES, SALE_CHANNELS } from "@business-suite/types";
+import { discountFields } from "./discount";
+import { lineDescriptionSchema } from "./line-description";
 
 const saleLineItemSchema = z
   .object({
@@ -11,6 +13,9 @@ const saleLineItemSchema = z
     unitPrice: z.number().nonnegative(),
     /** The pack it was entered in (qty is still in base units); none = the base unit. */
     packingId: z.string().min(1).optional(),
+    description: lineDescriptionSchema,
+    /** On this line alone, before the bill discount. */
+    ...discountFields,
   })
   .refine((line) => !!line.itemId !== !!line.name, "Each line needs an item, or a name for a custom item");
 
@@ -20,8 +25,7 @@ export const createSaleSchema = z.object({
   branchId: z.string().min(1).optional(),
   date: z.number().int().positive(),
   items: z.array(saleLineItemSchema).min(1, "Add at least one item before saving"),
-  discountPercent: z.number().min(0).max(100).optional(),
-  discountFlat: z.number().nonnegative().optional(),
+  ...discountFields,
   /** Extra charges on top of the goods (rupees), e.g. delivery; not taxed. */
   charges: z.number().nonnegative().optional(),
   chargesLabel: z.string().trim().max(40, "Keep the charge name under 40 characters").optional(),

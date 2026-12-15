@@ -163,9 +163,9 @@
     "unknown_other": "Profit unknown: these items have no cost yet"
   },
   "billDiscount": {
-    "label": "Discount",
-    "kind": "Discount in percent or rupees",
-    "rupees": "Rs"
+    "rupees": "Rs",
+    "inRupees": "switch to Rs",
+    "inPercent": "switch to %"
   },
   "moreOptions": "More options",
   "billCharges": {
@@ -285,5 +285,26 @@
     "choose": "Choose province"
   },
   "furtherTax": "Further tax",
-  "advanceTax": "Advance tax (236H)"
+  "advanceTax": "Advance tax (236H)",
+  "billLines": {
+    "columns": "Show in this list",
+    "code": "Item code",
+    "category": "Category",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items",
+    "totalQty": "Qty {{qty}}",
+    "description": "Description",
+    "addDescription": "+ Description",
+    "descriptionFor": "Description for {{name}}",
+    "discountFor": "Discount on {{name}}"
+  },
+  "unitPicker": {
+    "choose": "Unit",
+    "chooseFor": "Choose a unit for {{name}}",
+    "addNew": "+ Add new unit",
+    "addNamed": "+ Add “{{name}}”",
+    "typeName": "New unit name",
+    "alreadySet": "{{name}} already has a unit: {{unit}}",
+    "changeFor": "Unit of {{name}}: {{unit}}. Change it"
+  }
 }

@@ -241,8 +241,19 @@ export function BillDueLine({ bill, t, className }: { bill: Bill; t: TFunction; 
 /** "You saved Rs 150" under the total of a discounted sale (Settings → Bills). */
 export function BillSaved({ bill, t, className }: { bill: Bill; t: TFunction; className?: string }) {
   const { showSaved } = useBillDesign();
-  if (!showSaved || bill.kind !== "invoice" || bill.voided || bill.discount <= 0) return null;
-  return <p className={cn("text-center font-semibold", className)}>{t("youSaved", { amount: formatMoney(bill.discount) })}</p>;
+  const saved = bill.discount + bill.lines.reduce((sum, l) => sum + (l.discount ?? 0), 0);
+  if (!showSaved || bill.kind !== "invoice" || bill.voided || saved <= 0) return null;
+  return <p className={cn("text-center font-semibold", className)}>{t("youSaved", { amount: formatMoney(saved) })}</p>;
+}
+
+/** "Discount −Rs 20" on a line sold with a discount of its own: why qty × rate isn't its amount. */
+export function LineDiscount({ line, t, className }: { line: Bill["lines"][number]; t: TFunction; className?: string }) {
+  if (!line.discount) return null;
+  return (
+    <span className={cn("block text-caption", className)}>
+      {t("discount")} <Money paisa={line.discount} negative />
+    </span>
+  );
 }
 
 /** The total in words ("Rupees Two Thousand Only"), on A4 bills in English or Roman Urdu. */

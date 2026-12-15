@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useTranslation } from "react-i18next";
+import { cn } from "@business-suite/ui";
 import { formatMoney, type PrinterType } from "@business-suite/types";
 import { businessContactLines, usePrintBusiness } from "../lib/use-print-business";
 import { useDeviceSettings } from "../lib/device-settings";
@@ -62,7 +63,12 @@ export const ReceiptPaper = React.forwardRef<
       ref={ref}
       dir={bill ? design.dir : undefined}
       lang={bill ? design.language : undefined}
-      className="receipt-view mx-auto flex flex-col gap-2 bg-white p-4 text-body text-black"
+      // A 58 mm roll prints about 48 mm across: smaller sides, so "2 × Rs 160.00" and its amount share a line,
+      // and smaller large type, so a total in lakhs stays on the paper.
+      className={cn(
+        "receipt-view mx-auto flex flex-col gap-2 bg-white p-4 text-body text-black",
+        thermal && width < 80 && "px-2 [&_.text-headline]:text-[20px]",
+      )}
       style={thermal ? { width: `${width - 6}mm` } : { width: "100%", maxWidth: 480 }}
     >
       {!preview && (
@@ -142,12 +148,13 @@ export const ReceiptView = React.forwardRef<
                 {line.description}
               </p>
             )}
-            <div className="flex items-baseline justify-between gap-2 text-caption">
-              <span dir="ltr" className="tabular-nums">
+            {/* Too long for one line (a pack at a big price): the amount drops below, the numbers never break. */}
+            <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-caption">
+              <span dir="ltr" className="whitespace-nowrap tabular-nums">
                 {line.qty}
                 {line.unit && ` ${line.unit}`} × {formatMoney(line.unitPrice)}
               </span>
-              <Money paisa={line.amount} className="text-body font-semibold" />
+              <Money paisa={line.amount} className="ms-auto text-body font-semibold" />
             </div>
             <LineDiscount line={line} t={t} />
           </li>

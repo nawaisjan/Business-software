@@ -53,7 +53,7 @@ export const purchaseItems = mysqlTable("purchase_items", {
   /** Place on the bill (0, 1, 2…): lines always show in the order they were entered, on any database. */
   position: bigint("position", { mode: "number" }).notNull().default(0),
   qty: bigint("qty", { mode: "number" }).notNull(),
-  /** The pack the line was entered in (plans/research/items-and-stock.md); qty stays in base units. NULL = the base unit. */
+  /** The pack the line was entered in (plans/research/items-and-stock.md); qty stays in base units. Factor 1 = the item's own unit (NULL: it had none, or an older bill). */
   unitName: varchar("unit_name", { length: 255 }),
   unitFactor: bigint("unit_factor", { mode: "number" }).notNull().default(1),
   unitCost: bigint("unit_cost", { mode: "number" }).notNull(),

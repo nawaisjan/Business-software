@@ -1,8 +1,8 @@
 import * as React from "react";
-import { useQuery, keepPreviousData } from "@tanstack/react-query";
+import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Plus, Search } from "lucide-react";
-import { Button, Input, Skeleton, useDebouncedValue, useIsPhone, useToast } from "@business-suite/ui";
+import { Button, Input, Skeleton, cn, useDebouncedValue, useIsPhone, useToast } from "@business-suite/ui";
 import { formatMoney, toRupees } from "@business-suite/types";
 import type { ItemPack } from "@business-suite/core";
 import { QueryErrorState, QueryView } from "./QueryStates";
@@ -83,6 +83,7 @@ export function ItemPicker({
   price?: "sale" | "purchase";
 }) {
   const toast = useToast();
+  const queryClient = useQueryClient();
   const { t } = useTranslation("items");
   const effectivePlaceholder = placeholder ?? t("picker.placeholder");
   const [search, setSearch] = React.useState("");
@@ -94,14 +95,29 @@ export function ItemPicker({
   const [added, setAdded] = React.useState<Record<string, number>>({});
   const addedCount = Object.values(added).reduce((n, c) => n + c, 0);
 
+  const searchQuery = (term: string) => ({
+    queryKey: ["items", "picker", sellHere ? "here" : "all", term],
+    queryFn: () => window.api.listItems(term || undefined, { sellHere }),
+  });
   const resultsQuery = useQuery({
-    queryKey: ["items", "picker", sellHere ? "here" : "all", searchTerm],
-    queryFn: () => window.api.listItems(searchTerm || undefined, { sellHere }),
+    ...searchQuery(searchTerm),
     enabled: isPhone ? sheetOpen : open,
     // Keep the last results on screen while the next search loads (no flicker per keystroke).
     placeholderData: keepPreviousData,
   });
-  const results = (resultsQuery.data ?? []).filter((item) => !goodsOnly || !item.isService);
+  const usable = (items: NonNullable<typeof resultsQuery.data>) => items.filter((item) => !goodsOnly || !item.isService);
+  const results = usable(resultsQuery.data ?? []);
+
+  // The row Enter adds; the arrow keys move it. None until something is typed, so a stray Enter adds nothing.
+  const [active, setActive] = React.useState(-1);
+  const listId = React.useId();
+  const listShown = open && results.length > 0;
+  const entering = React.useRef<string | null>(null);
+
+  function moveTo(index: number) {
+    setActive(index);
+    document.getElementById(`${listId}-${index}`)?.scrollIntoView({ block: "nearest" });
+  }
 
   // Loaded up front: a scan picks an item without the list ever opening.
   const { data: units = [] } = useItemList("units");
@@ -113,6 +129,7 @@ export function ItemPicker({
     // The phone's list stays as it is, for the next item.
     if (isPhone) return;
     setSearch("");
+    setActive(-1);
     setOpen(false);
   }
 
@@ -137,6 +154,32 @@ export function ItemPicker({
       else if (typeof outcome === "string") toast.error(outcome);
     } catch {
       toast.error(t("common:camera.lookupFailed", { code }));
+    }
+  }
+
+  /**
+   * Enter: the row moved to with the arrows, else the item with exactly this code (a scanner gun ends with
+   * Enter), else the first match. Matches are asked for again, as the list may still show the last search.
+   */
+  async function enter() {
+    const term = search.trim();
+    if (active > 0 || (!term && active === 0)) {
+      if (term === searchTerm && results[active]) pick(results[active]);
+      return;
+    }
+    // A second Enter while the first is still looking must not add the item twice.
+    if (!term || entering.current === term) return;
+    entering.current = term;
+    try {
+      const outcome = await pickByCode(term);
+      if (typeof outcome === "string") toast.error(outcome);
+      if (outcome !== false) return;
+      const [first] = usable(await queryClient.fetchQuery(searchQuery(term)));
+      if (first) pick(first);
+    } catch {
+      toast.error(t("common:camera.lookupFailed", { code: term }));
+    } finally {
+      entering.current = null;
     }
   }
 
@@ -232,16 +275,25 @@ export function ItemPicker({
             placeholder={effectivePlaceholder}
             className="ps-9 max-md:ps-10"
             value={search}
+            role="combobox"
+            aria-expanded={listShown}
+            aria-controls={listShown ? listId : undefined}
+            aria-autocomplete="list"
+            aria-activedescendant={listShown && active >= 0 ? `${listId}-${active}` : undefined}
+            autoComplete="off"
             onFocus={() => setOpen(true)}
             onChange={(e) => {
               setSearch(e.target.value);
+              setActive(e.target.value.trim() ? 0 : -1);
               setOpen(true);
             }}
             onBlur={() => setTimeout(() => setOpen(false), 150)}
             onKeyDown={(e) => {
-              if (e.key !== "Enter" || !search.trim()) return;
+              if (e.key === "ArrowDown" && listShown) moveTo(Math.min(active + 1, results.length - 1));
+              else if (e.key === "ArrowUp" && listShown) moveTo(Math.max(active - 1, 0));
+              else if (e.key === "Enter" && (search.trim() || active >= 0)) void enter();
+              else return;
               e.preventDefault();
-              void pickByCode(search).catch(() => undefined);
             }}
           />
         </div>
@@ -272,23 +324,31 @@ export function ItemPicker({
           </QueryView>
         </div>
       )}
-      {open && results.length > 0 && (
-        <ul className="absolute z-10 mt-1 max-h-64 w-full overflow-y-auto rounded border border-neutral-200 bg-white shadow-lg">
-          {results.map((item) => (
-            <li key={item.id}>
-              <button
-                type="button"
-                className="flex w-full items-center justify-between px-3 py-2 text-start text-body hover:bg-accent-50"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => pick(item)}
-              >
-                <span>{item.name}</span>
-                {item.isService ? (
-                  <ServiceTag />
-                ) : (
-                  <span className="text-caption text-neutral-500">{t("picker.stock", { count: item.currentStock })}</span>
-                )}
-              </button>
+      {listShown && (
+        <ul
+          id={listId}
+          role="listbox"
+          className="absolute z-10 mt-1 max-h-64 w-full overflow-y-auto rounded border border-neutral-200 bg-white shadow-lg"
+        >
+          {results.map((item, i) => (
+            <li
+              key={item.id}
+              id={`${listId}-${i}`}
+              role="option"
+              aria-selected={i === active}
+              className={cn(
+                "flex cursor-pointer items-center justify-between px-3 py-2 text-body",
+                i === active ? "bg-accent-50" : "hover:bg-neutral-50",
+              )}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => pick(item)}
+            >
+              <span>{item.name}</span>
+              {item.isService ? (
+                <ServiceTag />
+              ) : (
+                <span className="text-caption text-neutral-500">{t("picker.stock", { count: item.currentStock })}</span>
+              )}
             </li>
           ))}
         </ul>

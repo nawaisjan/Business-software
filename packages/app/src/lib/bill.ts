@@ -29,7 +29,7 @@ export interface Bill {
   } | null;
   cashierName?: string | null;
   /** `amount` = qty × rate, less `discount` (the item's own); `tax` only on a bill that charged sales tax per line, with any further tax beside it. */
-  /** qty and unitPrice are per `unit` (a pack such as "Carton") when the line was sold in one. */
+  /** qty and unitPrice are per `unit`: the pack it was sold in ("Carton"), else the item's own unit. */
   lines: {
     name: string;
     /** The line's own note, under its name. */

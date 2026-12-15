@@ -1,5 +1,5 @@
 import { and, asc, eq, isNull } from "drizzle-orm";
-import { itemPackings, units, type DbClient } from "@business-suite/db";
+import { itemPackings, items, units, type DbClient } from "@business-suite/db";
 import { insertRow, updateRow } from "../lib/db";
 import type { ItemPackInput } from "../validation/item.schema";
 import { codeOwner } from "./item-codes";
@@ -90,7 +90,7 @@ async function checkBarcodeFree(tx: DbClient, businessId: string, barcode: strin
 
 /**
  * The pack a bill line was entered in, copied onto the line (name and size) so the bill reads
- * the same forever. No pack = the base unit. The quantity itself is always in base units.
+ * the same forever. No pack = the item's own unit (none set: no name). The quantity itself is always in base units.
  */
 export async function linePack(
   tx: DbClient,
@@ -98,7 +98,14 @@ export async function linePack(
   itemId: string,
   packingId: string | undefined,
 ): Promise<{ unitName: string | null; unitFactor: number }> {
-  if (!packingId) return { unitName: null, unitFactor: 1 };
+  if (!packingId) {
+    const [unit] = await tx
+      .select({ name: units.name })
+      .from(items)
+      .innerJoin(units, eq(units.id, items.unitId))
+      .where(and(eq(items.id, itemId), eq(items.businessId, businessId)));
+    return { unitName: unit?.name ?? null, unitFactor: 1 };
+  }
   const [pack] = await tx
     .select({ unitName: units.name, factor: itemPackings.factor })
     .from(itemPackings)

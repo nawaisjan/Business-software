@@ -28,7 +28,7 @@ import { PaymentTenders, usePaymentTenders } from "../components/PaymentTenders"
 import { WarehousePicker } from "../components/BillPickers";
 import { invalidateBusinessData } from "../lib/invalidate";
 import { billWhatsAppText, whatsAppUrl } from "../lib/whatsapp";
-import { factorOf, withDisplayQty, withPack, withUnit, type PackedLine } from "../lib/line-packs";
+import { factorOf, withDisplayQty, withPack, unitOf, withUnit, type PackedLine } from "../lib/line-packs";
 import {
   BillChargesField,
   BillDateField,
@@ -276,7 +276,7 @@ export function SaleScreen() {
     const message = billWhatsAppText(
       t,
       party?.name ?? walkInLabel,
-      lines.map((l, i) => ({ name: l.name, qty: l.qty, amount: totals.lines[i]!.lineTotal })),
+      lines.map((l, i) => ({ name: l.name, qty: l.displayQty, unit: unitOf(l), amount: totals.lines[i]!.lineTotal })),
       totals.total,
     );
     const url = whatsAppUrl(message, party?.phone);
@@ -439,7 +439,7 @@ export function SaleScreen() {
             charges={<BillChargesField value={charges} onChange={setCharges} placeholder={t("sales:chargesExample")} />}
             profit={showProfit && lines.length ? billProfit(totals, lines) : null}
           />
-          <PaymentTenders state={payment} partyId={party?.id ?? null} />
+          {(lines.length > 0 || payment.exchange) && <PaymentTenders state={payment} partyId={party?.id ?? null} />}
         </BillSummary>
       </Card>
       <PhoneSaveBar total={totals.total} label={t("sales:saveSale")} onSave={handleSave} isLoading={saveMutation.isPending} />

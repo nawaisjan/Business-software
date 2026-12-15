@@ -187,7 +187,9 @@ test("sale table at 1366×768", async () => {
   const search = page.getByPlaceholder(/Search an item/);
   for (const name of ["Chai Cup", "Surf Excel 1kg Washing Powder Family Pack", "Panadol 500mg"]) {
     await search.fill(name);
-    await page.locator("main").getByRole("button", { name }).last().click();
+    // Enter adds the first match.
+    await search.press("Enter");
+    await expect(search).toHaveValue("");
   }
   await page.getByRole("button", { name: "Show in this list" }).click();
   const code = page.getByRole("menuitemcheckbox", { name: "Item code" });

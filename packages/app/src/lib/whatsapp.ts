@@ -11,12 +11,12 @@ export function whatsAppUrl(text: string, phone?: string | null): string {
 export function billWhatsAppText(
   t: TFunction,
   name: string,
-  lines: { name: string; qty: number; amount: number }[],
+  lines: { name: string; qty: number; unit?: string | null; amount: number }[],
   total: number,
 ): string {
   return [
     t("sales:whatsappInvoiceFor", { name }),
-    ...lines.map((l) => `${l.name} x${l.qty} — ${formatMoney(l.amount)}`),
+    ...lines.map((l) => `${l.name} x${l.qty}${l.unit ? ` ${l.unit}` : ""} — ${formatMoney(l.amount)}`),
     t("sales:whatsappTotal", { amount: formatMoney(total) }),
   ].join("\n");
 }

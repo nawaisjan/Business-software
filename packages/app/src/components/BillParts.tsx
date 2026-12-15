@@ -49,7 +49,14 @@ export function BillRow({
   className?: string;
 }) {
   return (
-    <div className={cn("flex items-baseline justify-between gap-3", strong && "font-semibold", className)}>
+    // No room for both (a big total on a 58 mm roll): the amount drops below its label, never off the paper.
+    <div
+      className={cn(
+        "flex flex-wrap items-baseline justify-between gap-x-3 [&>:last-child]:ms-auto",
+        strong && "font-semibold",
+        className,
+      )}
+    >
       <span>{label}</span>
       {children}
     </div>

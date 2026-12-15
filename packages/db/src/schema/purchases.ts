@@ -52,7 +52,7 @@ export const purchaseItems = sqliteTable("purchase_items", {
   /** Place on the bill (0, 1, 2…): lines always show in the order they were entered, on any database. */
   position: integer("position").notNull().default(0),
   qty: integer("qty").notNull(),
-  /** The pack the line was entered in (plans/research/items-and-stock.md); qty stays in base units. NULL = the base unit. */
+  /** The pack the line was entered in (plans/research/items-and-stock.md); qty stays in base units. Factor 1 = the item's own unit (NULL: it had none, or an older bill). */
   unitName: text("unit_name"),
   unitFactor: integer("unit_factor").notNull().default(1),
   unitCost: integer("unit_cost").notNull(),

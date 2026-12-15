@@ -130,14 +130,40 @@ describe("item packs (integration)", () => {
     const returnable = await getReturnableSale(db, businessId, sale.id);
     expect(returnable!.lines[0]).toMatchObject({ soldQty: 24, remainingQty: 24, unitName: "Carton", unitFactor: 12 });
 
-    // A line with no pack is in the base unit.
+    // A line with no pack carries the item's own unit ("3 Piece").
     const plain = await createSale(
       db,
       { businessId, warehouseId, invoiceNumber: "INV-2" },
       { partyId: customerId, date: Date.now(), channel: "invoice", items: [{ itemId: item.id, qty: 3, unitPrice: 10 }] },
     );
     const [line] = await db.select().from(saleItems).where(eq(saleItems.saleId, plain.id));
-    expect(line).toMatchObject({ unitName: null, unitFactor: 1 });
+    expect(line).toMatchObject({ unitName: "Piece", unitFactor: 1 });
+
+    // The item's unit changes later: the old bill still reads "3 Piece".
+    await updateItem(db, { businessId }, item.id, { ...base(), unitId: box, packs: [] });
+    expect((await getSaleDetail(db, { businessId, saleId: plain.id }))!.lines[0]).toMatchObject({ unitName: "Piece" });
+  });
+
+  it("an item with no unit, and a custom line, have no unit on the bill", async () => {
+    const item = await createItem(db, { businessId, warehouseId }, { name: "Loose", salePrice: 10, openingStock: 0 });
+    const sale = await createSale(
+      db,
+      { businessId, warehouseId, invoiceNumber: "INV-3" },
+      {
+        partyId: customerId,
+        date: Date.now(),
+        channel: "pos",
+        items: [
+          { itemId: item.id, qty: 1, unitPrice: 10 },
+          { name: "Plastic bag", qty: 1, unitPrice: 5 },
+        ],
+      },
+    );
+    const detail = await getSaleDetail(db, { businessId, saleId: sale.id });
+    expect(detail!.lines.map((l) => [l.unitName, l.unitFactor])).toEqual([
+      [null, 1],
+      [null, 1],
+    ]);
   });
 
   it("a purchase keeps its pack; a pack of another item is refused and nothing is saved", async () => {

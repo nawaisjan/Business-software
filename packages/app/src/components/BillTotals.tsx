@@ -93,7 +93,7 @@ export function BillTotals({
   // Phones: a row with boxes puts them on a line of their own, under its name and amount.
   const rowWithBoxes = cn(row, "max-sm:flex-wrap max-sm:gap-y-1");
   return (
-    <div className="flex flex-col items-end gap-1.5 max-md:border-t max-md:border-neutral-200 max-md:pt-4">
+    <div className="group/totals flex flex-col items-end gap-1.5 max-md:border-t max-md:border-neutral-200 max-md:pt-4">
       {(discount || totals.discountAmount > 0 || taxOnTop || totals.furtherTax > 0 || totals.advanceTax > 0) && (
         <div className={row}>
           <span>{t("subtotal")}</span>
@@ -131,7 +131,8 @@ export function BillTotals({
           {charges && !chargesShown && link("charges", t("billCharges.label"))}
         </div>
       )}
-      <div className="flex w-full justify-between text-headline text-neutral-900 md:mt-2 md:-mx-4 md:w-auto md:self-stretch md:bg-neutral-50 md:px-4 md:py-2.5 md:ring-1 md:ring-neutral-200">
+      {/* With nothing under it (no item yet, so nothing to pay), the total closes the box. */}
+      <div className="flex w-full justify-between text-headline text-neutral-900 md:group-last/totals:last:-mb-4 md:group-last/totals:last:rounded-b-lg md:mt-2 md:-mx-4 md:w-auto md:self-stretch md:bg-neutral-50 md:px-4 md:py-2.5 md:ring-1 md:ring-neutral-200">
         <span>{t("total")}</span>
         <span className="tabular-nums">{formatMoney(totals.total)}</span>
       </div>

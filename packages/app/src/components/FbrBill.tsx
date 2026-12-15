@@ -2,7 +2,7 @@ import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { Check, CircleAlert, CircleHelp, Clock } from "lucide-react";
+import { Ban, Check, CircleAlert, CircleHelp, Clock } from "lucide-react";
 import { Button, ConfirmDialog, Input, cn, useToast } from "@business-suite/ui";
 import type { FbrBillProblem, SaleDetail } from "@business-suite/core";
 import type { FbrStatus } from "@business-suite/types";
@@ -11,20 +11,31 @@ import { invalidateBusinessData } from "../lib/invalidate";
 import { ipcErrorMessage } from "../lib/errors";
 import { useCan } from "../lib/use-can";
 import { useErrorToast } from "../lib/use-error-toast";
+import { FbrCancelDialog } from "./FbrCancelDialog";
 
-/** The four looks of a bill at FBR ("sending" looks like waiting). */
+/** The looks of a bill at FBR ("sending" looks like waiting). */
 const LOOK = {
   sent: { key: "sent", icon: Check, className: "bg-success-50 text-success-700" },
   waiting: { key: "waiting", icon: Clock, className: "bg-neutral-100 text-neutral-600" },
   failed: { key: "failed", icon: CircleAlert, className: "bg-danger-50 text-danger-700" },
   unknown: { key: "unknown", icon: CircleHelp, className: "bg-warning-50 text-warning-800" },
+  cancelled: { key: "cancelled", icon: Ban, className: "bg-neutral-100 text-neutral-600" },
+  /** Deleted here, still at FBR. */
+  toCancel: { key: "toCancel", icon: CircleAlert, className: "bg-danger-50 text-danger-700" },
 } as const;
-const lookOf = (status: FbrStatus) => LOOK[status === "pending" || status === "sending" ? "waiting" : status];
+function lookOf(status: FbrStatus, deleted: boolean) {
+  if (status === "pending" || status === "sending") return LOOK.waiting;
+  return LOOK[deleted && status === "sent" ? "toCancel" : status];
+}
+
+/** Whether a deleted bill still has something to say about FBR: not if FBR never had it. */
+export const deletedBillAtFbr = (status: FbrStatus | null | undefined): status is FbrStatus =>
+  status === "sent" || status === "unknown" || status === "cancelled";
 
 /** A bill's FBR state as a small pill; a button when `onClick` is given (opens the bill's FBR details). */
-export function FbrBadge({ status, onClick }: { status: FbrStatus; onClick?: () => void }) {
+export function FbrBadge({ status, deleted = false, onClick }: { status: FbrStatus; deleted?: boolean; onClick?: () => void }) {
   const { t } = useTranslation("sales");
-  const look = lookOf(status);
+  const look = lookOf(status, deleted);
   const Icon = look.icon;
   const className = cn(
     "inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-caption font-medium",
@@ -71,15 +82,25 @@ function fixLink(p: FbrBillProblem): string | null {
 }
 
 /** The bill drawer's FBR part: FBR's number, or why it hasn't gone and what to do (plans/research/fbr-integration.md §3). */
-export function FbrBillPanel({ saleId, fbr }: { saleId: string; fbr: NonNullable<SaleDetail["fbr"]> }) {
+export function FbrBillPanel({
+  saleId,
+  fbr,
+  deleted,
+}: {
+  saleId: string;
+  fbr: NonNullable<SaleDetail["fbr"]>;
+  deleted: boolean;
+}) {
   const { t } = useTranslation(["sales", "settings", "common"]);
   const queryClient = useQueryClient();
   const toast = useToast();
   const showError = useErrorToast();
   const canAct = useCan("settings.manage");
+  const canCancel = useCan("sales.void");
+  const [cancelling, setCancelling] = React.useState(false);
   const [confirmResend, setConfirmResend] = React.useState(false);
   const [found, setFound] = React.useState<string | null>(null);
-  const look = lookOf(fbr.status);
+  const look = lookOf(fbr.status, deleted);
   const Icon = look.icon;
 
   const problems = useQuery({
@@ -93,7 +114,7 @@ export function FbrBillPanel({ saleId, fbr }: { saleId: string; fbr: NonNullable
     onSuccess: () => {
       changed();
       setConfirmResend(false);
-      toast.success(t("sales:fbr.resent"));
+      toast.success(t(deleted ? "sales:fbr.notThere" : "sales:fbr.resent"));
     },
     onError: (e) => showError(e, t("sales:fbr.resendFailed")),
   });
@@ -108,9 +129,9 @@ export function FbrBillPanel({ saleId, fbr }: { saleId: string; fbr: NonNullable
 
   const toFix = problems.data ?? [];
   const message =
-    fbr.status === "sent"
+    look.key === "sent"
       ? t("sales:fbr.sentOn", { date: formatDateTimeLabel(fbr.sentAt ?? 0) })
-      : t(`sales:fbr.explain.${fbr.status}`);
+      : t(`sales:fbr.explain.${look.key === "toCancel" ? "toCancel" : fbr.status}`);
 
   return (
     <section aria-label={t("sales:fbr.title")} className={cn("flex flex-col gap-2 rounded-lg px-3 py-2.5", look.className)}>
@@ -158,8 +179,21 @@ export function FbrBillPanel({ saleId, fbr }: { saleId: string; fbr: NonNullable
           <Button size="sm" variant="secondary" onClick={() => setFound("")}>
             {t("sales:fbr.foundOnPortal")}
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => setConfirmResend(true)}>
-            {t("sales:fbr.notOnPortal")}
+          <Button
+            size="sm"
+            variant="ghost"
+            isLoading={resend.isPending}
+            // A deleted bill has nothing to send again, so nothing to warn about.
+            onClick={() => (deleted ? resend.mutate() : setConfirmResend(true))}
+          >
+            {t(deleted ? "sales:fbr.notOnPortalDeleted" : "sales:fbr.notOnPortal")}
+          </Button>
+        </div>
+      )}
+      {canCancel && fbr.status === "sent" && (
+        <div>
+          <Button size="sm" variant="secondary" onClick={() => setCancelling(true)}>
+            {t("sales:fbr.cancel.open")}
           </Button>
         </div>
       )}
@@ -190,6 +224,7 @@ export function FbrBillPanel({ saleId, fbr }: { saleId: string; fbr: NonNullable
           </div>
         </form>
       )}
+      <FbrCancelDialog saleId={cancelling ? saleId : null} onClose={() => setCancelling(false)} />
       <ConfirmDialog
         open={confirmResend}
         onOpenChange={setConfirmResend}

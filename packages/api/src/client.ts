@@ -486,8 +486,12 @@ export function createApi(invoke: Invoke) {
     runFbrTest: (scenario: FbrTestScenario): Promise<FbrTestResult> => call("fbrRunTest", scenario),
     /** What FBR would refuse: items without an HS code, customers without an NTN, tax types without SRO details. */
     getFbrReadiness: (): Promise<FbrReadiness> => call("fbrReadiness"),
-    resendFbrBill: (saleId: string): Promise<FbrStatus> => call("fbrResend", saleId),
+    resendFbrBill: (saleId: string): Promise<FbrStatus | null> => call("fbrResend", saleId),
     markFbrBillSent: (input: { saleId: string; fbrInvoiceNo: string }): Promise<void> => call("fbrMarkSent", input),
+    /** Rejects with why this bill can't be cancelled, before the owner cancels it on FBR's website. */
+    checkFbrCancel: (saleId: string): Promise<void> => call("fbrCancelCheck", saleId),
+    /** The owner cancelled it on FBR's website: deletes it here (`why` is needed unless it already is). */
+    cancelFbrBill: (saleId: string, why?: DeleteReasonInput): Promise<Sale> => call("fbrCancel", saleId, why),
     /** Reports → FBR bills: bills FBR doesn't have yet, with counts. */
     listFbrBills: (): Promise<FbrBills> => call("fbrBills"),
     /** What stops a bill going to FBR with today's details (each with what to fix). */

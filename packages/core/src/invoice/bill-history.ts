@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import {
   accountLedger,
   accounts,
@@ -134,9 +134,12 @@ async function saleHistory(db: DbClient, businessId: string, saleId: string): Pr
             and(
               eq(auditLog.businessId, businessId),
               eq(auditLog.entityId, saleId),
-              inArray(auditLog.action, ["sale.void", "sale.replace"]),
+              inArray(auditLog.action, ["sale.void", "sale.replace", "fbr.cancel"]),
             ),
           )
+          // The delete or edit itself, not a later cancel at FBR of an already deleted bill.
+          .orderBy(asc(auditLog.createdAt))
+          .limit(1)
       )[0]
     : undefined;
 

@@ -33,8 +33,8 @@
     "saved": "Notifications saved"
   },
   "recoveryCode": "Save your recovery code, in case you forget your PIN",
-  "fbrProblems_one": "{{count}} bill needs your help to go to FBR",
-  "fbrProblems_other": "{{count}} bills need your help to go to FBR",
+  "fbrProblems_one": "{{count}} bill needs your help with FBR",
+  "fbrProblems_other": "{{count}} bills need your help with FBR",
   "fbrLate_one": "{{count}} bill waiting for FBR over 12 hours",
   "fbrLate_other": "{{count}} bills waiting for FBR over 12 hours"
 }

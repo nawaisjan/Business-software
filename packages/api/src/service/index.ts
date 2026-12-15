@@ -302,6 +302,8 @@ import {
   setFbrMode,
   resendFbrBill,
   markFbrBillSent,
+  checkFbrCancel,
+  cancelFbrBill,
   listFbrBills,
   getFbrBillProblems,
   runFbrTest,
@@ -2024,6 +2026,26 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>, 
         summary: "Marked a bill as received by FBR",
         details: { fbrInvoiceNo: fbrInvoiceNo.trim().toUpperCase() },
       });
+    },
+
+    fbrCancelCheck: async (s, saleId: string) => checkFbrCancel(db, deleteCtx(s), String(saleId)),
+    fbrCancel: async (s, saleId: string, why?: DeleteReasonInput) => {
+      const bill = await cancelFbrBill(db, deleteCtx(s), String(saleId), why);
+      await audit(s, {
+        action: "fbr.cancel",
+        entityType: "sale",
+        entityId: bill.id,
+        summary: `Cancelled sale #${bill.invoiceNumber} (Rs ${bill.total / 100}), already cancelled on FBR`,
+        details: {
+          invoiceNumber: bill.invoiceNumber,
+          fbrInvoiceNo: bill.fbrInvoiceNo,
+          total: bill.total,
+          partyId: bill.partyId,
+          reason: bill.voidReason,
+          note: bill.voidNote,
+        },
+      });
+      return bill;
     },
 
     draftsLoad: async (s) => getUserDrafts(db, draftsKey(s)),

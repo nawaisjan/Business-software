@@ -93,7 +93,9 @@
       "sent": "FBR sent",
       "waiting": "Waiting for FBR",
       "failed": "FBR problem",
-      "unknown": "Check on FBR"
+      "unknown": "Check on FBR",
+      "cancelled": "Cancelled on FBR",
+      "toCancel": "Cancel on FBR"
     },
     "sentOn": "Sent to FBR on {{date}}.",
     "number": "FBR number:",
@@ -101,7 +103,9 @@
       "pending": "Waiting to go to FBR. It goes by itself.",
       "sending": "Sending to FBR now.",
       "failed": "FBR did not take this bill.",
-      "unknown": "We don't know if FBR got this bill. Look for it on FBR's portal."
+      "unknown": "We don't know if FBR got this bill. Look for it on FBR's portal.",
+      "cancelled": "This bill is cancelled on FBR.",
+      "toCancel": "This bill is deleted here, but FBR still has it. Cancel it on FBR too."
     },
     "sendAgain": "Send again",
     "resent": "The bill will go to FBR again.",
@@ -132,11 +136,30 @@
         "pending": "Waiting for FBR",
         "sending": "Waiting for FBR",
         "failed": "FBR problem",
-        "unknown": "Check on FBR"
+        "unknown": "Check on FBR",
+        "sent": "Cancel on FBR"
       },
       "emptyTitle": "All bills are with FBR",
       "emptyText": "Every sales tax bill has an FBR number."
     },
-    "lastReason": "Last reason: {{reason}}"
+    "lastReason": "Last reason: {{reason}}",
+    "notOnPortalDeleted": "Not on FBR",
+    "notThere": "Saved. FBR does not have this bill.",
+    "locked": {
+      "sending": "Going to FBR now",
+      "unknown": "Check on FBR first"
+    },
+    "cancel": {
+      "open": "Cancel bill",
+      "title": "Cancel bill {{invoiceNumber}} ({{amount}})?",
+      "hasIt": "FBR has this bill. Cancel it on FBR first.",
+      "inTime": "Cancel it on FBR's website. You can do this until {{until}}.",
+      "late": "72 hours are over. Log in to FBR IRIS and fill \"Application for Amendment in Electronic Sales Tax Invoice (after 72 hrs)\". Wait until FBR says yes.",
+      "thenPress": "Then come back here and press \"I cancelled it on FBR\".",
+      "confirm": "I cancelled it on FBR",
+      "notYet": "Not yet",
+      "done": "Bill {{invoiceNumber}} is cancelled",
+      "doneHint": "Need a correct bill? Open Deleted bills and press Bring back."
+    }
   }
 }

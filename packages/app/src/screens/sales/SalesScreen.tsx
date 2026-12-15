@@ -2,7 +2,7 @@ import * as React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { History, FileDown, HandCoins, Pencil, Plus, Receipt, Trash2, Undo2, UserRound } from "lucide-react";
+import { Ban, CircleHelp, History, FileDown, HandCoins, Pencil, Plus, Receipt, Trash2, Undo2, UserRound } from "lucide-react";
 import {
   Button,
   Input,
@@ -67,6 +67,7 @@ import { DeletedViewNote, useDeletedView } from "../../components/DeletedView";
 import { SaleDeleteDialog } from "./SaleDeleteDialog";
 import { invalidateBusinessData } from "../../lib/invalidate";
 import { FbrBadge } from "../../components/FbrBill";
+import { FbrCancelDialog } from "../../components/FbrCancelDialog";
 import { useFbrOn } from "../../lib/fbr";
 
 const capitalized = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -238,6 +239,8 @@ export function SalesScreen() {
     queryFn: () => window.api.getOnboardingStatus(),
   });
   const [voidTarget, setVoidTarget] = React.useState<SaleReportRow | null>(null);
+
+  const [fbrCancelId, setFbrCancelId] = React.useState<string | null>(null);
 
   // "Edit" never voids anything here: it only opens the sale prefilled on the Sale screen.
   // The original is voided atomically when (and only if) the corrected sale is saved
@@ -668,19 +671,35 @@ export function SalesScreen() {
                               {t("reports:sale.actions.otherBranch", { branch: branchName(r.branchId) })}
                             </DropdownMenuItem>
                           )}
-                          {canVoid && (!r.branchId || !here || r.branchId === here) && (
-                            <>
-                              {/* A bill with a return can't be changed (core refuses: the return would count twice). */}
-                              <DropdownMenuItem disabled={r.returned > 0} onSelect={() => editMutation.mutate(r)}>
-                                <Pencil className="h-4 w-4 text-neutral-400" aria-hidden="true" />
-                                {r.returned > 0 ? t("sales:deleted.hasReturnEdit") : t("common:edit")}
+                          {canVoid &&
+                            (!r.branchId || !here || r.branchId === here) &&
+                            // FBR has this bill, or may have it: no edit or delete (core refuses), only a cancel at FBR.
+                            (r.fbrStatus === "sent" ? (
+                              <DropdownMenuItem onSelect={() => setFbrCancelId(r.id)} className="text-danger-600">
+                                <Ban className="h-4 w-4 text-danger-400" aria-hidden="true" />
+                                {t("sales:fbr.cancel.open")}
                               </DropdownMenuItem>
-                              <DropdownMenuItem onSelect={() => setVoidTarget(r)} className="text-danger-600">
-                                <Trash2 className="h-4 w-4 text-danger-400" aria-hidden="true" />
-                                {t("common:delete")}
+                            ) : r.fbrStatus === "sending" || r.fbrStatus === "unknown" ? (
+                              <DropdownMenuItem
+                                disabled={r.fbrStatus === "sending"}
+                                onSelect={() => setDrawer({ id: r.id, history: false })}
+                              >
+                                <CircleHelp className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                                {t(`sales:fbr.locked.${r.fbrStatus}`)}
                               </DropdownMenuItem>
-                            </>
-                          )}
+                            ) : (
+                              <>
+                                {/* A bill with a return can't be changed (core refuses: the return would count twice). */}
+                                <DropdownMenuItem disabled={r.returned > 0} onSelect={() => editMutation.mutate(r)}>
+                                  <Pencil className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                                  {r.returned > 0 ? t("sales:deleted.hasReturnEdit") : t("common:edit")}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onSelect={() => setVoidTarget(r)} className="text-danger-600">
+                                  <Trash2 className="h-4 w-4 text-danger-400" aria-hidden="true" />
+                                  {t("common:delete")}
+                                </DropdownMenuItem>
+                              </>
+                            ))}
                         </RowMenu>
                       ),
                     },
@@ -694,6 +713,7 @@ export function SalesScreen() {
 
       <SaleDetailDrawer saleId={drawer?.id ?? null} historyOpen={drawer?.history} onClose={() => setDrawer(null)} />
       <RecordPaymentModal open={paymentTarget !== null} sale={paymentTarget} onClose={() => setPaymentTarget(null)} />
+      <FbrCancelDialog saleId={fbrCancelId} onClose={() => setFbrCancelId(null)} />
       <SaleDeleteDialog
         sale={voidTarget}
         onClose={() => {

@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { parties, sales, type DbClient } from "@business-suite/db";
 import type { FbrStatus } from "@business-suite/types";
 import { buildFbrInvoice, type FbrProblem } from "./payload";
@@ -6,6 +6,12 @@ import { fbrProblemText, loadFbrBill } from "./send";
 
 /** Bills not yet with FBR: waiting (or being sent), refused, or not known (the owner checks FBR's portal). */
 const OPEN: FbrStatus[] = ["pending", "sending", "failed", "unknown"];
+
+/**
+ * Deleted here but FBR has it, or may: a till deleted it (or edited it) offline before it learned the
+ * bill had gone. The owner cancels it at FBR too (fbr/cancel.ts).
+ */
+const leftAtFbr = and(isNotNull(sales.voidedAt), inArray(sales.fbrStatus, ["sent", "unknown"]));
 
 /** A waiting bill older than this is late: FBR wants every bill within 24 hours. */
 export const FBR_LATE_MS = 12 * 3_600_000;
@@ -19,17 +25,20 @@ export interface FbrBillRow {
   total: number;
   fbrStatus: FbrStatus;
   fbrError: string | null;
+  /** Deleted here, but FBR has it or may have it. */
+  deleted: boolean;
 }
 
 export interface FbrBills {
+  /** `unknown`: the owner must look on FBR's portal (no answer, or deleted here and still there). */
   counts: { waiting: number; failed: number; unknown: number };
   /** Oldest first (closest to FBR's 24 hours), at most 500. */
   rows: FbrBillRow[];
 }
 
-/** Reports → FBR bills: every live bill FBR doesn't have yet. */
+/** Reports → FBR bills: every bill FBR doesn't have yet, and the deleted ones it still has. */
 export async function listFbrBills(db: DbClient, businessId: string): Promise<FbrBills> {
-  const where = and(eq(sales.businessId, businessId), inArray(sales.fbrStatus, OPEN), isNull(sales.voidedAt));
+  const where = and(eq(sales.businessId, businessId), or(and(inArray(sales.fbrStatus, OPEN), isNull(sales.voidedAt)), leftAtFbr));
   const counted = await db
     .select({ status: sales.fbrStatus, count: sql<number>`COUNT(*)` })
     .from(sales)
@@ -46,6 +55,7 @@ export async function listFbrBills(db: DbClient, businessId: string): Promise<Fb
       total: sales.total,
       fbrStatus: sales.fbrStatus,
       fbrError: sales.fbrError,
+      voidedAt: sales.voidedAt,
     })
     .from(sales)
     .leftJoin(parties, eq(parties.id, sales.partyId))
@@ -53,12 +63,12 @@ export async function listFbrBills(db: DbClient, businessId: string): Promise<Fb
     .orderBy(asc(sales.createdAt), asc(sales.id))
     .limit(500);
   return {
-    counts: { waiting: count("pending", "sending"), failed: count("failed"), unknown: count("unknown") },
-    rows: rows as FbrBillRow[],
+    counts: { waiting: count("pending", "sending"), failed: count("failed"), unknown: count("unknown", "sent") },
+    rows: rows.map(({ voidedAt, ...r }) => ({ ...r, fbrStatus: r.fbrStatus!, deleted: voidedAt != null })),
   };
 }
 
-/** The bell: waiting bills past FBR_LATE_MS, and bills that need the owner (refused or not known). */
+/** The bell: waiting bills past FBR_LATE_MS, and bills that need the owner (refused, not known, or deleted here only). */
 export async function countFbrAlerts(
   db: DbClient,
   businessId: string,
@@ -72,7 +82,12 @@ export async function countFbrAlerts(
   const [problems] = await db
     .select({ count: sql<number>`COUNT(*)` })
     .from(sales)
-    .where(and(live, inArray(sales.fbrStatus, ["failed", "unknown"])));
+    .where(
+      and(
+        eq(sales.businessId, businessId),
+        or(and(isNull(sales.voidedAt), inArray(sales.fbrStatus, ["failed", "unknown"])), leftAtFbr),
+      ),
+    );
   return { late: Number(late?.count ?? 0), problems: Number(problems?.count ?? 0) };
 }
 

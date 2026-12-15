@@ -2,7 +2,7 @@ import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmDialog, Input } from "@business-suite/ui";
 import { DELETE_REASONS, formatMoney, type DeleteReason } from "@business-suite/types";
-import type { DeleteEffects, DeleteReasonInput } from "@business-suite/core";
+import type { DeleteEffects, DeleteReasonInput, SaleDetail } from "@business-suite/core";
 
 /** Reasons for an entry that isn't a sale (no customer to cancel it). */
 export const ENTRY_DELETE_REASONS: readonly DeleteReason[] = DELETE_REASONS.filter((r) => r !== "customer_cancelled");
@@ -14,6 +14,7 @@ export const ENTRY_DELETE_REASONS: readonly DeleteReason[] = DELETE_REASONS.filt
 export function DeleteDialog({
   open,
   title,
+  intro,
   changes,
   reasons = DELETE_REASONS,
   blocked,
@@ -22,10 +23,13 @@ export function DeleteDialog({
   onConfirm,
   onClose,
   confirmLabel,
+  cancelLabel,
   footnote,
 }: {
   open: boolean;
   title: string;
+  /** What to do first, above what will change (a bill FBR has). */
+  intro?: React.ReactNode;
   /** What deleting puts back ("3 items go back to stock"); shown as a list. */
   changes?: string[];
   /** The reasons offered (all of them by default). */
@@ -38,6 +42,8 @@ export function DeleteDialog({
   onClose: () => void;
   /** The red button ("Delete" by default; "Cancel cheque", "Undo clearing"…). */
   confirmLabel?: string;
+  /** The way out ("Cancel" by default). */
+  cancelLabel?: string;
   /** The small print under the reasons (by default: it's kept and can be brought back). */
   footnote?: string;
 }) {
@@ -78,19 +84,24 @@ export function DeleteDialog({
       onOpenChange={(next) => !next && onClose()}
       title={title}
       description={
-        changes && changes.length > 0 ? (
-          <div className="flex flex-col gap-1">
-            <span>{t("deleteDialog.whatHappens")}</span>
-            <ul className="list-disc ps-5 text-neutral-700">
-              {changes.map((c) => (
-                <li key={c}>{c}</li>
-              ))}
-            </ul>
+        intro || changes?.length ? (
+          <div className="flex flex-col gap-3">
+            {intro}
+            {!!changes?.length && (
+              <div className="flex flex-col gap-1">
+                <span>{t("deleteDialog.whatHappens")}</span>
+                <ul className="list-disc ps-5 text-neutral-700">
+                  {changes.map((c) => (
+                    <li key={c}>{c}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         ) : undefined
       }
       confirmLabel={confirmLabel ?? t("delete")}
-      cancelLabel={t("cancelAction")}
+      cancelLabel={cancelLabel ?? t("cancelAction")}
       tone="danger"
       onConfirm={confirm}
       isLoading={isLoading}
@@ -146,6 +157,24 @@ export function useDeleteEffectLines() {
       }),
     ),
   ];
+}
+
+/** What deleting a sale puts back, from the bill itself: items to stock, the customer's khata, money out of each account. */
+export function useSaleDeleteLines() {
+  const { t } = useTranslation("sales");
+  return (bill: SaleDetail) => {
+    const units = bill.lines.filter((l) => l.lineName == null).reduce((sum, l) => sum + l.qty, 0);
+    return [
+      units > 0 && t("deleteSale.stockBack", { count: units }),
+      bill.partyName && t("deleteSale.khataBack", { name: bill.partyName }),
+      ...bill.payments.map((p) =>
+        p.amount > 0
+          ? t("deleteSale.moneyOut", { amount: formatMoney(p.amount), account: p.accountName })
+          : t("deleteSale.moneyIn", { amount: formatMoney(-p.amount), account: p.accountName }),
+      ),
+      t("deleteSale.notCounted"),
+    ].filter((c): c is string => !!c);
+  };
 }
 
 /** The reason as shown in lists and on the bill ("Made by mistake · wrong shop"). */

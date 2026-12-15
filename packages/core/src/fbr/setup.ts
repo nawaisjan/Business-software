@@ -88,19 +88,21 @@ const RESENDABLE: readonly FbrStatus[] = ["failed", "unknown"];
 
 /**
  * Puts a bill back in line to send: after fixing what FBR refused, or after the owner checked FBR's
- * portal and found an "unknown" bill isn't there. Never a sent bill.
+ * portal and found an "unknown" bill isn't there. Never a sent bill. An "unknown" bill already deleted
+ * here has nothing to send: it is simply no longer for FBR (null).
  */
-export async function resendFbrBill(db: DbClient, businessId: string, saleId: string): Promise<FbrStatus> {
+export async function resendFbrBill(db: DbClient, businessId: string, saleId: string): Promise<FbrStatus | null> {
   return withTransaction(db, async (tx) => {
     const [sale] = await tx
       .select({ status: sales.fbrStatus, voidedAt: sales.voidedAt })
       .from(sales)
       .where(and(eq(sales.id, saleId), eq(sales.businessId, businessId)));
     if (!sale) throw new Error("Sale not found.");
-    if (sale.voidedAt != null) throw new Error("This bill was deleted.");
+    const deleted = sale.voidedAt != null;
+    if (deleted && sale.status !== "unknown") throw new Error("This bill was deleted.");
     if (!sale.status || !RESENDABLE.includes(sale.status))
       throw new Error("Only a bill FBR refused or didn't answer can be sent again.");
-    return (await updateRow(tx, sales, saleId, { fbrStatus: "pending", fbrError: null })).fbrStatus!;
+    return (await updateRow(tx, sales, saleId, { fbrStatus: deleted ? null : "pending", fbrError: null })).fbrStatus;
   });
 }
 

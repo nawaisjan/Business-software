@@ -1,5 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { branches, sales, saleReturns, stockLedger, ledgerEvents, accountLedger, type DbClient } from "@business-suite/db";
+import type { FbrStatus } from "@business-suite/types";
 import { deleteReasonSchema, type DeleteReasonInput } from "../validation/delete.schema";
 import { withTransaction, updateRow, type Db } from "../lib/db";
 import { reverseJournal } from "../books/post-journal";
@@ -14,21 +15,19 @@ export interface VoidSaleContext {
   branchId?: string;
   /** Who is deleting it (from the session). */
   userId?: string;
+  /** The owner says it is cancelled at FBR (fbr/cancel.ts): the only way to delete a bill FBR has. */
+  cancelledAtFbr?: boolean;
 }
 
-/**
- * Reverses everything a sale touched — stock, the party's khata, and cash received —
- * by posting offsetting entries in every ledger it originally wrote to, never mutating
- * or deleting the original rows. Same reversal shape as record-party-payment.ts, just
- * extended to three ledger types instead of one, because a sale's effects span all
- * three at once. voidedAt is a display flag (like paymentStatus), not a rewrite of
- * ledger history — the actual money/stock movements stay fully append-only.
- */
-/**
- * voidSale's body, for use inside an existing transaction (see replaceSale). `why` is the
- * reason a person gave for deleting it; an edit (replaceSale) has none: its new bill says why.
- */
-export async function voidSaleInTx(tx: Db, ctx: VoidSaleContext, saleId: string, why: DeleteReasonInput | null = null) {
+/** A bill FBR has, or may have, stays as FBR got it: it is cancelled at FBR first (plans/research/fbr-integration.md). */
+function refuseIfAtFbr(status: FbrStatus | null) {
+  if (status === "sent") throw new Error("FBR has this bill, so it can't be deleted or changed. Cancel it on FBR first.");
+  if (status === "sending") throw new Error("This bill is going to FBR now. Try again in a few minutes.");
+  if (status === "unknown") throw new Error("We don't know if FBR got this bill. Check on FBR's website first.");
+}
+
+/** The sale, if it may be deleted or replaced now; otherwise throws why not. */
+export async function assertSaleVoidable(tx: Db, ctx: VoidSaleContext, saleId: string) {
   const sale = (
     await tx
       .select()
@@ -46,6 +45,7 @@ export async function voidSaleInTx(tx: Db, ctx: VoidSaleContext, saleId: string,
   if (sale.voidedAt) {
     throw new Error("This bill is already deleted.");
   }
+  if (!ctx.cancelledAtFbr) refuseIfAtFbr(sale.fbrStatus);
   // A closed month stays as it was closed: its bills can't be deleted or changed (QuickBooks closing date, Xero lock date).
   await refuseIfClosed(tx, ctx.businessId, sale.date, "this bill");
   // Its return already put goods back and money or khata right; undoing the whole bill on top
@@ -56,6 +56,23 @@ export async function voidSaleInTx(tx: Db, ctx: VoidSaleContext, saleId: string,
     .where(and(eq(saleReturns.saleId, saleId), isNull(saleReturns.voidedAt)))
     .limit(1);
   if (returned) throw new Error("This bill has a return, so it can't be deleted or changed.");
+  return sale;
+}
+
+/**
+ * Reverses everything a sale touched — stock, the party's khata, and cash received —
+ * by posting offsetting entries in every ledger it originally wrote to, never mutating
+ * or deleting the original rows. Same reversal shape as record-party-payment.ts, just
+ * extended to three ledger types instead of one, because a sale's effects span all
+ * three at once. voidedAt is a display flag (like paymentStatus), not a rewrite of
+ * ledger history — the actual money/stock movements stay fully append-only.
+ */
+/**
+ * voidSale's body, for use inside an existing transaction (see replaceSale). `why` is the
+ * reason a person gave for deleting it; an edit (replaceSale) has none: its new bill says why.
+ */
+export async function voidSaleInTx(tx: Db, ctx: VoidSaleContext, saleId: string, why: DeleteReasonInput | null = null) {
+  const sale = await assertSaleVoidable(tx, ctx, saleId);
 
   const originalStockEntries = await tx
     .select()

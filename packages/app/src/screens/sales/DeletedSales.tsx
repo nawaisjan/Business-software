@@ -11,6 +11,7 @@ import { loadSalePrefill } from "../../lib/sale-prefill";
 import { useCan } from "../../lib/use-can";
 import { useErrorToast } from "../../lib/use-error-toast";
 import { BringBackCell, useDeletedColumns } from "../../components/DeletedView";
+import { deletedBillAtFbr, FbrBadge } from "../../components/FbrBill";
 import { SaleDetailDrawer } from "../../components/DocumentDrawers";
 
 /**
@@ -54,7 +55,17 @@ export function DeletedSales({ rows, filtered }: { rows: SaleReportRow[]; filter
         }
         columns={[
           { key: "date", header: t("common:date"), render: (r) => formatDateLabel(r.date), mobile: "detail" },
-          { key: "number", header: t("reports:sale.invoiceNumber"), render: (r) => r.invoiceNumber, mobile: "detail" },
+          {
+            key: "number",
+            header: t("reports:sale.invoiceNumber"),
+            render: (r) => (
+              <span className="flex flex-col items-start gap-1">
+                {r.invoiceNumber}
+                {deletedBillAtFbr(r.fbrStatus) && <FbrBadge status={r.fbrStatus} deleted />}
+              </span>
+            ),
+            mobile: "detail",
+          },
           {
             key: "party",
             header: t("reports:sale.party"),

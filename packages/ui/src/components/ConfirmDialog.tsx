@@ -57,10 +57,11 @@ export function ConfirmDialog({
             e.preventDefault();
             cancelRef.current?.focus();
           }}
-          className="fixed left-1/2 top-1/2 z-50 w-full max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg bg-white p-6 shadow-overlay focus:outline-none max-md:w-[calc(100%-2rem)] max-md:p-5"
+          className="fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col -translate-x-1/2 -translate-y-1/2 rounded-lg bg-white p-6 shadow-overlay focus:outline-none max-md:w-[calc(100%-2rem)] max-md:p-5"
         >
           <OnColor on={false}>
-            <div className="flex gap-4">
+            {/* Long text scrolls; the error and the buttons always show. */}
+            <div className="flex min-h-0 gap-4 overflow-y-auto">
               {tone === "danger" && (
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-danger-50">
                   <AlertTriangle className="h-5 w-5 text-danger-500" aria-hidden="true" />
@@ -76,17 +77,17 @@ export function ConfirmDialog({
                   <Dialog.Description className="sr-only">{title}</Dialog.Description>
                 )}
                 {children && <div className="mt-3">{children}</div>}
-                {error && (
-                  <p
-                    role="alert"
-                    className="mt-3 rounded border border-danger-200 bg-danger-50 px-3 py-2 text-caption text-danger-700"
-                  >
-                    {error}
-                  </p>
-                )}
               </div>
             </div>
-            <div className="mt-6 flex justify-end gap-2 max-md:[&>*]:flex-1">
+            {error && (
+              <p
+                role="alert"
+                className="mt-3 shrink-0 rounded border border-danger-200 bg-danger-50 px-3 py-2 text-caption text-danger-700"
+              >
+                {error}
+              </p>
+            )}
+            <div className="mt-6 flex shrink-0 justify-end gap-2 max-md:[&>*]:flex-1">
               <Button ref={cancelRef} variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
                 {cancelLabel}
               </Button>

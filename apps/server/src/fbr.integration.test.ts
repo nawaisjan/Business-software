@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { eq } from "drizzle-orm";
 import { createTestDb } from "@business-suite/core/test-utils";
-import { accounts, businesses, items, sales, warehouses } from "@business-suite/db/schema-mysql";
+import { accounts, auditLog, businesses, items, sales, warehouses } from "@business-suite/db/schema-mysql";
 import { fbrAttempts, fbrKeys } from "@business-suite/db/server";
 import type { MysqlDbClient } from "@business-suite/db/mysql";
 import { createSale, FbrNoAnswer, updateTaxSettings, type Db, type FbrInvoice } from "@business-suite/core";
@@ -304,6 +304,18 @@ describe("FBR on the server (integration, MariaDB)", () => {
 
       await result("fbrMarkSent", [{ saleId, fbrInvoiceNo: "7000007di1747119701594" }], tokens);
       expect(await saleRow(saleId)).toMatchObject({ fbrStatus: "sent", fbrInvoiceNo: "7000007DI1747119701594" });
+
+      // FBR has it now: no delete here, only "I cancelled it on FBR", which is logged.
+      const why = { reason: "mistake" };
+      const refused = await api("salesVoid", [saleId, why], tokens);
+      expect(refused.json().error).toContain("Cancel it on FBR first");
+      await result("fbrCancelCheck", [saleId], tokens);
+      await result("fbrCancel", [saleId, why], tokens);
+      const row = await saleRow(saleId);
+      expect(row).toMatchObject({ fbrStatus: "cancelled", fbrInvoiceNo: "7000007DI1747119701594", voidReason: "mistake" });
+      expect(row.voidedAt).not.toBeNull();
+      const log = await db.select().from(auditLog).where(eq(auditLog.entityId, saleId));
+      expect(log.map((l) => l.action)).toContain("fbr.cancel");
     });
   });
 });

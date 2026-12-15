@@ -201,6 +201,9 @@ export const CHANNEL_PERMISSIONS: Record<ChannelName, ChannelAccess> = {
   // Putting a refused or unanswered bill back in line (after fixing it, or checking FBR's portal).
   fbrResend: "settings.manage",
   fbrMarkSent: "settings.manage",
+  // Cancelling a bill FBR has deletes it here: whoever may delete a bill.
+  fbrCancelCheck: "sales.void",
+  fbrCancel: "sales.void",
   fbrBills: "reports.view",
   // Like the bill itself (its drawer shows them).
   fbrBillProblems: "parties.view",

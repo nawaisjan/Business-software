@@ -12,7 +12,7 @@ import { csvMoney } from "../../lib/csv";
 import { formatDateTimeLabel } from "../../lib/date-range";
 import { downloadTable } from "../../lib/spreadsheet";
 
-/** Reports → FBR bills (plans/research/fbr-integration.md §4): every bill FBR doesn't have yet, oldest first. */
+/** Reports → FBR bills (plans/research/fbr-integration.md §4): every bill FBR doesn't have yet, and deleted ones it still has, oldest first. */
 export function FbrBillsScreen() {
   const { t } = useTranslation(["sales", "reports", "common"]);
   const [openId, setOpenId] = React.useState<string | null>(null);
@@ -87,7 +87,7 @@ export function FbrBillsScreen() {
             header: t("sales:fbr.bills.status"),
             render: (r) => (
               <span className="flex flex-col items-start gap-1">
-                <FbrBadge status={r.fbrStatus} />
+                <FbrBadge status={r.fbrStatus} deleted={r.deleted} />
                 {r.fbrError && <span className="line-clamp-2 text-caption text-neutral-500">{r.fbrError}</span>}
               </span>
             ),

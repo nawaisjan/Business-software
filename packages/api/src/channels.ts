@@ -172,6 +172,8 @@ export const API_CHANNELS = {
   fbrRunTest: "fbr:run-test",
   fbrResend: "fbr:resend",
   fbrMarkSent: "fbr:mark-sent",
+  fbrCancelCheck: "fbr:cancel-check",
+  fbrCancel: "fbr:cancel",
   fbrBills: "fbr:bills",
   fbrBillProblems: "fbr:bill-problems",
   businessGetImage: "business:get-image",

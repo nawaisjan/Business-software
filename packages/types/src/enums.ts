@@ -224,7 +224,11 @@ export type FbrEnv = (typeof FBR_ENVS)[number];
 
 /**
  * A bill's FBR state (null = not for FBR): waiting, being sent, sent (has FBR's number), refused by
- * FBR (fix and send again), or unknown (sent but no answer came back: check FBR's portal; never resent automatically).
+ * FBR (fix and send again), unknown (sent but no answer came back: check FBR's portal; never resent automatically),
+ * or cancelled (the owner cancelled it at FBR; it keeps FBR's number).
  */
-export const FBR_STATUSES = ["pending", "sending", "sent", "failed", "unknown"] as const;
+export const FBR_STATUSES = ["pending", "sending", "sent", "failed", "unknown", "cancelled"] as const;
 export type FbrStatus = (typeof FBR_STATUSES)[number];
+
+/** FBR lets a shop cancel a bill itself for this long; after that the Commissioner must approve it. */
+export const FBR_CANCEL_MS = 72 * 3_600_000;

@@ -64,7 +64,6 @@
       "allStaff": "All staff"
     },
     "actions": {
-      "downloadInvoice": "Download invoice",
       "recordPayment": "Record payment",
       "otherBranch": "Edit or delete at a {{branch}} till",
       "returnItems": "Return items"
@@ -81,7 +80,7 @@
     "toast": {
       "voided": "Bill {{invoiceNumber}} deleted",
       "paymentRecorded": "Payment of {{amount}} recorded for {{invoiceNumber}}",
-      "openInvoiceFailed": "Couldn't open the invoice",
+      "openFailed": "Couldn't open this sale",
       "openSaleFailed": "Couldn't open the sale for editing",
       "saleNotFound": "This sale no longer exists."
     },

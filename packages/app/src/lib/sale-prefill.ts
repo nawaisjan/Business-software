@@ -1,10 +1,11 @@
 import { toRupees } from "@business-suite/types";
 import type { SalePrefill } from "../screens/SaleScreen";
+import { editTenders } from "@business-suite/core/client";
 import { linePacksOf } from "./line-packs";
 
 /**
- * A posted sale as a filled-in Sale screen. "edit": saving replaces it (same day, due date and
- * all, see replaceSale in core). "copy" (Bring back, plans/research/bills.md "Deleted bills"): a
+ * A posted sale as a filled-in Sale screen. "edit": saving replaces it (same day, due date, money
+ * paid and all, see replaceSale in core). "copy" (Bring back, plans/research/bills.md "Deleted bills"): a
  * new bill for today with the same customer, items, prices, discount and charges, which names the
  * deleted bill it makes again. Returns null when the sale can't be found.
  */
@@ -12,11 +13,12 @@ export async function loadSalePrefill(
   sale: { id: string; invoiceNumber: string },
   mode: "edit" | "copy",
 ): Promise<SalePrefill | null> {
-  const [detail, currentItems, units, allPacks] = await Promise.all([
+  const [detail, currentItems, units, allPacks, accounts] = await Promise.all([
     window.api.getSaleDetail(sale.id),
     window.api.listItems(),
     window.api.listUnits(),
     window.api.listItemPacks(),
+    window.api.listAccounts({ forPayments: true }),
   ]);
   if (!detail) return null;
   const itemsById = new Map(currentItems.map((i) => [i.id, i]));
@@ -24,7 +26,16 @@ export async function loadSalePrefill(
   const edit = mode === "edit";
   return {
     ...(edit
-      ? { replacesSaleId: sale.id, replacesInvoiceNumber: sale.invoiceNumber, date: detail.date, dueDate: detail.dueDate }
+      ? {
+          replacesSaleId: sale.id,
+          replacesInvoiceNumber: sale.invoiceNumber,
+          date: detail.date,
+          dueDate: detail.dueDate,
+          tenders: editTenders(detail, accounts),
+          exchange: detail.exchangeReturn
+            ? { returnId: detail.exchangeReturn.id, returnNumber: detail.exchangeReturn.number, amount: detail.exchangeCredit }
+            : undefined,
+        }
       : { remadeFrom: { saleId: sale.id, invoiceNumber: sale.invoiceNumber } }),
     // Discounts (the bill's, and each line's) come back as the rupees they were (a percent is kept as its amount).
     discount: detail.discount > 0 ? { kind: "flat", value: toRupees(detail.discount) } : undefined,

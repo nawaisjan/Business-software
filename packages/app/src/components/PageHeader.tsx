@@ -175,6 +175,35 @@ export interface MoreMenuItem {
   /** A link (Import, Cheques) or an action (Export as Excel). */
   to?: string;
   onSelect?: () => void;
+  disabled?: boolean;
+  /** Deletes or cancels something: in red. */
+  danger?: boolean;
+}
+
+/** The entries of a "⋯" menu (a page's MoreMenu, a list row's RowMenu). */
+export function MenuItems({ items }: { items: (MoreMenuItem | false | null | undefined)[] }) {
+  return items
+    .filter((i): i is MoreMenuItem => !!i)
+    .map((item) => {
+      const body = (
+        <>
+          {item.icon && (
+            <item.icon className={cn("h-4 w-4", item.danger ? "text-danger-400" : "text-neutral-400")} aria-hidden="true" />
+          )}
+          {item.label}
+        </>
+      );
+      const className = item.danger ? "text-danger-600" : undefined;
+      return item.to ? (
+        <DropdownMenuItem key={item.label} asChild className={className}>
+          <Link to={item.to}>{body}</Link>
+        </DropdownMenuItem>
+      ) : (
+        <DropdownMenuItem key={item.label} disabled={item.disabled} onSelect={item.onSelect} className={className}>
+          {body}
+        </DropdownMenuItem>
+      );
+    });
 }
 
 /**
@@ -191,8 +220,7 @@ export function MoreMenu({
   quiet?: boolean;
 }) {
   const { t } = useTranslation("common");
-  const shown = items.filter((i): i is MoreMenuItem => !!i);
-  if (shown.length === 0) return null;
+  if (!items.some(Boolean)) return null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -207,23 +235,7 @@ export function MoreMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        {shown.map((item) => {
-          const body = (
-            <>
-              {item.icon && <item.icon className="h-4 w-4 text-neutral-400" aria-hidden="true" />}
-              {item.label}
-            </>
-          );
-          return item.to ? (
-            <DropdownMenuItem key={item.label} asChild>
-              <Link to={item.to}>{body}</Link>
-            </DropdownMenuItem>
-          ) : (
-            <DropdownMenuItem key={item.label} onSelect={item.onSelect}>
-              {body}
-            </DropdownMenuItem>
-          );
-        })}
+        <MenuItems items={items} />
       </DropdownMenuContent>
     </DropdownMenu>
   );

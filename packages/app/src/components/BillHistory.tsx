@@ -2,7 +2,7 @@ import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ChevronDown, ChevronUp } from "lucide-react";
-import { SkeletonRows } from "@business-suite/ui";
+import { SkeletonRows, cn } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
 import type { BillHistoryEvent } from "@business-suite/core";
 import { formatDateLabel } from "../lib/date-range";
@@ -43,12 +43,14 @@ export function BillHistory({
   id,
   defaultOpen = false,
   onOpenSale,
+  className,
 }: {
   kind: "sale" | "purchase";
   id: string;
   defaultOpen?: boolean;
   /** Opens a linked sale (the bill an edit replaced, or replaced it). */
   onOpenSale?: (saleId: string) => void;
+  className?: string;
 }) {
   const { t } = useTranslation("common");
   const [open, setOpen] = React.useState(defaultOpen);
@@ -59,7 +61,7 @@ export function BillHistory({
   });
   const line = useEventLine();
   return (
-    <section className="flex flex-col gap-2 border-t border-neutral-200 pt-3">
+    <section className={cn("flex flex-col gap-2 border-t border-neutral-200 pt-3", className)}>
       <button
         type="button"
         aria-expanded={open}

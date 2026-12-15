@@ -54,8 +54,10 @@ export function BillTotals({
   profit,
   discount,
   charges,
+  chargesLabel,
 }: {
-  totals: Pick<InvoiceTotals, "subtotal" | "discountAmount" | "taxAmount" | "furtherTax" | "charges" | "advanceTax" | "total">;
+  /** Paisa; calculateInvoiceTotals' for a bill being entered, the saved amounts for an old one. */
+  totals: Record<Exclude<keyof InvoiceTotals, "lines">, number>;
   taxMode?: InvoiceTaxMode;
   /** The owner's profit line (see useShowBillProfit); left out otherwise. */
   profit?: BillProfit | null;
@@ -63,6 +65,8 @@ export function BillTotals({
   discount?: React.ReactNode;
   /** The extra charges boxes (BillChargesField), for a bill being entered. */
   charges?: React.ReactNode;
+  /** What a saved bill's extra charge was for ("Delivery"). */
+  chargesLabel?: string | null;
 }) {
   const { t } = useTranslation("common");
   // Phones: an unused discount or charge is a "+ Discount" link until tapped, not empty boxes.
@@ -116,7 +120,7 @@ export function BillTotals({
       {amountRow(t("furtherTax"), totals.furtherTax)}
       {chargesShown && (
         <div className={rowWithBoxes}>
-          <span>{t("billCharges.label")}</span>
+          <span>{chargesLabel || t("billCharges.label")}</span>
           <span className="flex items-center gap-2 max-sm:contents">
             <span className="empty:hidden max-sm:order-last max-sm:basis-full">{charges}</span>
             {/* Being entered, its box is the amount. */}
@@ -131,8 +135,8 @@ export function BillTotals({
           {charges && !chargesShown && link("charges", t("billCharges.label"))}
         </div>
       )}
-      {/* With nothing under it (no item yet, so nothing to pay), the total closes the box. */}
-      <div className="flex w-full justify-between text-headline text-neutral-900 md:group-last/totals:last:-mb-4 md:group-last/totals:last:rounded-b-lg md:mt-2 md:-mx-4 md:w-auto md:self-stretch md:bg-neutral-50 md:px-4 md:py-2.5 md:ring-1 md:ring-neutral-200">
+      {/* With nothing over or under it, the total fills the box to its edge. */}
+      <div className="flex w-full justify-between text-headline text-neutral-900 md:first:-mt-4 md:first:rounded-t-lg md:group-last/totals:last:-mb-4 md:group-last/totals:last:rounded-b-lg md:mt-2 md:-mx-4 md:w-auto md:self-stretch md:bg-neutral-50 md:px-4 md:py-2.5 md:ring-1 md:ring-neutral-200">
         <span>{t("total")}</span>
         <span className="tabular-nums">{formatMoney(totals.total)}</span>
       </div>

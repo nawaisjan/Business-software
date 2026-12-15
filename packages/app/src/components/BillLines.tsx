@@ -99,11 +99,11 @@ export function BillLines<L extends BillLine>({
   return <LinesTable rows={rows} columns={columns} showDiscount={showDiscount} picker={picker} priceTitle={priceTitle} />;
 }
 
-const CELL = "px-2 py-1";
+export const CELL = "px-2 py-1";
 /** Long bills need rows in view: a little under the 40px every control has by default, still easy to tap. */
 const COMPACT = "[&_button]:min-h-9 [&_input]:min-h-9 [&_select]:min-h-9";
 /** Narrow windows keep the room for the item's name. */
-const EXTRA = "max-xl:hidden";
+export const EXTRA = "max-xl:hidden";
 
 function LinesTable<L extends BillLine>({
   rows,
@@ -296,7 +296,7 @@ const EXTRA_FIELDS = [
 ] as const;
 
 /** The shop's extra fields (one setting for every till), and how the owner changes them. */
-function useLineColumns() {
+export function useLineColumns() {
   const queryClient = useQueryClient();
   const showError = useErrorToast();
   const canManage = useCan("settings.manage");
@@ -395,7 +395,7 @@ function useCanPickUnit() {
 }
 
 /** Each item's code and category name, read only while a column needs them. */
-function useItemDetails(enabled: boolean) {
+export function useItemDetails(enabled: boolean) {
   const { data: items } = useQuery({ queryKey: ["items"], queryFn: () => window.api.listItems(), enabled });
   const { data: categories } = useItemList("categories", enabled);
   return React.useMemo(() => {

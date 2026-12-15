@@ -64,7 +64,6 @@
       "allStaff": "All staff"
     },
     "actions": {
-      "downloadInvoice": "Invoice Download Karein",
       "recordPayment": "Payment Darj Karein",
       "otherBranch": "Edit or delete at a {{branch}} till",
       "returnItems": "Return items"
@@ -81,7 +80,7 @@
     "toast": {
       "voided": "Sale {{invoiceNumber}} voided",
       "paymentRecorded": "Payment of {{amount}} recorded for {{invoiceNumber}}",
-      "openInvoiceFailed": "Couldn't open the invoice",
+      "openFailed": "Ye sale nahi khul saki",
       "openSaleFailed": "Couldn't open the sale for editing",
       "saleNotFound": "This sale no longer exists."
     },

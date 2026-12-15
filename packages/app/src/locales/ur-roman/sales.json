@@ -161,5 +161,13 @@
       "done": "Bill {{invoiceNumber}} is cancelled",
       "doneHint": "Need a correct bill? Open Deleted bills and press Bring back."
     }
+  },
+  "detail": {
+    "title": "Sale {{invoiceNumber}}",
+    "soldBy": "Kis ne becha",
+    "paid": "Paid ({{account}})",
+    "paidBack": "Wapas diya ({{account}})",
+    "credit": "Return credit se paid",
+    "returned": "Wapas aaya"
   }
 }

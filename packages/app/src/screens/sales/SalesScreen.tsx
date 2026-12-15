@@ -1,40 +1,25 @@
 import * as React from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Ban, CircleHelp, History, FileDown, HandCoins, Pencil, Plus, Receipt, Trash2, Undo2, UserRound } from "lucide-react";
-import {
-  Button,
-  Input,
-  Select,
-  Modal,
-  Card,
-  DataTable,
-  EmptyState,
-  Skeleton,
-  SkeletonRows,
-  Stat,
-  StatCard,
-  DropdownMenuItem,
-  useToast,
-} from "@business-suite/ui";
+import { History, Plus, Printer, Receipt, Trash2, UserRound } from "lucide-react";
+import { Button, Input, Card, DataTable, EmptyState, Skeleton, SkeletonRows, Stat, StatCard, useToast } from "@business-suite/ui";
 import { RowMenu } from "../../components/RowMenu";
 import {
   type FbrStatus,
   formatMoney,
-  toRupees,
   PAYMENT_MODES,
   SALE_CHANNELS,
   type PaymentMode,
   type PaymentStatus,
   type SaleChannel,
 } from "@business-suite/types";
-import type { DeleteReasonInput, SaleReportRow } from "@business-suite/core";
+import type { SaleReportRow } from "@business-suite/core";
 import { getThisMonthRange, formatDateLabel, type DateRange } from "../../lib/date-range";
 import { csvMoney } from "../../lib/csv";
 import { downloadTable, type TableFormat } from "../../lib/spreadsheet";
 import { ExportMenu } from "../../components/ExportMenu";
-import { MoreMenu, PageHeader } from "../../components/PageHeader";
+import { MenuItems, MoreMenu, PageHeader } from "../../components/PageHeader";
 import { InvoiceScreen } from "../../components/InvoiceScreen";
 import { ReceiptScreen } from "../../components/ReceiptScreen";
 import {
@@ -51,119 +36,29 @@ import {
 } from "../../components/ListToolbar";
 import { billFromSale, loadSaleBill } from "../../lib/bill";
 import { PrintBills, PrintBillsButton, useDocumentSelection } from "../../components/DocumentSelection";
-import type { SalePrefill } from "../SaleScreen";
 import { useOpenParam } from "../../lib/use-open-param";
 import { useReportBack } from "../../lib/page-bar";
-import { ipcErrorMessage } from "../../lib/errors";
 import { useErrorToast } from "../../lib/use-error-toast";
 import { useCan } from "../../lib/use-can";
-import { SaleDetailDrawer } from "../../components/DocumentDrawers";
+import { SaleDetailPage } from "./SaleDetailPage";
+import { saleActionTarget, useSaleActions } from "./use-sale-actions";
 import { QueryView } from "../../components/QueryStates";
 import { BranchFilter, useBranchName, useBranchView } from "../../components/BranchFilter";
-import { useHereBranchId } from "../../lib/use-branch-count";
-import { loadSalePrefill } from "../../lib/sale-prefill";
 import { DeletedSales } from "./DeletedSales";
 import { DeletedViewNote, useDeletedView } from "../../components/DeletedView";
-import { SaleDeleteDialog } from "./SaleDeleteDialog";
-import { invalidateBusinessData } from "../../lib/invalidate";
 import { FbrBadge } from "../../components/FbrBill";
-import { FbrCancelDialog } from "../../components/FbrCancelDialog";
 import { useFbrOn } from "../../lib/fbr";
 
 const capitalized = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-function RecordPaymentModal({ open, sale, onClose }: { open: boolean; sale: SaleReportRow | null; onClose: () => void }) {
-  const { t } = useTranslation(["reports", "common"]);
-  const queryClient = useQueryClient();
-  const toast = useToast();
-  const [amount, setAmount] = React.useState<number | undefined>(undefined);
-  const [accountId, setAccountId] = React.useState("");
-
-  const { data: accounts = [] } = useQuery({
-    queryKey: ["accounts"],
-    queryFn: () => window.api.listAccounts({ forPayments: true }),
-    enabled: open,
-  });
-
-  const mutation = useMutation({
-    mutationFn: () =>
-      window.api.recordSalePayment({
-        saleId: sale!.id,
-        amount: amount!,
-        accountId,
-        date: Date.now(),
-      }),
-    onSuccess: () => {
-      invalidateBusinessData(queryClient);
-      if (sale && amount) {
-        toast.success(
-          t("reports:sale.toast.paymentRecorded", {
-            amount: formatMoney(Math.round(amount * 100)),
-            invoiceNumber: sale.invoiceNumber,
-          }),
-        );
-      }
-      handleClose();
-    },
-  });
-
-  function handleClose() {
-    setAmount(undefined);
-    setAccountId("");
-    mutation.reset();
-    onClose();
-  }
-
-  const errorMessage = mutation.error ? ipcErrorMessage(mutation.error) : undefined;
-
-  return (
-    <Modal
-      open={open}
-      onOpenChange={(o) => !o && handleClose()}
-      title={t("reports:sale.recordPayment.title")}
-      footer={
-        <>
-          <Button variant="outline" onClick={handleClose}>
-            {t("common:cancel")}
-          </Button>
-          <Button isLoading={mutation.isPending} disabled={!amount || !accountId} onClick={() => mutation.mutate()}>
-            {t("common:save")}
-          </Button>
-        </>
-      }
-    >
-      <div className="flex flex-col gap-4">
-        <Select
-          label={t("reports:sale.recordPayment.account")}
-          required
-          value={accountId}
-          onValueChange={setAccountId}
-          options={accounts.map((a) => ({ value: a.id, label: a.name }))}
-        />
-        <Input
-          label={t("reports:sale.recordPayment.amount")}
-          type="number"
-          step="0.01"
-          min={0}
-          max={sale ? toRupees(sale.balance) : undefined}
-          required
-          value={amount ?? ""}
-          error={errorMessage}
-          onChange={(e) => {
-            setAmount(e.target.value ? Number(e.target.value) : undefined);
-            mutation.reset();
-          }}
-        />
-      </div>
-    </Modal>
-  );
-}
-
 /**
  * The Sales page (plans/research/document-lists.md): every sale with totals, filters and export;
- * "Add Sale" opens the invoice form and a row opens the bill. Owners and admins see any range;
+ * "Add Sale" opens the invoice form and a row opens the sale's details. Owners and admins see any range;
  * a cashier (no reports.view) gets only their own sales from today, enforced by the backend.
  */
+/** How an opened sale shows: its details, the same with its history open, or the printed bill. */
+type SaleView = "details" | "history" | "print";
+
 /** The FBR filter's choices and the states each shows. */
 const FBR_VIEWS = {
   problems: ["failed", "unknown"],
@@ -174,18 +69,11 @@ type FbrView = keyof typeof FBR_VIEWS;
 
 export function SalesScreen() {
   const { t } = useTranslation(["reports", "common"]);
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const toast = useToast();
   const showError = useErrorToast();
   const canSeeAll = useCan("reports.view");
-  const canReturn = useCan("sales.return");
-  const canCollect = useCan("sales.collectPayment");
   // The bill's history needs what opening a bill's details needs.
   const canSeeHistory = useCan("parties.view");
-  // The bill drawer: from "View history" (opens on the history) or an FBR badge.
-  const [drawer, setDrawer] = React.useState<{ id: string; history: boolean } | null>(null);
-  const canVoid = useCan("sales.void");
   // Sales → ⋯ → Deleted bills (plans/research/bills.md "Deleted bills"); ?view=deleted from the bell.
   const { on: deletedView, show: showDeleted } = useDeletedView();
 
@@ -208,11 +96,21 @@ export function SalesScreen() {
     max?: number;
   }>({});
   const [search, setSearch] = React.useState("");
-  const [paymentTarget, setPaymentTarget] = React.useState<SaleReportRow | null>(null);
-  // An opened bill (?invoice=<saleId>: a row, the command palette): a reprint in the sale's own
-  // layout, the till receipt for POS sales, A4 for the Sale screen's. A page of its own on phones.
+  // An opened sale (?invoice=<saleId>: a row, the command palette) shows its details page; Print there (or
+  // in the row's menu) shows the bill in the sale's own layout: the till receipt for POS sales, else A4.
   const opened = useOpenParam("invoice");
-  const openBill = opened.open;
+  const [asked, setAsked] = React.useState<{ id: string; view: SaleView; fromList: boolean } | null>(null);
+  const view: SaleView = asked?.id === opened.openId ? asked!.view : "details";
+  // Closed: the next one opened (even the same one, from the command palette) starts at its details.
+  React.useEffect(() => {
+    if (!opened.openId) setAsked(null);
+  }, [opened.openId]);
+  function openBill(id: string, openAs: SaleView = "details") {
+    setAsked({ id, view: openAs, fromList: true });
+    opened.open(id);
+  }
+  // Print closes to where it was opened from: the details page, or the list's menu.
+  const closeBill = view === "print" && !asked!.fromList ? () => setAsked({ ...asked!, view: "details" }) : opened.close;
   const billQuery = useQuery({
     queryKey: ["sales", "detail", opened.openId],
     queryFn: () => window.api.getSaleDetail(opened.openId!),
@@ -224,13 +122,13 @@ export function SalesScreen() {
   // Tick bills → print them all (one per page) or export just those rows.
   const [printIds, setPrintIds] = React.useState<string[] | null>(null);
   const stopPrinting = () => setPrintIds(null);
-  const backTo = opened.openId ? opened.close : printIds ? stopPrinting : null;
+  const backTo = opened.openId ? closeBill : printIds ? stopPrinting : null;
   useReportBack(backTo ? { label: t("sales:backToList"), onClick: backTo } : undefined);
-  const billFailed = billQuery.isError || (billQuery.isSuccess && !billQuery.data);
+  const billFailed = (billQuery.isError && !billQuery.data) || (billQuery.isSuccess && !billQuery.data);
   React.useEffect(() => {
     if (!billFailed) return;
-    if (billQuery.error) showError(billQuery.error, t("reports:sale.toast.openInvoiceFailed"));
-    else toast.error(t("reports:sale.toast.openInvoiceFailed"), { description: t("reports:sale.toast.saleNotFound") });
+    if (billQuery.error) showError(billQuery.error, t("reports:sale.toast.openFailed"));
+    else toast.error(t("reports:sale.toast.openFailed"), { description: t("reports:sale.toast.saleNotFound") });
     opened.close();
     // Once per failed bill.
   }, [billFailed]);
@@ -238,39 +136,10 @@ export function SalesScreen() {
     queryKey: ["onboarding-status"],
     queryFn: () => window.api.getOnboardingStatus(),
   });
-  const [voidTarget, setVoidTarget] = React.useState<SaleReportRow | null>(null);
-
-  const [fbrCancelId, setFbrCancelId] = React.useState<string | null>(null);
-
-  // "Edit" never voids anything here: it only opens the sale prefilled on the Sale screen.
-  // The original is voided atomically when (and only if) the corrected sale is saved
-  // (see replaceSale in core). Abandoning the edit leaves the original untouched.
-  const editMutation = useMutation({
-    mutationFn: async (sale: SaleReportRow): Promise<SalePrefill> => {
-      const prefill = await loadSalePrefill(sale, "edit");
-      if (!prefill) throw new Error(t("reports:sale.toast.saleNotFound"));
-      return prefill;
-    },
-    onSuccess: (prefill) => navigate("/sales/new", { state: { prefill } }),
-    onError: (e) => showError(e, t("reports:sale.toast.openSaleFailed")),
-  });
-
-  const voidMutation = useMutation({
-    mutationFn: ({ sale, why }: { sale: SaleReportRow; why: DeleteReasonInput }) => window.api.voidSale(sale.id, why),
-    onSuccess: (_, { sale }) => {
-      invalidateBusinessData(queryClient);
-      toast.success(t("reports:sale.toast.voided", { invoiceNumber: sale.invoiceNumber }), {
-        description: t("sales:deleted.toastHint"),
-        action: { label: t("common:deletedView.open"), onClick: () => showDeleted(true) },
-      });
-      setVoidTarget(null);
-    },
-  });
+  const { actionsFor, editing, dialogs } = useSaleActions({ onDeleted: opened.close, onOpen: openBill });
 
   const { branchId, canPick } = useBranchView();
   const branchName = useBranchName();
-  // A sale is voided or edited only at its own branch (its cash is in that drawer).
-  const here = useHereBranchId();
   const filters = {
     branchId,
     channels: channels.size > 0 ? [...channels] : undefined,
@@ -354,12 +223,29 @@ export function SalesScreen() {
     ),
   });
 
-  if (reprint) {
-    const done = opened.close;
+  if (opened.openId && view === "print" && reprint) {
     return reprint.onReceipt ? (
-      <ReceiptScreen bill={reprint.bill} printerType={onboardingStatus?.business.printerPreference ?? "a4"} onDone={done} />
+      <ReceiptScreen bill={reprint.bill} printerType={onboardingStatus?.business.printerPreference ?? "a4"} onDone={closeBill} />
     ) : (
-      <InvoiceScreen invoice={reprint.bill} onDone={done} />
+      <InvoiceScreen invoice={reprint.bill} onDone={closeBill} />
+    );
+  }
+
+  if (opened.openId) {
+    return (
+      <>
+        <SaleDetailPage
+          key={opened.openId}
+          sale={billQuery.data ?? undefined}
+          actions={billQuery.data && actionsFor(saleActionTarget(billQuery.data))}
+          editing={editing}
+          historyOpen={view === "history"}
+          onPrint={() => setAsked({ id: opened.openId!, view: "print", fromList: false })}
+          onOpenSale={(id) => openBill(id, "history")}
+          onClose={closeBill}
+        />
+        {dialogs}
+      </>
     );
   }
 
@@ -373,6 +259,18 @@ export function SalesScreen() {
       />
     );
   }
+
+  const rowActions = (r: SaleReportRow) => {
+    const { returnItems, collect, edit, others } = actionsFor(r);
+    return [
+      { label: t("common:print"), icon: Printer, onSelect: () => openBill(r.id, "print") },
+      canSeeHistory && { label: t("common:billHistory.view"), icon: History, onSelect: () => openBill(r.id, "history") },
+      returnItems,
+      collect,
+      edit,
+      ...others,
+    ];
+  };
 
   const moreFilters =
     (channels.size > 0 ? 1 : 0) + (sortBy !== "newest" ? 1 : 0) + (amountMin != null || amountMax != null ? 1 : 0);
@@ -602,9 +500,7 @@ export function SalesScreen() {
                       render: (r) => (
                         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                           {statusLabel(r)}
-                          {r.fbrStatus && (
-                            <FbrBadge status={r.fbrStatus} onClick={() => setDrawer({ id: r.id, history: false })} />
-                          )}
+                          {r.fbrStatus && <FbrBadge status={r.fbrStatus} onClick={() => openBill(r.id)} />}
                         </span>
                       ),
                     },
@@ -643,63 +539,7 @@ export function SalesScreen() {
                       align: "end",
                       render: (r) => (
                         <RowMenu name={r.invoiceNumber}>
-                          <DropdownMenuItem onSelect={() => openBill(r.id)}>
-                            <FileDown className="h-4 w-4 text-neutral-400" aria-hidden="true" />
-                            {t("reports:sale.actions.downloadInvoice")}
-                          </DropdownMenuItem>
-                          {canSeeHistory && (
-                            <DropdownMenuItem onSelect={() => setDrawer({ id: r.id, history: true })}>
-                              <History className="h-4 w-4 text-neutral-400" aria-hidden="true" />
-                              {t("common:billHistory.view")}
-                            </DropdownMenuItem>
-                          )}
-                          {canReturn && (
-                            <DropdownMenuItem onSelect={() => navigate(`/returns?sale=${encodeURIComponent(r.id)}`)}>
-                              <Undo2 className="h-4 w-4 text-neutral-400" aria-hidden="true" />
-                              {t("reports:sale.actions.returnItems")}
-                            </DropdownMenuItem>
-                          )}
-                          {r.balance > 0 && canCollect && (
-                            <DropdownMenuItem onSelect={() => setPaymentTarget(r)}>
-                              <HandCoins className="h-4 w-4 text-neutral-400" aria-hidden="true" />
-                              {t("reports:sale.actions.recordPayment")}
-                            </DropdownMenuItem>
-                          )}
-                          {canVoid && r.branchId && here && r.branchId !== here && (
-                            <DropdownMenuItem disabled>
-                              <Pencil className="h-4 w-4 text-neutral-400" aria-hidden="true" />
-                              {t("reports:sale.actions.otherBranch", { branch: branchName(r.branchId) })}
-                            </DropdownMenuItem>
-                          )}
-                          {canVoid &&
-                            (!r.branchId || !here || r.branchId === here) &&
-                            // FBR has this bill, or may have it: no edit or delete (core refuses), only a cancel at FBR.
-                            (r.fbrStatus === "sent" ? (
-                              <DropdownMenuItem onSelect={() => setFbrCancelId(r.id)} className="text-danger-600">
-                                <Ban className="h-4 w-4 text-danger-400" aria-hidden="true" />
-                                {t("sales:fbr.cancel.open")}
-                              </DropdownMenuItem>
-                            ) : r.fbrStatus === "sending" || r.fbrStatus === "unknown" ? (
-                              <DropdownMenuItem
-                                disabled={r.fbrStatus === "sending"}
-                                onSelect={() => setDrawer({ id: r.id, history: false })}
-                              >
-                                <CircleHelp className="h-4 w-4 text-neutral-400" aria-hidden="true" />
-                                {t(`sales:fbr.locked.${r.fbrStatus}`)}
-                              </DropdownMenuItem>
-                            ) : (
-                              <>
-                                {/* A bill with a return can't be changed (core refuses: the return would count twice). */}
-                                <DropdownMenuItem disabled={r.returned > 0} onSelect={() => editMutation.mutate(r)}>
-                                  <Pencil className="h-4 w-4 text-neutral-400" aria-hidden="true" />
-                                  {r.returned > 0 ? t("sales:deleted.hasReturnEdit") : t("common:edit")}
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onSelect={() => setVoidTarget(r)} className="text-danger-600">
-                                  <Trash2 className="h-4 w-4 text-danger-400" aria-hidden="true" />
-                                  {t("common:delete")}
-                                </DropdownMenuItem>
-                              </>
-                            ))}
+                          <MenuItems items={rowActions(r)} />
                         </RowMenu>
                       ),
                     },
@@ -711,19 +551,7 @@ export function SalesScreen() {
         </QueryView>
       </Card>
 
-      <SaleDetailDrawer saleId={drawer?.id ?? null} historyOpen={drawer?.history} onClose={() => setDrawer(null)} />
-      <RecordPaymentModal open={paymentTarget !== null} sale={paymentTarget} onClose={() => setPaymentTarget(null)} />
-      <FbrCancelDialog saleId={fbrCancelId} onClose={() => setFbrCancelId(null)} />
-      <SaleDeleteDialog
-        sale={voidTarget}
-        onClose={() => {
-          setVoidTarget(null);
-          voidMutation.reset();
-        }}
-        onConfirm={(why) => voidTarget && voidMutation.mutate({ sale: voidTarget, why })}
-        isLoading={voidMutation.isPending}
-        error={voidMutation.error ? ipcErrorMessage(voidMutation.error) : null}
-      />
+      {dialogs}
     </div>
   );
 }

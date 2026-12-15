@@ -161,9 +161,36 @@ function DeletedStamp({
   );
 }
 
-/** "Made again from a deleted …" under a bill brought back. */
-function MadeAgainNote({ children }: { children: React.ReactNode }) {
+/** "Made again from a deleted …", "Edited: replaced by …" over a bill. */
+function InfoNote({ children }: { children: React.ReactNode }) {
   return <p className="rounded-lg bg-info-50 px-3 py-2 text-body text-info-800">{children}</p>;
+}
+
+/** What became of a sale: deleted (who, why), replaced by its edit, made again from a deleted bill, and its state at FBR. */
+export function SaleNotices({ sale }: { sale: SaleDetail }) {
+  const { t } = useTranslation(["sales", "common"]);
+  return (
+    <>
+      {sale.deleted ? (
+        <DeletedStamp
+          title={t("sales:deleted.stamp")}
+          deleted={sale.deleted}
+          at={sale.voidedAt}
+          footnote={
+            sale.deleted.remadeAs
+              ? t("sales:deleted.madeAgainAs", { invoiceNumber: sale.deleted.remadeAs })
+              : t("sales:deleted.stampNote")
+          }
+        />
+      ) : (
+        sale.voidedAt && <InfoNote>{t("common:billHistory.editedUnknown")}</InfoNote>
+      )}
+      {sale.remadeFrom && <InfoNote>{t("sales:deleted.madeAgainFrom", { invoiceNumber: sale.remadeFrom })}</InfoNote>}
+      {sale.fbr && (!sale.voidedAt || deletedBillAtFbr(sale.fbr.status)) && (
+        <FbrBillPanel key={`fbr-${sale.id}`} saleId={sale.id} fbr={sale.fbr} deleted={!!sale.voidedAt} />
+      )}
+    </>
+  );
 }
 
 /** Right-aligned totals under the lines; the last row (`grand`) is the document total. */
@@ -183,16 +210,7 @@ function TotalRow({ label, value, grand }: { label: string; value: string; grand
 
 const TOTALS_CLASS = "flex flex-col items-end gap-1 border-t border-neutral-200 pt-3";
 
-export function SaleDetailDrawer({
-  saleId: requestedId,
-  onClose,
-  historyOpen,
-}: {
-  saleId: string | null;
-  onClose: () => void;
-  /** Open with the history already showing (the Sales list's "View history"). */
-  historyOpen?: boolean;
-}) {
+export function SaleDetailDrawer({ saleId: requestedId, onClose }: { saleId: string | null; onClose: () => void }) {
   const { t } = useTranslation(["parties", "invoice", "common", "sales"]);
   // The history can open a linked bill (an edit's other half) in the same drawer.
   const [saleId, setSaleId] = React.useState(requestedId);
@@ -214,29 +232,12 @@ export function SaleDetailDrawer({
     >
       {(sale) => (
         <>
-          {sale.deleted && (
-            <DeletedStamp
-              title={t("sales:deleted.stamp")}
-              deleted={sale.deleted}
-              at={sale.voidedAt}
-              footnote={
-                sale.deleted.remadeAs
-                  ? t("sales:deleted.madeAgainAs", { invoiceNumber: sale.deleted.remadeAs })
-                  : t("sales:deleted.stampNote")
-              }
-            />
-          )}
-          {sale.remadeFrom && (
-            <MadeAgainNote>{t("sales:deleted.madeAgainFrom", { invoiceNumber: sale.remadeFrom })}</MadeAgainNote>
-          )}
+          <SaleNotices sale={sale} />
           <DetailRow label={t("parties:saleDetail.invoiceNumber")}>
             <span className="font-medium">{sale.invoiceNumber}</span>
           </DetailRow>
           <DetailRow label={t("common:date")}>{formatDateLabel(sale.date)}</DetailRow>
           {sale.partyName && <DetailRow label={t("invoice:billTo")}>{sale.partyName}</DetailRow>}
-          {sale.fbr && (!sale.voidedAt || deletedBillAtFbr(sale.fbr.status)) && (
-            <FbrBillPanel key={`fbr-${sale.id}`} saleId={sale.id} fbr={sale.fbr} deleted={!!sale.voidedAt} />
-          )}
           <DocumentLinesTable lines={sale.lines} kind="sold" />
           <div className={TOTALS_CLASS}>
             <TotalRow label={t("common:subtotal")} value={formatMoney(sale.subtotal)} />
@@ -253,13 +254,7 @@ export function SaleDetailDrawer({
               </p>
             )}
           </div>
-          <BillHistory
-            key={sale.id}
-            kind="sale"
-            id={sale.id}
-            defaultOpen={historyOpen || saleId !== requestedId}
-            onOpenSale={setSaleId}
-          />
+          <BillHistory key={sale.id} kind="sale" id={sale.id} defaultOpen={saleId !== requestedId} onOpenSale={setSaleId} />
         </>
       )}
     </DocumentDrawer>
@@ -293,7 +288,7 @@ export function PurchaseDetailDrawer({ purchaseId, onClose }: { purchaseId: stri
               footnote={t(purchase.deleted.remadeAsId ? "purchases:deleted.madeAgain" : "purchases:deleted.stampNote")}
             />
           )}
-          {purchase.remadeFromId && <MadeAgainNote>{t("purchases:deleted.madeAgainFrom")}</MadeAgainNote>}
+          {purchase.remadeFromId && <InfoNote>{t("purchases:deleted.madeAgainFrom")}</InfoNote>}
           {purchase.billNumber && (
             <DetailRow label={t("parties:purchaseDetail.billNumber")}>
               <span className="font-medium">{purchase.billNumber}</span>

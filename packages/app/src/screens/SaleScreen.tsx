@@ -24,7 +24,7 @@ import { DiscountInput } from "../components/DiscountInput";
 import { NO_DISCOUNT, discountForSave, discountForTotals, type BillDiscountValue } from "../lib/bill-discount";
 import { BILL_PAGE, BillSummary, BillTotals, useShowBillProfit } from "../components/BillTotals";
 import { HeldBills } from "../components/HeldBills";
-import { PaymentTenders, usePaymentTenders } from "../components/PaymentTenders";
+import { PaymentTenders, usePaymentTenders, type ExchangeCredit, type Tender } from "../components/PaymentTenders";
 import { WarehousePicker } from "../components/BillPickers";
 import { invalidateBusinessData } from "../lib/invalidate";
 import { billWhatsAppText, whatsAppUrl } from "../lib/whatsapp";
@@ -78,6 +78,9 @@ export interface SalePrefill {
   discount?: BillDiscountValue;
   charges?: BillChargesValue;
   dueDate?: number | null;
+  /** How the bill was paid and the return credit it used, when editing. */
+  tenders?: Tender[];
+  exchange?: ExchangeCredit;
 }
 
 export function SaleScreen() {
@@ -105,6 +108,8 @@ export function SaleScreen() {
       drafts.setValue("sale.date", dateInputValue(prefill.date));
     if (prefill.discount) drafts.setValue("sale.discount", prefill.discount);
     if (prefill.charges) drafts.setValue("sale.charges", prefill.charges);
+    if (prefill.tenders) drafts.setValue("sale.tenders", prefill.tenders);
+    if (prefill.exchange) drafts.setValue("sale.exchange", prefill.exchange);
     if (prefill.dueDate) drafts.setValue("sale.dueDate", dateInputValue(prefill.dueDate));
     drafts.setValue(
       "sale.lines",

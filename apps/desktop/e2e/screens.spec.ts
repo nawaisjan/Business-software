@@ -23,7 +23,8 @@ test.beforeAll(async () => {
   const { VITE_DEV_SERVER_URL: _dev, ...env } = process.env;
   app = await electron.launch({
     executablePath: electronPath,
-    args: [path.join(desktop, "dist-electron", "main.js"), `--user-data-dir=${userData}`],
+    // A fake camera, so the scan button shows whether or not this computer's camera is available.
+    args: [path.join(desktop, "dist-electron", "main.js"), `--user-data-dir=${userData}`, "--use-fake-device-for-media-stream"],
     env: { ...env, TZ: "Asia/Karachi" } as Record<string, string>,
     cwd: desktop,
   });
@@ -125,7 +126,11 @@ async function seedItems(p: Page) {
       if (i.pin) await api.setItemFavourite(item.id, true);
     }
   });
-  // Fresh lists after seeding.
+  await reloadSignedIn(p);
+}
+
+/** Fresh lists after adding data straight through the API. */
+async function reloadSignedIn(p: Page) {
   await p.reload();
   await p.getByRole("button", { name: /Owner/ }).first().click();
   await p.keyboard.type("1234");
@@ -258,4 +263,56 @@ test("component gallery", async () => {
       .replace(/-$/, "");
     await expect(section).toHaveScreenshot(`gallery-${name}.png`);
   }
+});
+
+test("a sale opens its details page; Print opens the bill and comes back", async () => {
+  await resize(1366, 768);
+  const number = await page.evaluate(async () => {
+    const [items, accounts] = await Promise.all([window.api.listItems(), window.api.listAccounts()]);
+    const sale = await window.api.createSale({
+      partyId: null,
+      date: Date.now(),
+      channel: "invoice",
+      items: [{ itemId: items.find((i) => i.name === "Chai Cup")!.id, qty: 2, unitPrice: 200, discountFlat: 50 }],
+      payments: [{ accountId: accounts[0]!.id, amount: 350 }],
+    });
+    return sale.invoiceNumber;
+  });
+  await go("#/sales");
+  await page.getByRole("button", { name: number, exact: true }).click();
+  const title = page.getByRole("heading", { name: `Sale ${number}` });
+  await expect(title).toBeVisible();
+  await expect(page.getByRole("row", { name: /Chai Cup/ })).toContainText("Rs 350.00");
+  await page.getByRole("button", { name: "Print", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Print Invoice" })).toBeVisible();
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(title).toBeVisible();
+  await page.getByRole("button", { name: "Back to sales" }).click();
+  await expect(page.getByRole("heading", { name: "Sales", exact: true })).toBeVisible();
+});
+
+test("editing a partly paid sale keeps what was paid and what is owed", async () => {
+  const number = await page.evaluate(async () => {
+    const [items, accounts] = await Promise.all([window.api.listItems(), window.api.listAccounts()]);
+    const customer = await window.api.createParty({ name: "Ali Traders", type: "customer", openingBalance: 0 });
+    const sale = await window.api.createSale({
+      partyId: customer.id,
+      date: Date.now(),
+      channel: "invoice",
+      items: [{ itemId: items.find((i) => i.name === "Chai Cup")!.id, qty: 2, unitPrice: 200 }],
+      payments: [{ accountId: accounts[0]!.id, amount: 150 }],
+    });
+    return sale.invoiceNumber;
+  });
+  await reloadSignedIn(page);
+  await go("#/sales");
+  await page.getByRole("button", { name: number, exact: true }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(page.getByRole("heading", { name: `Change bill ${number}` })).toBeVisible();
+  await expect(page.getByLabel("Amount for payment 1")).toHaveValue("150");
+  await page.getByRole("button", { name: /Save Sale/ }).click();
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByText("Ali Traders").first().click();
+  await expect(page.locator("main")).toContainText("Partly paid");
+  await expect(page.locator("main")).toContainText(/Still owed\s*Rs 250\.00/);
 });

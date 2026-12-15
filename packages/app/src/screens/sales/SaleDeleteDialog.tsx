@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { formatMoney } from "@business-suite/types";
-import type { DeleteReasonInput, SaleReportRow } from "@business-suite/core";
+import type { DeleteReasonInput } from "@business-suite/core";
 import { DeleteDialog, useSaleDeleteLines } from "../../components/DeleteDialog";
+import type { SaleActionTarget } from "./use-sale-actions";
 
 /**
  * Delete a sale: what it puts back, in simple words, from the bill itself, or why it can't be deleted (it has a return).
@@ -14,7 +15,7 @@ export function SaleDeleteDialog({
   isLoading,
   error,
 }: {
-  sale: SaleReportRow | null;
+  sale: SaleActionTarget | null;
   onClose: () => void;
   onConfirm: (why: DeleteReasonInput) => void;
   isLoading: boolean;

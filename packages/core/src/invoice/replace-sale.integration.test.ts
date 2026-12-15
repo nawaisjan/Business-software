@@ -9,6 +9,12 @@ import { getStockLevel } from "../inventory/get-stock-level";
 import { getPartyBalance } from "../ledger/get-party-balance";
 import { getAccountBalance } from "../accounts/get-account-balance";
 import { insertRow } from "../lib/db";
+import type { CreateSaleInput } from "../validation/sale.schema";
+import { createSaleReturn } from "../returns/create-sale-return";
+import { getReturnableSale } from "../returns/get-returnable-sale";
+import { editTenders } from "./edit-tenders";
+import { getSaleDetail } from "./get-sale-detail";
+import { recordSalePayment } from "./record-sale-payment";
 
 describe("replaceSale (integration)", () => {
   let db: Awaited<ReturnType<typeof createTestDb>>;
@@ -108,5 +114,111 @@ describe("replaceSale (integration)", () => {
       }),
     ).rejects.toThrow(/not found/i);
     expect((await db.select().from(sales).where(eq(sales.id, first.id)))[0]!.voidedAt).toBeNull();
+  });
+
+  describe("an edit starts from the money that really came in", () => {
+    let bankId: string;
+    const ctx = () => ({ businessId, warehouseId, cashAccountId });
+    const open = () => [
+      { id: cashAccountId, type: "cash" },
+      { id: bankId, type: "bank" },
+    ];
+    const sell = (over: Partial<CreateSaleInput>) =>
+      createSale(db, ctx(), {
+        partyId,
+        date: Date.now(),
+        items: [{ itemId, qty: 2, unitPrice: 500 }],
+        channel: "invoice",
+        ...over,
+      });
+    const detail = async (saleId: string) => (await getSaleDetail(db, { businessId, saleId }))!;
+
+    beforeEach(async () => {
+      bankId = (await insertRow(db, accounts, { businessId, name: "Meezan", type: "bank" }))!.id;
+    });
+
+    it("a partly paid customer bill, saved again unchanged, owes the same and takes no new cash", async () => {
+      const first = await sell({ payments: [{ accountId: cashAccountId, amount: 400 }] });
+      const tenders = editTenders(await detail(first.id), open());
+      expect(tenders).toEqual([{ accountId: cashAccountId, amount: 400 }]);
+
+      const next = await replaceSale(db, ctx(), first.id, {
+        partyId,
+        date: Date.now(),
+        items: [{ itemId, qty: 2, unitPrice: 500 }],
+        channel: "invoice",
+        payments: tenders.map((t) => ({ accountId: t.accountId, amount: t.amount! })),
+      });
+      expect((await detail(next.id)).owed).toBe(60000);
+      expect(await getPartyBalance(db, { businessId, partyId })).toBe(60000);
+      expect(await getAccountBalance(db, { businessId, accountId: cashAccountId })).toBe(40000);
+    });
+
+    it("a payment collected later counts as paid; a bill all on khata starts at 0, not at the full bill", async () => {
+      const first = await sell({ payments: [] });
+      expect(editTenders(await detail(first.id), open())).toEqual([{ accountId: cashAccountId, amount: 0 }]);
+      await recordSalePayment(db, { businessId }, { saleId: first.id, amount: 250.5, accountId: bankId, date: Date.now() });
+      expect(editTenders(await detail(first.id), open())).toEqual([{ accountId: bankId, amount: 250.5 }]);
+    });
+
+    it("a walk-in bill keeps its account and follows the new total; split, cash takes the rest", async () => {
+      const byBank = await sell({ partyId: null, payments: [{ accountId: bankId, amount: 1000 }] });
+      expect(editTenders(await detail(byBank.id), open())).toEqual([{ accountId: bankId }]);
+      const split = await sell({
+        partyId: null,
+        payments: [
+          { accountId: cashAccountId, amount: 300 },
+          { accountId: bankId, amount: 700 },
+        ],
+      });
+      const tenders = editTenders(await detail(split.id), open());
+      expect(tenders).toHaveLength(2);
+      expect(tenders).toEqual(expect.arrayContaining([{ accountId: cashAccountId }, { accountId: bankId, amount: 700 }]));
+    });
+
+    it("money in an account that is closed now is shown as cash, added to the cash there was", async () => {
+      const sale = await sell({
+        payments: [
+          { accountId: cashAccountId, amount: 100 },
+          { accountId: bankId, amount: 200 },
+        ],
+      });
+      expect(editTenders(await detail(sale.id), open().slice(0, 1))).toEqual([{ accountId: cashAccountId, amount: 300 }]);
+    });
+
+    it("return credit used on the bill is named, and the edit can use it again", async () => {
+      const bought = await sell({ partyId: null, payments: [{ accountId: cashAccountId, amount: 1000 }] });
+      const ret = await createSaleReturn(
+        db,
+        { ...ctx(), allowWithoutReceipt: false },
+        {
+          saleId: bought.id,
+          date: Date.now(),
+          refundMethod: "exchange",
+          lines: [
+            { saleItemId: (await getReturnableSale(db, businessId, bought.id))!.lines[0]!.saleItemId, qty: 1, restock: true },
+          ],
+        },
+      );
+      const swap = await sell({
+        partyId: null,
+        exchangeReturnId: ret.id,
+        payments: [{ accountId: cashAccountId, amount: 500 }],
+      });
+      const before = await detail(swap.id);
+      expect(before.exchangeReturn).toEqual({ id: ret.id, number: ret.returnNumber });
+
+      const next = await replaceSale(db, ctx(), swap.id, {
+        partyId: null,
+        date: Date.now(),
+        items: [{ itemId, qty: 2, unitPrice: 500 }],
+        channel: "invoice",
+        exchangeReturnId: before.exchangeReturn!.id,
+        payments: [{ accountId: cashAccountId, amount: 500 }],
+      });
+      expect(await detail(next.id)).toMatchObject({ exchangeCredit: 50000, exchangeReturn: { id: ret.id } });
+      // Rs 1,000 for the first bill and Rs 500 for the second: the edit took nothing more.
+      expect(await getAccountBalance(db, { businessId, accountId: cashAccountId })).toBe(150000);
+    });
   });
 });

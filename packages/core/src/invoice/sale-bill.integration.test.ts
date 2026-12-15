@@ -76,8 +76,8 @@ describe("bill data and bill settings (integration)", () => {
     expect(bill.createdAt).toBeGreaterThan(0);
     expect(bill.payments).toEqual(
       expect.arrayContaining([
-        { accountName: "JazzCash", accountType: "bank", amount: 25000 },
-        { accountName: "Cash", accountType: "cash", amount: 35000 },
+        { accountId: walletId, accountName: "JazzCash", accountType: "bank", amount: 25000 },
+        { accountId: cashId, accountName: "Cash", accountType: "cash", amount: 35000 },
       ]),
     );
     expect(bill.payments).toHaveLength(2);
@@ -96,7 +96,7 @@ describe("bill data and bill settings (integration)", () => {
     await sell([], { partyId: party.id });
     const bill = await detail(sale.id);
     expect(bill.partyBalanceBefore).toBe(70_000);
-    expect(bill.payments).toEqual([{ accountName: "Cash", accountType: "cash", amount: 30_000 }]);
+    expect(bill.payments).toEqual([{ accountId: cashId, accountName: "Cash", accountType: "cash", amount: 30_000 }]);
   });
 
   it("an entry saved in the same millisecond as the bill came before it; one a millisecond later didn't", async () => {
@@ -133,7 +133,9 @@ describe("bill data and bill settings (integration)", () => {
     const next = await sell([], { exchangeReturnId: ret.id, items: [{ itemId: cupId, qty: 1, unitPrice: 200 }] });
     const bill = await detail(next.id);
     expect(bill.exchangeCredit).toBe(60_000);
-    expect(bill.payments).toEqual([{ accountName: "Cash", accountType: "cash", amount: -40_000 }]);
+    // What came back is on the bill it came back from, not on the one it paid for.
+    expect([(await detail(original.id)).returned, bill.returned]).toEqual([60_000, 0]);
+    expect(bill.payments).toEqual([{ accountId: cashId, accountName: "Cash", accountType: "cash", amount: -40_000 }]);
   });
 
   it("a voided sale says so; a sale with no cashier on record has none", async () => {

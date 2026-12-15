@@ -83,9 +83,13 @@ export interface SaleDetail {
   /** Who made the sale, when known. */
   cashierName: string | null;
   /** Paisa per account (cash, bank, wallet) taken against this bill, in the order first used; negative = paid out. */
-  payments: { accountName: string; accountType: AccountType; amount: number }[];
+  payments: { accountId: string; accountName: string; accountType: AccountType; amount: number }[];
   /** Paisa of a return's credit used on this bill (an exchange). */
   exchangeCredit: number;
+  /** The return that credit came from, so an edit uses it again. */
+  exchangeReturn: { id: string; number: string } | null;
+  /** Paisa given back on returns against this bill (any method); a bill with a return can't be changed or deleted. */
+  returned: number;
   /** The customer's khata balance before this bill (+ = they owed us); null without a customer. */
   partyBalanceBefore: number | null;
   /** Paisa still owed on this bill after khata payments settled it (ledger/bill-matching); null for a walk-in or voided bill. */
@@ -213,6 +217,7 @@ export async function getSaleDetail(db: DbClient, input: GetSaleDetailInput): Pr
 
   const payments = await db
     .select({
+      accountId: accountLedger.accountId,
       accountName: accounts.name,
       accountType: accounts.type,
       amount: sql<number>`SUM(${accountLedger.amountDelta})`,
@@ -227,11 +232,16 @@ export async function getSaleDetail(db: DbClient, input: GetSaleDetailInput): Pr
     .orderBy(asc(min(accountLedger.createdAt)), asc(accounts.name));
 
   const [exchange] = await db
-    .select({ total: sql<number>`COALESCE(SUM(${saleReturns.total}), 0)` })
+    .select({ id: saleReturns.id, number: saleReturns.returnNumber, total: saleReturns.total })
     .from(saleReturns)
     .where(
       and(eq(saleReturns.businessId, input.businessId), eq(saleReturns.exchangeSaleId, sale.id), isNull(saleReturns.voidedAt)),
     );
+
+  const [returns] = await db
+    .select({ total: sql<number>`COALESCE(SUM(${saleReturns.total}), 0)` })
+    .from(saleReturns)
+    .where(and(eq(saleReturns.businessId, input.businessId), eq(saleReturns.saleId, sale.id), isNull(saleReturns.voidedAt)));
 
   // Everything on the khata before this bill was saved; never this bill's own entries, even backdated payments.
   let partyBalanceBefore: number | null = null;
@@ -274,9 +284,11 @@ export async function getSaleDetail(db: DbClient, input: GetSaleDetailInput): Pr
     paymentStatus: owed === null ? sale.paymentStatus : billPaymentStatus(owed.owed, sale.total - owed.returned),
     owed: owed?.owed ?? null,
     payments: payments
-      .map((p) => ({ accountName: p.accountName, accountType: p.accountType, amount: Number(p.amount) }))
+      .map((p) => ({ accountId: p.accountId, accountName: p.accountName, accountType: p.accountType, amount: Number(p.amount) }))
       .filter((p) => p.amount !== 0),
-    exchangeCredit: Number(exchange?.total ?? 0),
+    exchangeCredit: exchange?.total ?? 0,
+    exchangeReturn: exchange ? { id: exchange.id, number: exchange.number } : null,
+    returned: Number(returns?.total ?? 0),
     partyBalanceBefore,
     lines,
   };

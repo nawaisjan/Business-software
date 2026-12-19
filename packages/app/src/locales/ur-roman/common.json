@@ -147,9 +147,6 @@
     "now": "Sync now",
     "settings": "Online settings"
   },
-  "account": {
-    "menuFor": "{{name}} ka account menu"
-  },
   "salesTax": "Sales tax",
   "includesSalesTax": "Is mein sales tax {{amount}} shamil hai",
   "moreActions": "More actions",

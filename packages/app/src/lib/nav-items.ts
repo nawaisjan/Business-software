@@ -17,8 +17,8 @@ import type { Permission } from "@business-suite/core/client";
 /** The app's places: the side menu (desktop, tablets), the phone's tabs and its More page. */
 // Each entry shows only if the user's role grants its permission — the same map the main
 // process enforces (core/users/permissions.ts), so the menu never offers a refused action.
-// In the order of a shop's day: sell, then people and stock, then money and review (a line
-// between groups). Settings sits at the bottom with the account.
+// In the order of a shop's day: sell to customers, then buy and stock, then money and review (a
+// line between groups). Settings sits at the bottom with the account.
 export type NavItem = {
   to: string;
   labelKey: string;
@@ -26,6 +26,10 @@ export type NavItem = {
   end?: boolean;
   permission: Permission;
   group: number;
+  /** Opened from this place (its path) on the side menu, so it has no button of its own there. */
+  openedFrom?: string;
+  /** A shorter name for the narrow side menu. */
+  shortLabelKey?: string;
 };
 export const NAV_ITEMS: NavItem[] = [
   {
@@ -56,13 +60,14 @@ export const NAV_ITEMS: NavItem[] = [
     icon: Clock,
     permission: "shifts.manage",
     group: 1,
+    openedFrom: "/pos",
   },
   {
     to: "/customers",
     labelKey: "customers",
     icon: Users,
     permission: "parties.view",
-    group: 2,
+    group: 1,
   },
   {
     to: "/suppliers",
@@ -95,6 +100,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     to: "/cash-bank",
     labelKey: "cashBank",
+    shortLabelKey: "cash",
     icon: Wallet,
     permission: "accounts.manage",
     group: 3,

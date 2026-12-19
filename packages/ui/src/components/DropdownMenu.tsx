@@ -5,7 +5,8 @@ import { cn } from "../lib/cn";
 import { OnColor } from "./Button";
 
 export interface DropdownMenuItemProps {
-  onSelect?: () => void;
+  /** `event.preventDefault()` keeps the menu open. */
+  onSelect?: (event: Event) => void;
   asChild?: boolean;
   children: React.ReactNode;
   className?: string;

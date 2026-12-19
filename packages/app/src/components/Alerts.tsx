@@ -183,19 +183,17 @@ export function AlertsBell({ inBar }: { inBar?: boolean }) {
           className={
             inBar
               ? "relative flex h-11 w-11 items-center justify-center rounded-full text-white hover:bg-white/15"
-              : "relative flex w-full flex-col items-center gap-0.5 rounded-lg px-1 py-1.5 text-center text-white hover:bg-sidebar-hover [@media(max-height:900px)]:py-0.5"
+              : "relative flex h-9 flex-1 items-center justify-center rounded-lg text-white hover:bg-sidebar-hover"
           }
         >
           <Bell className="h-5 w-5 shrink-0" aria-hidden="true" />
-          {!inBar && <span className="text-micro">{t("title")}</span>}
           {items.length > 0 && (
             <span
               aria-hidden="true"
-              className={
-                inBar
-                  ? "absolute end-1 top-1 min-w-[1.125rem] rounded-full bg-white px-1 text-micro font-semibold tabular-nums text-accent-700"
-                  : "absolute end-3 top-0 min-w-[1.125rem] rounded-full bg-white px-1 text-micro font-semibold tabular-nums text-accent-700"
-              }
+              className={cn(
+                "absolute min-w-[1.125rem] rounded-full bg-white px-1 text-micro font-semibold tabular-nums text-accent-700",
+                inBar ? "end-1 top-1" : "end-0 top-0",
+              )}
             >
               {items.length}
             </span>

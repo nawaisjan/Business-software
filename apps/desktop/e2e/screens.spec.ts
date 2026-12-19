@@ -316,3 +316,78 @@ test("editing a partly paid sale keeps what was paid and what is owed", async ()
   await expect(page.locator("main")).toContainText("Partly paid");
   await expect(page.locator("main")).toContainText(/Still owed\s*Rs 250\.00/);
 });
+
+/** What the till says about its sync with the online shop, without a server. */
+async function pretendSync(status: { state: string; message?: string }) {
+  await app.evaluate(({ ipcMain }, s) => {
+    const online = {
+      mode: "online",
+      waiting: 0,
+      lastSyncedAt: Date.now(),
+      upload: null,
+      download: null,
+      received: 0,
+      server: "",
+    };
+    ipcMain.removeHandler("sync:status");
+    ipcMain.handle("sync:status", () => ({ ...online, message: null, ...s }));
+  }, status);
+  await reloadSignedIn(page);
+}
+
+test("side menu: fits without scrolling, keeps Shift under POS, and holds the account", async () => {
+  await resize(1366, 768);
+  await reloadSignedIn(page);
+  const menu = page.locator("nav").filter({ has: page.getByRole("link", { name: "POS" }) });
+  await go("#/shift");
+  await expect(menu.getByRole("link")).toHaveText([
+    "Home",
+    "POS",
+    "Sale",
+    "Customers",
+    "Suppliers",
+    "Items",
+    "Purchase",
+    "Expenses",
+    "Cash",
+    "Reports",
+  ]);
+  await expect(menu.getByRole("link", { name: "POS" })).toHaveClass(/bg-sidebar-active/);
+  for (const height of [900, 768, 600]) {
+    await resize(1366, height);
+    const places = menu.locator("div").first();
+    expect(await places.evaluate((el) => el.scrollHeight - el.clientHeight), `at ${height} px`).toBe(0);
+  }
+  await resize(1366, 768);
+  await settled();
+  await expect(menu).toHaveScreenshot("side-menu.png");
+
+  // All well: a dot, and the sync details inside the menu. A problem: the badge is back on the menu itself.
+  const settings = menu.getByRole("button", { name: "Settings" });
+  await pretendSync({ state: "synced" });
+  await expect(menu.getByText("Synced")).toHaveCount(0);
+  await settings.click();
+  await expect(page.getByRole("menu")).toContainText("Last synced at");
+  await expect(page.getByRole("menuitem")).toHaveText(["Sync now", "Shop settings", "Change PIN", "Log out"]);
+  await page.keyboard.press("Escape");
+  await pretendSync({ state: "problem", message: "The server said no" });
+  await expect(menu.getByRole("button", { name: "Sync problem" })).toBeVisible();
+
+  await settings.click();
+  await page.getByRole("menuitem", { name: "Shop settings" }).click();
+  await expect(page).toHaveURL(/#\/settings/);
+});
+
+test("side menu: a cashier can change their PIN and log out, but not open the shop's settings", async () => {
+  await page.evaluate(() => window.api.createUser({ name: "Bilal", role: "cashier", pin: "4321" }));
+  await reloadSignedIn(page);
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Log out" }).click();
+  await page.getByRole("button", { name: /Bilal/ }).click();
+  await page.keyboard.type("4321");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Sync now", "Change PIN", "Log out"]);
+  await page.getByRole("menuitem", { name: "Change PIN" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+});

@@ -147,9 +147,6 @@
     "now": "Sync now",
     "settings": "Online settings"
   },
-  "account": {
-    "menuFor": "Account menu for {{name}}"
-  },
   "salesTax": "Sales tax",
   "includesSalesTax": "Includes sales tax {{amount}}",
   "moreActions": "More actions",

@@ -147,9 +147,6 @@
     "now": "Sync now",
     "settings": "Online settings"
   },
-  "account": {
-    "menuFor": "{{name}} کا اکاؤنٹ مینو"
-  },
   "salesTax": "سیلز ٹیکس",
   "includesSalesTax": "اس میں سیلز ٹیکس {{amount}} شامل ہے",
   "moreActions": "More actions",

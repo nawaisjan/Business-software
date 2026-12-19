@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Cloud, CloudOff, RefreshCw } from "lucide-react";
-import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, cn } from "@business-suite/ui";
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, cn } from "@business-suite/ui";
 import type { SyncStatus } from "@business-suite/api";
 import { useHost, useOnline } from "../lib/host";
 import { formatTimeLabel } from "../lib/date-range";
@@ -42,14 +42,11 @@ function syncLabel(status: SyncStatus, t: (key: string, values?: Record<string, 
   return t(`sync.state.${status.state}`);
 }
 
-/** Desktop: the till's sync, only once the shop is online. Opens the details with "Sync now". */
-function TillSyncBadge({ className }: { className?: string }) {
-  const { t } = useTranslation("common");
-  const { data: status, refetch } = useSyncStatus();
+/** Nothing to look at: saved online, or saving the last few changes right now. */
+const syncFine = (status: SyncStatus) => (status.state === "synced" || status.state === "syncing") && !status.upload;
+
+function useSyncNow(refetch: () => Promise<unknown>) {
   const [busy, setBusy] = React.useState(false);
-  if (!status || status.mode !== "online") return null;
-  const bad = status.state === "problem" || status.state === "removed";
-  const Icon = bad ? AlertTriangle : status.state === "offline" ? CloudOff : status.state === "syncing" ? RefreshCw : Cloud;
   async function syncNow() {
     setBusy(true);
     try {
@@ -59,6 +56,32 @@ function TillSyncBadge({ className }: { className?: string }) {
       setBusy(false);
     }
   }
+  return { busy, syncNow };
+}
+
+/** What went wrong, when it last synced and what still waits. */
+function SyncDetails({ status }: { status: SyncStatus }) {
+  const { t } = useTranslation("common");
+  return (
+    <>
+      {status.message && <p className="text-caption text-danger-700">{status.message}</p>}
+      <p className="text-caption text-neutral-600">
+        {status.lastSyncedAt ? t("sync.lastSynced", { time: formatTimeLabel(status.lastSyncedAt) }) : t("sync.neverSynced")}
+        {" · "}
+        {t("sync.waiting", { count: status.waiting })}
+      </p>
+    </>
+  );
+}
+
+/** Desktop: the till's sync, only once the shop is online. Opens the details with "Sync now". */
+function TillSyncBadge({ className, onlyProblems }: { className?: string; onlyProblems?: boolean }) {
+  const { t } = useTranslation("common");
+  const { data: status, refetch } = useSyncStatus();
+  const { busy, syncNow } = useSyncNow(refetch);
+  if (!status || status.mode !== "online" || (onlyProblems && syncFine(status))) return null;
+  const bad = status.state === "problem" || status.state === "removed";
+  const Icon = bad ? AlertTriangle : status.state === "offline" ? CloudOff : status.state === "syncing" ? RefreshCw : Cloud;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -89,12 +112,7 @@ function TillSyncBadge({ className }: { className?: string }) {
       <DropdownMenuContent align="start" className="w-80 p-3">
         <div className="flex flex-col gap-2 text-body">
           <p className="font-medium text-neutral-900">{syncLabel(status, t)}</p>
-          {status.message && <p className="text-caption text-danger-700">{status.message}</p>}
-          <p className="text-caption text-neutral-600">
-            {status.lastSyncedAt ? t("sync.lastSynced", { time: formatTimeLabel(status.lastSyncedAt) }) : t("sync.neverSynced")}
-            {" · "}
-            {t("sync.waiting", { count: status.waiting })}
-          </p>
+          <SyncDetails status={status} />
           <div className="flex items-center justify-between gap-2">
             <Link to="/settings/online" className="text-caption font-medium text-accent-700 hover:underline">
               {t("sync.settings")}
@@ -110,12 +128,21 @@ function TillSyncBadge({ className }: { className?: string }) {
 }
 
 /** Web: whether the server answers. Desktop: its sync with the shop online, once it is online. */
-/** `inBar`: on the phone's coloured top bar. */
-export function ConnectionBadge({ className, inBar }: { className?: string; inBar?: boolean }) {
+/** `inBar`: on the phone's coloured top bar. `onlyProblems`: nothing while all is well (the side menu, which has its dot). */
+export function ConnectionBadge({
+  className,
+  inBar,
+  onlyProblems,
+}: {
+  className?: string;
+  inBar?: boolean;
+  onlyProblems?: boolean;
+}) {
   const { t } = useTranslation("common");
   const { connection } = useHost();
   const online = useOnline();
-  if (!connection) return <TillSyncBadge className={className} />;
+  if (!connection) return <TillSyncBadge className={className} onlyProblems={onlyProblems} />;
+  if (onlyProblems && online) return null;
   const Icon = online ? Cloud : CloudOff;
   return (
     <span
@@ -136,6 +163,61 @@ export function ConnectionBadge({ className, inBar }: { className?: string; inBa
       <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       {online ? t("connection.online") : t("connection.offline")}
     </span>
+  );
+}
+
+/** The connection in a word and whether all is well; null on a computer that works without the online shop. */
+export function useConnectionSummary(): { label: string; fine: boolean } | null {
+  const { t } = useTranslation("common");
+  const { connection } = useHost();
+  const online = useOnline();
+  const { data: status } = useSyncStatus();
+  if (connection) return { label: t(online ? "connection.online" : "connection.offline"), fine: online };
+  if (status?.mode !== "online") return null;
+  return { label: syncLabel(status, t), fine: syncFine(status) };
+}
+
+export function ConnectionDot({ fine, className }: { fine: boolean; className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn("h-2 w-2 shrink-0 rounded-full", fine ? "bg-success-500" : "bg-danger-600", className)}
+    />
+  );
+}
+
+/** The connection inside the side menu's Settings menu; on the desktop also the last sync and "Sync now". */
+export function ConnectionMenuSection() {
+  const { t } = useTranslation("common");
+  const { kind } = useHost();
+  const summary = useConnectionSummary();
+  const { data: status, refetch } = useSyncStatus();
+  const { busy, syncNow } = useSyncNow(refetch);
+  if (!summary) return null;
+  const till = kind === "desktop" ? status : undefined;
+  return (
+    <>
+      <div className="flex flex-col gap-0.5 px-3 pb-2" aria-live="polite">
+        <p className="flex items-center gap-2 text-caption text-neutral-700">
+          <ConnectionDot fine={summary.fine} />
+          {summary.label}
+        </p>
+        {till && <SyncDetails status={till} />}
+      </div>
+      {till && (
+        <DropdownMenuItem
+          disabled={busy || till.state === "removed"}
+          onSelect={(e) => {
+            // Stays open, so the new sync time is seen.
+            e.preventDefault();
+            void syncNow();
+          }}
+        >
+          <RefreshCw className={cn("h-4 w-4 text-neutral-400", busy && "motion-safe:animate-spin")} aria-hidden="true" />
+          {t("sync.now")}
+        </DropdownMenuItem>
+      )}
+    </>
   );
 }
 

@@ -404,3 +404,21 @@ test("a stock keeper's bell lists low stock", async () => {
   await page.getByRole("menuitem", { name: /low/i }).click();
   await expect(page).toHaveURL(/#\/items$/);
 });
+
+test("Items figures: staff without reports see the counts, not the stock's value; the owner sees both", async () => {
+  const main = page.locator("main");
+  await expect(main).toContainText(/Items\s*9/);
+  await expect(main).not.toContainText("Couldn't load this");
+  await expect(main).not.toContainText("Stock value");
+  await settled();
+  await expect(page).toHaveScreenshot("items-stock-keeper-1366.png");
+  // The counts still filter the list.
+  await main.getByRole("button", { name: /^Out of stock/ }).click();
+  await expect(page.getByRole("row", { name: /Nimko/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Green Tea/ })).toHaveCount(0);
+
+  await page.evaluate(() => window.api.logout());
+  await reloadSignedIn(page);
+  await go("#/items");
+  await expect(main).toContainText("Stock value");
+});

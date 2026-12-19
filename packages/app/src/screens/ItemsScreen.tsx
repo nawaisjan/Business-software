@@ -36,7 +36,7 @@ import {
 import { RowMenu } from "../components/RowMenu";
 import { formatMoney } from "@business-suite/types";
 import type { ItemWithStock } from "@business-suite/core";
-import { HS_CODE_PATTERN, packBreakdown, stockStatus } from "@business-suite/core/client";
+import { HS_CODE_PATTERN, packBreakdown, stockStatus, stockTotals } from "@business-suite/core/client";
 import { csvMoney } from "../lib/csv";
 import { downloadTable, type TableFormat } from "../lib/spreadsheet";
 import { ExportMenu } from "../components/ExportMenu";
@@ -90,6 +90,7 @@ export function ItemsScreen() {
   const canManageItems = useCan("items.manage");
   const canAdjustStock = useCan("inventory.adjust");
   const canSeeCosts = useCan("costs.view");
+  const canSeeReports = useCan("reports.view");
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -172,9 +173,11 @@ export function ItemsScreen() {
     setSelected(new Set());
   }, [search, branchId, view, categoryId, brandId, stockFilter, pageSize, showShared, missingHs]);
 
+  // The figures count every item, whatever is searched: the same list (and cache) as before a search.
   const summaryQuery = useQuery({
-    queryKey: ["reports", "stock-summary", branchId],
-    queryFn: () => window.api.getStockSummary(branchId),
+    queryKey: ["items", "", branchId, "active"],
+    queryFn: () => window.api.listItems(undefined, { branchView: true, branchId, deleted: false }),
+    select: (all) => stockTotals(all.filter((i) => !i.isService)),
   });
 
   const packs = useItemPacks();
@@ -248,9 +251,11 @@ export function ItemsScreen() {
   const summaryCard = (
     <QueryView query={summaryQuery} loading={<Skeleton className="h-28 w-full rounded-xl" />} compact>
       {(summary) => (
-        <StatCard className="max-sm:grid-cols-2 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          className={canSeeReports ? "max-sm:grid-cols-2 sm:grid-cols-2 lg:grid-cols-4" : "max-sm:grid-cols-3 sm:grid-cols-3"}
+        >
           <Stat tile label={t("items:summary.totalItems")} value={summary.totalItems} />
-          <Stat tile label={t("items:summary.inventoryValue")} value={formatMoney(summary.totalStockValue)} />
+          {canSeeReports && <Stat tile label={t("items:summary.inventoryValue")} value={formatMoney(summary.totalStockValue)} />}
           {stockCell("low", t("items:summary.lowStockAlerts"), summary.lowStockCount)}
           {stockCell("out", t("items:summary.criticalStock"), summary.criticalStockCount)}
         </StatCard>

@@ -10,3 +10,23 @@ export function stockStatus(stock: number, reorderLevel: number | null | undefin
   if (stock <= 0) return "out";
   return reorderLevel != null && stock <= reorderLevel ? "low" : "ok";
 }
+
+export interface StockTotals {
+  totalItems: number;
+  totalStockValue: number;
+  lowStockCount: number;
+  criticalStockCount: number;
+}
+
+/** The figures over a list of items (Items, the stock summary report). Services have no stock: leave them out first. */
+export function stockTotals(
+  items: readonly { currentStock: number; minStockAlert: number | null; stockValue: number }[],
+): StockTotals {
+  const statuses = items.map((i) => stockStatus(i.currentStock, i.minStockAlert));
+  return {
+    totalItems: items.length,
+    totalStockValue: items.reduce((sum, i) => sum + i.stockValue, 0),
+    lowStockCount: statuses.filter((s) => s === "low").length,
+    criticalStockCount: statuses.filter((s) => s === "out").length,
+  };
+}

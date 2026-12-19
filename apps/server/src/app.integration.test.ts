@@ -157,6 +157,26 @@ describe("server (integration, MariaDB)", () => {
       expect(logged).toHaveLength(1);
     });
 
+    it("notifications: a stock keeper gets stock alerts only, no money, and nothing is logged as refused", async () => {
+      const owner = await signUp();
+      const o = { device: owner.deviceToken, session: owner.sessionToken };
+      await result("itemsCreate", [{ name: "Panadol", salePrice: 35, openingStock: 1, minStockAlert: 5 }], o);
+      const party = await result("partiesCreate", [{ name: "Ali", type: "customer", openingBalance: 0 }], o);
+      await result(
+        "chequesRecord",
+        [{ partyId: party.id, direction: "in", number: "7", bank: "HBL", amount: 100, chequeDate: Date.now() + 86_400_000 }],
+        o,
+      );
+      const keeper = await result("usersCreate", [{ name: "Asif", role: "stock_keeper", pin: "2222" }], o);
+      const login = await api("usersVerifyPin", [{ userId: keeper.id, pin: "2222" }], { device: owner.deviceToken });
+      const k = { device: owner.deviceToken, session: login.headers["x-session-token"] as string };
+
+      expect(await result("alertsList", [], k)).toEqual({ lowStock: { count: 1, out: 0 } });
+      expect(await db.select().from(auditLog).where(eq(auditLog.action, "access.denied"))).toHaveLength(0);
+      // Still only for someone who has logged in.
+      expect((await api("alertsList", [], { device: owner.deviceToken })).statusCode).toBe(403);
+    });
+
     it("refuses a cashier's discount or lower price, logs it, and lets the owner give one", async () => {
       const owner = await signUp();
       const o = { device: owner.deviceToken, session: owner.sessionToken };

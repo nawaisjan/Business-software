@@ -391,3 +391,16 @@ test("side menu: a cashier can change their PIN and log out, but not open the sh
   await page.getByRole("menuitem", { name: "Change PIN" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
 });
+
+test("a stock keeper's bell lists low stock", async () => {
+  await page.evaluate(() => window.api.logout());
+  await reloadSignedIn(page);
+  await page.evaluate(() => window.api.createUser({ name: "Sadiq", role: "stock_keeper", pin: "4321" }));
+  await page.reload();
+  await page.getByRole("button", { name: /Sadiq/ }).click();
+  await page.keyboard.type("4321");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: /notification|need/i }).click();
+  await page.getByRole("menuitem", { name: /low/i }).click();
+  await expect(page).toHaveURL(/#\/items$/);
+});

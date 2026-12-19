@@ -526,7 +526,8 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>, 
       const allowed: [AlertKind, Permission][] = [
         ["low_stock", "items.view"],
         ["overdue", "reports.view"],
-        ["cheques", "parties.view"],
+        // Money, so not for the godown (a stock keeper has parties.view for suppliers).
+        ["cheques", "dashboard.view"],
         ["transfers", "inventory.adjust"],
         // Whoever may delete bills is told when staff do (plans/research/bills.md "Deleted bills").
         ["deleted_bills", "sales.void"],

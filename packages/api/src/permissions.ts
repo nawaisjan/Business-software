@@ -17,7 +17,7 @@ export const CHANNEL_PERMISSIONS: Record<ChannelName, ChannelAccess> = {
   authLogout: "public",
   dashboardSummary: "dashboard.view",
   dashboardOverview: "costs.view",
-  alertsList: "dashboard.view", // each type is then filtered by what the user may see
+  alertsList: "authenticated", // everyone has the bell; each type is then filtered by what the user may see
 
   partiesList: "parties.view",
   partiesCreate: "parties.manage",

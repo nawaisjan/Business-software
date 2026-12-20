@@ -16,6 +16,7 @@ import {
   type ScannerReceive,
   type ScannerSession,
   type ConnectResponse,
+  type Contact,
   type JoinShopInput,
   type JoinShopResult,
   type LinkCheck,
@@ -113,25 +114,28 @@ class ServerError extends Error {
   }
 }
 
-async function request(url: string, body: unknown, headers: Record<string, string> = {}): Promise<Response> {
+async function request(url: string, body: unknown, headers: Record<string, string> = {}, timeoutMs = 60_000): Promise<Response> {
   try {
     return await fetch(SERVER + url, {
       method: "POST",
       headers: { "content-type": "application/json", [APP_VERSION_HEADER]: app.getVersion(), ...headers },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(60_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch {
     throw new OfflineError("Can't reach the shop online. Check the internet connection and try again.");
   }
 }
 
-async function post<T>(url: string, body: unknown, headers: Record<string, string> = {}): Promise<T> {
-  const res = await request(url, body, headers);
+async function post<T>(url: string, body: unknown, headers: Record<string, string> = {}, timeoutMs?: number): Promise<T> {
+  const res = await request(url, body, headers, timeoutMs);
   const json = (await res.json().catch(() => ({}))) as T & { error?: string; code?: string };
   if (!res.ok) throw new ServerError(json.error ?? `The server answered ${res.status}.`, res.status, json.code);
   return json;
 }
+
+/** How to reach us, as set in our Admin panel; for any computer, online shop or not. Quick, since someone waits for it. */
+export const askContact = () => post<Contact>(AUTH_PATHS.contact, {}, {}, 4_000);
 
 const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 

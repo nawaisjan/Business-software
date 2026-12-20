@@ -3,6 +3,7 @@ import { createTestDb } from "@business-suite/core/test-utils";
 import { completeOnboarding, createUser, newPinHelpKeys, readPinHelp, type Db } from "@business-suite/core";
 import { auditLog } from "@business-suite/db/schema-mysql";
 import { createService, type AskedPinHelp, type PlatformHandlers, type Session } from "@business-suite/api/service";
+import type { PinHelpRequest } from "@business-suite/api";
 import { shop } from "./test-client";
 
 /** "Forgot PIN" with our help, through the shared service as a shop's computer runs it (its file kept in memory here). */
@@ -22,17 +23,22 @@ describe("PIN help on a computer (integration)", () => {
     ownerId = owner.id;
     saved = null;
     service = createService(db, platform, {
-      pinHelp: { publicKey: keys.publicKey, whatsApp: "", read: () => saved, write: (asked) => void (saved = asked) },
+      pinHelp: {
+        publicKey: keys.publicKey,
+        whatsApp: async () => "923001234567",
+        read: () => saved,
+        write: (asked) => void (saved = asked),
+      },
     });
   });
-  const ask = (userId = ownerId) =>
-    service.call("usersAskPinHelp", session, null, [userId]) as Promise<{ message: string; expiresAt: number }>;
+  const ask = (userId = ownerId) => service.call("usersAskPinHelp", session, null, [userId]) as Promise<PinHelpRequest>;
   const recover = (code: string) =>
     service.call("usersRecoverWithHelp", session, null, [{ userId: ownerId, code, newPin: "8888" }]);
   const login = (pin: string) => service.call("usersVerifyPin", session, null, [{ userId: ownerId, pin }]);
 
   it("the code we read from the message sets a new PIN, once, and doesn't log in", async () => {
-    const { message } = await ask();
+    const { message, whatsApp } = await ask();
+    expect(whatsApp).toBe("923001234567");
     const { code, ...about } = readPinHelp(keys.privateKey, message);
     expect(about).toMatchObject({ shopName: "Ali Crockery", ownerName: "Aslam", businessId: session.context!.business.id });
     expect(JSON.stringify(saved)).not.toContain(code);

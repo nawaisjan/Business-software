@@ -470,8 +470,8 @@ export type AskedPinHelp = PendingPinHelp & { message: string };
 export interface PinHelpDesk {
   /** Our public key: only our Admin panel reads the messages (core users/pin-help.ts). */
   publicKey: string;
-  /** Our WhatsApp number, or "". */
-  whatsApp: string;
+  /** Our WhatsApp number (set in the Admin panel), or "" when this computer never heard it. */
+  whatsApp(): Promise<string>;
   read(): AskedPinHelp | null;
   write(asked: AskedPinHelp | null): void;
 }
@@ -2347,7 +2347,7 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>, 
           null,
         );
       }
-      return { message: asked.message, whatsApp: desk.whatsApp, expiresAt: asked.askedAt + PIN_HELP_VALID_MS };
+      return { message: asked.message, whatsApp: await desk.whatsApp(), expiresAt: asked.askedAt + PIN_HELP_VALID_MS };
     },
 
     usersRecoverWithHelp: async (s, input: RecoverPinInput) => {

@@ -198,4 +198,5 @@ export async function registerIpcHandlers(db: DbClient) {
     ipcMain.handle(API_CHANNELS[channel], (event, ...args) => service.call(channel, session, event, args));
   }
   sync.start();
+  void pinHelp.whatsApp(); // remembered now, for a day without internet
 }

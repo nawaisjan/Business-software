@@ -33,11 +33,12 @@ export interface SilentPrintOptions {
  *   and the owner stopped that (it works on its own, "Put online again" picks up where it stopped);
  *   "browser": the web app.
  * - state: synced, syncing, offline (can't reach the server, keeps working), problem (sync stopped:
- *   `message` says why), removed (the owner removed this till).
+ *   `message` says why), paused (the shop is stopped, not paid: sends again by itself once it's open),
+ *   removed (the owner removed this till).
  */
 export interface SyncStatus {
   mode: "local" | "online" | "stopped" | "browser";
-  state: "synced" | "syncing" | "offline" | "problem" | "removed";
+  state: "synced" | "syncing" | "offline" | "problem" | "paused" | "removed";
   /** Changes made here that haven't reached the server yet. */
   waiting: number;
   lastSyncedAt: number | null;
@@ -49,6 +50,14 @@ export interface SyncStatus {
   /** Grows each time changes made elsewhere arrive, so open screens can refresh. */
   received: number;
   server: string;
+}
+
+/** "I don't have my code": the message the owner sends us on WhatsApp, and until when our code for it works. */
+export interface PinHelpRequest {
+  message: string;
+  /** Our WhatsApp number, or "" (the owner picks the chat). */
+  whatsApp: string;
+  expiresAt: number;
 }
 
 /** The owner's online login for a shop that worked offline. */

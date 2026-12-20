@@ -3,13 +3,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { Check, CircleAlert, CircleDashed, Copy, Loader2, X } from "lucide-react";
-import { Button, Card, CardHeader, CardTitle, ConfirmDialog, Input, SkeletonCard, cn } from "@business-suite/ui";
+import { Button, Card, CardHeader, CardTitle, ConfirmDialog, Input, SkeletonCard, cn, useCopy } from "@business-suite/ui";
 import { FBR_TEST_SCENARIOS, type FbrTestResult, type FbrTestScenario } from "@business-suite/core/client";
 import type { BusinessProfile, FbrSetup } from "@business-suite/core";
 import type { FbrEnv, FbrMode } from "@business-suite/types";
 import { QueryView } from "./QueryStates";
 import { useHost } from "../lib/host";
-import { useCopy } from "../lib/use-copy";
 import { ipcErrorMessage } from "../lib/errors";
 import { useErrorToast } from "../lib/use-error-toast";
 

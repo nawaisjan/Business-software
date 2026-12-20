@@ -5,6 +5,7 @@ import { AppCommandPalette, usePaletteHotkey } from "./AppCommandPalette";
 import { OfflineBanner } from "./ConnectionStatus";
 import { UpdateBanner } from "./UpdateBanner";
 import { useIsFullScreen } from "../lib/full-screen";
+import { ShopBanner } from "./ShopBanner";
 import { PhoneTabBar, PhoneTopBar, QuickAddButton, usePhoneTabsShown, useQuickAddShown } from "./PhoneNav";
 import { SideMenu } from "./SideMenu";
 
@@ -34,6 +35,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         >
           <OfflineBanner />
           <UpdateBanner />
+          {!fullScreen && <ShopBanner />}
           {children}
         </main>
         {quickAddShown && <QuickAddButton />}

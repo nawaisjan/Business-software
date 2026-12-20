@@ -9,6 +9,7 @@ import type {
   ScannerPushResult,
   ScannerReceive,
   ScannerSession,
+  ShopStanding,
   SyncStatus,
 } from "@business-suite/api";
 import type { PlatformChannel } from "@business-suite/api/service";
@@ -29,6 +30,7 @@ export function createBrowserPlatform(account: {
   signUp: (input: CompleteOnboardingInput) => Promise<CompleteOnboardingResult>;
   createPairingCode: (input: PairingCodeInput) => Promise<PairingCode>;
   approveLink: (input: LinkApproveInput) => Promise<void>;
+  standing: () => Promise<ShopStanding>;
   startPhoneScanner: () => Promise<ScannerSession>;
   receivePhoneScans: (id: string) => Promise<ScannerReceive>;
   stopPhoneScanner: (id: string) => Promise<void>;
@@ -58,6 +60,7 @@ export function createBrowserPlatform(account: {
     // The browser always loads the newest web app.
     appUpdateStatus: async () => ({ state: "none" }) as const,
     appUpdateInstall: onlyOnComputer,
+    shopStanding: account.standing,
     // The browser works on the server itself: nothing to sync, so no badge.
     syncStatus: async () => BROWSER_SYNC,
     syncNow: async () => BROWSER_SYNC,

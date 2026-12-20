@@ -7,7 +7,13 @@ import { useTranslation } from "react-i18next";
 import { MessageCircle, Undo2 } from "lucide-react";
 import { Button, Input, Card, useToast } from "@business-suite/ui";
 import { toPaisa } from "@business-suite/types";
-import { billProfit, calculateInvoiceTotals, pricedPerPack, type CreateSaleInput } from "@business-suite/core/client";
+import {
+  billProfit,
+  calculateInvoiceTotals,
+  pricedPerPack,
+  type CreateSaleInput,
+  whatsAppUrl,
+} from "@business-suite/core/client";
 import { BillLines } from "../components/BillLines";
 import { LineCostTip, useCostTip } from "../components/LineCostTip";
 import { PhoneSaveBar } from "../components/PhoneActionBar";
@@ -27,7 +33,7 @@ import { HeldBills } from "../components/HeldBills";
 import { PaymentTenders, usePaymentTenders, type ExchangeCredit, type Tender } from "../components/PaymentTenders";
 import { WarehousePicker } from "../components/BillPickers";
 import { invalidateBusinessData } from "../lib/invalidate";
-import { billWhatsAppText, whatsAppUrl } from "../lib/whatsapp";
+import { billWhatsAppText } from "../lib/whatsapp";
 import { factorOf, withDisplayQty, withPack, unitOf, withUnit, type PackedLine } from "../lib/line-packs";
 import {
   BillChargesField,

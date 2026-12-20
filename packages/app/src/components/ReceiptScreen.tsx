@@ -3,11 +3,12 @@ import { useTranslation } from "react-i18next";
 import { Printer, Check, CircleCheck, MessageCircle } from "lucide-react";
 import { Button, Kbd } from "@business-suite/ui";
 import { formatMoney, type PrinterType } from "@business-suite/types";
+import { whatsAppUrl } from "@business-suite/core/client";
 import type { Bill } from "../lib/bill";
 import { ReceiptView } from "./ReceiptView";
 import { usePrint } from "../lib/printing";
 import { useHotkey } from "../lib/use-hotkey";
-import { billWhatsAppText, whatsAppUrl } from "../lib/whatsapp";
+import { billWhatsAppText } from "../lib/whatsapp";
 import { useErrorToast } from "../lib/use-error-toast";
 
 /**

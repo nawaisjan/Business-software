@@ -6,6 +6,7 @@ import { MessageCircle } from "lucide-react";
 import { Button, Skeleton, SkeletonRows, useToast } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
 import type { PartyStatementResult, PartyWithBalance } from "@business-suite/core";
+import { whatsAppUrl } from "@business-suite/core/client";
 import { DocumentShell } from "../../components/DocumentShell";
 import { DocumentHeader, PaymentDetailsBlock } from "../../components/DocumentHeader";
 import { DateRangeFields } from "../../components/ListToolbar";
@@ -14,7 +15,6 @@ import { formatDateLabel, type DateRange } from "../../lib/date-range";
 import { ledgerTypeLabel } from "../../lib/ledger-labels";
 import { usePrintBusiness } from "../../lib/use-print-business";
 import { useErrorToast } from "../../lib/use-error-toast";
-import { whatsAppUrl } from "../../lib/whatsapp";
 
 const DOCUMENT_SKELETON = (
   <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 rounded-lg border border-neutral-200 bg-white p-10">

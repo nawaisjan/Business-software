@@ -1,6 +1,6 @@
 import { and, asc, eq, gt, isNull, sql } from "drizzle-orm";
 import { branches, devices, users } from "@business-suite/db/schema-mysql";
-import type { Device } from "@business-suite/db";
+import type { Device, User } from "@business-suite/db";
 import { ownerLogins, deviceTokens, authSessions, pairingCodes, linkRequests } from "@business-suite/db/server";
 import type { MysqlDbClient } from "@business-suite/db/mysql";
 import {
@@ -12,6 +12,7 @@ import {
   verifyPassword,
   verifyUserPin,
   recordAudit,
+  replaceOwnerPin,
   toSafeUser,
   withTransaction,
   assertPermission,
@@ -23,9 +24,19 @@ import {
   passwordSchema,
   type Login,
 } from "@business-suite/core";
-import type { AuthErrorCode, ConnectResponse, Credentials, LinkCheck, LinkStart } from "@business-suite/api";
+import {
+  AUTH_ERROR_CODES,
+  type AuthErrorCode,
+  type ConnectResponse,
+  type Credentials,
+  type LinkCheck,
+  type LinkStart,
+} from "@business-suite/api";
 import { seedBusiness } from "@business-suite/sync/server";
 import type { GoOnlineRequest, GoOnlineResponse } from "@business-suite/sync";
+import { findLink, useUpLink } from "./one-time-links";
+import { isStopped, openTrial } from "./shops/standing";
+import { lockedUntilAfter, waitText } from "./lockout";
 import { hashToken, newPairingCode, newToken, normalizePairingCode } from "./tokens";
 
 /**
@@ -37,8 +48,6 @@ import { hashToken, newPairingCode, newToken, normalizePairingCode } from "./tok
 export const SESSION_IDLE_MS = 12 * 60 * 60_000;
 export const SESSION_MAX_MS = 7 * 24 * 60 * 60_000;
 export const PAIRING_CODE_TTL_MS = 10 * 60_000;
-/** Wrong passwords allowed before the first lockout (then 30 s, doubling, capped at 15 min). */
-export const PASSWORD_ATTEMPTS_BEFORE_LOCK = 5;
 /** A session's idle clock is refreshed at most this often (not a write per request). */
 const TOUCH_EVERY_MS = 60_000;
 
@@ -57,6 +66,20 @@ export class AuthError extends Error {
 
 const WRONG_LOGIN = "That login and password don't match.";
 
+const STOPPED = "Your shop's online use is paused. Pay to open it again. Nothing is lost.";
+
+/**
+ * Refuses a shop that is stopped (not paid). If that can't be found out, the shop keeps working: a
+ * fault of ours must never close a shop.
+ */
+export async function assertOpen(db: MysqlDbClient, businessId: string): Promise<void> {
+  const stopped = await isStopped(db, businessId).catch((error: unknown) => {
+    console.error("Couldn't check whether the shop is stopped:", error);
+    return false;
+  });
+  if (stopped) throw new AuthError(STOPPED, 403, AUTH_ERROR_CODES.shopStopped);
+}
+
 /** What an authenticated request carries. */
 export interface Caller {
   /** `browser`: signed in from a browser, where staff of any branch log in (at their own branch). */
@@ -70,19 +93,20 @@ export interface Caller {
 const asCore = (db: MysqlDbClient) => db as unknown as Db;
 const deviceView = (d: Device) => ({ id: d.id, code: d.code, name: d.name });
 
-function loginOrThrow(input: unknown): Login {
+export function loginOrThrow(input: unknown): Login {
   const login = parseLogin(input);
   if (!login) throw new AuthError("Enter a mobile number (03xx xxxxxxx) or an email address.", 400);
   return login;
 }
 
-function passwordOrThrow(input: unknown): string {
+export function passwordOrThrow(input: unknown): string {
   const parsed = passwordSchema.safeParse(input);
   if (!parsed.success) throw new AuthError(parsed.error.issues[0]!.message, 400);
   return parsed.data;
 }
 
-const loginWhere = (login: Login) => (login.email ? eq(ownerLogins.email, login.email) : eq(ownerLogins.phone, login.phone!));
+export const loginWhere = (login: Login) =>
+  login.email ? eq(ownerLogins.email, login.email) : eq(ownerLogins.phone, login.phone!);
 
 async function contextOf(db: MysqlDbClient, businessId: string, deviceId: string): Promise<AppContext> {
   const context = await getBusinessContext(asCore(db), businessId, deviceId);
@@ -118,7 +142,7 @@ async function startSession(
   return token;
 }
 
-async function audit(db: MysqlDbClient, entry: Parameters<typeof recordAudit>[1]) {
+export async function audit(db: MysqlDbClient, entry: Parameters<typeof recordAudit>[1]) {
   try {
     await recordAudit(asCore(db), entry);
   } catch (err) {
@@ -126,13 +150,11 @@ async function audit(db: MysqlDbClient, entry: Parameters<typeof recordAudit>[1]
   }
 }
 
-const lockDurationMs = (failed: number) => Math.min(30_000 * 2 ** (failed - PASSWORD_ATTEMPTS_BEFORE_LOCK), 15 * 60_000);
-const waitText = (ms: number) => (ms < 60_000 ? `${Math.ceil(ms / 1000)} seconds` : `${Math.ceil(ms / 60_000)} minutes`);
-
 /** A new shop on the server: the business (same setup as the desktop), the owner's login, and this browser as its first device. */
 export async function signUp(
   db: MysqlDbClient,
-  input: { login: unknown; password: unknown; onboarding: CompleteOnboardingInput; deviceName?: unknown },
+  input: { login: unknown; password: unknown; onboarding: CompleteOnboardingInput; deviceName?: unknown; invite?: unknown },
+  onTrial = false,
 ): Promise<Credentials> {
   const login = loginOrThrow(input.login);
   const passwordHash = await hashPassword(passwordOrThrow(input.password));
@@ -148,6 +170,10 @@ export async function signUp(
       name: deviceName(input.deviceName, "Web browser"),
     });
     await tx.insert(ownerLogins).values({ businessId: context.business.id, userId: owner.id, ...login, passwordHash });
+    if (onTrial) await openTrial(tx, context.business.id);
+    // From our team's link: it has done its work. (An old link doesn't stop anyone from signing up.)
+    const invite = await findLink(tx, "shopInvite", input.invite, { lock: true });
+    if (invite) await useUpLink(tx, invite.id);
     return {
       context,
       owner,
@@ -185,7 +211,7 @@ export async function signUp(
  * business, branches, its own device row and the owner; they are written with their ids, the
  * owner gets this login and the till its device token. The rest of the shop follows by push.
  */
-export async function goOnline(db: MysqlDbClient, input: GoOnlineRequest): Promise<GoOnlineResponse> {
+export async function goOnline(db: MysqlDbClient, input: GoOnlineRequest, onTrial = false): Promise<GoOnlineResponse> {
   const login = loginOrThrow(input.login);
   const passwordHash = await hashPassword(passwordOrThrow(input.password));
   const one = (table: string) => {
@@ -208,6 +234,7 @@ export async function goOnline(db: MysqlDbClient, input: GoOnlineRequest): Promi
   const sync = { businessId, deviceId: String(device.id), deviceCode: String(device.code) };
   const deviceToken = await seedBusiness(db, sync, rows, async (tx) => {
     await tx.insert(ownerLogins).values({ businessId, userId: String(owner.id), ...login, passwordHash });
+    if (onTrial) await openTrial(tx, businessId);
     const [till] = await tx.select().from(devices).where(eq(devices.id, sync.deviceId));
     return issueDeviceToken(tx, till as Device, "till");
   }).catch((err: unknown) => {
@@ -269,7 +296,7 @@ export async function signIn(
   };
 }
 
-/** The owner's password (locked for a while after repeated wrong ones): signing in a browser or a new till. */
+/** The owner's login and password: signing in a browser or a new till. */
 async function checkOwnerPassword(
   db: MysqlDbClient,
   input: { login?: unknown; password?: unknown },
@@ -284,14 +311,25 @@ async function checkOwnerPassword(
     await verifyPassword(password, await DUMMY_HASH);
     throw new AuthError(WRONG_LOGIN);
   }
+  return { record, owner: await checkPassword(db, record, password, WRONG_LOGIN, deviceCode, now) };
+}
+
+/** The password of an owner's login, locked for a while after repeated wrong ones. */
+async function checkPassword(
+  db: MysqlDbClient,
+  record: typeof ownerLogins.$inferSelect,
+  password: string,
+  wrong: string,
+  deviceCode: string | undefined,
+  now: number,
+): Promise<User> {
   if (record.lockedUntil != null && record.lockedUntil > now) {
     throw new AuthError(`Too many wrong passwords. Try again in ${waitText(record.lockedUntil - now)}.`, 423);
   }
 
   const owner = (await db.select().from(users).where(eq(users.id, record.userId)).limit(1))[0];
   if (!owner || !(await verifyPassword(password, record.passwordHash))) {
-    const failedAttempts = record.failedAttempts + 1;
-    const lockedUntil = failedAttempts >= PASSWORD_ATTEMPTS_BEFORE_LOCK ? now + lockDurationMs(failedAttempts) : null;
+    const lockedUntil = lockedUntilAfter(record.failedAttempts + 1, now);
     await db
       .update(ownerLogins)
       .set({ failedAttempts: sql`${ownerLogins.failedAttempts} + 1`, lockedUntil })
@@ -304,9 +342,40 @@ async function checkOwnerPassword(
       summary: "Wrong password for the owner's login",
     });
     if (lockedUntil != null) throw new AuthError(`Too many wrong passwords. Try again in ${waitText(lockedUntil - now)}.`, 423);
-    throw new AuthError(WRONG_LOGIN);
+    throw new AuthError(wrong);
   }
-  return { record, owner };
+  return owner;
+}
+
+/**
+ * The web, "Forgot PIN" without a recovery code: the owner's online password sets a new PIN (it
+ * opens the whole shop anyway), for whichever owner was chosen. It doesn't log in; the new recovery code comes back to be saved.
+ */
+export async function replacePinWithPassword(
+  db: MysqlDbClient,
+  caller: Caller,
+  input: { userId?: unknown; password?: unknown; newPin?: unknown },
+  now = Date.now(),
+): Promise<{ recoveryCode: string }> {
+  const [record] = await db.select().from(ownerLogins).where(eq(ownerLogins.businessId, caller.businessId)).limit(1);
+  if (!record) throw new AuthError("This shop has no online login.", 400);
+  await checkPassword(db, record, String(input.password ?? ""), "That password isn't right.", caller.device.code, now);
+  const { user, recoveryCode } = await replaceOwnerPin(
+    asCore(db),
+    { businessId: caller.businessId },
+    { userId: String(input.userId ?? ""), newPin: String(input.newPin ?? "") },
+  );
+  await db.update(ownerLogins).set({ failedAttempts: 0, lockedUntil: null }).where(eq(ownerLogins.id, record.id));
+  await audit(db, {
+    businessId: caller.businessId,
+    actor: { id: user.id, name: user.name },
+    deviceCode: caller.device.code,
+    action: "auth.pinRecovered",
+    entityType: "user",
+    entityId: user.id,
+    summary: `${user.name} set a new PIN with the online password`,
+  });
+  return { recoveryCode };
 }
 
 /**
@@ -376,6 +445,7 @@ export async function connectTill(
   now = Date.now(),
 ): Promise<ConnectResponse> {
   const { record, owner } = await checkOwnerPassword(db, input, undefined, now);
+  await assertOpen(db, record.businessId);
   const open = await db
     .select({ id: branches.id, name: branches.name })
     .from(branches)
@@ -538,6 +608,7 @@ export async function pairDevice(
       .for("update")
       .limit(1);
     if (!pairing) return null;
+    await assertOpen(tx, pairing.businessId);
     const device = await createDevice(coreTx, {
       businessId: pairing.businessId,
       name: deviceName(input.deviceName, "Till"),
@@ -569,6 +640,7 @@ export async function authenticate(
   deviceToken: string | undefined,
   sessionToken: string | undefined,
   now = Date.now(),
+  appVersion: string | null = null,
 ): Promise<Caller | null> {
   if (!deviceToken) return null;
   const [found] = await db
@@ -578,14 +650,19 @@ export async function authenticate(
       lastUsedAt: deviceTokens.lastUsedAt,
       browser: deviceTokens.browser,
       tokenHash: deviceTokens.tokenHash,
+      appVersion: deviceTokens.appVersion,
     })
     .from(deviceTokens)
     .innerJoin(devices, eq(devices.id, deviceTokens.deviceId))
     .where(eq(deviceTokens.tokenHash, hashToken(deviceToken)))
     .limit(1);
   if (!found || found.revokedAt != null) return null;
-  if (found.lastUsedAt == null || now - found.lastUsedAt > TOUCH_EVERY_MS) {
-    await db.update(deviceTokens).set({ lastUsedAt: now }).where(eq(deviceTokens.tokenHash, found.tokenHash));
+  const updated = appVersion != null && appVersion !== found.appVersion;
+  if (updated || found.lastUsedAt == null || now - found.lastUsedAt > TOUCH_EVERY_MS) {
+    await db
+      .update(deviceTokens)
+      .set({ lastUsedAt: now, ...(updated && { appVersion }) })
+      .where(eq(deviceTokens.tokenHash, found.tokenHash));
   }
   const caller: Caller = {
     device: { id: found.device.id, code: found.device.code, browser: found.browser },
@@ -658,7 +735,7 @@ export async function listDevices(db: MysqlDbClient, caller: Caller): Promise<De
 }
 
 /** Its token stops working and everyone signed in on it is signed out. */
-async function endDevice(db: MysqlDbClient, deviceId: string, now: number): Promise<void> {
+export async function endDevice(db: MysqlDbClient, deviceId: string, now: number): Promise<void> {
   await withTransaction(asCore(db), async (coreTx) => {
     const tx = coreTx as unknown as MysqlDbClient;
     await tx

@@ -6,7 +6,8 @@ import { auditLog } from "@business-suite/db/schema-mysql";
 import { pairingCodes, authSessions, linkRequests } from "@business-suite/db/server";
 import type { MysqlDbClient } from "@business-suite/db/mysql";
 import { buildServer } from "./app";
-import { authenticate, SESSION_IDLE_MS, PASSWORD_ATTEMPTS_BEFORE_LOCK } from "./auth";
+import { authenticate, SESSION_IDLE_MS } from "./auth";
+import { PASSWORD_ATTEMPTS_BEFORE_LOCK } from "./lockout";
 import { hashToken } from "./tokens";
 import { AUTH_ERROR_CODES } from "@business-suite/api";
 import { shop, testClient, type Creds } from "./test-client";
@@ -441,6 +442,32 @@ describe("server (integration, MariaDB)", () => {
       expect((await result("usersVerifyPin", [{ userId: owner.user!.id, pin: "8888" }], anyone)).name).toBe("Aslam");
       const trail = (await db.select().from(auditLog)).map((r) => r.action);
       expect(trail).toEqual(expect.arrayContaining(["auth.recoveryFailed", "auth.pinRecovered"]));
+    });
+
+    it("the owner's online password replaces a forgotten PIN, without logging in; wrong passwords lock it", async () => {
+      const owner = await signUp();
+      const anyone = { device: owner.deviceToken };
+      const cashier = await addCashier({ device: owner.deviceToken, session: owner.sessionToken });
+      const replace = (password: string, newPin = "8888", as: { device?: string } = anyone, userId = owner.user!.id) =>
+        post("/auth/owner-pin", { userId, password, newPin }, auth(as));
+      expect((await replace("secret-pass", "8888", anyone, cashier.id)).statusCode).toBe(400);
+      expect((await replace("secret-pass", "8888", anyone, crypto.randomUUID())).statusCode).toBe(400);
+      expect((await replace("secret-pass", "8888", {})).statusCode).toBe(401); // not from a browser of the shop
+      expect((await replace("secret-pass", "12")).statusCode).toBe(400);
+      const wrong = await replace("not-it-at-all");
+      expect(wrong.json()).toEqual({ error: "That password isn't right." }); // no code: the browser stays signed in
+
+      const replaced = await replace("secret-pass");
+      expect(replaced.statusCode, replaced.body).toBe(200);
+      expect(replaced.json().recoveryCode).toMatch(/^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$/);
+      expect(replaced.headers["x-session-token"]).toBeUndefined();
+      expect(await result("usersVerifyPin", [{ userId: owner.user!.id, pin: "4321" }], anyone)).toBeNull();
+      expect((await result("usersVerifyPin", [{ userId: owner.user!.id, pin: "8888" }], anyone)).name).toBe("Aslam");
+
+      for (let i = 0; i < 5; i++) await replace("not-it-at-all");
+      expect((await replace("secret-pass")).statusCode).toBe(423);
+      const trail = (await db.select().from(auditLog)).map((r) => r.summary);
+      expect(trail).toContain("Aslam set a new PIN with the online password");
     });
 
     it("only the owner resets staff PINs or makes a recovery code; everyone changes their own", async () => {

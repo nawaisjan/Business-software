@@ -5,6 +5,7 @@ import { createMysqlDbClient, migrateMysql } from "@business-suite/db/mysql";
 import { redateOldDeletesForAllBusinesses, type Db } from "@business-suite/core";
 import { buildServer } from "./app";
 import { createFbrServer } from "./fbr";
+import { parseSecret } from "./secrets";
 
 /**
  * Starts the server. Settings come from the environment:
@@ -16,9 +17,14 @@ import { createFbrServer } from "./fbr";
  * - FBR_SECRET_KEY: 32 random bytes (64 hex characters) that encrypt the shops' FBR keys; without it
  *   FBR can't be set up and no bills are sent. Keep it safe: the saved keys can't be read without it.
  * - FBR_SERVER_IP: this server's fixed public IP, which each shop gives FBR (shown in Settings → FBR)
+ * - ADMIN_SECRET_KEY: 32 random bytes (64 hex characters). Turns on our Admin panel at /admin/, and the
+ *   trial for new shops. It encrypts the team's phone-code secrets: keep it safe and don't change it.
+ * - ADMIN_SETUP_CODE: a long code you make up; it creates the first admin, then can be removed
+ * - ADMIN_HOST: optional; the panel answers only at this host name (e.g. admin.example.com)
+ * - SUPPORT_PIN_KEY: the private key that reads owners' "Forgot PIN" messages (scripts/pin-help-keys.ts)
  *
  * The built server (`pnpm build:online` → apps/server/dist, see scripts/build.mjs) is one folder:
- * main.js (CommonJS), the database migrations and the web app, which it serves at "/". In development the
+ * main.js (CommonJS), the database migrations, the web app, which it serves at "/", and the Admin panel. In development the
  * web app runs on its own (Vite) and the migrations are read from packages/db.
  */
 process.env.TZ ??= "Asia/Karachi";
@@ -43,10 +49,22 @@ async function start() {
   const fbr = process.env.FBR_SECRET_KEY
     ? createFbrServer(db, { secret: process.env.FBR_SECRET_KEY, serverAddress: process.env.FBR_SERVER_IP })
     : undefined;
+  const { ADMIN_SECRET_KEY, ADMIN_SETUP_CODE, ADMIN_HOST, SUPPORT_PIN_KEY, WEB_URL } = process.env;
+  const admin = ADMIN_SECRET_KEY
+    ? {
+        secret: parseSecret("ADMIN_SECRET_KEY", ADMIN_SECRET_KEY),
+        setupCode: ADMIN_SETUP_CODE?.trim() || undefined,
+        host: ADMIN_HOST?.trim() || undefined,
+        panelUrl: `${ADMIN_HOST?.trim() ? `https://${ADMIN_HOST.trim()}` : (WEB_URL ?? "http://localhost:5182").replace(/\/+$/, "")}/admin`,
+        pinHelpKey: SUPPORT_PIN_KEY && parseSecret("SUPPORT_PIN_KEY", SUPPORT_PIN_KEY).toString("hex"),
+        webRoot: built ? path.join(here, "admin") : undefined,
+      }
+    : undefined;
   const app = await buildServer({
     db,
     trustProxy: process.env.TRUST_PROXY === "true",
-    webUrl: process.env.WEB_URL,
+    webUrl: WEB_URL,
+    admin,
     webRoot: built ? path.join(here, "web") : undefined,
     logger: true,
     fbr,

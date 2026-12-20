@@ -41,6 +41,8 @@ const transport = createHttpTransport({
   },
   onReachable: online.set,
   onAuthError(code) {
+    // The shop is stopped: its own page says how to pay; nobody is logged out.
+    if (code === AUTH_ERROR_CODES.shopStopped) return account.set("paused");
     // Whoever was logged in is out; a removed browser also has to sign in again.
     sessionEnded.forEach((l) => l());
     if (code === AUTH_ERROR_CODES.deviceSignedOut) account.set("signedOut");
@@ -48,7 +50,7 @@ const transport = createHttpTransport({
 });
 
 const account = store<AccountStatus>(transport.hasDevice() ? "signedIn" : "signedOut");
-let pendingSignUp: { login: string; password: string } | null = null;
+let pendingSignUp: { login: string; password: string; invite?: string } | null = null;
 
 const platform = createBrowserPlatform({
   async signUp(onboarding) {
@@ -60,6 +62,7 @@ const platform = createBrowserPlatform({
   },
   createPairingCode: transport.createPairingCode,
   approveLink: transport.approveLink,
+  standing: transport.standing,
   startPhoneScanner: transport.startPhoneScanner,
   receivePhoneScans: transport.receivePhoneScans,
   stopPhoneScanner: transport.stopPhoneScanner,
@@ -106,6 +109,12 @@ function WebRoot() {
             account.set("signedOut");
           }
         },
+        resume: () => account.set("signedIn"),
+        replacePin: transport.replacePin,
+        contact: transport.contact,
+        readPasswordLink: transport.readPasswordLink,
+        resetPassword: transport.resetPassword,
+        readInvite: transport.readInvite,
       },
       connection: { subscribe: online.subscribe, isOnline: online.get },
       onSessionEnded(listener) {

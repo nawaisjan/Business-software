@@ -15,6 +15,8 @@ export interface OnboardingAnswers {
   ownerName: string;
   /** Web sign-up: the mobile number or email typed before setup (never the password). */
   signUpLogin?: string;
+  /** Web sign-up from our team's link: its token. */
+  invite?: string;
 }
 
 interface Progress {
@@ -42,20 +44,21 @@ function load(): Progress {
 }
 
 /**
- * Web sign-up: keeps the login with the setup answers, so a page refreshed mid-setup reopens
- * "Create your shop" with it filled in. The password is never stored; it's typed again.
+ * Web sign-up: keeps the login (and what our team's link already told us) with the setup answers, so
+ * a page refreshed mid-setup reopens "Create your shop" with it filled in. The password is never
+ * stored; it's typed again.
  */
-export function rememberSignUpLogin(login: string) {
+export function rememberSignUp(known: Pick<Partial<OnboardingAnswers>, "signUpLogin" | "invite" | "businessName" | "ownerName">) {
   const progress = load();
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...progress, answers: { ...progress.answers, signUpLogin: login } }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...progress, answers: { ...progress.answers, ...known } }));
   } catch {
     // Storage unavailable: a refresh just starts from an empty form.
   }
 }
 
-/** The login of a web sign-up that was interrupted, if any. */
-export const savedSignUpLogin = (): string | null => load().answers.signUpLogin ?? null;
+/** The login (and link) of a web sign-up that was started, if any. */
+export const savedSignUp = (): Pick<OnboardingAnswers, "signUpLogin" | "invite"> => load().answers;
 
 /**
  * Onboarding progress that survives closing the app (or refreshing the page) mid-way. Kept in

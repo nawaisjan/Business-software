@@ -10,7 +10,7 @@
     "dev": "turbo run dev",
     "dev:desktop": "turbo run dev --filter=@business-suite/desktop",
     "build": "turbo run build",
-    "build:online": "pnpm --filter @business-suite/web build && pnpm --filter @business-suite/server bundle",
+    "build:online": "pnpm --filter @business-suite/web build && pnpm --filter @business-suite/admin build && pnpm --filter @business-suite/server bundle",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",

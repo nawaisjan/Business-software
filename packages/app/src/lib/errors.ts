@@ -1,27 +1,6 @@
 import { ApiHttpError } from "@business-suite/api";
+import { validationMessages } from "@business-suite/core/client";
 import i18n from "./i18n";
-
-/** Zod's generic messages say nothing useful to a shopkeeper; our schemas' own messages do. */
-const GENERIC_VALIDATION = /^(Required|Invalid input|Expected .+, received .+|Invalid (enum value|type).*)$/i;
-
-/**
- * A validation error from the main process arrives as Zod's JSON list of issues. Turn it
- * into one plain sentence: the schema's own messages (e.g. "Quantity must be greater than
- * 0") when it has them, otherwise a generic "check the form".
- */
-function validationMessage(text: string): string | null {
-  if (!text.startsWith("[")) return null;
-  try {
-    const issues = JSON.parse(text) as { message?: unknown }[];
-    if (!Array.isArray(issues) || issues.length === 0) return null;
-    const messages = [...new Set(issues.map((i) => (typeof i?.message === "string" ? i.message.trim() : "")))].filter(
-      (m) => m && !GENERIC_VALIDATION.test(m),
-    );
-    return messages.length > 0 ? messages.join(". ") : i18n.t("common:feedback.validationError");
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Human-readable message from a failed `window.api` call. Electron wraps errors thrown
@@ -33,5 +12,8 @@ export function ipcErrorMessage(error: unknown, fallback = i18n.t("common:feedba
   if (error instanceof ApiHttpError && error.status === 0) return i18n.t("common:connection.unreachable");
   const raw = error instanceof Error ? error.message : typeof error === "string" ? error : "";
   const cleaned = raw.replace(/^Error invoking remote method '[^']*': (?:\w*Error: )?/, "").trim();
-  return validationMessage(cleaned) ?? (cleaned || fallback);
+  // A refused form: the schema's own messages when it has them, otherwise a general "check the form".
+  const refused = validationMessages(cleaned);
+  if (refused) return refused.length > 0 ? refused.join(". ") : i18n.t("common:feedback.validationError");
+  return cleaned || fallback;
 }

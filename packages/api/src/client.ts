@@ -206,7 +206,7 @@ import type {
 } from "@business-suite/db";
 import type { FbrEnv, FbrStatus, PartyType } from "@business-suite/types";
 import { API_CHANNELS, type ChannelName } from "./channels";
-import type { LinkApproveInput, ScannerPushInput, ScannerPushResult, ScannerReceive, ScannerSession } from "./http";
+import type { LinkApproveInput, ScannerPushInput, ScannerPushResult, ScannerReceive, ScannerSession, ShopStanding } from "./http";
 import type {
   BackupResult,
   BackupStatus,
@@ -222,6 +222,7 @@ import type {
   RestoreResult,
   SilentPrintOptions,
   SyncStatus,
+  PinHelpRequest,
 } from "./device-types";
 
 /** Sends one call to the backend: IPC on the desktop, HTTPS on the web. */
@@ -558,6 +559,12 @@ export function createApi(invoke: Invoke) {
     newRecoveryCode: (): Promise<string> => call("usersNewRecoveryCode"),
     /** Forgotten owner PIN: null for a wrong code; otherwise the new recovery code to save. Doesn't log in. */
     recoverPin: (input: RecoverPinInput): Promise<{ recoveryCode: string } | null> => call("usersRecoverPin", input),
+    /** Desktop, no recovery code either: a message for our team; asking again shows the same one while its code works. */
+    askPinHelp: (userId: string): Promise<PinHelpRequest> => call("usersAskPinHelp", userId),
+    /** The code our team gave back for it: same answers as recoverPin. */
+    recoverPinWithHelp: (input: RecoverPinInput): Promise<{ recoveryCode: string } | null> => call("usersRecoverWithHelp", input),
+    /** Where the shop stands with us (trial, paid, how to pay); null on a computer that works on its own. */
+    getShopStanding: (): Promise<ShopStanding | null> => call("shopStanding"),
     /** Saves the full-page document on screen (invoice, statement) as a PDF; null if cancelled. */
     savePdf: (defaultFileName: string): Promise<string | null> => call("documentSavePdf", defaultFileName),
     openExternal: (url: string): Promise<void> => call("shellOpenExternal", url),

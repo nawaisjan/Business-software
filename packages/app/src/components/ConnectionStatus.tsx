@@ -7,6 +7,7 @@ import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMe
 import type { SyncStatus } from "@business-suite/api";
 import { useHost, useOnline } from "../lib/host";
 import { formatTimeLabel } from "../lib/date-range";
+import { AppBanner } from "./AppBanner";
 
 /**
  * This computer's sync with the shop online (desktop; plans/research/sync-engine.md, B5). Checked
@@ -81,7 +82,13 @@ function TillSyncBadge({ className, onlyProblems }: { className?: string; onlyPr
   const { busy, syncNow } = useSyncNow(refetch);
   if (!status || status.mode !== "online" || (onlyProblems && syncFine(status))) return null;
   const bad = status.state === "problem" || status.state === "removed";
-  const Icon = bad ? AlertTriangle : status.state === "offline" ? CloudOff : status.state === "syncing" ? RefreshCw : Cloud;
+  const Icon = bad
+    ? AlertTriangle
+    : status.state === "offline" || status.state === "paused"
+      ? CloudOff
+      : status.state === "syncing"
+        ? RefreshCw
+        : Cloud;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -92,7 +99,7 @@ function TillSyncBadge({ className, onlyProblems }: { className?: string; onlyPr
             "inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-micro font-medium",
             bad
               ? "bg-danger-600 text-white"
-              : status.state === "offline"
+              : status.state === "offline" || status.state === "paused"
                 ? "bg-warning-500 text-white"
                 : status.state === "synced" && !status.upload
                   ? `${SYNCED_PILL} hover:bg-success-700`
@@ -227,12 +234,8 @@ export function OfflineBanner() {
   const online = useOnline();
   if (online) return null;
   return (
-    <p
-      role="alert"
-      className="mb-4 flex items-center gap-2 rounded-lg border border-danger-200 bg-danger-50 px-4 py-2.5 text-body text-danger-800 md:mb-6 print:hidden"
-    >
-      <CloudOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+    <AppBanner tone="danger" icon={CloudOff}>
       {t("connection.offlineBanner")}
-    </p>
+    </AppBanner>
   );
 }

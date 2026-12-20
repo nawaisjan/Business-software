@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HashRouter, Route, Routes } from "react-router-dom";
 import { App } from "./App";
 import { PhoneScanPage } from "./screens/PhoneScanPage";
+import { InvitePage } from "./screens/account/InvitePage";
+import { NewPasswordPage } from "./screens/account/NewPasswordPage";
 import { AppToastProvider } from "./components/AppToastProvider";
 import { DESKTOP_HOST, HostProvider, type Host } from "./lib/host";
 import "./lib/i18n";
@@ -33,6 +35,9 @@ export function AppRoot({ devTools = false, host = DESKTOP_HOST }: { devTools?: 
               <Routes>
                 {/* A phone as a till's scanner, from the till's QR code: no sign-in, no shop screens. */}
                 <Route path="/scan/:link" element={<PhoneScanPage />} />
+                {/* One-time links our team sends to owners (web). */}
+                <Route path="/new-password/:token" element={<NewPasswordPage />} />
+                <Route path="/start/:token" element={<InvitePage />} />
                 <Route path="*" element={<App devTools={devTools} />} />
               </Routes>
             </HostProvider>

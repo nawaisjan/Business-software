@@ -17,6 +17,7 @@ import {
 import {
   API_CHANNELS,
   API_PATH_PREFIX,
+  APP_VERSION_HEADER,
   AUTH_ERROR_CODES,
   AUTH_PATHS,
   SCANNER_PATHS,
@@ -42,6 +43,7 @@ import {
 } from "@business-suite/sync/server";
 import {
   AuthError,
+  assertOpen,
   authenticate,
   createPairingCode,
   connectTill,
@@ -57,10 +59,15 @@ import {
   signOutDevice,
   signUp,
   goOnline,
+  replacePinWithPassword,
   startPinSession,
   type Caller,
 } from "./auth";
+import { AdminError } from "./admin/auth";
+import { addAdminPanel, type AdminPanelOptions } from "./admin/routes";
 import { createPhoneScanner } from "./phone-scanner";
+import { readPasswordLink, readShopInvite, resetPassword } from "./shops/owner-links";
+import { readSettings, readStanding } from "./shops/standing";
 
 /**
  * The server (plans/research/server-auth.md): the same API as the desktop, over HTTPS.
@@ -68,6 +75,7 @@ import { createPhoneScanner } from "./phone-scanner";
  * - POST /api/<channel> { args }: every screen call, through the shared service.
  * - POST /sync/*: a till's push, pull and first download (plans/research/sync-engine.md); the
  *   device token alone, since a till syncs whether or not anyone is logged in.
+ * - POST /admin-api/*, /admin/: our own team's panel (admin/routes.ts), with its own sign-in.
  * - POST /scanner/*: a phone as a till's wireless scanner (phone-scanner.ts); /scanner/push needs only the QR code's key.
  * - Headers: `authorization: Bearer <device token>`, `x-session-token: <session token>`; a PIN
  *   login answers with a new `x-session-token`.
@@ -86,6 +94,8 @@ export interface ServerOptions {
   /** The built web app (apps/web/dist) to serve at "/", so the page and the API share one address. */
   webRoot?: string;
   logger?: boolean;
+  /** Our team's Admin panel, and trials for new shops. Without it every shop just works, as before the panel. */
+  admin?: Omit<AdminPanelOptions, "webUrl">;
   /** FBR Digital Invoicing (keys, calls to FBR, its lists); without it the FBR calls are refused. */
   fbr?: FbrServices;
 }
@@ -113,6 +123,7 @@ const SERVER_PLATFORM: PlatformHandlers<FastifyRequest> = {
   devicesSaveSettings: notOnTheWeb,
   devicesPrint: notOnTheWeb,
   devicesOpenDrawer: notOnTheWeb,
+  shopStanding: notOnTheWeb,
   // A till's link to the server; the browser answers these itself (it is always online).
   syncStatus: notOnTheWeb,
   syncNow: notOnTheWeb,
@@ -140,9 +151,15 @@ const sessionToken = (request: FastifyRequest) => {
   return typeof value === "string" && value ? value : undefined;
 };
 
+const appVersion = (request: FastifyRequest) => {
+  const value = request.headers[APP_VERSION_HEADER];
+  return typeof value === "string" && /^\d{1,4}(\.\d{1,4}){2}$/.test(value) ? value : null;
+};
+
 /** Errors a shopkeeper should read (rules, validation, refusals) keep their message; anything else is a bug and stays private. */
 function sendError(reply: FastifyReply, request: FastifyRequest, error: unknown) {
-  if (error instanceof AuthError) return reply.status(error.status).send({ error: error.message, code: error.code });
+  if (error instanceof AuthError || error instanceof AdminError)
+    return reply.status(error.status).send({ error: error.message, code: error.code });
   if (error instanceof PermissionDeniedError) {
     return reply
       .status(403)
@@ -165,6 +182,7 @@ function sendError(reply: FastifyReply, request: FastifyRequest, error: unknown)
 
 export async function buildServer(options: ServerOptions): Promise<FastifyInstance> {
   const { db } = options;
+  const webUrl = (options.webUrl ?? "http://localhost:5180").replace(/\/+$/, "");
   const app = Fastify({ logger: options.logger ?? false, trustProxy: options.trustProxy ?? false, bodyLimit: 10 * 1024 * 1024 });
   const service = createService<FastifyRequest>(db as unknown as Db, SERVER_PLATFORM, { fbr: options.fbr });
 
@@ -173,10 +191,17 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
 
   const authLimit = { rateLimit: { max: options.authRateLimit ?? 10, timeWindow: "1 minute" } };
 
-  async function caller(request: FastifyRequest): Promise<Caller> {
-    const found = await authenticate(db, bearer(request), sessionToken(request));
+  /** The device (and user) behind a request, whether or not the shop is stopped. */
+  async function anyCaller(request: FastifyRequest): Promise<Caller> {
+    const found = await authenticate(db, bearer(request), sessionToken(request), Date.now(), appVersion(request));
     if (!found)
       throw new AuthError("This device isn't signed in. Sign in or pair it again.", 401, AUTH_ERROR_CODES.deviceSignedOut);
+    return found;
+  }
+  /** The same, for a shop that may use us now: everything but its own standing and signing out. */
+  async function caller(request: FastifyRequest): Promise<Caller> {
+    const found = await anyCaller(request);
+    await assertOpen(db, found.businessId);
     return found;
   }
 
@@ -194,15 +219,21 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
         ),
     });
 
-  app.post<{ Body: { login?: unknown; password?: unknown; onboarding?: CompleteOnboardingInput; deviceName?: unknown } }>(
-    AUTH_PATHS.signUp,
-    { config: authLimit },
-    async (request) => {
-      const body = request.body ?? {};
-      if (!body.onboarding || typeof body.onboarding !== "object") throw new AuthError("Tell us about the shop first.", 400);
-      return signUp(db, { login: body.login, password: body.password, onboarding: body.onboarding, deviceName: body.deviceName });
-    },
-  );
+  if (options.admin) await addAdminPanel(app, db, { ...options.admin, webUrl });
+
+  app.post<{
+    Body: {
+      login?: unknown;
+      password?: unknown;
+      onboarding?: CompleteOnboardingInput;
+      deviceName?: unknown;
+      invite?: unknown;
+    };
+  }>(AUTH_PATHS.signUp, { config: authLimit }, async (request) => {
+    const body = request.body ?? {};
+    if (!body.onboarding || typeof body.onboarding !== "object") throw new AuthError("Tell us about the shop first.", 400);
+    return signUp(db, { ...body, login: body.login, password: body.password, onboarding: body.onboarding }, !!options.admin);
+  });
 
   app.post<{ Body: { login?: unknown; password?: unknown; deviceName?: unknown } }>(
     AUTH_PATHS.signIn,
@@ -218,9 +249,30 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
   );
 
   app.post(AUTH_PATHS.signOut, async (request) => {
-    await signOutDevice(db, await caller(request));
+    await signOutDevice(db, await anyCaller(request));
     return { ok: true };
   });
+  app.post(AUTH_PATHS.standing, async (request) => readStanding(db, (await anyCaller(request)).businessId));
+  app.post(AUTH_PATHS.contact, { config: authLimit }, async () => ({ whatsApp: (await readSettings(db)).whatsApp }));
+  app.post<{ Body: { token?: unknown } }>(AUTH_PATHS.passwordLink, { config: authLimit }, async (request) =>
+    readPasswordLink(db, request.body?.token),
+  );
+  app.post<{ Body: { token?: unknown; password?: unknown } }>(
+    AUTH_PATHS.passwordReset,
+    { config: authLimit },
+    async (request) => {
+      await resetPassword(db, request.body ?? {});
+      return { ok: true };
+    },
+  );
+  app.post<{ Body: { token?: unknown } }>(AUTH_PATHS.invite, { config: authLimit }, async (request) =>
+    readShopInvite(db, request.body?.token),
+  );
+  app.post<{ Body: { userId?: unknown; password?: unknown; newPin?: unknown } }>(
+    AUTH_PATHS.ownerPin,
+    { config: authLimit },
+    async (request) => replacePinWithPassword(db, await caller(request), request.body ?? {}),
+  );
   app.post<{ Body: { branchId?: unknown; pin?: unknown } }>(AUTH_PATHS.pairingCodes, async (request) =>
     createPairingCode(db, await caller(request), request.body ?? {}),
   );
@@ -269,7 +321,7 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
 
   // "Scan with your phone": the computer polls every couple of seconds while the QR code is shown.
   const linkLimit = { rateLimit: { max: options.authRateLimit ? options.authRateLimit * 6 : 60, timeWindow: "1 minute" } };
-  app.post(AUTH_PATHS.links, { config: authLimit }, async () => startLink(db, options.webUrl ?? "http://localhost:5180"));
+  app.post(AUTH_PATHS.links, { config: authLimit }, async () => startLink(db, webUrl));
   app.post<{ Body: { id?: unknown; secret?: unknown } }>(AUTH_PATHS.linkCheck, { config: linkLimit }, async (request) =>
     checkLink(db, request.body ?? {}),
   );
@@ -281,7 +333,7 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     },
   );
   // A phone as a till's wireless scanner. The phone sends a code per scan (one shop counter: a few a second at most).
-  const scanner = createPhoneScanner({ webUrl: options.webUrl ?? "http://localhost:5180" });
+  const scanner = createPhoneScanner({ webUrl });
   const scannerTill = async (request: FastifyRequest) => {
     const who = await caller(request);
     return { businessId: who.businessId, deviceId: who.device.id };
@@ -305,7 +357,7 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
   );
 
   app.post(AUTH_PATHS.goOnline, { config: authLimit }, async (request) =>
-    goOnline(db, goOnlineRequestSchema.parse(request.body ?? {})),
+    goOnline(db, goOnlineRequestSchema.parse(request.body ?? {}), !!options.admin),
   );
   app.post(SYNC_PATHS.snapshot, { config: perDevice }, async (request) => {
     const { table, afterId, limit } = snapshotRequestSchema.parse(request.body ?? {});

@@ -20,3 +20,8 @@ export function toWhatsAppNumber(phone: string | null | undefined): string | nul
 export function isWhatsAppLink(url: string): boolean {
   return /^https:\/\/(wa\.me|api\.whatsapp\.com)\//.test(url);
 }
+
+/** wa.me link with the message ready; with a usable number it opens that chat directly. */
+export function whatsAppUrl(text: string, phone?: string | null): string {
+  return `https://wa.me/${toWhatsAppNumber(phone) ?? ""}?text=${encodeURIComponent(text)}`;
+}

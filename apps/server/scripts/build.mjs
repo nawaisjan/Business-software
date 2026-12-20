@@ -8,8 +8,10 @@ import { build } from "esbuild";
 const server = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const out = path.join(server, "dist");
 const web = path.join(server, "..", "web", "dist");
-if (!existsSync(path.join(web, "index.html")))
-  throw new Error("Build the web app first: pnpm --filter @business-suite/web build");
+const admin = path.join(server, "..", "admin", "dist");
+for (const [name, dist] of Object.entries({ web, admin }))
+  if (!existsSync(path.join(dist, "index.html")))
+    throw new Error(`Build the ${name} app first: pnpm --filter @business-suite/${name} build`);
 
 rmSync(out, { recursive: true, force: true });
 await build({
@@ -33,4 +35,5 @@ cpSync(path.join(server, "..", "..", "packages", "db", "migrations-mysql"), path
   recursive: true,
 });
 cpSync(web, path.join(out, "web"), { recursive: true });
+cpSync(admin, path.join(out, "admin"), { recursive: true });
 console.log(`Server built: ${path.relative(process.cwd(), out)}`);

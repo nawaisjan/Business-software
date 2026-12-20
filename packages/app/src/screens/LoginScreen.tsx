@@ -72,8 +72,8 @@ export function LoginScreen() {
   }
 
   return (
-    <div className="flex h-screen w-screen items-center justify-center bg-neutral-50 p-6">
-      <div className="flex w-full max-w-sm flex-col gap-6">
+    <div className="flex h-screen w-screen overflow-y-auto bg-neutral-50 p-6">
+      <div className="m-auto flex w-full max-w-sm flex-col gap-6">
         <div className="flex flex-col items-center gap-1">
           <h1 className="text-center text-display text-neutral-900">{t("auth:login.whoIsUsing")}</h1>
           {!onWeb && status && status.branchCount > 1 && <p className="text-body text-neutral-500">{status.branch.name}</p>}
@@ -132,8 +132,8 @@ export function LoginScreen() {
                 {t("auth:login.logIn")}
               </Button>
             </div>
-            {/* Only the owner has a recovery code; staff ask the owner to reset their PIN. */}
-            {selected.role === "owner" && selected.hasRecoveryCode && (
+            {/* Staff ask the owner to reset their PIN. */}
+            {selected.role === "owner" && (
               <Button type="button" variant="ghost" size="sm" className="self-center" onClick={() => setRecovering(true)}>
                 {t("auth:login.forgotPin")}
               </Button>

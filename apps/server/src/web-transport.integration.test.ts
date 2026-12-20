@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { createTestDb } from "@business-suite/core/test-utils";
 import type { MysqlDbClient } from "@business-suite/db/mysql";
 import { API_CHANNELS, AUTH_ERROR_CODES, ApiHttpError, createApi, createHttpTransport, type AuthErrorCode } from "@business-suite/api";
+import { shopAccounts } from "@business-suite/db/server";
 import { buildServer } from "./app";
 import { shop } from "./test-client";
 
@@ -81,6 +82,19 @@ describe("web transport ↔ server (integration, MariaDB)", () => {
     const again = await b.transport.signIn({ login: "03001234567", password: "secret-pass" });
     expect(again.device.code).toBe("B");
     expect(b.token()).toBe(again.deviceToken);
+  });
+
+  it("a stopped shop signs nobody out: it sees how it stands, and the same person carries on once it's open", async () => {
+    const b = browser();
+    const { context } = await signUp(b);
+    const shopId = context.business.id;
+    await db.insert(shopAccounts).values({ businessId: shopId, stoppedAt: 1 });
+    const refused = await b.api.getDashboardSummary().catch((e: unknown) => e);
+    expect(refused).toMatchObject({ status: 403, code: AUTH_ERROR_CODES.shopStopped });
+    expect(b.events.auth).toEqual([AUTH_ERROR_CODES.shopStopped]);
+    expect(await b.transport.standing()).toMatchObject({ status: "stopped", shopName: "Al-Karam Medical Store" });
+    await db.update(shopAccounts).set({ stoppedAt: null });
+    expect(await b.api.getDashboardSummary()).toBeTruthy();
   });
 
   it("a revoked device forgets its token on the next call", async () => {

@@ -11,6 +11,7 @@ import { LoginScreen } from "./screens/LoginScreen";
 import { useSessionStore } from "./lib/session-store";
 import { useHost } from "./lib/host";
 import { AccountScreen } from "./screens/account/AccountScreen";
+import { ShopPausedScreen } from "./screens/account/ShopPausedScreen";
 import { hasPermission, type Permission } from "@business-suite/core/client";
 import { HomeScreen } from "./screens/HomeScreen";
 import { MoreScreen } from "./screens/MoreScreen";
@@ -99,7 +100,7 @@ export function App({ devTools = false }: { devTools?: boolean }) {
     queryKey: ["onboarding-status"],
     // A shop being created in this browser doesn't exist yet: the setup wizard opens.
     queryFn: () => (accountStatus === "signingUp" ? null : window.api.getOnboardingStatus()),
-    enabled: accountStatus !== "signedOut",
+    enabled: accountStatus === "signedIn" || accountStatus === "signingUp",
   });
 
   // Keeps the app's own UI language in sync with the business's stored preference —
@@ -121,7 +122,7 @@ export function App({ devTools = false }: { devTools?: boolean }) {
   } = useQuery({
     queryKey: ["users"],
     queryFn: () => window.api.listUsers(),
-    enabled: !!onboardingStatus,
+    enabled: !!onboardingStatus && accountStatus !== "paused",
   });
 
   const sessionUser = useSessionStore((s) => s.user);
@@ -129,6 +130,7 @@ export function App({ devTools = false }: { devTools?: boolean }) {
   React.useEffect(() => host.onSessionEnded?.(sessionEnded), [host, sessionEnded]);
 
   if (host.account && accountStatus === "signedOut") return <AccountScreen account={host.account} />;
+  if (host.account && accountStatus === "paused") return <ShopPausedScreen account={host.account} />;
 
   // Never flash the wrong screen while we don't yet know which one is correct.
   if (onboardingLoading || (onboardingStatus && usersLoading)) return null;

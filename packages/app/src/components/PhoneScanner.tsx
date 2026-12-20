@@ -1,8 +1,7 @@
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { CheckCircle2, Loader2, Smartphone } from "lucide-react";
-import { Button, Modal, cn } from "@business-suite/ui";
-import { QrCode } from "./QrCode";
+import { Button, Modal, cn, QrCode } from "@business-suite/ui";
 import { useSyncStatus } from "./ConnectionStatus";
 import { ipcErrorMessage } from "../lib/errors";
 

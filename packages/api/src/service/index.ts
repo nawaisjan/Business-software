@@ -208,6 +208,12 @@ import {
   resetUserPin,
   newRecoveryCode,
   recoverOwnerPin,
+  recoverOwnerPinWithHelp,
+  askPinHelp,
+  hashPin,
+  pinHelpIsOpen,
+  PIN_HELP_VALID_MS,
+  type PendingPinHelp,
   PinLockedError,
   recordAudit,
   listAuditLog,
@@ -313,6 +319,7 @@ import {
 } from "@business-suite/core";
 import { CHANNEL_PERMISSIONS } from "../permissions";
 import type { ChannelName } from "../channels";
+import type { PinHelpRequest } from "../device-types";
 
 /**
  * The API, implemented once (plans/research/server-auth.md): every channel → core, with the
@@ -347,6 +354,7 @@ export const PLATFORM_CHANNELS = [
   "devicesSaveSettings",
   "devicesPrint",
   "devicesOpenDrawer",
+  "shopStanding",
   "syncStatus",
   "syncNow",
   "syncGoOnline",
@@ -453,6 +461,19 @@ const draftsKey = (s: Session) => ({ businessId: requireContext(s).business.id, 
 export interface ServiceOptions {
   /** The server's FBR link (encrypted PRAL keys, calls to FBR); a desktop has none (FBR is set up in the online shop). */
   fbr?: FbrServices;
+  /** "Forgot PIN" with our help, on a shop's own computer; the web proves the owner with their password instead. */
+  pinHelp?: PinHelpDesk;
+}
+
+/** What this computer keeps while an owner waits for our code (a local file, never synced). */
+export type AskedPinHelp = PendingPinHelp & { message: string };
+export interface PinHelpDesk {
+  /** Our public key: only our Admin panel reads the messages (core users/pin-help.ts). */
+  publicKey: string;
+  /** Our WhatsApp number, or "". */
+  whatsApp: string;
+  read(): AskedPinHelp | null;
+  write(asked: AskedPinHelp | null): void;
 }
 
 function fbrEnv(env: unknown): FbrEnv {
@@ -464,6 +485,10 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>, 
   const fbr = () => {
     if (!options.fbr) throw new Error("Set up FBR in your online shop.");
     return options.fbr;
+  };
+  const pinHelp = () => {
+    if (!options.pinHelp) throw new Error("This works on the shop's computer, not in the browser.");
+    return options.pinHelp;
   };
   /**
    * Appends an activity-log entry (plans/research/audit-and-backups.md). Written right after the
@@ -479,6 +504,52 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>, 
       });
     } catch (err) {
       console.error("Activity log write failed:", err);
+    }
+  }
+
+  /** A forgotten owner PIN, however they prove it's them: the same answer (null: wrong code) and the same trail. */
+  async function recoverPin(
+    s: Session,
+    { userId }: RecoverPinInput,
+    codeName: string,
+    recover: (businessId: string) => ReturnType<typeof recoverOwnerPin>,
+  ): Promise<{ recoveryCode: string } | null> {
+    const businessId = requireContext(s).business.id;
+    const staffName = (await listUsers(db, businessId)).find((u) => u.id === userId)?.name ?? "Unknown user";
+    try {
+      const recovered = await recover(businessId);
+      if (!recovered) {
+        await audit(
+          s,
+          { action: "auth.recoveryFailed", summary: `Wrong ${codeName} for ${staffName}`, details: { userId } },
+          null,
+        );
+        return null;
+      }
+      await audit(
+        s,
+        {
+          action: "auth.pinRecovered",
+          entityType: "user",
+          entityId: recovered.user.id,
+          summary: `${recovered.user.name} set a new PIN with the ${codeName}`,
+        },
+        recovered.user,
+      );
+      return { recoveryCode: recovered.recoveryCode };
+    } catch (err) {
+      if (err instanceof PinLockedError) {
+        await audit(
+          s,
+          {
+            action: "auth.locked",
+            summary: `PIN login locked for ${staffName}`,
+            details: { userId, retryAfterMs: err.retryAfterMs },
+          },
+          null,
+        );
+      }
+      throw err;
     }
   }
 
@@ -2243,44 +2314,49 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>, 
       return code;
     },
 
-    usersRecoverPin: async (s, input: RecoverPinInput) => {
-      const businessId = requireContext(s).business.id;
-      const staffName = (await listUsers(db, businessId)).find((u) => u.id === input.userId)?.name ?? "Unknown user";
-      try {
-        const recovered = await recoverOwnerPin(db, { businessId }, input);
-        if (!recovered) {
-          await audit(
-            s,
-            { action: "auth.recoveryFailed", summary: `Wrong recovery code for ${staffName}`, details: { userId: input.userId } },
-            null,
-          );
-          return null;
-        }
+    usersRecoverPin: (s, input: RecoverPinInput) =>
+      recoverPin(s, input, "recovery code", (businessId) => recoverOwnerPin(db, { businessId }, input)),
+
+    usersAskPinHelp: async (s, userId: string): Promise<PinHelpRequest> => {
+      const desk = pinHelp();
+      const { business } = requireContext(s);
+      const owner = (await listUsers(db, business.id)).find((u) => u.id === userId && u.role === "owner");
+      if (!owner) throw new Error("Only the owner can ask us for a new PIN.");
+      let asked = desk.read();
+      // The same message again after the app was closed: our reply to it must still work.
+      if (!pinHelpIsOpen(asked, owner.id)) {
+        const askedAt = Date.now();
+        const till = (await listBranches(db, business.id)).flatMap((b) => b.tills).find((d) => d.id === s.device?.id);
+        const { code, message } = askPinHelp(desk.publicKey, {
+          businessId: business.id,
+          shopName: business.name,
+          ownerName: owner.name,
+          till: till ? `${till.name} (${till.code})` : "Computer",
+          askedAt,
+        });
+        asked = { userId: owner.id, codeHash: await hashPin(code), askedAt, message };
+        desk.write(asked);
         await audit(
           s,
           {
-            action: "auth.pinRecovered",
+            action: "auth.pinHelpAsked",
             entityType: "user",
-            entityId: recovered.user.id,
-            summary: `${recovered.user.name} set a new PIN with the recovery code`,
+            entityId: owner.id,
+            summary: `Asked for a new PIN for ${owner.name}`,
           },
-          recovered.user,
+          null,
         );
-        return { recoveryCode: recovered.recoveryCode };
-      } catch (err) {
-        if (err instanceof PinLockedError) {
-          await audit(
-            s,
-            {
-              action: "auth.locked",
-              summary: `PIN login locked for ${staffName}`,
-              details: { userId: input.userId, retryAfterMs: err.retryAfterMs },
-            },
-            null,
-          );
-        }
-        throw err;
       }
+      return { message: asked.message, whatsApp: desk.whatsApp, expiresAt: asked.askedAt + PIN_HELP_VALID_MS };
+    },
+
+    usersRecoverWithHelp: async (s, input: RecoverPinInput) => {
+      const desk = pinHelp();
+      const recovered = await recoverPin(s, input, "code from support", (businessId) =>
+        recoverOwnerPinWithHelp(db, { businessId }, input, desk.read()),
+      );
+      if (recovered) desk.write(null); // it works once
+      return recovered;
     },
   };
 

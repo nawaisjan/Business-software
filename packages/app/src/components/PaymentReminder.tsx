@@ -3,11 +3,10 @@ import { useTranslation } from "react-i18next";
 import { Copy, MessageCircle } from "lucide-react";
 import { Button, useToast } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
-import { toWhatsAppNumber } from "@business-suite/core/client";
+import { toWhatsAppNumber, whatsAppUrl } from "@business-suite/core/client";
 import { formatDateLabel } from "../lib/date-range";
 import { usePrintBusiness } from "../lib/use-print-business";
 import { useErrorToast } from "../lib/use-error-toast";
-import { whatsAppUrl } from "../lib/whatsapp";
 
 export interface ReminderFor {
   partyId: string;

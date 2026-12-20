@@ -21,6 +21,9 @@ export function parseLogin(input: unknown): Login | null {
   return phone ? { phone } : null;
 }
 
+/** A stored login as its owner writes it: 0300 1234567 (other countries' numbers and emails stay as they are). */
+export const formatLogin = (login: string) => login.replace(/^92(3\d{2})(\d{7})$/, "0$1 $2");
+
 export const PASSWORD_MIN_LENGTH = 8;
 
 export const passwordSchema = z

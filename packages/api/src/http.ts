@@ -10,6 +10,8 @@ import type { PairingCode, PairingCodeInput } from "./device-types";
  *   header. A PIN login answers with a new session token in that header.
  */
 export const SESSION_HEADER = "x-session-token";
+/** The desktop app says its version when it syncs, so we can see which tills need an update. */
+export const APP_VERSION_HEADER = "x-app-version";
 export const API_PATH_PREFIX = "/api/";
 export const AUTH_PATHS = {
   signUp: "/auth/sign-up",
@@ -23,6 +25,17 @@ export const AUTH_PATHS = {
   connect: "/auth/connect",
   /** A till that stopped being online (or was removed) comes back with the owner's login. */
   reconnect: "/auth/reconnect",
+  /** Where the shop stands with us: its trial, paid time, how to pay (ShopStanding). Answers for a stopped shop too. */
+  standing: "/auth/standing",
+  /** How to reach us, for someone who can't sign in. */
+  contact: "/auth/contact",
+  /** The owner's one-time link from support: who it is for, then the new password. */
+  passwordLink: "/auth/password-link",
+  passwordReset: "/auth/password-reset",
+  /** A new owner's one-time link from our team: the shop's name and login, filled in for them. */
+  invite: "/auth/invite",
+  /** The web, "Forgot PIN" without a recovery code: the owner's online password sets a new PIN. */
+  ownerPin: "/auth/owner-pin",
   /** "Scan with your phone": a new computer's request (shown as a QR code), its check, and the phone's approval. */
   links: "/auth/links",
   linkCheck: "/auth/links/check",
@@ -64,8 +77,36 @@ export const AUTH_ERROR_CODES = {
   deviceSignedOut: "device_signed_out",
   /** The device is fine but nobody is logged in (or the session expired): back to the PIN screen. */
   loginNeeded: "login_needed",
+  /** The shop is stopped (not paid): nothing works online until it pays, but nothing is signed out or lost. */
+  shopStopped: "shop_stopped",
 } as const;
 export type AuthErrorCode = (typeof AUTH_ERROR_CODES)[keyof typeof AUTH_ERROR_CODES];
+
+/**
+ * Where a shop stands with us (plans/Admin panel plan.md), for the owner's reminders and the
+ * "paused" page. `lastDay`: the last day of the trial or paid time ("YYYY-MM-DD"); null: no end.
+ */
+export interface ShopStanding {
+  shopName: string;
+  status: "trial" | "active" | "late" | "stopped";
+  lastDay: string | null;
+  /** Days left until `lastDay` ends (0: today is the last); negative: days late; null: no end. */
+  daysLeft: number | null;
+  /** Late: the last day online still works; null when nothing stops by itself. */
+  worksUntil: string | null;
+  /** Per month, paisa; 0: not set. */
+  monthlyPrice: number;
+  howToPay: string;
+  /** Our WhatsApp number (923001234567), or "". */
+  whatsApp: string;
+}
+
+/** Our WhatsApp number (923001234567), or "". */
+export type Contact = { whatsApp: string };
+
+/** What an owner's one-time links open with. */
+export type PasswordLink = { shopName: string; login: string };
+export type ShopInvite = { shopName: string; ownerName: string; login: string };
 
 /** The result of signing up, signing in or pairing: what the client keeps. */
 export interface Credentials {
@@ -136,7 +177,8 @@ export function createHttpTransport(options: HttpTransportOptions) {
     if (!response.ok) {
       if (data.code) {
         if (data.code === AUTH_ERROR_CODES.deviceSignedOut) options.deviceToken.set(null);
-        sessionToken = null;
+        // A stopped shop signs nobody out: the same person carries on once it's open again.
+        if (data.code !== AUTH_ERROR_CODES.shopStopped) sessionToken = null;
         options.onAuthError?.(data.code);
       }
       throw new ApiHttpError(data.error ?? `The server answered ${response.status}.`, response.status, data.code);
@@ -162,8 +204,24 @@ export function createHttpTransport(options: HttpTransportOptions) {
     hasDevice: () => !!options.deviceToken.get(),
     signIn: async (input: { login: string; password: string; deviceName?: string }) =>
       keep(await post<Credentials>(AUTH_PATHS.signIn, input)),
-    signUp: async (input: { login: string; password: string; onboarding: CompleteOnboardingInput; deviceName?: string }) =>
-      keep(await post<Credentials>(AUTH_PATHS.signUp, input)),
+    /** `invite`: the token of our team's link the owner started from, if any. */
+    signUp: async (input: {
+      login: string;
+      password: string;
+      onboarding: CompleteOnboardingInput;
+      deviceName?: string;
+      invite?: string;
+    }) => keep(await post<Credentials>(AUTH_PATHS.signUp, input)),
+    contact: () => post<Contact>(AUTH_PATHS.contact, {}),
+    standing: () => post<ShopStanding>(AUTH_PATHS.standing, {}),
+    readPasswordLink: (token: string) => post<PasswordLink>(AUTH_PATHS.passwordLink, { token }),
+    /** The new password signs every browser of the shop out, this one too. */
+    async resetPassword(input: { token: string; password: string }) {
+      await post(AUTH_PATHS.passwordReset, input);
+    },
+    readInvite: (token: string) => post<ShopInvite>(AUTH_PATHS.invite, { token }),
+    replacePin: (input: { userId: string; password: string; newPin: string }) =>
+      post<{ recoveryCode: string }>(AUTH_PATHS.ownerPin, input),
     /** The signed-in owner's code for a new till at a branch (Settings → Branches → Add a till), confirmed with their PIN. */
     createPairingCode: (input: PairingCodeInput) => post<PairingCode>(AUTH_PATHS.pairingCodes, input),
     approveLink: (input: LinkApproveInput) => post<void>(AUTH_PATHS.linkApprove, input),

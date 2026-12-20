@@ -7,6 +7,7 @@ import type { SafeUser } from "@business-suite/core";
 import {
   API_CHANNELS,
   API_PATH_PREFIX,
+  APP_VERSION_HEADER,
   AUTH_ERROR_CODES,
   AUTH_PATHS,
   SCANNER_PATHS,
@@ -23,6 +24,7 @@ import {
   type LinkStatus,
   type PairingCode,
   type PairingCodeInput,
+  type ShopStanding,
   type SyncStatus,
 } from "@business-suite/api";
 import type { GoOnlineResponse, SyncTransport } from "@business-suite/sync";
@@ -115,7 +117,7 @@ async function request(url: string, body: unknown, headers: Record<string, strin
   try {
     return await fetch(SERVER + url, {
       method: "POST",
-      headers: { "content-type": "application/json", ...headers },
+      headers: { "content-type": "application/json", [APP_VERSION_HEADER]: app.getVersion(), ...headers },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(60_000),
     });
@@ -182,6 +184,10 @@ export function createSync(db: DbClient, hooks: SyncHooks) {
     } else if (err instanceof ServerError && err.code === AUTH_ERROR_CODES.deviceSignedOut) {
       state = "removed";
       message = "The owner removed this till from the shop online. Its sales stay on this computer.";
+    } else if (err instanceof ServerError && err.code === AUTH_ERROR_CODES.shopStopped) {
+      // The rounds go on, so it sends again by itself once the shop is open.
+      state = "paused";
+      message = err.message;
     } else {
       state = "problem";
       message = err instanceof Error ? err.message : String(err);
@@ -408,6 +414,12 @@ export function createSync(db: DbClient, hooks: SyncHooks) {
         // Ends only this session (/auth/sign-out would sign the whole till out).
         await request(`${API_PATH_PREFIX}${API_CHANNELS.authLogout}`, { args: [] }, headers).catch(() => undefined);
       }
+    },
+
+    /** Where the shop stands with us; null on a computer that works on its own. */
+    async standing(): Promise<ShopStanding | null> {
+      if (!connection || connection.joiningDeviceId || state === "removed") return null;
+      return post<ShopStanding>(AUTH_PATHS.standing, {}, bearer(connection.token));
     },
 
     /** A phone as this till's wireless scanner: the server relays its codes (apps/server/src/phone-scanner.ts). */

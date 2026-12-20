@@ -1,0 +1,19 @@
+{
+  "trialEnds": "Your free trial ends on {{date}}.",
+  "trialToday": "Your free trial ends today.",
+  "late": "Please pay for your shop. Your time ended on {{date}}.",
+  "lateUntil": "Please pay for your shop by {{date}} to keep it online.",
+  "stoppedTill": "Your shop is paused online. You can keep selling on this computer. Pay to open it again.",
+  "howToPay": "How to pay",
+  "perMonth": "{{amount}} a month",
+  "sendProof": "After you pay, send us a picture of the payment.",
+  "contactUs": "Contact us to pay.",
+  "whatsApp": "Message us on WhatsApp",
+  "payMessage": "I want to pay for my shop: {{shop}}",
+  "paused": {
+    "title": "Your shop is paused",
+    "hint": "Pay to open it again. All your data is safe.",
+    "check": "I have paid, check again",
+    "loadFailed": "Couldn't load how to pay"
+  }
+}

@@ -241,6 +241,8 @@ export const CHANNEL_PERMISSIONS: Record<ChannelName, ChannelAccess> = {
   usersResetPin: "users.manage", // handler: never an owner's PIN
   usersNewRecoveryCode: "users.manage", // handler: the owner's own code only
   usersRecoverPin: "public", // login screen: the recovery code, under the PIN lock
+  usersAskPinHelp: "public", // login screen: a message only our team can read (no secrets in the answer)
+  usersRecoverWithHelp: "public", // login screen: the code our team gave back, under the PIN lock
 
   documentSavePdf: "authenticated",
   shellOpenExternal: "authenticated",
@@ -249,6 +251,7 @@ export const CHANNEL_PERMISSIONS: Record<ChannelName, ChannelAccess> = {
   devicesSaveSettings: "settings.manage",
   devicesPrint: "authenticated",
   devicesOpenDrawer: "sales.create",
+  shopStanding: "settings.manage", // what the shop pays us: for the owner and admins
   syncStatus: "public", // the badge, and a new till's download progress before anyone can log in
   syncNow: "authenticated",
   syncGoOnline: "users.manage", // the handler also requires the owner

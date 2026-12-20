@@ -2,13 +2,12 @@ import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Check, Copy, KeyRound, Printer, ShieldAlert } from "lucide-react";
-import { Button, ConfirmDialog, Modal, Skeleton } from "@business-suite/ui";
+import { Button, ConfirmDialog, Modal, Skeleton, useCopy } from "@business-suite/ui";
 import type { SafeUser } from "@business-suite/core";
 import { formatDateLabel } from "../lib/date-range";
 import { ipcErrorMessage } from "../lib/errors";
 import { useSessionStore } from "../lib/session-store";
 import { PrintOverlay } from "./PrintOverlay";
-import { useCopy } from "../lib/use-copy";
 
 /**
  * The owner's recovery code for a forgotten PIN, shown once (plans/research/web-app.md): copy it

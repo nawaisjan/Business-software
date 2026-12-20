@@ -1,12 +1,11 @@
 import * as React from "react";
 import type { TFunction } from "i18next";
-import { cn } from "@business-suite/ui";
+import { cn, QrCode } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
 import { balanceLabel, billTaxSummaryOf, billTime, useBillDesign, type Bill } from "../lib/bill";
 import { amountInWords } from "@business-suite/core/client";
 import { formatDateLabel } from "../lib/date-range";
 import { Barcode } from "./Barcode";
-import { QrCode } from "./QrCode";
 
 /** Pieces every printed bill shares, receipt or A4 (plans/research/bills.md). */
 

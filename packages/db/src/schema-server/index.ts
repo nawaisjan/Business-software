@@ -14,6 +14,8 @@ import { FBR_ENVS } from "@business-suite/types";
 import { id, foreignId, createdAt } from "../schema-mysql/_helpers";
 import { branches, businesses, users, devices } from "../schema-mysql";
 
+export * from "./admin";
+
 /**
  * Server-only tables (MariaDB): sign-in, device tokens, sessions, pairing codes
  * (plans/research/server-auth.md). Hand-written — they have no desktop counterpart — and never
@@ -65,6 +67,8 @@ export const deviceTokens = mysqlTable(
     revokedAt: bigint("revoked_at", { mode: "number" }),
     /** Signed in from a browser (not a paired till): any staff member logs in there, at their own branch. */
     browser: boolean("browser").notNull().default(false),
+    /** The desktop app's version on this till, as it last said (tills before 0.8 don't say). */
+    appVersion: varchar("app_version", { length: 20 }),
   },
   (t) => ({ device: index("device_tokens_device_idx").on(t.deviceId) }),
 );

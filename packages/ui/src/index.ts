@@ -29,3 +29,7 @@ export * from "./components/StatStrip";
 export * from "./hooks/use-debounced-value";
 export * from "./components/BarChart";
 export * from "./components/AmountPad";
+export * from "./components/QrCode";
+export * from "./components/SearchBox";
+export * from "./components/PasswordInput";
+export * from "./hooks/use-copy";

@@ -2,11 +2,10 @@ import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { KeyRound, Loader2, LogIn, QrCode as QrIcon, Store } from "lucide-react";
-import { Button, Input, ProgressBar, Skeleton } from "@business-suite/ui";
+import { Button, Input, ProgressBar, Skeleton, QrCode } from "@business-suite/ui";
 import { parseLogin } from "@business-suite/core/client";
 import { ipcErrorMessage } from "../../lib/errors";
 import { useSyncStatus } from "../../components/ConnectionStatus";
-import { QrCode } from "../../components/QrCode";
 import { ChoiceCard, StepFrame } from "./OnboardingSteps";
 
 type Way = "scan" | "signIn" | "code";

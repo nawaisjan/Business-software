@@ -26,6 +26,7 @@ import { readDeviceSettings, writeDeviceSettings } from "./device-settings";
 import { getThisDevice, registerThisDevice } from "./this-device";
 import { pickImage } from "./image-picker";
 import { createSync } from "./sync";
+import { pinHelp } from "./pin-help";
 
 /**
  * The desktop transport: every API channel over IPC to the shared service (@business-suite/api/service),
@@ -132,6 +133,7 @@ export async function registerIpcHandlers(db: DbClient) {
       if (reason !== "sale") await service.audit(s, { action: "drawer.open", summary: "Cash drawer opened (no sale)" });
     },
 
+    shopStanding: async () => sync.standing(),
     // This computer's link to the shop online (plans/research/sync-engine.md, B5).
     syncStatus: async () => sync.status(),
     syncNow: async () => sync.syncNow(),
@@ -175,7 +177,7 @@ export async function registerIpcHandlers(db: DbClient) {
     },
   };
 
-  const service = createService(db, platform);
+  const service = createService(db, platform, { pinHelp });
 
   // A restore relaunches the app with the restored database, so it is recorded here, in
   // that database, from the note settings.ts left behind.

@@ -1,0 +1,19 @@
+{
+  "trialEnds": "Aap ka free trial {{date}} ko khatam hoga.",
+  "trialToday": "Aap ka free trial aaj khatam ho raha hai.",
+  "late": "Apni dukaan ki payment karein. Aap ka waqt {{date}} ko khatam ho gaya.",
+  "lateUntil": "Dukaan online rakhne ke liye {{date}} tak payment karein.",
+  "stoppedTill": "Aap ki dukaan online ruki hui hai. Is computer par sale jari rakh sakte hain. Dobara kholne ke liye payment karein.",
+  "howToPay": "Payment kaise karein",
+  "perMonth": "{{amount}} mahana",
+  "sendProof": "Payment ke baad humein us ki tasveer bhejein.",
+  "contactUs": "Payment ke liye hum se rabta karein.",
+  "whatsApp": "Humein WhatsApp karein",
+  "payMessage": "Main apni dukaan ki payment karna chahta hoon: {{shop}}",
+  "paused": {
+    "title": "Aap ki dukaan ruki hui hai",
+    "hint": "Dobara kholne ke liye payment karein. Aap ka sara data mehfooz hai.",
+    "check": "Payment kar di, dobara dekhein",
+    "loadFailed": "Payment ka tareeqa load nahin hua"
+  }
+}

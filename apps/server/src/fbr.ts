@@ -1,4 +1,3 @@
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { fbrAttempts, fbrKeys } from "@business-suite/db/server";
 import type { MysqlDbClient } from "@business-suite/db/mysql";
@@ -21,6 +20,7 @@ import {
   type FbrSender,
   type FbrStep,
 } from "@business-suite/core";
+import { parseSecret, seal, unseal } from "./secrets";
 
 /**
  * FBR Digital Invoicing on the server (plans/research/fbr-integration.md, step 2). The rules
@@ -52,30 +52,14 @@ export interface FbrServerOptions {
   listTtlMs?: number;
 }
 
-/** Reads FBR_SECRET_KEY; anything but 32 bytes is refused at startup, never used weakly. */
-export function parseFbrSecret(secret: string): Buffer {
-  const value = secret.trim();
-  const bytes = /^[0-9a-f]{64}$/i.test(value) ? Buffer.from(value, "hex") : Buffer.from(value, "base64");
-  if (bytes.length !== 32) throw new Error("FBR_SECRET_KEY must be 32 bytes (64 hex characters, or base64).");
-  return bytes;
-}
+/** Reads FBR_SECRET_KEY. */
+export const parseFbrSecret = (secret: string): Buffer => parseSecret("FBR_SECRET_KEY", secret);
 
-/** AES-256-GCM; the business and environment are bound in, so a key copied to another row won't open. */
-export function encryptFbrKey(secret: Buffer, businessId: string, env: FbrEnv, key: string): string {
-  const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", secret, iv);
-  cipher.setAAD(Buffer.from(`${businessId}:${env}`));
-  const data = Buffer.concat([cipher.update(key, "utf8"), cipher.final()]);
-  return [iv, cipher.getAuthTag(), data].map((part) => part.toString("base64")).join(".");
-}
-
-export function decryptFbrKey(secret: Buffer, businessId: string, env: FbrEnv, stored: string): string {
-  const [iv, tag, data] = stored.split(".").map((part) => Buffer.from(part, "base64"));
-  const decipher = createDecipheriv("aes-256-gcm", secret, iv!);
-  decipher.setAAD(Buffer.from(`${businessId}:${env}`));
-  decipher.setAuthTag(tag!);
-  return Buffer.concat([decipher.update(data!), decipher.final()]).toString("utf8");
-}
+/** The business and environment are bound in, so a key copied to another row won't open. */
+export const encryptFbrKey = (secret: Buffer, businessId: string, env: FbrEnv, key: string): string =>
+  seal(secret, `${businessId}:${env}`, key);
+export const decryptFbrKey = (secret: Buffer, businessId: string, env: FbrEnv, stored: string): string =>
+  unseal(secret, `${businessId}:${env}`, stored);
 
 /** Connection failures that mean nothing reached FBR (safe to send again). */
 const NOT_SENT = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "ENETUNREACH", "EHOSTUNREACH", "UND_ERR_CONNECT_TIMEOUT"]);

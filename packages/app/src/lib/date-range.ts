@@ -58,6 +58,9 @@ export function formatDateLabel(timestamp: number): string {
   return new Date(timestamp).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 }
 
+/** A day kept as "YYYY-MM-DD". */
+export const dayLabel = (day: string) => formatDateLabel(parseDateInputStart(day) ?? NaN);
+
 export function formatDateTimeLabel(timestamp: number): string {
   return new Date(timestamp).toLocaleString("en-GB", {
     day: "2-digit",

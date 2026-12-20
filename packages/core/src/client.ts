@@ -44,6 +44,7 @@ export * from "./validation/shift.schema";
 export * from "./ledger/credit-limit";
 export * from "./lib/whatsapp-number";
 export * from "./lib/picture";
+export * from "./lib/validation-messages";
 export * from "./inventory/stock-status";
 export * from "./inventory/pack-breakdown";
 export * from "./invoice/quick-cash";

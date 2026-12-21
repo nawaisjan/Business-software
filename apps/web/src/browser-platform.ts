@@ -84,6 +84,7 @@ const BROWSER_SYNC: SyncStatus = {
   state: "synced",
   waiting: 0,
   lastSyncedAt: null,
+  failure: null,
   upload: null,
   download: null,
   message: null,

@@ -41,7 +41,10 @@ export interface SyncStatus {
   state: "synced" | "syncing" | "offline" | "problem" | "paused" | "removed";
   /** Changes made here that haven't reached the server yet. */
   waiting: number;
+  /** Remembered over restarts; null until the first time. */
   lastSyncedAt: number | null;
+  /** Why the last try didn't work, kept while the next one runs; null once one does. */
+  failure: "offline" | "problem" | "paused" | "removed" | null;
   /** While the shop's first upload runs: rows sent of all. */
   upload: { sent: number; total: number } | null;
   /** While a new till downloads the shop: tables arrived of all. */

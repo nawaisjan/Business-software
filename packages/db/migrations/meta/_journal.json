@@ -498,6 +498,13 @@
       "when": 1797879638441,
       "tag": "0070_eager_leper_queen",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "6",
+      "when": 1797881045896,
+      "tag": "0071_opposite_cloak",
+      "breakpoints": true
     }
   ]
 }

@@ -146,7 +146,12 @@
     "waiting_one": "{{count}} change waiting",
     "waiting_other": "{{count}} changes waiting",
     "now": "Sync now",
-    "settings": "Online settings"
+    "settings": "Online settings",
+    "remind": {
+      "offline": "This computer hasn't connected for {{days}} days. Connect it to the internet. Your work is safe here.",
+      "problem": "This computer couldn't send its work online for {{days}} days. Your work is safe here. Please contact us.",
+      "tryNow": "Try now"
+    }
   },
   "salesTax": "Sales tax",
   "includesSalesTax": "Includes sales tax {{amount}}",

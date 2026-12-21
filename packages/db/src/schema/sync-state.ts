@@ -11,4 +11,10 @@ export const syncState = sqliteTable("sync_state", {
   pulledSeq: integer("pulled_seq").notNull().default(0),
   /** That change's row: the server checks it still has it, so a server put back from an older backup is noticed. */
   pulledRowId: text("pulled_row_id"),
+  /**
+   * Whether writes go into the outbox: from when the shop goes online (queueWholeShop) or this till
+   * joins it. Off, nothing would ever send them. A till that is online with this off isn't
+   * missing anything: its next sync queues the whole shop first.
+   */
+  queueing: integer("queueing", { mode: "boolean" }).notNull().default(false),
 });

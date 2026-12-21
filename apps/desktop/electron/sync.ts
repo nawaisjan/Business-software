@@ -50,6 +50,8 @@ const { app, safeStorage } = require("electron") as typeof import("electron");
 const ONLINE_SERVER = "https://glowing-darkorange-jellyfish-69.hostingersite.com";
 const SERVER = (process.env.BS_SERVER_URL ?? (app.isPackaged ? ONLINE_SERVER : "http://localhost:3000")).replace(/\/+$/, "");
 const EVERY_MS = 10_000;
+/** How often the time of the last sync is saved, for after a restart. */
+const REMEMBER_SYNC_MS = 60 * 60_000;
 /** A first upload is checked this many times (writes made meanwhile can race a check) before it is called a mismatch. */
 const CHECKS_BEFORE_MISMATCH = 3;
 
@@ -61,6 +63,8 @@ interface Connection {
   uploadTotal?: number;
   /** A new till still downloading the shop (resumed on the next start). */
   joiningDeviceId?: string;
+  /** When it last synced, saved now and then: a computer that stays offline is reminded (SyncReminder). */
+  lastSyncedAt?: number;
 }
 
 const connectionPath = () => path.join(app.getPath("userData"), "sync.json");
@@ -152,7 +156,8 @@ export function createSync(db: DbClient, hooks: SyncHooks) {
   let stopped = connection ? null : readStopped();
   let state: SyncStatus["state"] = "synced";
   let message: string | null = null;
-  let lastSyncedAt: number | null = null;
+  let failure: SyncStatus["failure"] = null;
+  let lastSyncedAt: number | null = connection?.lastSyncedAt ?? null;
   let received = 0;
   let download: SyncStatus["download"] = null;
   let failedChecks = 0;
@@ -172,6 +177,7 @@ export function createSync(db: DbClient, hooks: SyncHooks) {
       state: connection ? state : "synced",
       waiting,
       lastSyncedAt,
+      failure: connection ? failure : null,
       upload: total ? { sent: Math.max(0, Math.min(total, total - waiting)), total } : null,
       download,
       message,
@@ -196,6 +202,16 @@ export function createSync(db: DbClient, hooks: SyncHooks) {
       state = "problem";
       message = err instanceof Error ? err.message : String(err);
     }
+    failure = state;
+  }
+
+  /** A round went through. */
+  function synced() {
+    failure = null;
+    lastSyncedAt = Date.now();
+    if (Math.abs(lastSyncedAt - (connection!.lastSyncedAt ?? 0)) < REMEMBER_SYNC_MS) return;
+    connection = { ...connection!, lastSyncedAt };
+    writeConnection(connection);
   }
 
   async function round(): Promise<void> {
@@ -213,7 +229,7 @@ export function createSync(db: DbClient, hooks: SyncHooks) {
         state = "synced";
         message = null;
       }
-      lastSyncedAt = Date.now();
+      synced();
     } catch (err) {
       failed(err);
     }
@@ -283,7 +299,7 @@ export function createSync(db: DbClient, hooks: SyncHooks) {
       download = null;
       state = "synced";
       message = null;
-      lastSyncedAt = Date.now();
+      synced();
       await hooks.onJoined(deviceId);
     } catch (err) {
       failed(err);

@@ -654,6 +654,7 @@ describe("sync end to end: two tills and the web", () => {
     it("uploads the whole shop through a dropped connection, matches, and a new till joins Karachi with a code", async () => {
       const shop = await offlineShop();
       const login = { login: "0333-7654321", password: "crockery-pass" };
+      const beforeOnline = backUp(shop.db);
       const rows = goOnlineRows(shop.db, shop.device.id, shop.ownerId);
       expect(rows.map((r) => r.table)).toEqual(["businesses", "branches", "branches", "devices", "users"]);
 
@@ -667,6 +668,7 @@ describe("sync end to end: two tills and the web", () => {
       ).rejects.toThrow("Only the shop's owner can put it online.");
       await expect(http("/auth/go-online", { login: "0300-1234567", password: "whatever-pass", rows })).rejects.toThrow("409");
 
+      expect(waitingCount(shop.db)).toBe(0); // nothing kept to send while it worked alone
       const { deviceToken } = await http<{ deviceToken: string }>("/auth/go-online", { ...login, rows });
       const queued = startFirstUpload(shop.db);
       expect(waitingCount(shop.db)).toBe(queued);
@@ -697,6 +699,20 @@ describe("sync end to end: two tills and the web", () => {
           { authorization: `Bearer ${signedIn.deviceToken}`, "x-session-token": signedIn.sessionToken },
         ).then((r) => r.result);
       expect(await picture(ownerWeb)).toEqual(await picture(shop.call));
+      expect((await picture(ownerWeb)).sales).toHaveLength(3);
+
+      // Its database put back from a backup made before it went online, by hand: it sells, and all of it still arrives.
+      const old = openBackup(beforeOnline);
+      startNewOutbox(old);
+      expect(waitingCount(old)).toBe(0);
+      const service = createService(old, offline);
+      const session: Session = { context: await getOnboardingStatus(old), user: null, device: shop.device };
+      await service.call("usersVerifyPin", session, null, [{ userId: shop.ownerId, pin: OWNER_PIN }]);
+      await service.call("partiesCreate", session, null, [{ name: "After the backup", type: "customer" }]);
+      await syncNow(old, send, { limit: 40 });
+      expect(waitingCount(old)).toBe(0);
+      expect(await differencesOnline(old, send)).toEqual([]);
+      expect((await picture(ownerWeb)).parties.map((p) => p.name)).toContain("After the backup");
       expect((await picture(ownerWeb)).sales).toHaveLength(3);
 
       // The same shop can't go online twice.

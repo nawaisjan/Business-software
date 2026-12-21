@@ -111,6 +111,8 @@ describe("stock totals (integration)", () => {
   });
 
   it.skipIf(TEST_DB === "mariadb")("stays on this device: only the movement is sent", async () => {
+    const { queueWholeShop } = await import("@business-suite/db");
+    queueWholeShop(db.$client); // the shop went online
     const entry = await move(shop, 10, 1000);
     const sent = await db.select().from(syncQueue).where(eq(syncQueue.rowId, entry.id));
     expect(sent).toHaveLength(1);

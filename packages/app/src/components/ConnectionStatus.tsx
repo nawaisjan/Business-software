@@ -6,7 +6,7 @@ import { AlertTriangle, Cloud, CloudOff, RefreshCw } from "lucide-react";
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, cn } from "@business-suite/ui";
 import type { SyncStatus } from "@business-suite/api";
 import { useHost, useOnline } from "../lib/host";
-import { formatTimeLabel } from "../lib/date-range";
+import { DAY_MS, formatLastTime } from "../lib/date-range";
 import { AppBanner } from "./AppBanner";
 
 /**
@@ -67,7 +67,7 @@ function SyncDetails({ status }: { status: SyncStatus }) {
     <>
       {status.message && <p className="text-caption text-danger-700">{status.message}</p>}
       <p className="text-caption text-neutral-600">
-        {status.lastSyncedAt ? t("sync.lastSynced", { time: formatTimeLabel(status.lastSyncedAt) }) : t("sync.neverSynced")}
+        {status.lastSyncedAt ? t("sync.lastSynced", { time: formatLastTime(status.lastSyncedAt) }) : t("sync.neverSynced")}
         {" · "}
         {t("sync.waiting", { count: status.waiting })}
       </p>
@@ -225,6 +225,32 @@ export function ConnectionMenuSection() {
         </DropdownMenuItem>
       )}
     </>
+  );
+}
+
+/** A computer that couldn't sync for this long is asked to connect: until then it's an ordinary internet cut. */
+const REMIND_AFTER_DAYS = 7;
+
+/** Desktop: this computer hasn't reached the shop online for a week or more. (Paused has its own banner.) */
+export function SyncReminder() {
+  const { t } = useTranslation("common");
+  const { data: status, refetch } = useSyncStatus();
+  const { busy, syncNow } = useSyncNow(refetch);
+  if (!status?.lastSyncedAt || (status.failure !== "offline" && status.failure !== "problem")) return null;
+  const days = Math.floor((Date.now() - status.lastSyncedAt) / DAY_MS);
+  if (days < REMIND_AFTER_DAYS) return null;
+  return (
+    <AppBanner
+      tone="warning"
+      icon={CloudOff}
+      action={
+        <Button size="sm" variant="secondary" isLoading={busy} onClick={syncNow}>
+          {t("sync.remind.tryNow")}
+        </Button>
+      }
+    >
+      {t(`sync.remind.${status.failure}`, { days })}
+    </AppBanner>
   );
 }
 

@@ -9,7 +9,8 @@ import { SYNC_TABLES } from "./sync-tables";
  * - every insert and update of a synced table adds an outbox row (`sync_queue`) in the same
  *   transaction, with the data it produced: the whole row for an insert; for an update the
  *   names and new values of the columns that changed, plus the edit stamps (none changed → no
- *   row). Blobs are hex. Each row also records how far this device had pulled (`seen_seq`);
+ *   row). Blobs are hex. Each row also records how far this device had pulled (`seen_seq`).
+ *   Only once the shop is online (`sync_state.queueing`): until then nothing would send them;
  * - append-only tables refuse UPDATE and DELETE; synced tables refuse DELETE;
  * - a new stock_ledger row is also added to its ready total (`stock_totals`).
  * Generated from the live columns, so a new column is tracked without anyone remembering to.
@@ -21,6 +22,7 @@ const STAMPS = new Set(["id", "version", "updated_at", "updated_by"]);
 const UPDATE_STAMPS = ["version", "updated_at", "updated_by"];
 const NOW_MS = "CAST(unixepoch('subsec') * 1000 AS INTEGER)";
 const SEEN_SEQ = "(SELECT pulled_seq FROM sync_state WHERE id = 1)";
+const QUEUEING = "(SELECT queueing FROM sync_state WHERE id = 1)";
 const PREFIX = "sync_";
 const ADD_TO_STOCK_TOTAL =
   "INSERT INTO stock_totals (item_id, warehouse_id, business_id, qty, value) " +
@@ -62,8 +64,10 @@ function triggersFor(sqlite: Database.Database, table: string, kind: "editable" 
 
   const wholeRow = rowJson(sqlite, table);
   const triggers = [
-    `CREATE TRIGGER ${PREFIX}${table}_insert AFTER INSERT ON ${t} BEGIN ${enqueue("insert", "NULL", wholeRow)}; ${table === "stock_ledger" ? ADD_TO_STOCK_TOTAL : ""} END`,
+    `CREATE TRIGGER ${PREFIX}${table}_insert AFTER INSERT ON ${t} WHEN ${QUEUEING} BEGIN ${enqueue("insert", "NULL", wholeRow)}; END`,
   ];
+  if (table === "stock_ledger")
+    triggers.push(`CREATE TRIGGER ${PREFIX}${table}_total AFTER INSERT ON ${t} BEGIN ${ADD_TO_STOCK_TOTAL} END`);
   if (kind === "append") {
     triggers.push(refuse("update", `${table} is append-only: add a correcting row instead`));
   } else {
@@ -77,7 +81,7 @@ function triggersFor(sqlite: Database.Database, table: string, kind: "editable" 
       ].join(" UNION ALL ") +
       `))`;
     triggers.push(
-      `CREATE TRIGGER ${PREFIX}${table}_update AFTER UPDATE ON ${t} BEGIN ` +
+      `CREATE TRIGGER ${PREFIX}${table}_update AFTER UPDATE ON ${t} WHEN ${QUEUEING} BEGIN ` +
         `INSERT INTO sync_queue (table_name, row_id, op, changed, data, seen_seq, created_at) ` +
         `SELECT '${table}', NEW.id, 'update', changed, ${data}, ${SEEN_SEQ}, ${NOW_MS} FROM (SELECT ${changed} AS changed) WHERE changed <> '[]'; END`,
     );
@@ -112,16 +116,23 @@ export function installSyncTriggers(sqlite: Database.Database): void {
   })();
 }
 
+/** From here on every write goes into the outbox: call it in the transaction that makes this till part of a shop online. */
+export function startQueueing(sqlite: Database.Database): void {
+  sqlite.exec("UPDATE sync_state SET queueing = 1 WHERE id = 1");
+}
+
 /**
  * A shop that worked offline goes online (plans/research/sync-engine.md, B5): its outbox is
  * replaced by every current row of every synced table, once, parents first and oldest first, so
  * the normal push uploads the whole shop (resumable; writes made meanwhile queue after it). Each
  * row carries when it was last edited, so on a server that already has it the later edit wins.
+ * From here on every write is queued (`sync_state.queueing`).
  * Returns how many rows were queued.
  */
 export function queueWholeShop(sqlite: Database.Database): number {
   return sqlite.transaction(() => {
     sqlite.exec("DELETE FROM sync_queue");
+    startQueueing(sqlite);
     let queued = 0;
     for (const [table, kind] of Object.entries(SYNC_TABLES)) {
       if (kind === "local") continue;

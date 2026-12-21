@@ -17,7 +17,7 @@ export function dateInputValue(timestamp: number): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+export const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Parses a native date input ("YYYY-MM-DD"). Returns null for "" (cleared field) or garbage. */
 function parseDateParts(value: string): [number, number, number] | null {
@@ -70,6 +70,10 @@ export function formatDateTimeLabel(timestamp: number): string {
     minute: "2-digit",
   });
 }
+
+/** The time alone for today, with its date for any other day. */
+export const formatLastTime = (timestamp: number, now = new Date()): string =>
+  new Date(timestamp).toDateString() === now.toDateString() ? formatTimeLabel(timestamp) : formatDateTimeLabel(timestamp);
 
 export function formatTimeLabel(timestamp: number): string {
   return new Date(timestamp).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });

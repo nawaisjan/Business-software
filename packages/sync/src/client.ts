@@ -1,5 +1,5 @@
 import type Database from "better-sqlite3";
-import { SYNC_TABLES, queueWholeShop, rowJson, type DbClient } from "@business-suite/db";
+import { SYNC_TABLES, queueWholeShop, rowJson, startQueueing, type DbClient } from "@business-suite/db";
 import { NUMBERED_TABLES, parseDocumentNumber, skipUsedNumber, withTransaction } from "@business-suite/core";
 import {
   CHECKED_TOTALS,
@@ -291,6 +291,9 @@ export async function pullOnce(
  * current rows instead of replaying its whole history.
  */
 export async function syncNow(db: DbClient, send: SyncTransport, options: PushOptions & { pullLimit?: number } = {}) {
+  // Online, but writes weren't being queued: it closed while going online, or its data was put back
+  // from a backup made before that. Every row goes up; the server keeps what it already has.
+  if (!isQueueing(db)) await withTransaction(db, async () => startFirstUpload(db));
   let pushed = 0;
   let pulled = 0;
   for (let again = true; again;) {
@@ -377,7 +380,10 @@ export async function bootstrap(
   const already = sqlite.prepare("SELECT device_id AS id FROM this_device").get() as { id: string } | undefined;
   if (already && already.id !== deviceId) throw new Error("This till is already set up.");
   if (!already) {
-    const last = (s: Database.Database) => s.prepare("INSERT INTO this_device (device_id) VALUES (?)").run(deviceId);
+    const last = (s: Database.Database) => {
+      s.prepare("INSERT INTO this_device (device_id) VALUES (?)").run(deviceId);
+      startQueueing(s);
+    };
     await downloadShop(db, send, { pageSize, onProgress, last });
   }
   for (let more = true; more;) more = (await pullOnce(db, send, pageSize)).more;
@@ -409,6 +415,11 @@ export function goOnlineRows(db: DbClient, deviceId: string, ownerId: string): G
 /** After the server took the first rows: every row of the shop is queued once for the normal push. */
 export function startFirstUpload(db: DbClient): number {
   return queueWholeShop(db.$client as Database.Database);
+}
+
+/** Whether this till's writes go into the outbox (sync_state.queueing). */
+function isQueueing(db: DbClient): boolean {
+  return !!(db.$client as Database.Database).prepare("SELECT queueing FROM sync_state WHERE id = 1").pluck().get();
 }
 
 /** Rows still waiting to be sent. */

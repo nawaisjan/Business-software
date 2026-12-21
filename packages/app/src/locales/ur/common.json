@@ -146,7 +146,12 @@
     "waiting_one": "{{count}} change waiting",
     "waiting_other": "{{count}} changes waiting",
     "now": "Sync now",
-    "settings": "Online settings"
+    "settings": "Online settings",
+    "remind": {
+      "offline": "یہ کمپیوٹر {{days}} دن سے آن لائن نہیں ہوا۔ اسے انٹرنیٹ سے جوڑیں۔ آپ کا کام یہاں محفوظ ہے۔",
+      "problem": "یہ کمپیوٹر {{days}} دن سے اپنا کام آن لائن نہیں بھیج سکا۔ آپ کا کام یہاں محفوظ ہے۔ ہم سے رابطہ کریں۔",
+      "tryNow": "ابھی کوشش کریں"
+    }
   },
   "salesTax": "سیلز ٹیکس",
   "includesSalesTax": "اس میں سیلز ٹیکس {{amount}} شامل ہے",

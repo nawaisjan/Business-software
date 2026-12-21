@@ -7,7 +7,7 @@ import { parseLogin, passwordSchema } from "@business-suite/core/client";
 import type { SyncStatus } from "@business-suite/api";
 import { ipcErrorMessage } from "../lib/errors";
 import { useSessionStore } from "../lib/session-store";
-import { formatTimeLabel } from "../lib/date-range";
+import { formatLastTime } from "../lib/date-range";
 import { useSyncStatus } from "./ConnectionStatus";
 
 /**
@@ -53,7 +53,7 @@ function OnlineStatus({ status }: { status: SyncStatus }) {
   });
   const rows: [string, React.ReactNode][] = [
     [t("settings:online.state"), t(`common:sync.state.${status.state}`)],
-    [t("settings:online.lastSynced"), status.lastSyncedAt ? formatTimeLabel(status.lastSyncedAt) : t("common:sync.neverSynced")],
+    [t("settings:online.lastSynced"), status.lastSyncedAt ? formatLastTime(status.lastSyncedAt) : t("common:sync.neverSynced")],
     [t("settings:online.waiting"), t("common:sync.waiting", { count: status.waiting })],
     [t("settings:online.thisTill"), till && branch ? `${till.name} (${till.code}) · ${branch.name}` : "—"],
     [t("settings:online.server"), status.server],

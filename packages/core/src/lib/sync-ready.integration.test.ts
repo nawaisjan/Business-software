@@ -8,7 +8,7 @@ import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { eq, getTableColumns, getTableName, is, Table } from "drizzle-orm";
 import * as schema from "@business-suite/db/schema";
-import { SYNC_OWNERS, SYNC_TABLES, runAsWriter, installSyncTriggers, migrateSqlite } from "@business-suite/db";
+import { SYNC_OWNERS, SYNC_TABLES, runAsWriter, installSyncTriggers, migrateSqlite, queueWholeShop } from "@business-suite/db";
 import { businesses, warehouses, accounts, items, parties, stockLedger, syncQueue } from "@business-suite/db/schema";
 import { createTestDb, TEST_DB } from "../test-utils/create-test-db";
 import { insertRow, withTransaction, type Db } from "./db";
@@ -130,6 +130,21 @@ describe.skipIf(TEST_DB === "mariadb")("sync-ready data: outbox and integrity (S
     businessId = (await insertRow(db, businesses, { name: "Shop", businessType: "retail" })).id;
     warehouseId = (await insertRow(db, warehouses, { businessId, name: "Main" })).id;
     cashAccountId = (await insertRow(db, accounts, { businessId, name: "Cash", type: "cash" })).id;
+    queueWholeShop(sqlite()); // the shop went online
+  });
+
+  it("queues nothing in a shop that never went online; going online queues every row once, and writes from then on", async () => {
+    const own = (await createTestDb()).$client as Database.Database;
+    const waiting = () => own.prepare("SELECT table_name AS t, op FROM sync_queue ORDER BY seq").all();
+    own.exec("INSERT INTO businesses (id, name, business_type, created_at, updated_at) VALUES ('b1', 'Shop', 'retail', 1, 1)");
+    own.exec("UPDATE businesses SET name = 'New name', updated_at = 2");
+    expect(waiting()).toEqual([]);
+    expect(queueWholeShop(own)).toBe(1);
+    own.exec("UPDATE businesses SET name = 'Newer name', updated_at = 3");
+    expect(waiting()).toEqual([
+      { t: "businesses", op: "insert" },
+      { t: "businesses", op: "update" },
+    ]);
   });
 
   const outbox = async () =>
@@ -221,13 +236,13 @@ describe.skipIf(TEST_DB === "mariadb")("sync-ready data: outbox and integrity (S
 
 const migrationsFolder = path.join(path.dirname(require.resolve("@business-suite/db/package.json")), "migrations");
 
-/** A copy of the migrations folder without the sync-ready migration (a shop on the previous version). */
-function migrationsBeforeSyncReady(): string {
+/** A copy of the migrations folder that stops before `tag` (a shop on an earlier version). */
+function migrationsBefore(tag: string): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bs-migrations-"));
   fs.cpSync(migrationsFolder, dir, { recursive: true });
   const journalPath = path.join(dir, "meta", "_journal.json");
   const journal = JSON.parse(fs.readFileSync(journalPath, "utf8"));
-  journal.entries = journal.entries.slice(0, journal.entries.findIndex((e: { tag: string }) => e.tag === "0021_sync_ready"));
+  journal.entries = journal.entries.slice(0, journal.entries.findIndex((e: { tag: string }) => e.tag === tag));
   fs.writeFileSync(journalPath, JSON.stringify(journal));
   return dir;
 }
@@ -236,7 +251,7 @@ describe.skipIf(TEST_DB === "mariadb")("sync-ready migration (existing shop upgr
   it("makes the install till A, moves PIN lockouts off users, stamps rows, and queues nothing", () => {
     const sqlite = new Database(":memory:");
     sqlite.pragma("foreign_keys = ON");
-    const oldFolder = migrationsBeforeSyncReady();
+    const oldFolder = migrationsBefore("0021_sync_ready");
     migrate(drizzle(sqlite), { migrationsFolder: oldFolder });
     fs.rmSync(oldFolder, { recursive: true, force: true });
     sqlite.exec(`
@@ -257,8 +272,41 @@ describe.skipIf(TEST_DB === "mariadb")("sync-ready migration (existing shop upgr
       { id: "u2", version: 1, updated_at: 3000 },
     ]);
     expect(sqlite.prepare("SELECT COUNT(*) AS n FROM sync_queue").get()).toEqual({ n: 0 });
-    // …and from here on, writes are queued.
+    // …and nothing is until it goes online.
     sqlite.exec("INSERT INTO parties (id, business_id, name, type, created_at, updated_at) VALUES ('p1', 'b1', 'Ali', 'customer', 1, 1)");
-    expect(sqlite.prepare("SELECT table_name, row_id FROM sync_queue").all()).toEqual([{ table_name: "parties", row_id: "p1" }]);
+    expect(sqlite.prepare("SELECT table_name, row_id FROM sync_queue").all()).toEqual([]);
+  });
+});
+
+describe.skipIf(TEST_DB === "mariadb")("outbox migration (existing shop upgrading)", () => {
+  /** A shop on the version before, with two changes in its outbox, having pulled up to `pulledSeq`. */
+  function upgraded(pulledSeq: number) {
+    const sqlite = new Database(":memory:");
+    const oldFolder = migrationsBefore("0071_opposite_cloak");
+    migrate(drizzle(sqlite), { migrationsFolder: oldFolder });
+    fs.rmSync(oldFolder, { recursive: true, force: true });
+    sqlite.exec(`
+      INSERT INTO businesses (id, name, business_type, created_at, updated_at) VALUES ('b1', 'Shop', 'retail', 1, 1);
+      INSERT INTO sync_queue (table_name, row_id, op, data, seen_seq, created_at) VALUES
+        ('businesses', 'b1', 'insert', '{}', 0, 1), ('businesses', 'b1', 'update', '{}', 0, 2);
+      UPDATE sync_state SET pulled_seq = ${pulledSeq};
+    `);
+    migrateSqlite(sqlite, migrationsFolder);
+    const waiting = () => (sqlite.prepare("SELECT COUNT(*) AS n FROM sync_queue").get() as { n: number }).n;
+    return { sqlite, waiting };
+  }
+
+  it("empties the outbox of a shop that was never online, and stops filling it", () => {
+    const { sqlite, waiting } = upgraded(0);
+    expect(waiting()).toBe(0);
+    sqlite.exec("UPDATE businesses SET name = 'Later', updated_at = 3");
+    expect(waiting()).toBe(0);
+  });
+
+  it("keeps what an online till still has to send, and goes on queueing", () => {
+    const { sqlite, waiting } = upgraded(9);
+    expect(waiting()).toBe(2);
+    sqlite.exec("UPDATE businesses SET name = 'Later', updated_at = 3");
+    expect(waiting()).toBe(3);
   });
 });

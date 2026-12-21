@@ -146,7 +146,12 @@
     "waiting_one": "{{count}} change waiting",
     "waiting_other": "{{count}} changes waiting",
     "now": "Sync now",
-    "settings": "Online settings"
+    "settings": "Online settings",
+    "remind": {
+      "offline": "Yeh computer {{days}} din se online nahin hua. Isay internet se jorein. Aap ka kaam yahan mehfooz hai.",
+      "problem": "Yeh computer {{days}} din se apna kaam online nahin bhej saka. Aap ka kaam yahan mehfooz hai. Hum se rabta karein.",
+      "tryNow": "Abhi koshish karein"
+    }
   },
   "salesTax": "Sales tax",
   "includesSalesTax": "Is mein sales tax {{amount}} shamil hai",

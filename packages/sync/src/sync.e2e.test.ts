@@ -940,6 +940,28 @@ describe("sync end to end: two tills and the web", () => {
     }
     afterAll(() => admin?.query(`DROP DATABASE IF EXISTS \`${COPY}\``));
 
+    it("is noticed by a till even when a new change has the same number and row as the last one it had", async () => {
+      const soap = await newItem("Same number soap");
+      const priceTo = (price: number) =>
+        admin.query(
+          `UPDATE \`${DATABASE}\`.items SET sale_price = ?, version = version + 1, updated_at = ? WHERE id = '${soap}'`,
+          [price, Date.now()],
+        );
+      const priceOn = async (till: Till) =>
+        (await till.call<{ id: string; salePrice: number }[]>("itemsList")).find((i) => i.id === soap)!.salePrice;
+      for (const till of [b, c, b, c]) await till.sync();
+      await backUpServer();
+      await priceTo(2000);
+      await b.sync();
+      await restoreServer();
+      await priceTo(3000); // the same change number and row as the lost one
+      for (const till of [b, c, b]) await till.sync();
+      expect([await priceOn(b), await priceOn(c)]).toEqual([3000, 3000]);
+      await expectAllSame(b, c);
+      // Noticed once: the shop isn't sent again at every sync.
+      expect(await b.sync()).toEqual({ pushed: 0, pulled: 0 });
+    });
+
     it("gets everything back from the tills, and keeps what was done since", { timeout: 120_000 }, async () => {
       const soap = await newItem("Server soap");
       const [f, g, stale] = [b, await newTill("G"), c];

@@ -277,22 +277,35 @@ async function applyEntry(tx: MysqlDbClient, batch: Batch, entry: PushEntry): Pr
   }
 }
 
-/** Whether the server no longer has the last change a till pulled: it was put back from an older backup. */
-async function wasRestored(db: MysqlDbClient, businessId: string, { after, lastRow }: Partial<Cursor>): Promise<boolean> {
+/**
+ * Whether the server was put back from an older backup since a till last pulled: the till has a
+ * change this database never sent it, or its last change isn't here any more. The first alone tells
+ * even when new changes have taken the lost ones' numbers, but only since `sent_seq` is kept.
+ */
+async function wasRestored(
+  db: MysqlDbClient,
+  { businessId, deviceId }: SyncDevice,
+  { after, lastRow }: Partial<Cursor>,
+): Promise<boolean> {
   if (!after) return false;
+  const [till] = await query<{ sent: number | null }>(
+    db,
+    sql`SELECT sent_seq AS sent FROM sync_devices WHERE device_id = ${deviceId}`,
+  );
+  if (till?.sent != null && after > till.sent) return true;
   const [change] = await query<{ row_id: string }>(
     db,
     sql`SELECT row_id FROM sync_changes WHERE business_id = ${businessId} AND seq = ${after}`,
   );
   if (change) return lastRow != null && change.row_id !== lastRow;
-  return after > (await currentStatus(db, businessId)).seq;
+  return after > (await lastChange(db, businessId)).seq;
 }
 
 /** Applies a till's outbox entries in order, in one transaction; entries already applied are skipped. */
 export async function applyPush(db: MysqlDbClient, device: SyncDevice, request: PushRequest): Promise<PushResponse> {
   const entries = [...request.entries].sort((a, b) => a.seq - b.seq);
   if (!entries.length) return { acked: 0, rejected: [] };
-  if (await wasRestored(db, device.businessId, request)) return { acked: 0, rejected: [], restored: true };
+  if (await wasRestored(db, device, request)) return { acked: 0, rejected: [], restored: true };
   const tables = await tablesOf(db);
   const now = Date.now();
   return withTransaction(db as unknown as Db, async (handle) => {
@@ -347,16 +360,18 @@ export async function recordPushProblem(db: MysqlDbClient, device: SyncDevice, p
 
 /** The business's changes after the till's cursor, in commit order. */
 export async function readChanges(db: MysqlDbClient, device: SyncDevice, cursor: Cursor, limit: number): Promise<PullResponse> {
-  if (await wasRestored(db, device.businessId, cursor)) return { changes: [], more: false, restored: true };
+  if (await wasRestored(db, device, cursor)) return { changes: [], more: false, restored: true };
   const rows = await query<{ seq: number; table_name: string; row_id: string; op: Change["op"]; data: string }>(
     db,
     sql`SELECT seq, table_name, row_id, op, data FROM sync_changes
         WHERE business_id = ${device.businessId} AND seq > ${cursor.after} ORDER BY seq LIMIT ${limit + 1}`,
   );
+  const sent = rows.slice(0, limit).at(-1)?.seq ?? cursor.after;
   await db.execute(
-    sql`INSERT INTO sync_devices (device_id, business_id, last_pull_at, pulled_seq)
-        VALUES (${device.deviceId}, ${device.businessId}, ${Date.now()}, ${cursor.after})
-        ON DUPLICATE KEY UPDATE last_pull_at = VALUES(last_pull_at), pulled_seq = VALUES(pulled_seq)`,
+    sql`INSERT INTO sync_devices (device_id, business_id, last_pull_at, pulled_seq, sent_seq)
+        VALUES (${device.deviceId}, ${device.businessId}, ${Date.now()}, ${cursor.after}, ${sent})
+        ON DUPLICATE KEY UPDATE last_pull_at = VALUES(last_pull_at), pulled_seq = VALUES(pulled_seq),
+          sent_seq = GREATEST(COALESCE(sent_seq, 0), VALUES(sent_seq))`,
   );
   return {
     changes: rows
@@ -366,8 +381,16 @@ export async function readChanges(db: MysqlDbClient, device: SyncDevice, cursor:
   };
 }
 
-/** The business's latest change: where a till that downloads every table now goes on pulling from. */
-export async function currentStatus(db: MysqlDbClient, businessId: string): Promise<StatusResponse> {
+/** Where a till that downloads every table now goes on pulling from: the business's latest change. */
+export async function currentStatus(db: MysqlDbClient, { businessId, deviceId }: SyncDevice): Promise<StatusResponse> {
+  const status = await lastChange(db, businessId);
+  await db.execute(
+    sql`UPDATE sync_devices SET sent_seq = ${status.seq} WHERE device_id = ${deviceId} AND sent_seq < ${status.seq}`,
+  );
+  return status;
+}
+
+async function lastChange(db: MysqlDbClient, businessId: string): Promise<StatusResponse> {
   const [last] = await query<{ seq: number; lastRow: string }>(
     db,
     sql`SELECT seq, row_id AS lastRow FROM sync_changes WHERE business_id = ${businessId} ORDER BY seq DESC LIMIT 1`,

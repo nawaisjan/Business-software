@@ -317,9 +317,7 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     await settleSameWork(db, device).catch((err) => request.log.error(err));
     return readChanges(db, device, cursor, limit);
   });
-  app.post(SYNC_PATHS.status, { config: perDevice }, async (request) =>
-    currentStatus(db, (await syncDevice(request)).businessId),
-  );
+  app.post(SYNC_PATHS.status, { config: perDevice }, async (request) => currentStatus(db, await syncDevice(request)));
   app.post(SYNC_PATHS.check, { config: perDevice }, async (request) => ({
     fingerprint: await fingerprintOf(db, (await syncDevice(request)).businessId),
   }));

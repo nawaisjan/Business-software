@@ -56,8 +56,8 @@ describe("old sync history (integration, MariaDB)", () => {
     await pull(till.deviceToken, 3);
     const saved = async () => (await db.select().from(syncDevices).where(eq(syncDevices.deviceId, till.device.id)))[0]!.pulledSeq;
     expect(await saved()).toBe(3);
-    await pull(till.deviceToken, 5);
-    expect(await saved()).toBe(5);
+    await pull(till.deviceToken, 4);
+    expect(await saved()).toBe(4);
     // Back again after its own backup was restored.
     await pull(till.deviceToken, 2);
     expect(await saved()).toBe(2);

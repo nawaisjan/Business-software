@@ -203,6 +203,8 @@ export const syncDevices = mysqlTable("sync_devices", {
   lastPullAt: bigint("last_pull_at", { mode: "number" }),
   /** The last change it has applied, as its last pull said; 0 until it has said so. */
   pulledSeq: bigint("pulled_seq", { mode: "number" }).notNull().default(0),
+  /** The last change it was ever sent. A till that has more got it from a database this one is an older backup of. */
+  sentSeq: bigint("sent_seq", { mode: "number" }),
   /** Why its last push failed, and since when; null once one goes through (shown in the Admin panel). */
   problem: varchar("problem", { length: 500 }),
   problemAt: bigint("problem_at", { mode: "number" }),

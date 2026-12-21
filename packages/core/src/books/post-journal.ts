@@ -53,7 +53,7 @@ export interface PostJournalInput {
   balanceTo?: LedgerAccountTarget;
   /** Posted from history (step 3): ids fixed by the rows posted, so tills rebuilding the same history agree. */
   history?: boolean;
-  /** A fixed id for an entry every till makes the same way (a one-time fix), so sync merges it instead of doubling it. */
+  /** A fixed id for an entry every till makes the same way (an undo, a one-time fix), so sync merges it instead of doubling it. */
   fixedKey?: string;
   /** The branch it belongs to, when the caller knows better than the document and rows (see entryBranch). */
   branchId?: string | null;
@@ -169,7 +169,8 @@ export async function postJournal(db: DbClient, input: PostJournalInput): Promis
   });
   for (const [position, line] of posted.entries()) {
     await insertRow(db, journalLines, {
-      id: entryId && fixedId("journal-history-line", entryId, String(position)),
+      // By the row it posts where there is one: two tills can list the same rows in another order.
+      id: entryId && fixedId("journal-history-line", entryId, (!input.history && line.sourceRowId) || String(position)),
       businessId: input.businessId,
       entryId: entry.id,
       position,
@@ -286,6 +287,7 @@ export async function reverseJournal(
       reversesId: entry.id,
       createdBy: input.createdBy,
       history: input.history,
+      fixedKey: `undo:${entry.id}`,
       fromLedgers: [{ refType: "reversal", refIds: lines.flatMap((l) => (l.sourceRowId ? [l.sourceRowId] : [])) }],
       lines: lines
         .filter((l) => !l.sourceRowId)

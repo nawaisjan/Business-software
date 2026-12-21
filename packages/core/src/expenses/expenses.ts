@@ -4,6 +4,7 @@ import { toPaisa } from "@business-suite/types";
 import { createExpenseSchema, type CreateExpenseInput } from "../validation/expense.schema";
 import { postJournal, reverseJournal } from "../books/post-journal";
 import { withTransaction, insertRow, updateRow } from "../lib/db";
+import { reversalOf } from "../lib/fixed-id";
 import { openAccount } from "../lib/owned";
 import type { DeleteReasonInput } from "../validation/delete.schema";
 import {
@@ -109,8 +110,7 @@ export async function voidExpense(db: DbClient, ctx: DeleteContext, expenseId: s
         accountId: row.accountId,
         amountDelta: -row.amountDelta,
         reason: "Expense deleted",
-        refType: "reversal",
-        refId: row.id,
+        ...reversalOf(ctx.businessId, row.id),
       });
     }
     const voidedAt = Date.now();

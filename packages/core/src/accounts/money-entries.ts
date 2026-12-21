@@ -11,6 +11,7 @@ import {
 } from "@business-suite/db";
 import { formatMoney, MONEY_IN_KINDS, toPaisa, type MoneyEntryKind } from "@business-suite/types";
 import { insertRow, updateRow, withTransaction } from "../lib/db";
+import { reversalOf } from "../lib/fixed-id";
 import { recordAccountChange } from "./record-account-change";
 import { ledgerAccountIdFor, type LedgerAccountTarget } from "../books/chart";
 import { postJournal, reverseJournal, type JournalLineInput } from "../books/post-journal";
@@ -148,8 +149,7 @@ export async function voidMoneyEntry(
       accountId: original!.accountId,
       amountDelta: -original!.amountDelta,
       reason: "Entry deleted",
-      refType: "reversal",
-      refId: original!.id,
+      ...reversalOf(businessId, original!.id),
     });
     await reverseJournal(tx, { businessId, date: "original", refTypes: ["money_entry"], refId: entryId });
     await recordDeletion(tx, ctx, "money_entry", entryId, why);

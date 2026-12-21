@@ -3,6 +3,7 @@ import { branches, sales, saleReturns, stockLedger, ledgerEvents, accountLedger,
 import type { FbrStatus } from "@business-suite/types";
 import { deleteReasonSchema, type DeleteReasonInput } from "../validation/delete.schema";
 import { withTransaction, updateRow, type Db } from "../lib/db";
+import { reversalOf } from "../lib/fixed-id";
 import { reverseJournal } from "../books/post-journal";
 import { refuseIfClosed } from "../deletions/deletions";
 
@@ -88,8 +89,7 @@ export async function voidSaleInTx(tx: Db, ctx: VoidSaleContext, saleId: string,
       // Give back exactly the value the sale took out, so the average is restored.
       valueDelta: -entry.valueDelta,
       reason: "sale_void",
-      refType: "reversal",
-      refId: entry.id,
+      ...reversalOf(ctx.businessId, entry.id),
     });
   }
 
@@ -103,8 +103,7 @@ export async function voidSaleInTx(tx: Db, ctx: VoidSaleContext, saleId: string,
         businessId: ctx.businessId,
         partyId: event.partyId,
         amountDelta: -event.amountDelta,
-        refType: "reversal",
-        refId: event.id,
+        ...reversalOf(ctx.businessId, event.id),
       });
     }
   }
@@ -120,8 +119,7 @@ export async function voidSaleInTx(tx: Db, ctx: VoidSaleContext, saleId: string,
       accountId: entry.accountId,
       amountDelta: -entry.amountDelta,
       reason: "Sale voided",
-      refType: "reversal",
-      refId: entry.id,
+      ...reversalOf(ctx.businessId, entry.id),
     });
   }
 

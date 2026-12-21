@@ -382,6 +382,99 @@ describe("sync end to end: two tills and the web", () => {
     await expect(bootstrap(db, send, crypto.randomUUID())).rejects.toThrow("already set up");
   });
 
+  it("undoes an entry once when it is deleted on two tills and the web while they are offline", async () => {
+    const why = { reason: "mistake" as const };
+    const cash = owner.context.cashAccountId;
+    const now = Date.now();
+    const [place] = await web<{ id: string; branchId: string }[]>("warehousesList");
+    const shelf = await web<{ id: string }>("warehousesCreate", { name: "Back shelf", branchId: place!.branchId });
+    const [cup, plate] = [await newItem("Cup"), await newItem("Plate")];
+    const party = await web<{ id: string }>("partiesCreate", { name: "Deleted twice", type: "customer" });
+    const lines = [cup, plate].map((itemId) => ({ itemId, qty: 2, unitPrice: 10 }));
+    const bought = [cup, plate].map((itemId) => ({ itemId, qty: 4, unitCost: 5 }));
+    await b.sync();
+    const start = await picture(web);
+    const books = async (call: Till["call"]) => {
+      expect(await call("booksCheck")).toEqual([]);
+      const rows = await call<{ name: string; balance: number }[]>("booksTrialBalance", Date.now() + 86_400_000);
+      return Object.fromEntries(rows.filter((r) => r.balance).map((r) => [r.name, r.balance]));
+    };
+    const booksAtStart = await books(web);
+
+    const sale = await web<{ id: string }>("salesCreate", {
+      partyId: party.id,
+      date: now,
+      channel: "invoice",
+      items: lines,
+      payments: [{ accountId: cash, amount: 15 }],
+    });
+    const purchase = await web<{ id: string }>("purchasesCreate", { partyId: null, date: now, items: bought, amountPaid: 40 });
+    const saleReturn = await web<{ id: string }>("salesCreateReturn", {
+      date: now,
+      refundMethod: "cash",
+      lines: [{ itemId: cup, qty: 1, unitRefund: 10, restock: true }],
+    });
+    const expense = await web<{ id: string }>("expensesCreate", { amount: 100, category: "Tea", accountId: cash, date: now });
+    const payment = await web<{ id: string }>("partiesRecordPayment", {
+      partyId: party.id,
+      accountId: cash,
+      direction: "in",
+      amount: 5,
+      discount: 1,
+      date: now,
+    });
+    const money = await web<{ id: string }>("accountsRecordMoney", { kind: "owner_in", amount: 50, accountId: cash, date: now });
+    const stock = await web<{ id: string }>("inventoryAdjustStock", {
+      itemId: cup,
+      warehouseId: place!.id,
+      direction: "in",
+      qty: 4,
+      reason: "found",
+      date: now,
+    });
+    const transfer = await web<{ id: string }>("transfersCreate", {
+      fromWarehouseId: place!.id,
+      toWarehouseId: shelf.id,
+      date: now,
+      lines: [cup, plate].map((itemId) => ({ itemId, qty: 3 })),
+    });
+    const tills = [b, c];
+    for (const till of tills) await till.sync();
+
+    for (const call of [b.call, c.call, web]) {
+      await call("salesVoid", sale.id, why);
+      await call("purchasesVoid", purchase.id, why);
+      await call("returnsVoid", "sale", saleReturn.id, why);
+      await call("expensesVoid", expense.id, why);
+      await call("partiesDeletePayment", payment.id, why);
+      await call("accountsVoidMoney", money.id, why);
+      await call("stockAdjustmentVoid", stock.id, why);
+      await call("transfersClose", { id: transfer.id, date: now, mode: "return", why });
+    }
+    // Brought back on the web: a till's own delete, arriving later, doesn't undo that.
+    const again = { amount: 100, category: "Tea", accountId: cash, date: now, remadeFromId: expense.id };
+    const remade = await web<{ id: string }>("expensesCreate", again);
+    for (const till of [b, c, b]) await till.sync();
+
+    await expectAllSame(b, c);
+    for (const till of tills) {
+      const count = (from: string) => (sqlite(till.db).prepare(`SELECT COUNT(*) AS n FROM ${from}`).get() as { n: number }).n;
+      for (const table of ["stock_ledger", "ledger_events", "account_ledger"])
+        expect(count(`(SELECT 1 FROM ${table} WHERE ref_type = 'reversal' GROUP BY ref_id HAVING COUNT(*) > 1)`), table).toBe(0);
+      expect(
+        count("(SELECT 1 FROM journal_entries WHERE reverses_id IS NOT NULL GROUP BY reverses_id HAVING COUNT(*) > 1)"),
+      ).toBe(0);
+      expect(count(`deletions WHERE ref_id = '${expense.id}' AND remade_as_id = '${remade.id}'`)).toBe(1);
+      const places = await till.call<{ warehouseId: string; stock: number }[]>("itemsGetStockByWarehouse", cup);
+      expect(places.find((w) => w.warehouseId === shelf.id)?.stock).toBe(0);
+    }
+    await web("expensesVoid", remade.id, why);
+    expect(await picture(web)).toMatchObject({ items: start.items, parties: start.parties });
+    expect(await books(web)).toEqual(booksAtStart);
+    await b.sync();
+    expect(await books(b.call)).toEqual(booksAtStart);
+  });
+
   describe("a till restored from an older backup", () => {
     /** A till that made a backup with changes still to send, then worked on and sent everything. */
     async function tillWithOldBackup(name: string) {

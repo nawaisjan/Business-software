@@ -3,6 +3,7 @@ import { stockLedger, type DbClient, type StockLedgerEntry } from "@business-sui
 import type { StockLedgerReason } from "@business-suite/types";
 import { reverseJournal } from "../books/post-journal";
 import { withTransaction, insertRow } from "../lib/db";
+import { reversalOf } from "../lib/fixed-id";
 
 export interface UndoStockMovementContext {
   businessId: string;
@@ -54,8 +55,7 @@ export async function undoStockMovement(
           changeQty: -entry.changeQty,
           valueDelta: -entry.valueDelta,
           reason: "manual_adjustment",
-          refType: "reversal",
-          refId: entry.id,
+          ...reversalOf(ctx.businessId, entry.id),
           // The same reason, so the books reverse the same account.
           adjustmentReason: entry.adjustmentReason,
         }),

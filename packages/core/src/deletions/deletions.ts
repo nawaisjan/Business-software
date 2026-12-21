@@ -2,6 +2,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { branches, deletions, users, type DbClient } from "@business-suite/db";
 import type { DeletedKind, DeleteReason } from "@business-suite/types";
 import { assertBooksOpen } from "../books/month-lock";
+import { fixedId } from "../lib/fixed-id";
 import { deleteReasonSchema, type DeleteReasonInput } from "../validation/delete.schema";
 
 /**
@@ -52,6 +53,8 @@ export async function refuseOtherBranch(db: Tx, ctx: DeleteContext, entryBranchI
 export async function recordDeletion(tx: Tx, ctx: DeleteContext, kind: DeletedKind, refId: string, rawWhy: DeleteReasonInput) {
   const why = deleteReasonSchema.parse(rawWhy);
   await tx.insert(deletions).values({
+    // The same on every device: an entry deleted on two of them offline has one record after sync.
+    id: fixedId("deletion", ctx.businessId, `${kind}:${refId}`),
     businessId: ctx.businessId,
     branchId: ctx.branchId ?? null,
     kind,

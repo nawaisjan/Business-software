@@ -8,6 +8,7 @@ import {
   type EditPartyPaymentInput,
 } from "../validation/party.schema";
 import { withTransaction, insertRow } from "../lib/db";
+import { reversalOf } from "../lib/fixed-id";
 import { postJournal, reverseJournal } from "../books/post-journal";
 import { getPartyBalance } from "./get-party-balance";
 import { openAccount } from "../lib/owned";
@@ -174,8 +175,7 @@ export async function reverseEntry(
     businessId,
     partyId: original.partyId,
     amountDelta: -original.amountDelta,
-    refType: "reversal",
-    refId: original.id,
+    ...reversalOf(businessId, original.id),
     createdAt: date,
   });
 
@@ -184,8 +184,7 @@ export async function reverseEntry(
     accountId: originalAccountRow.accountId,
     amountDelta: -originalAccountRow.amountDelta,
     reason: "Correction reversal",
-    refType: "reversal",
-    refId: originalAccountRow.id,
+    ...reversalOf(businessId, originalAccountRow.id),
     createdAt: date,
   });
 
@@ -203,7 +202,7 @@ export async function reverseEntry(
   for (const d of discounts) {
     await tx
       .insert(ledgerEvents)
-      .values({ businessId, partyId: d.partyId, amountDelta: -d.amountDelta, refType: "reversal", refId: d.id, createdAt: date });
+      .values({ businessId, partyId: d.partyId, amountDelta: -d.amountDelta, ...reversalOf(businessId, d.id), createdAt: date });
   }
   // The books: undo what the payment (or the cheque clearing) posted.
   await reverseJournal(tx, {

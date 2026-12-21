@@ -2,6 +2,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { items, stockLedger, warehouses, type DbClient, type StockLedgerEntry } from "@business-suite/db";
 import { deleteReasonSchema, type DeleteReasonInput } from "../validation/delete.schema";
 import { withTransaction, insertRow, type Db } from "../lib/db";
+import { reversalOf } from "../lib/fixed-id";
 import { reverseJournal } from "../books/post-journal";
 import { recordDeletion, refuseIfClosed, refuseOtherBranch, type DeleteContext } from "../deletions/deletions";
 import { stockComingOut, type DeleteEffects } from "../deletions/reverse-document";
@@ -74,8 +75,7 @@ export async function voidStockAdjustment(
       changeQty: -row.entry.changeQty,
       valueDelta: -row.entry.valueDelta,
       reason: "adjustment_void",
-      refType: "reversal",
-      refId: row.entry.id,
+      ...reversalOf(ctx.businessId, row.entry.id),
       adjustmentReason: row.entry.adjustmentReason,
       createdAt: at,
     });

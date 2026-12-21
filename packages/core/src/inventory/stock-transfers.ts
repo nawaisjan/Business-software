@@ -127,11 +127,15 @@ async function move(
   lines: { itemId: string; qty: number }[],
   date: number,
   note: string | null = null,
+  /** Taking the transfer back: it happens once, so two devices doing it offline make the same rows. */
+  back = false,
 ) {
   for (const line of lines.filter((l) => l.qty > 0)) {
+    const id = (way: "out" | "in") =>
+      back ? { id: fixedId("transfer-back", t.businessId, `${t.id}:${line.itemId}:${way}`) } : {};
     const row = { businessId: t.businessId, itemId: line.itemId, refType: REF, refId: t.id, note, createdAt: date };
-    await insertRow(tx, stockLedger, { ...row, warehouseId: from, changeQty: -line.qty, reason: "transfer_out" });
-    await insertRow(tx, stockLedger, { ...row, warehouseId: to, changeQty: line.qty, reason: "transfer_in" });
+    await insertRow(tx, stockLedger, { ...id("out"), ...row, warehouseId: from, changeQty: -line.qty, reason: "transfer_out" });
+    await insertRow(tx, stockLedger, { ...id("in"), ...row, warehouseId: to, changeQty: line.qty, reason: "transfer_in" });
   }
 }
 
@@ -348,7 +352,7 @@ export async function closeTransfer(db: DbClient, ctx: TransferContext, rawInput
       const to = await openPlace(tx, ctx.businessId, t.toWarehouseId);
       const back = lines.map((l) => ({ itemId: l.itemId, qty: l.received }));
       await checkStockFor(tx, ctx.businessId, to, back, "transfer");
-      await move(tx, t, to.id, from.id, back, input.date, note);
+      await move(tx, t, to.id, from.id, back, input.date, note, true);
       await keepWhy();
       await updateRow(tx, stockTransfers, t.id, { status: "cancelled", closedAt: input.date });
       return;
@@ -359,7 +363,7 @@ export async function closeTransfer(db: DbClient, ctx: TransferContext, rawInput
     const transit = await transitPlace(tx, ctx.businessId);
     if (input.mode === "return") {
       const from = await openPlace(tx, ctx.businessId, t.fromWarehouseId);
-      await move(tx, t, transit, from.id, left, input.date, note);
+      await move(tx, t, transit, from.id, left, input.date, note, true);
       await keepWhy();
     } else {
       await writeOff(tx, t, transit, left, "lost", input.date, note ?? `Lost on the way (${t.number})`);

@@ -2,6 +2,7 @@ import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { accountLedger, accounts, businesses, items, ledgerEvents, stockLedger } from "@business-suite/db";
 import type { StockLedgerReason } from "@business-suite/types";
 import type { Db } from "../lib/db";
+import { reversalOf } from "../lib/fixed-id";
 import { reverseJournal } from "../books/post-journal";
 import { stockAt } from "../inventory/service-items";
 
@@ -115,8 +116,7 @@ export async function reverseDocument(
       changeQty: -entry.changeQty,
       valueDelta: -entry.valueDelta,
       reason: doc.stockReason,
-      refType: "reversal",
-      refId: entry.id,
+      ...reversalOf(businessId, entry.id),
       adjustmentReason: entry.adjustmentReason,
     });
   }
@@ -136,8 +136,7 @@ export async function reverseDocument(
       businessId,
       partyId: event.partyId,
       amountDelta: -event.amountDelta,
-      refType: "reversal",
-      refId: event.id,
+      ...reversalOf(businessId, event.id),
     });
   }
 
@@ -153,8 +152,7 @@ export async function reverseDocument(
       accountId: entry.accountId,
       amountDelta: -entry.amountDelta,
       reason: doc.moneyReason,
-      refType: "reversal",
-      refId: entry.id,
+      ...reversalOf(businessId, entry.id),
     });
   }
 

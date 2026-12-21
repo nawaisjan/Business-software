@@ -204,8 +204,10 @@ async function applyEntry(tx: MysqlDbClient, batch: Batch, entry: PushEntry): Pr
 
   // An edit of an existing row: field by field, the later edit wins. A whole row that is already
   // here (the shop sent again) edits only what differs, and only where it is newer than every edit
-  // here, the till's own included: it says what the till had, not what was changed just now.
+  // here, the till's own included: it says what the till had, not what was changed just now. One the
+  // till never edited (version 1) has nothing newer: say, its record of a delete also made elsewhere.
   const again = entry.op === "insert";
+  const neverEdited = again && data.version === 1;
   const fields = (!again && entry.changed ? entry.changed : Object.keys(data)).filter(
     (f) => !STAMPS.has(f) && f in data && !(again && isDeepStrictEqual(existing[f], data[f])),
   );
@@ -232,7 +234,7 @@ async function applyEntry(tx: MysqlDbClient, batch: Batch, entry: PushEntry): Pr
   const conflicts: { field: string; kept: unknown; discarded: unknown; keptFrom: string }[] = [];
   for (const f of fields) {
     const theirs = otherEdit.get(f);
-    const mineWins = theirs == null || at > theirs;
+    const mineWins = !neverEdited && (theirs == null || at > theirs);
     if (mineWins) accepted.push(f);
     if (!again && theirs != null && existing[f] !== data[f]) {
       conflicts.push({

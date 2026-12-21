@@ -1,0 +1,134 @@
+# Architecture map
+
+Where each part of Business Suite lives, how its data moves, and what else to check when you change it. Read the section for the area you are about to touch before reading code. The code is the truth: if it disagrees with this map, follow the code and fix the map in the same branch.
+
+Last checked against the code: 2026-12-22 (main at `add4c39`).
+
+## The whole picture
+
+```
+ Desktop till (Electron)                      Online (Hostinger, one Node process)
+ ┌──────────────────────────┐                 ┌───────────────────────────────────────┐
+ │ screens (packages/app)    │                 │ apps/server (Fastify)                 │
+ │   └ window.api ── IPC ──┐ │                 │   /api/<channel> ─┐  /sync/* /auth/*  │
+ │ electron/handlers.ts    │ │                 │                   │  /admin-api/*     │
+ │   └ service.call ───────┘ │                 │   service.call ───┘                   │
+ │ core (business rules)     │                 │   core (same code)                    │
+ │ SQLite + triggers         │ ── push/pull ──▶│   MariaDB + triggers                  │
+ │   └ sync_queue (outbox)   │ ◀──────────────  │     └ sync_changes (change log)       │
+ └──────────────────────────┘                 │ serves: web app at /, Admin at /admin/ │
+ Web browser: same screens, window.api ─ HTTPS ─▶ /api/<channel> (no local database)    │
+                                              └───────────────────────────────────────┘
+```
+
+- **One backend for every call:** `packages/api/src/service/index.ts` (`createService(db, platform)`). Desktop IPC and server HTTP both call `service.call(channel, session, extra, args)`. It checks the permission (`packages/api/src/permissions.ts`), sets the writer context (which user and till), runs the core function, and writes the activity log.
+- **One set of business rules:** `packages/core`, async and database-neutral, so the same function runs on SQLite (till) and MariaDB (server).
+- **One set of screens:** `packages/app`, mounted by `apps/desktop/src` and `apps/web`. Differences between desktop and web go through `useHost()` (`packages/app/src/lib/host.tsx`).
+- **A web user writes straight into MariaDB.** The server's triggers put the change in `sync_changes`, and the tills pull it. Desktop tills write to SQLite first, and sync later.
+
+### A call, end to end (example: saving a POS sale)
+1. `packages/app/src/screens/PosScreen.tsx` calls `window.api.createSale(input)`.
+2. `packages/api/src/client.ts`: `createSale` → channel `salesCreate` (`"sales:create"` in `channels.ts`).
+3. Desktop: `apps/desktop/electron/preload.ts` → IPC → `handlers.ts` → `service.call`. Web: `packages/api/src/http.ts` → `POST /api/sales:create` → `apps/server/src/app.ts` → `service.call`.
+4. Service handler `salesCreate` → `createSale` (or `replaceSale` when editing a bill) in `packages/core/src/invoice/`.
+5. Core, in **one transaction** (`withTransaction`): bill number, `sales` + `sale_items`, stock rows, khata rows, cash rows, books entry. Details below.
+6. Triggers in the same transaction: the till queues the rows in `sync_queue` (once the shop is online), or the server adds them to `sync_changes`. A new `stock_ledger` row also updates `stock_totals`.
+7. The screen calls `invalidateBusinessData(queryClient)` (`packages/app/src/lib/invalidate.ts`), so every list, report and the Home numbers refresh.
+
+## Areas
+
+### POS and bills (sales, purchases, returns)
+- **Screens:** `packages/app/src/screens/PosScreen.tsx` plus `screens/pos/` (cart, payment, product browser, recent sales); `SaleScreen.tsx` (full sale form), `screens/sales/` (list, details, delete), `PurchaseScreen.tsx` plus `screens/purchases/`, `screens/returns/`. Shared bill parts are in `packages/app/src/components/` (`Bill*.tsx`, `PaymentTenders.tsx`, `InvoiceView.tsx`, `HeldBills.tsx`).
+- **Core:** `packages/core/src/invoice/`: `create-sale.ts`, `replace-sale.ts` (edit = void the old bill + save a new one that `replaces_sale_id` it), `void-sale.ts`, `record-sale-payment.ts`, `settle-sale-payment.ts`, `edit-tenders.ts`, `bill-history.ts`, `create-purchase.ts`, `void-purchase.ts`, `calculate-totals.ts`. Returns are in `core/src/returns/`. Held bills (`held/`) and drafts (`drafts/`) are local to one till.
+- **What a sale writes, in one transaction:** a number from `numbering/next-document-number.ts` (each till numbers on its own; `number_series` is local), `sales`, `sale_items`, a `stock_ledger` row per stocked line (`recordStockMovement` in `costing/stock-cost.ts`, which also prices the cost), `ledger_events` for credit and payments (khata), `account_ledger` for cash or bank received, and a books entry (`postJournal`).
+- **If you change bills, also check:**
+  - totals, tax and discounts are in `calculate-totals.ts` and `sale-discount.ts`; the screen and the printout show the same numbers (`InvoiceView.tsx`, `lib/printing.ts`, `apps/desktop/electron/printing.ts`, `pdf.ts`);
+  - voided and replaced bills must stay out of every total and report (`voidedAt`, and `booksUndoneOn` in `books/post-journal.ts`);
+  - a bill edit on two offline tills is settled by `keepOneSaleEdit` (`replace-sale.ts`), called from `packages/sync/src/same-work.ts`;
+  - the bill's date passes `checkBillDate` (`lib/bill-date.ts`) and an open month (`books/month-lock.ts`);
+  - FBR tax bills (`core/src/fbr/`, `apps/server/src/fbr.ts`) when the bill has tax;
+  - returns read `get-returnable-sale.ts`; exchange credit is in `list-open-exchange-credits.ts`.
+
+### Items and stock
+- **Screens:** `ItemsScreen.tsx`, `ItemDetailScreen.tsx` (+ `item-detail/`), `StockScreen.tsx`, `BulkEditScreen.tsx`, `BulkImportScreen.tsx`, `BarcodeGeneratorScreen.tsx`, `screens/transfers/`.
+- **Core:** `packages/core/src/inventory/` (create, update, bulk, packings, codes, images, adjust, transfers), `costing/stock-cost.ts` (average cost and stock value), `import/import-items.ts`.
+- **Data:** `stock_ledger` is append-only: stock is the sum of its rows. `stock_totals` (local) keeps that sum ready per item and warehouse. Triggers fill it on SQLite and MariaDB (`packages/db/src/sync-triggers*.ts`). The SQL that checks and rebuilds it is in `packages/db/src/stock-totals.ts`. Both are run at startup on the till and once a day on the server (`apps/server/src/main.ts`).
+- **Every list loads the whole item list:** `listItemsWithStock` (`inventory/list-items-with-stock.ts`, channel `itemsList`). There is no paging yet, and photos are left out (`get-item-image.ts` loads one on demand).
+- **If you change stock, also check:**
+  - write stock only through `recordStockMovement` / `recordStockChange`; anything else misses cost and value;
+  - corrections are new rows (`undo-stock-movement.ts`, `void-stock-adjustment.ts`), never updates;
+  - transfers between branches (`stock-transfers.ts`): sent, received, returned and written-off amounts, and `settleTransfer` / `undoWriteOff` for the same transfer received on two devices;
+  - stock value in the books (`books/stock-adjustment.ts`) and reports (`reports/get-stock-summary.ts`, `get-item-ledger.ts`);
+  - cashiers never get purchase prices (`withoutCosts` in the service).
+
+### Khata (parties, payments, cheques)
+- **Screens:** `PartiesScreen.tsx` + `screens/parties/`, `PartiesImportScreen.tsx`, `ChequesScreen.tsx`, `components/PartyCreditPanel.tsx`, `PaymentReminder.tsx`.
+- **Core:** `packages/core/src/ledger/`: `record-party-payment.ts` (also edit and `keepOnePaymentEdit`), `bill-matching.ts` (which bills a payment settles), `cheques.ts` (clear, bounce, charges, `keepOneClearing`), `credit-limit.ts`, `get-party-balance.ts`, `list-parties-with-balance.ts`. Statements: `reports/get-party-statement.ts`, `books/statements.ts`.
+- **Data:** `ledger_events` is append-only; + means they owe us. A balance is `SUM(amount)`. A correction is a reversal row (`refType: "reversal"`, `refId` → the original). An edited payment sets `replaces_id`, so the same edit on two devices can be found.
+- **If you change khata, also check:** the money side (`account_ledger`) and the books entry move together with the khata row; `UNDONE_TYPES` in the statement code; bill matching after a payment edit or delete (`deletions/`); the sale details page (it shows what a payment settled).
+
+### Cash and bank
+- **Screens:** `CashBankScreen.tsx` + `screens/cash-bank/`, `ExpensesScreen.tsx`, `ShiftScreen.tsx`.
+- **Core:** `packages/core/src/accounts/` (balances, transfers, money entries), `expenses/`, `shifts/`.
+- **Data:** `account_ledger` is append-only; a balance is the sum. Every row has `refType` + `refId` back to its document.
+
+### Books (accounting)
+- **Screens:** `screens/reports/` and the settings cards (`BooksSettingsCard.tsx`), `StartingBalancesScreen.tsx`.
+- **Core:** `packages/core/src/books/`: `post-journal.ts` (the only way to write `journal_entries` + `journal_lines`; it refuses an entry that doesn't balance), `chart.ts` (which account a line goes to), `month-lock.ts` (closed months refuse new entries; `undoDate` for two devices), `trial-balance.ts`, `statements.ts`, `periods.ts`, `starting-balances.ts`, `more-reports.ts`, `sales-tax-report.ts`.
+- **How it is written:** books entries are made automatically by the same transaction that saves the document. `postJournal` can build its lines from the ledger rows just written (`fromLedgers`). Undo is `reverseJournal` (opposite lines), never a delete.
+- **If you change books, also check:** the debits and credits still balance for every document type; a voided document's entry is reversed; reports read `booksUndoneOn`; the month lock; the "books-…" query keys are refreshed (`lib/invalidate.ts` does this for all of them).
+
+### Reports and Home
+- **Screens:** `HomeScreen.tsx`, `screens/reports/` (grouped card page; keep that layout).
+- **Core:** `packages/core/src/reports/`, `dashboard/`, `books/more-reports.ts`, `alerts/`.
+- **If you change a report:** leave out voided and replaced bills; scope by `businessId` (and branch where the screen filters by one); keep any period working (`lib/date-range.ts` on screens).
+
+### Sync (tills ⇄ server)
+- **Code:** `packages/sync/src/`: `protocol.ts` (shapes and paths), `client.ts` (till: `syncNow` = push then pull, `bootstrap` for a new till, first upload), `server.ts` (`applyPush` with per-field later-edit-wins, `readChanges`, `currentStatus`, snapshot, restore detection), `same-work.ts`, `history.ts`. The till's loop: `apps/desktop/electron/sync.ts`. The server routes: `apps/server/src/app.ts` (`/sync/push`, `/sync/pull`, `/sync/status`, `/sync/snapshot`, `/sync/check`).
+- **Tables:** every table is listed in `packages/db/src/sync-tables.ts` as editable, append or local. Synced tables go parents first; child rows without `business_id` are in `SYNC_OWNERS`. Triggers are generated from the live columns (`sync-triggers.ts` for SQLite, `sync-triggers-mysql.ts` for MariaDB), so a new column syncs by itself.
+- **Flow:**
+  1. A till writes. Its triggers add the row to `sync_queue`, but only once the shop is online (`sync_state.queueing`).
+  2. Push: the server applies the rows. Its triggers number them per business in `sync_changes` (under the `sync_counters` lock).
+  3. Pull: before reading, the server settles same work (`settleSameWork`). The till then applies the changes and moves its cursor (`sync_state.pulled_seq` + `pulled_row_id`).
+  4. If the server was put back from an older backup, `wasRestored` (using `sync_devices.sent_seq`) answers `restored`, and the till sends the whole shop again.
+- **If you change anything a till sends or receives:** use the `sync-change` skill.
+
+### Server, sign-in and shops
+- **Code:** `apps/server/src/`:
+  - `main.ts`: env, migrations, the hourly and daily jobs;
+  - `app.ts`: all routes, plus static web files at `/`;
+  - `auth.ts`: owner sign-up and sign-in, pairing codes, device tokens, PIN sessions;
+  - `tokens.ts`, `lockout.ts`, `one-time-links.ts`, `secrets.ts`;
+  - `phone-scanner.ts`;
+  - `fbr.ts`;
+  - `shops/standing.ts`: trial, paid, late or stopped, worked out from dates. `assertOpen` refuses a stopped shop with `shop_stopped`, and a desktop till keeps selling.
+- **Server-only tables:** `packages/db/src/schema-server/index.ts`.
+- **Build:** `pnpm build:online` bundles everything into `apps/server/dist/main.js` (CommonJS; no top-level await anywhere in the server, because Hostinger `require()`s the entry file).
+- **Env:** `DATABASE_URL`, `PORT`, `HOST`, `TRUST_PROXY`, `TZ`, `WEB_URL`, `ADMIN_SECRET_KEY`, `ADMIN_SETUP_CODE`, `ADMIN_HOST`, `SUPPORT_PIN_KEY`, `FBR_SECRET_KEY`, `FBR_SERVER_IP` (see `main.ts`).
+
+### Admin panel (our team only)
+- **Code:** `apps/admin/src/pages/` (shops, payments, computers, PIN help, activity, team, settings), the contract `packages/api/src/admin.ts`, the server side `apps/server/src/admin/` (`routes.ts`, `calls.ts`, its own cookie sign-in with password + phone code in `auth.ts` / `totp.ts`).
+- **Rules:** English only. Never shows a shop's sales, stock, khata or customers. It is off until `ADMIN_SECRET_KEY` is set.
+
+### Desktop shell
+- **Code:** `apps/desktop/electron/`: `main.ts`, `db.ts` (opens SQLite, runs migrations), `handlers.ts` (IPC → service, plus desktop-only calls: files, printers, backups, devices), `preload.ts`, `sync.ts`, `backups.ts` (before migrations + daily), `printing.ts`, `pdf.ts`, `updates.ts`, `this-device.ts`.
+
+### Database and migrations
+- One schema, written for SQLite in `packages/db/src/schema/`. The MariaDB schema `schema-mysql/` is generated from it. Migrations: `packages/db/migrations/` (SQLite, latest `0072`) and `migrations-mysql/` (latest `0059`). Follow the `db-change` skill. Never edit or delete a committed migration.
+
+## Danger list: if you change X, also check Y
+
+| If you change… | Also check… |
+|---|---|
+| A table or column | the `db-change` skill: both migrations, `sync-tables.ts`, the MariaDB schema test, and whether old tills (older app versions) still sync |
+| Anything two offline devices can both do (void, edit, clear, receive, close a month) | the `sync-change` skill and `same-work.ts`: does it need a `noteSameEdit` / `noteSameRow` case and a settle step? |
+| A ledger (`stock_ledger`, `ledger_events`, `account_ledger`, journal) | append-only: corrections are reversal rows; balances, reports and the books all read the sums |
+| Stock writes | `recordStockMovement` only; `stock_totals` and item value follow by themselves; transfers |
+| A document's total or tax | the screen, printout, PDF, FBR payload, books entry and reports all agree |
+| Voiding or editing a document | its books entry is reversed, it leaves reports, khata bill matching, sale details history |
+| A new API call | `channels.ts`, `permissions.ts`, the service handler, `client.ts`, `audit()` if sensitive; it runs on both desktop and web |
+| A screen that saves business data | `invalidateBusinessData` (or the right query keys), loading/empty/error states, all 4 locale files |
+| Server routes, env or startup | `pnpm build:online` still builds; no top-level await; `/health`; the `release-check` skill |
+| Sign-in, tokens or shop standing | a stopped shop's desktop till still sells; `shop_stopped` vs `device_signed_out` |
+| Dates | `checkBillDate` refuses only future dates; past dates come from the user's own clock |
+| The item list | every list screen loads all items; keep it fast with thousands of items (photos stay out) |

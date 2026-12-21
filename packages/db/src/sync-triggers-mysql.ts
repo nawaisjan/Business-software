@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { MySql2Database } from "drizzle-orm/mysql2";
+import { REBUILD_STOCK_TOTALS, WRONG_STOCK_TOTALS } from "./stock-totals";
 import { SYNC_OWNERS, SYNC_TABLES } from "./sync-tables";
 
 /**
@@ -12,7 +13,9 @@ import { SYNC_OWNERS, SYNC_TABLES } from "./sync-tables";
  *   until the transaction commits, so one business's writes are serialized and `seq` order is
  *   commit order — a pull never skips a change that committed late;
  * - append-only tables refuse UPDATE and DELETE; synced tables refuse DELETE (maintenance —
- *   clearing a test database — sets `@bs_maintenance = 1` on its connection).
+ *   clearing a test database — sets `@bs_maintenance = 1` on its connection);
+ * - a new stock_ledger row is also added to its ready total (`stock_totals`), after the counter is
+ *   locked, so one business's totals are only ever changed by one transaction at a time.
  * Generated from the live columns at startup, so a new column is tracked automatically.
  */
 
@@ -22,6 +25,11 @@ const PREFIX = "sync_";
 const STAMPS = new Set(["id", "version", "updated_at", "updated_by"]);
 const UPDATE_STAMPS = ["version", "updated_at", "updated_by"];
 const NOW_MS = "ROUND(UNIX_TIMESTAMP(NOW(3)) * 1000)";
+
+const ADD_TO_STOCK_TOTAL =
+  "INSERT INTO stock_totals (item_id, warehouse_id, business_id, qty, value) " +
+  "VALUES (NEW.item_id, NEW.warehouse_id, NEW.business_id, NEW.change_qty, NEW.value_delta) " +
+  "ON DUPLICATE KEY UPDATE qty = qty + NEW.change_qty, value = value + NEW.value_delta;";
 
 const q = (name: string) => `\`${name.replace(/`/g, "``")}\``;
 
@@ -69,7 +77,7 @@ function triggersFor(table: string, kind: "editable" | "append", columns: { name
       timing: "AFTER",
       event: "INSERT",
       table,
-      body: `BEGIN DECLARE b CHAR(36); DECLARE s BIGINT; SET b = ${business}; ${log("insert", "NULL", wholeRow)} END`,
+      body: `BEGIN DECLARE b CHAR(36); DECLARE s BIGINT; SET b = ${business}; ${log("insert", "NULL", wholeRow)} ${table === "stock_ledger" ? ADD_TO_STOCK_TOTAL : ""} END`,
     },
   ];
   if (kind === "append") {
@@ -140,8 +148,31 @@ export async function dropMysqlSyncTriggers(db: Db): Promise<void> {
 }
 
 /**
- * Brings the sync triggers in line with the current columns. Only triggers that differ are
- * replaced, so restarting a server while another one is serving never opens a gap.
+ * Puts ready stock totals that don't match the ledger right, and returns the shops they were wrong
+ * for. Safe while shops sell: the check is one statement (one moment in time), and a shop's
+ * totals are made again holding its counter, which every write to that shop waits for.
+ */
+export async function repairStockTotals(db: Db): Promise<string[]> {
+  const wrong = await rows<{ business_id: string }>(db, sql.raw(WRONG_STOCK_TOTALS));
+  for (const { business_id: businessId } of wrong) {
+    await db.transaction(async (tx) => {
+      await tx.execute(
+        sql`INSERT INTO sync_counters (business_id, seq) VALUES (${businessId}, 0) ON DUPLICATE KEY UPDATE seq = seq`,
+      );
+      await tx.execute(sql`SELECT seq FROM sync_counters WHERE business_id = ${businessId} FOR UPDATE`);
+      for (const statement of REBUILD_STOCK_TOTALS) {
+        const [before, after] = statement.split("?") as [string, string];
+        await tx.execute(sql`${sql.raw(before)}${businessId}${sql.raw(after)}`);
+      }
+    });
+  }
+  return wrong.map((w) => w.business_id);
+}
+
+/**
+ * Brings the sync triggers in line with the current columns, then the totals they keep in line
+ * with the ledger. Only triggers that differ are replaced, so restarting a server while another
+ * one is serving never opens a gap.
  */
 export async function installMysqlSyncTriggers(db: Db): Promise<void> {
   const wanted = await wantedTriggers(db);
@@ -155,4 +186,5 @@ export async function installMysqlSyncTriggers(db: Db): Promise<void> {
   }
   // Triggers of tables that are no longer synced.
   for (const name of existing.keys()) await db.execute(sql.raw(`DROP TRIGGER ${q(name)}`));
+  await repairStockTotals(db);
 }

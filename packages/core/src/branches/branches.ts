@@ -1,10 +1,10 @@
-import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
 import {
   accounts,
   branches,
   devices,
   shifts,
-  stockLedger,
+  stockTotals,
   users,
   warehouses,
   type Branch,
@@ -201,11 +201,9 @@ export async function updateBranch(db: Db, businessId: string, rawInput: UpdateB
 async function stockStillIn(tx: Db, placeIds: string[]): Promise<boolean> {
   if (!placeIds.length) return false;
   const [row] = await tx
-    .select({ itemId: stockLedger.itemId })
-    .from(stockLedger)
-    .where(inArray(stockLedger.warehouseId, placeIds))
-    .groupBy(stockLedger.itemId, stockLedger.warehouseId)
-    .having(sql`SUM(${stockLedger.changeQty}) <> 0`)
+    .select({ itemId: stockTotals.itemId })
+    .from(stockTotals)
+    .where(and(inArray(stockTotals.warehouseId, placeIds), ne(stockTotals.qty, 0)))
     .limit(1);
   return row != null;
 }

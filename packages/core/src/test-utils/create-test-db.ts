@@ -3,6 +3,7 @@ import { userInfo } from "node:os";
 import { createRequire } from "node:module";
 import { sql } from "drizzle-orm";
 import { createMysqlDbClient, type MysqlDbClient } from "@business-suite/db/mysql";
+import { WRONG_STOCK_TOTALS } from "@business-suite/db";
 import type { Db } from "../lib/db";
 
 const require = createRequire(import.meta.url);
@@ -10,9 +11,20 @@ const require = createRequire(import.meta.url);
 /** Which database the suite runs on: SQLite (default, like the desktop) or MariaDB (like the server). */
 export const TEST_DB: "sqlite" | "mariadb" = process.env.TEST_DB === "mariadb" ? "mariadb" : "sqlite";
 
+let latest: Db | null = null;
+
 /** A fresh, migrated database for one test. */
 export async function createTestDb(): Promise<Db> {
-  return TEST_DB === "mariadb" ? freshMariaDb() : freshSqlite();
+  latest = null;
+  return (latest = await (TEST_DB === "mariadb" ? freshMariaDb() : freshSqlite()));
+}
+
+/** Shops in the current test's database whose ready stock totals don't match their ledger. */
+export async function wrongStockTotals(db: Db | null = latest): Promise<unknown[]> {
+  if (!db) return [];
+  if (TEST_DB === "sqlite") return db.all(sql.raw(WRONG_STOCK_TOTALS));
+  const [rows] = await (db as unknown as MysqlDbClient).execute(sql.raw(WRONG_STOCK_TOTALS));
+  return rows as unknown as unknown[];
 }
 
 /** In-memory SQLite with the real migrations and sync triggers, like the desktop. */

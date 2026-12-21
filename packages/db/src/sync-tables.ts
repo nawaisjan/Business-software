@@ -53,6 +53,7 @@ export const SYNC_TABLES = {
   sync_state: "local",
   this_device: "local",
   number_series: "local",
+  stock_totals: "local",
   held_bills: "local",
   user_drafts: "local",
   pin_lockouts: "local",

@@ -7,4 +7,5 @@ export * from "./schema-mysql";
 export * from "./mysql";
 export * from "./writer";
 export * from "./sync-tables";
+export * from "./stock-totals";
 export * from "./sync-triggers-mysql";

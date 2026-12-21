@@ -82,4 +82,4 @@ export async function migrateMysql(db: MysqlDbClient, migrationsFolder = MIGRATI
   await installMysqlSyncTriggers(db);
 }
 
-export { dropMysqlSyncTriggers, installMysqlSyncTriggers } from "./sync-triggers-mysql";
+export { dropMysqlSyncTriggers, installMysqlSyncTriggers, repairStockTotals } from "./sync-triggers-mysql";

@@ -7,7 +7,8 @@ import { STOCK_ADJUSTMENT_REASONS, STOCK_LEDGER_REASONS } from "@business-suite/
 
 /**
  * APPEND-ONLY. Never UPDATE or DELETE a row here, ever.
- * Current stock for an item in a warehouse = SUM(changeQty) WHERE itemId + warehouseId match.
+ * Current stock for an item in a warehouse = SUM(changeQty) WHERE itemId + warehouseId match,
+ * kept ready to read in stock_totals (stock-totals.ts); this table is the truth.
  * This is what makes two offline devices safe to both sell the same item while disconnected —
  * replaying both devices' events after reconnecting just adds more rows; nothing overwrites
  * anything, so there's no "last write wins" data loss. See §7 of the project brief.

@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createMysqlDbClient, migrateMysql } from "@business-suite/db/mysql";
+import { createMysqlDbClient, migrateMysql, repairStockTotals } from "@business-suite/db/mysql";
 import { redateOldDeletesForAllBusinesses, type Db } from "@business-suite/core";
 import { countOldHistory } from "@business-suite/sync/history";
 import { buildServer } from "./app";
@@ -78,6 +78,15 @@ async function start() {
     () => countOldHistory(db),
     60 * 60_000,
     (error) => console.error("Counting old history failed:", error),
+  );
+  // Ready stock totals always match the ledger; if one ever doesn't, put it right and say so.
+  repeat(
+    async () => {
+      const wrong = await repairStockTotals(db);
+      if (wrong.length) console.error("Stock totals didn't match the ledger and were made again for shops:", wrong);
+    },
+    24 * 60 * 60_000,
+    (error) => console.error("Checking stock totals failed:", error),
   );
 }
 

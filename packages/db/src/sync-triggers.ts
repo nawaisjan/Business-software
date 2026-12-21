@@ -1,6 +1,7 @@
 import type Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import { REBUILD_STOCK_TOTALS, WRONG_STOCK_TOTALS } from "./stock-totals";
 import { SYNC_TABLES } from "./sync-tables";
 
 /**
@@ -9,7 +10,8 @@ import { SYNC_TABLES } from "./sync-tables";
  *   transaction, with the data it produced: the whole row for an insert; for an update the
  *   names and new values of the columns that changed, plus the edit stamps (none changed → no
  *   row). Blobs are hex. Each row also records how far this device had pulled (`seen_seq`);
- * - append-only tables refuse UPDATE and DELETE; synced tables refuse DELETE.
+ * - append-only tables refuse UPDATE and DELETE; synced tables refuse DELETE;
+ * - a new stock_ledger row is also added to its ready total (`stock_totals`).
  * Generated from the live columns, so a new column is tracked without anyone remembering to.
  */
 
@@ -20,6 +22,10 @@ const UPDATE_STAMPS = ["version", "updated_at", "updated_by"];
 const NOW_MS = "CAST(unixepoch('subsec') * 1000 AS INTEGER)";
 const SEEN_SEQ = "(SELECT pulled_seq FROM sync_state WHERE id = 1)";
 const PREFIX = "sync_";
+const ADD_TO_STOCK_TOTAL =
+  "INSERT INTO stock_totals (item_id, warehouse_id, business_id, qty, value) " +
+  "VALUES (NEW.item_id, NEW.warehouse_id, NEW.business_id, NEW.change_qty, NEW.value_delta) " +
+  "ON CONFLICT (item_id, warehouse_id, business_id) DO UPDATE SET qty = qty + excluded.qty, value = value + excluded.value;";
 
 const quote = (name: string) => `"${name.replace(/"/g, '""')}"`;
 
@@ -56,7 +62,7 @@ function triggersFor(sqlite: Database.Database, table: string, kind: "editable" 
 
   const wholeRow = rowJson(sqlite, table);
   const triggers = [
-    `CREATE TRIGGER ${PREFIX}${table}_insert AFTER INSERT ON ${t} BEGIN ${enqueue("insert", "NULL", wholeRow)}; END`,
+    `CREATE TRIGGER ${PREFIX}${table}_insert AFTER INSERT ON ${t} BEGIN ${enqueue("insert", "NULL", wholeRow)}; ${table === "stock_ledger" ? ADD_TO_STOCK_TOTAL : ""} END`,
   ];
   if (kind === "append") {
     triggers.push(refuse("update", `${table} is append-only: add a correcting row instead`));
@@ -88,7 +94,13 @@ export function dropSyncTriggers(sqlite: Database.Database): void {
   for (const { name } of names) sqlite.exec(`DROP TRIGGER ${quote(name)}`);
 }
 
-/** (Re)creates the sync triggers from the current columns, in one transaction. */
+/** Puts ready stock totals that don't match the ledger right (rows written without the triggers, an edited file). */
+function repairStockTotals(sqlite: Database.Database): void {
+  const wrong = sqlite.prepare(WRONG_STOCK_TOTALS).pluck().all() as string[];
+  for (const businessId of wrong) for (const statement of REBUILD_STOCK_TOTALS) sqlite.prepare(statement).run(businessId);
+}
+
+/** (Re)creates the sync triggers from the current columns and checks the totals they keep, in one transaction. */
 export function installSyncTriggers(sqlite: Database.Database): void {
   sqlite.transaction(() => {
     dropSyncTriggers(sqlite);
@@ -96,6 +108,7 @@ export function installSyncTriggers(sqlite: Database.Database): void {
       if (kind === "local") continue;
       for (const statement of triggersFor(sqlite, table, kind)) sqlite.exec(statement);
     }
+    repairStockTotals(sqlite);
   })();
 }
 

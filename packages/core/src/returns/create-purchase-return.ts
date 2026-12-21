@@ -1,10 +1,9 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import {
   purchaseReturns,
   purchaseReturnItems,
   items,
   parties,
-  stockLedger,
   ledgerEvents,
   accountLedger,
   type DbClient,
@@ -13,6 +12,7 @@ import {
 import { formatMoney, toPaisa } from "@business-suite/types";
 import { createPurchaseReturnSchema, type CreatePurchaseReturnInput } from "../validation/purchase-return.schema";
 import { recordStockMovement } from "../costing/stock-cost";
+import { stockAt } from "../inventory/service-items";
 import { nextDocumentNumber } from "../numbering/next-document-number";
 import { getReturnablePurchase } from "./get-returnable-purchase";
 import { lineShare } from "./line-share";
@@ -112,20 +112,9 @@ export async function createPurchaseReturn(
     // Only what's physically in that warehouse can go back to the supplier.
     const wanted = new Map<string, { name: string; qty: number }>();
     for (const l of prepared) wanted.set(l.itemId, { name: l.itemName, qty: (wanted.get(l.itemId)?.qty ?? 0) + l.qty });
+    const stock = await stockAt(tx, ctx.businessId, warehouseId, [...wanted.keys()]);
     for (const [itemId, { name, qty }] of wanted) {
-      const onHand =
-        (
-          await tx
-            .select({ qty: sql<number>`COALESCE(SUM(${stockLedger.changeQty}), 0)` })
-            .from(stockLedger)
-            .where(
-              and(
-                eq(stockLedger.businessId, ctx.businessId),
-                eq(stockLedger.itemId, itemId),
-                eq(stockLedger.warehouseId, warehouseId),
-              ),
-            )
-        )[0]?.qty ?? 0;
+      const onHand = stock.get(itemId) ?? 0;
       if (qty > onHand)
         throw new Error(`Only ${Math.max(0, onHand)} of ${name} in stock, so ${qty} can't go back to the supplier.`);
     }

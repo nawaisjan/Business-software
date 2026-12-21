@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./client": "./src/client.ts",
     "./test-utils": "./src/test-utils/create-test-db.ts",
+    "./test-utils/check-stock-totals": "./src/test-utils/check-stock-totals.ts",
     "./test-utils/mariadb-global-setup": "./src/test-utils/mariadb-global-setup.ts"
   },
   "scripts": {

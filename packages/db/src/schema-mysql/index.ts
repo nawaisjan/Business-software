@@ -20,6 +20,7 @@ export * from "./expenses";
 export * from "./accounts";
 export * from "./cheques";
 export * from "./stock-ledger";
+export * from "./stock-totals";
 export * from "./ledger-events";
 export * from "./number-series";
 export * from "./audit-log";

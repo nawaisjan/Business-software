@@ -1,5 +1,5 @@
 import { eq, and, sql, asc, isNull, ne } from "drizzle-orm";
-import { branches, stockLedger, warehouses, type DbClient } from "@business-suite/db";
+import { branches, stockTotals, warehouses, type DbClient } from "@business-suite/db";
 
 export interface ItemStockByWarehouseRow {
   warehouseId: string;
@@ -30,11 +30,11 @@ export async function getItemStockByWarehouse(
       warehouseName: warehouses.name,
       branchId: warehouses.branchId,
       branchName: branches.name,
-      stock: sql<number>`COALESCE(SUM(${stockLedger.changeQty}), 0)`,
+      stock: sql<number>`COALESCE(SUM(${stockTotals.qty}), 0)`,
     })
     .from(warehouses)
     .leftJoin(branches, eq(branches.id, warehouses.branchId))
-    .leftJoin(stockLedger, and(eq(stockLedger.warehouseId, warehouses.id), eq(stockLedger.itemId, input.itemId)))
+    .leftJoin(stockTotals, and(eq(stockTotals.warehouseId, warehouses.id), eq(stockTotals.itemId, input.itemId)))
     .where(and(eq(warehouses.businessId, input.businessId), isNull(warehouses.archivedAt), ne(warehouses.kind, "transit")))
     .groupBy(warehouses.id, branches.id, branches.name, branches.createdAt)
     .orderBy(

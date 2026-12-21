@@ -1,5 +1,5 @@
 import { and, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
-import { categories, items, stockLedger, type DbClient } from "@business-suite/db";
+import { categories, items, stockTotals, type DbClient } from "@business-suite/db";
 import { itemIdsSchema, setItemsCategorySchema, type SetItemsCategoryInput } from "../validation/item.schema";
 import { withTransaction } from "../lib/db";
 import { customItemId } from "./custom-item";
@@ -27,9 +27,9 @@ export async function deleteItems(db: DbClient, ctx: { businessId: string }, raw
   const ids = itemIdsSchema.parse(rawIds);
   return withTransaction(db, async (tx) => {
     const rows = await tx
-      .select({ id: items.id, name: items.name, qty: sql<number>`COALESCE(SUM(${stockLedger.changeQty}), 0)` })
+      .select({ id: items.id, name: items.name, qty: sql<number>`COALESCE(SUM(${stockTotals.qty}), 0)` })
       .from(items)
-      .leftJoin(stockLedger, eq(stockLedger.itemId, items.id))
+      .leftJoin(stockTotals, eq(stockTotals.itemId, items.id))
       .where(and(ownItems(ctx.businessId, ids), isNull(items.deletedAt)))
       .groupBy(items.id, items.name);
     const withStock = rows.filter((r) => Number(r.qty) !== 0).map((r) => ({ id: r.id, name: r.name, qty: Number(r.qty) }));

@@ -1,5 +1,5 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { businesses, items, stockLedger } from "@business-suite/db";
+import { businesses, items, stockTotals } from "@business-suite/db";
 import type { Db } from "../lib/db";
 import { getCostPosition } from "../costing/stock-cost";
 
@@ -32,12 +32,12 @@ export async function serviceItemIds(tx: Db, businessId: string, itemIds: string
 export async function stockAt(tx: Db, businessId: string, warehouseId: string, itemIds: string[]): Promise<Map<string, number>> {
   if (itemIds.length === 0) return new Map();
   const rows = await tx
-    .select({ itemId: stockLedger.itemId, qty: sql<number>`COALESCE(SUM(${stockLedger.changeQty}), 0)` })
-    .from(stockLedger)
+    .select({ itemId: stockTotals.itemId, qty: sql<number>`COALESCE(SUM(${stockTotals.qty}), 0)` })
+    .from(stockTotals)
     .where(
-      and(eq(stockLedger.businessId, businessId), eq(stockLedger.warehouseId, warehouseId), inArray(stockLedger.itemId, itemIds)),
+      and(eq(stockTotals.businessId, businessId), eq(stockTotals.warehouseId, warehouseId), inArray(stockTotals.itemId, itemIds)),
     )
-    .groupBy(stockLedger.itemId);
+    .groupBy(stockTotals.itemId);
   return new Map(rows.map((r) => [r.itemId, Number(r.qty)]));
 }
 

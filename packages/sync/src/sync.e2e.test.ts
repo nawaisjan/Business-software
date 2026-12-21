@@ -565,8 +565,8 @@ describe("sync end to end: two tills and the web", () => {
         await admin.query(`DELETE FROM \`${DATABASE}\`.\`${t}\``);
         await admin.query(`INSERT INTO \`${DATABASE}\`.\`${t}\` SELECT * FROM \`${COPY}\`.\`${t}\``);
       };
-      // The change log last: filling the other tables writes to it.
-      const log = ["sync_changes", "sync_counters"];
+      // Last, what the triggers write while the other tables fill.
+      const log = ["sync_changes", "sync_counters", "stock_totals"];
       for (const t of [...tables.filter((t) => !log.includes(t)), ...log]) await put(t);
       await admin.query("SET FOREIGN_KEY_CHECKS = 1, @bs_maintenance = NULL");
     }

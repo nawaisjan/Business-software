@@ -18,6 +18,7 @@ export default defineConfig({
     minWorkers: 1,
     hookTimeout: 30_000,
     testTimeout: 30_000,
+    setupFiles: ["@business-suite/core/test-utils/check-stock-totals"],
     globalSetup: ["@business-suite/core/test-utils/mariadb-global-setup"],
   },
 });

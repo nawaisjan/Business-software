@@ -6,6 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
+import { migrateSqlite } from "@business-suite/db";
 import * as schema from "@business-suite/db/schema";
 import { getCostPosition } from "./stock-cost";
 import { getItemLedger } from "../reports/get-item-ledger";
@@ -57,7 +58,7 @@ describe.skipIf(TEST_DB === "mariadb")("costing baseline migration (existing sho
       INSERT INTO sale_items (id, sale_id, item_id, qty, unit_price, line_total) VALUES ('l1', 'sale1', 'priced', 3, 20000, 60000);
     `);
 
-    migrate(db, { migrationsFolder });
+    migrateSqlite(sqlite, migrationsFolder);
 
     expect(await getCostPosition(db, "b1", "priced")).toEqual({ qty: 11, value: 165000 });
     expect(await getCostPosition(db, "b1", "unpriced")).toEqual({ qty: 5, value: 0 });
@@ -76,7 +77,7 @@ describe.skipIf(TEST_DB === "mariadb")("costing baseline migration (existing sho
     expect((await getItemLedger(db, { businessId: "b1", itemId: "priced" })).map((r) => r.changeQty).sort((a, b) => a - b)).toEqual([-3, 4, 10]);
 
     // Running migrations again (next app start) adds nothing.
-    migrate(db, { migrationsFolder });
+    migrateSqlite(sqlite, migrationsFolder);
     expect(await getCostPosition(db, "b1", "priced")).toEqual({ qty: 11, value: 165000 });
   });
 });

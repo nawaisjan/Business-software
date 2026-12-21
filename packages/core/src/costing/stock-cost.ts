@@ -1,5 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
-import { items, stockLedger, warehouses, type NewStockLedgerEntry, type StockLedgerEntry } from "@business-suite/db";
+import { items, stockLedger, stockTotals, warehouses, type NewStockLedgerEntry, type StockLedgerEntry } from "@business-suite/db";
 import { insertRow, type Db } from "../lib/db";
 
 /**
@@ -8,7 +8,8 @@ import { insertRow, type Db } from "../lib/db";
  * Every stock_ledger row carries valueDelta: the paisa of stock value it adds or removes.
  * An item's position is SUM(changeQty) and SUM(valueDelta) over all its rows in every
  * warehouse (one average per item, not per warehouse). Average cost = value ÷ qty.
- * Nothing mutable is stored, so two offline devices' rows simply add up after sync.
+ * Rows only add up, so two offline devices' movements simply combine after sync; the sums are
+ * kept ready in stock_totals.
  *
  * Rules:
  * - Outgoing (sale, stock out): leaves at the current average. The movement that empties
@@ -31,11 +32,11 @@ export async function getCostPosition(db: Db, businessId: string, itemId: string
   const row = (
     await db
       .select({
-        qty: sql<number>`COALESCE(SUM(${stockLedger.changeQty}), 0)`,
-        value: sql<number>`COALESCE(SUM(${stockLedger.valueDelta}), 0)`,
+        qty: sql<number>`COALESCE(SUM(${stockTotals.qty}), 0)`,
+        value: sql<number>`COALESCE(SUM(${stockTotals.value}), 0)`,
       })
-      .from(stockLedger)
-      .where(and(eq(stockLedger.itemId, itemId), eq(stockLedger.businessId, businessId)))
+      .from(stockTotals)
+      .where(and(eq(stockTotals.itemId, itemId), eq(stockTotals.businessId, businessId)))
   )[0];
   return { qty: row?.qty ?? 0, value: row?.value ?? 0 };
 }
@@ -45,16 +46,16 @@ export async function getCostPosition(db: Db, businessId: string, itemId: string
  * item's one average cost (stock on hand with no valid average counts nothing, as in the books).
  */
 export async function branchStockValue(db: Db, businessId: string, branchId: string): Promise<number> {
-  const here = sql`${stockLedger.warehouseId} IN (SELECT ${warehouses.id} FROM ${warehouses} WHERE ${warehouses.branchId} = ${branchId})`;
+  const here = sql`${stockTotals.warehouseId} IN (SELECT ${warehouses.id} FROM ${warehouses} WHERE ${warehouses.branchId} = ${branchId})`;
   const rows = await db
     .select({
-      qty: sql<number>`COALESCE(SUM(${stockLedger.changeQty}), 0)`,
-      value: sql<number>`COALESCE(SUM(${stockLedger.valueDelta}), 0)`,
-      here: sql<number>`COALESCE(SUM(CASE WHEN ${here} THEN ${stockLedger.changeQty} ELSE 0 END), 0)`,
+      qty: sql<number>`COALESCE(SUM(${stockTotals.qty}), 0)`,
+      value: sql<number>`COALESCE(SUM(${stockTotals.value}), 0)`,
+      here: sql<number>`COALESCE(SUM(CASE WHEN ${here} THEN ${stockTotals.qty} ELSE 0 END), 0)`,
     })
-    .from(stockLedger)
-    .where(eq(stockLedger.businessId, businessId))
-    .groupBy(stockLedger.itemId);
+    .from(stockTotals)
+    .where(eq(stockTotals.businessId, businessId))
+    .groupBy(stockTotals.itemId);
   return Math.round(
     rows.reduce((sum, r) => {
       const avg = averageCost({ qty: Number(r.qty), value: Number(r.value) });

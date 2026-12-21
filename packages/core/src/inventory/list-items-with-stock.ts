@@ -1,5 +1,5 @@
 import { and, eq, gt, inArray, isNotNull, isNull, ne, or, sql, getTableColumns, asc, desc } from "drizzle-orm";
-import { branches, itemBranches, items, stockLedger, warehouses, type DbClient, type Item } from "@business-suite/db";
+import { branches, itemBranches, items, stockTotals, warehouses, type DbClient, type Item } from "@business-suite/db";
 import { branchesDiffer } from "./item-branches";
 import { searchItemIds } from "../search/full-text";
 import { byRank } from "../search/rank";
@@ -21,7 +21,7 @@ export interface ItemWithStock extends Omit<Item, "image"> {
   stockElsewhere: { branchName: string; qty: number }[];
 }
 
-/** Stock value shown for an item from its ledger totals — see costing/stock-cost.ts. */
+/** Stock value shown for an item from its stock totals — see costing/stock-cost.ts. */
 export function itemStockValue(
   qty: number,
   value: number,
@@ -65,7 +65,7 @@ export async function listItemsWithStock(db: DbClient, input: ListItemsWithStock
   const differ = branchId != null && multiBranch;
   // Stock is counted at the branch's own places; its value is at the item's one average cost.
   const here = branchId
-    ? sql`${stockLedger.warehouseId} IN (SELECT ${warehouses.id} FROM ${warehouses} WHERE ${warehouses.branchId} = ${branchId})`
+    ? sql`${stockTotals.warehouseId} IN (SELECT ${warehouses.id} FROM ${warehouses} WHERE ${warehouses.branchId} = ${branchId})`
     : sql`1 = 1`;
   const varies = multiBranch
     ? sql<number>`MAX(CASE WHEN ${items.allBranches} = 0 OR EXISTS (SELECT 1 FROM ${itemBranches} ib WHERE ib.item_id = ${items.id} AND (ib.sold = 0 OR ib.sale_price IS NOT NULL)) THEN 1 ELSE 0 END)`
@@ -74,14 +74,14 @@ export async function listItemsWithStock(db: DbClient, input: ListItemsWithStock
     .select({
       item: itemColumnsWithoutImage,
       hasImage: sql<number>`MAX(CASE WHEN ${items.image} IS NULL THEN 0 ELSE 1 END)`,
-      currentStock: sql<number>`COALESCE(SUM(CASE WHEN ${here} THEN ${stockLedger.changeQty} ELSE 0 END), 0)`,
-      totalStock: sql<number>`COALESCE(SUM(${stockLedger.changeQty}), 0)`,
-      stockValueRaw: sql<number>`COALESCE(SUM(${stockLedger.valueDelta}), 0)`,
+      currentStock: sql<number>`COALESCE(SUM(CASE WHEN ${here} THEN ${stockTotals.qty} ELSE 0 END), 0)`,
+      totalStock: sql<number>`COALESCE(SUM(${stockTotals.qty}), 0)`,
+      stockValueRaw: sql<number>`COALESCE(SUM(${stockTotals.value}), 0)`,
       branchPrice: sql<number | null>`MAX(${itemBranches.salePrice})`,
       varies,
     })
     .from(items)
-    .leftJoin(stockLedger, eq(stockLedger.itemId, items.id))
+    .leftJoin(stockTotals, eq(stockTotals.itemId, items.id))
     .leftJoin(itemBranches, and(eq(itemBranches.itemId, items.id), eq(itemBranches.branchId, differ ? branchId : "")))
     .where(
       and(
@@ -98,20 +98,20 @@ export async function listItemsWithStock(db: DbClient, input: ListItemsWithStock
 
   const elsewhere = new Map<string, { branchName: string; qty: number }[]>();
   if (differ) {
-    const qty = sql<number>`SUM(${stockLedger.changeQty})`;
+    const qty = sql<number>`SUM(${stockTotals.qty})`;
     const held = await db
-      .select({ itemId: stockLedger.itemId, branchName: branches.name, qty })
-      .from(stockLedger)
-      .innerJoin(warehouses, eq(warehouses.id, stockLedger.warehouseId))
+      .select({ itemId: stockTotals.itemId, branchName: branches.name, qty })
+      .from(stockTotals)
+      .innerJoin(warehouses, eq(warehouses.id, stockTotals.warehouseId))
       .innerJoin(branches, eq(branches.id, warehouses.branchId))
       .where(
         and(
-          eq(stockLedger.businessId, input.businessId),
+          eq(stockTotals.businessId, input.businessId),
           ne(warehouses.branchId, branchId),
-          matchIds ? inArray(stockLedger.itemId, matchIds) : undefined,
+          matchIds ? inArray(stockTotals.itemId, matchIds) : undefined,
         ),
       )
-      .groupBy(stockLedger.itemId, branches.id, branches.name)
+      .groupBy(stockTotals.itemId, branches.id, branches.name)
       .having(gt(qty, 0))
       .orderBy(desc(qty));
     for (const h of held)

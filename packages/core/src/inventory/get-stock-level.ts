@@ -1,5 +1,5 @@
 import { eq, and, sql } from "drizzle-orm";
-import { stockLedger, type DbClient } from "@business-suite/db";
+import { stockTotals, type DbClient } from "@business-suite/db";
 
 export interface GetStockLevelInput {
   businessId: string;
@@ -9,20 +9,19 @@ export interface GetStockLevelInput {
 }
 
 /**
- * Current stock is never read from a stored column — it's always the sum of every
- * event ever recorded for this item (see stock-ledger.ts). This is what makes it safe
- * for two offline devices to both sell the same item and reconcile later without
- * one device's number silently overwriting the other's.
+ * An item's current stock: the sum of every movement ever recorded for it, kept ready in
+ * stock_totals. Movements only ever add up, so two offline devices can both sell the same item
+ * and agree later without one number overwriting the other.
  */
 export async function getStockLevel(db: DbClient, input: GetStockLevelInput): Promise<number> {
-  const conditions = [eq(stockLedger.businessId, input.businessId), eq(stockLedger.itemId, input.itemId)];
+  const conditions = [eq(stockTotals.businessId, input.businessId), eq(stockTotals.itemId, input.itemId)];
   if (input.warehouseId) {
-    conditions.push(eq(stockLedger.warehouseId, input.warehouseId));
+    conditions.push(eq(stockTotals.warehouseId, input.warehouseId));
   }
 
   const [row] = await db
-    .select({ total: sql<number>`COALESCE(SUM(${stockLedger.changeQty}), 0)` })
-    .from(stockLedger)
+    .select({ total: sql<number>`COALESCE(SUM(${stockTotals.qty}), 0)` })
+    .from(stockTotals)
     .where(and(...conditions));
 
   return row?.total ?? 0;

@@ -226,9 +226,10 @@ export async function goOnline(db: MysqlDbClient, input: GoOnlineRequest, onTria
   if (owner.role !== "owner" || input.rows.some((r) => r.table !== "businesses" && r.data.business_id !== businessId)) {
     throw new AuthError("Only the shop's owner can put it online.", 400);
   }
-  if ((await db.select({ id: ownerLogins.id }).from(ownerLogins).where(loginWhere(login)).limit(1)).length) {
-    throw new AuthError("An account with this login already exists. Use another phone number or email.", 409);
-  }
+  const [taken] = await db.select({ businessId: ownerLogins.businessId }).from(ownerLogins).where(loginWhere(login)).limit(1);
+  // This shop's own login: its backup was opened on a new computer, which goes on as the same till.
+  if (taken?.businessId === businessId) return reconnectTill(db, { ...input, deviceId: device.id });
+  if (taken) throw new AuthError("An account with this login already exists. Use another phone number or email.", 409);
   const order = ["businesses", "branches", "devices", "users"];
   const rows = [...input.rows].sort((a, b) => order.indexOf(a.table) - order.indexOf(b.table));
   const sync = { businessId, deviceId: String(device.id), deviceCode: String(device.code) };

@@ -1,6 +1,6 @@
 import type Database from "better-sqlite3";
 import { SYNC_TABLES, queueWholeShop, rowJson, type DbClient } from "@business-suite/db";
-import { withTransaction } from "@business-suite/core";
+import { NUMBERED_TABLES, parseDocumentNumber, skipUsedNumber, withTransaction } from "@business-suite/core";
 import {
   CHECKED_TOTALS,
   SYNC_PATHS,
@@ -10,6 +10,7 @@ import {
   type Fingerprint,
   type GoOnlineRequest,
   type Change,
+  type Cursor,
   type PullResponse,
   type PushEntry,
   type PushResponse,
@@ -23,7 +24,8 @@ import {
  * The till's side of sync (plans/research/sync-engine.md), on its SQLite database:
  * - push: replays the outbox (`sync_queue`) to the server in write order, then drops what was applied;
  * - pull: applies the business's changes from the server in commit order;
- * - bootstrap: a new till's first sync (a snapshot of every table, then the changes since).
+ * - bootstrap: a new till's first sync (a snapshot of every table, then the changes since);
+ * - a till or a server put back from an older backup: startNewOutbox and sendShopAgain.
  * Rows applied from the server never re-enter the outbox, and never overwrite a field this till
  * has changed but not pushed yet (the server judges that edit when it arrives).
  */
@@ -121,6 +123,21 @@ function applyChange(sqlite: Database.Database, change: Omit<Change, "seq">, pen
     .run(...set.map(([, v]) => v), change.rowId);
 }
 
+/** This till's own documents coming back from the server (after a restore): its next numbers go on after them. */
+async function skipOwnNumbers(db: DbClient, changes: Omit<Change, "seq">[]): Promise<void> {
+  const numbered = changes.filter((c) => c.op === "insert" && c.table in NUMBERED_TABLES);
+  if (!numbered.length) return;
+  const own = (db.$client as Database.Database)
+    .prepare("SELECT code FROM devices JOIN this_device ON this_device.device_id = devices.id")
+    .get() as { code: string } | undefined;
+  for (const { table, data } of numbered) {
+    const { column, docType } = NUMBERED_TABLES[table]!;
+    const number = parseDocumentNumber(String(data[column]), docType);
+    if (number && number.deviceCode === own?.code)
+      await skipUsedNumber(db, { businessId: String(data.business_id), docType, ...number });
+  }
+}
+
 /**
  * Applies rows from the server in one transaction: `before` runs first (e.g. dropping pushed
  * entries), the outbox rows the writes create are removed, `after` runs last (e.g. moving the cursor).
@@ -137,6 +154,7 @@ async function applyFromServer(
     const pending = pendingFields(sqlite);
     for (const change of changes) applyChange(sqlite, change, pending);
     sqlite.prepare("DELETE FROM sync_queue WHERE seq > ?").run(last);
+    await skipOwnNumbers(db, changes);
     hooks.after?.(sqlite);
   });
 }
@@ -182,7 +200,20 @@ export async function pushOnce(db: DbClient, send: SyncTransport, options: PushO
   }
   if (!entries.length) return 0;
 
-  const reply = await send<PushResponse>(SYNC_PATHS.push, { deviceTime: Date.now(), entries });
+  const reply = await send<PushResponse>(SYNC_PATHS.push, { deviceTime: Date.now(), entries, ...cursorOf(db) });
+  if (reply.restored) {
+    await sendShopAgain(db);
+    return pushOnce(db, send, options);
+  }
+  // The server had more from this till than it ever wrote: an older copy of its file was put back
+  // by hand, and the server took these for the ones it already has. They go again, after those.
+  if (reply.acked > lastWritten(sqlite)) {
+    await withTransaction(db, async () => {
+      sqlite.prepare("UPDATE sync_queue SET seq = seq + ?").run(reply.acked);
+      sqlite.prepare("UPDATE sqlite_sequence SET seq = seq + ? WHERE name = 'sync_queue'").run(reply.acked);
+    });
+    return pushOnce(db, send, options);
+  }
   if (!(reply.acked >= entries[0]!.seq)) throw new Error("Sync: the server didn't accept the changes.");
   // The server's values for fields where a later edit elsewhere won.
   await applyFromServer(
@@ -193,34 +224,84 @@ export async function pushOnce(db: DbClient, send: SyncTransport, options: PushO
   return entries.filter((e) => e.seq <= reply.acked).length;
 }
 
-/** The last server change applied on this till. */
-export function pulledSeq(db: DbClient): number {
-  return (
-    (db.$client as Database.Database).prepare("SELECT pulled_seq AS seq FROM sync_state WHERE id = 1").get() as { seq: number }
-  ).seq;
+/** The number of the last outbox entry this till wrote (sent ones included). */
+function lastWritten(sqlite: Database.Database): number {
+  const row = sqlite.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'sync_queue'").get() as { seq: number } | undefined;
+  return row?.seq ?? 0;
 }
 
-/** Applies one page of the server's changes. */
-export async function pullOnce(db: DbClient, send: SyncTransport, limit = 500): Promise<{ applied: number; more: boolean }> {
-  const reply = await send<PullResponse>(SYNC_PATHS.pull, { after: pulledSeq(db), limit });
-  const last = reply.changes.at(-1)?.seq;
-  if (last != null) {
-    await applyFromServer(db, reply.changes, {
-      after: (s) => s.prepare("UPDATE sync_state SET pulled_seq = ? WHERE id = 1").run(last),
-    });
+/** The last server change applied on this till. */
+function cursorOf(db: DbClient): Cursor {
+  return (db.$client as Database.Database)
+    .prepare("SELECT pulled_seq AS after, pulled_row_id AS lastRow FROM sync_state WHERE id = 1")
+    .get() as Cursor;
+}
+
+function moveCursor(sqlite: Database.Database, seq: number, lastRow: string | null): void {
+  sqlite.prepare("UPDATE sync_state SET pulled_seq = ?, pulled_row_id = ? WHERE id = 1").run(seq, lastRow);
+}
+
+/**
+ * This till's data was just put back from an older backup. The server skips outbox numbers it has
+ * already had from this till, so what is written from now on is numbered after anything written
+ * before (microseconds: more than any till can write). Entries the backup still had keep their
+ * numbers, so the ones sent since the backup are skipped, as they should be. Runs before the first write.
+ */
+export function startNewOutbox(db: DbClient): void {
+  const sqlite = db.$client as Database.Database;
+  const seq = Math.max(lastWritten(sqlite), Date.now() * 1000);
+  sqlite.transaction(() => {
+    sqlite.prepare("DELETE FROM sqlite_sequence WHERE name = 'sync_queue'").run();
+    sqlite.prepare("INSERT INTO sqlite_sequence (name, seq) VALUES ('sync_queue', ?)").run(seq);
+  })();
+}
+
+/**
+ * The server was put back from an older backup: it misses changes this till had sent or received.
+ * Every row goes up again (the server keeps what it has where that is newer), and with the cursor
+ * back at 0 the next pull downloads the shop's current rows.
+ */
+async function sendShopAgain(db: DbClient): Promise<void> {
+  await withTransaction(db, async () => {
+    const sqlite = db.$client as Database.Database;
+    queueWholeShop(sqlite);
+    moveCursor(sqlite, 0, null);
+  });
+}
+
+/** Applies one page of the server's changes. `restored`: the server was put back from a backup, and the shop is queued for it. */
+export async function pullOnce(
+  db: DbClient,
+  send: SyncTransport,
+  limit = 500,
+): Promise<{ applied: number; more: boolean; restored?: true }> {
+  const reply = await send<PullResponse>(SYNC_PATHS.pull, { ...cursorOf(db), limit });
+  if (reply.restored) {
+    await sendShopAgain(db);
+    return { applied: 0, more: false, restored: true };
   }
+  const last = reply.changes.at(-1);
+  if (last) await applyFromServer(db, reply.changes, { after: (s) => moveCursor(s, last.seq, last.rowId) });
   return { applied: reply.changes.length, more: reply.more };
 }
 
-/** One sync: everything in the outbox up, then everything new down. */
+/**
+ * One sync: everything in the outbox up, then everything new down. A till at the very start of the
+ * change log (after its first upload, or a server put back from a backup) downloads the shop's
+ * current rows instead of replaying its whole history.
+ */
 export async function syncNow(db: DbClient, send: SyncTransport, options: PushOptions & { pullLimit?: number } = {}) {
   let pushed = 0;
-  for (let n; (n = await pushOnce(db, send, options));) pushed += n;
   let pulled = 0;
-  for (let more = true; more;) {
-    const page = await pullOnce(db, send, options.pullLimit);
-    pulled += page.applied;
-    more = page.more;
+  for (let again = true; again;) {
+    for (let n; (n = await pushOnce(db, send, options));) pushed += n;
+    if (cursorOf(db).after === 0) pulled += await downloadShop(db, send);
+    for (let more = true; more;) {
+      const page = await pullOnce(db, send, options.pullLimit);
+      pulled += page.applied;
+      more = page.more;
+      again = !!page.restored;
+    }
   }
   return { pushed, pulled };
 }
@@ -230,10 +311,59 @@ const SYNCED_IN_ORDER = Object.entries(SYNC_TABLES)
   .filter(([, kind]) => kind !== "local")
   .map(([table]) => table);
 
+/** SQLite ignores this setting inside a transaction, so it waits for the app's own to finish. */
+async function setForeignKeys(sqlite: Database.Database, on: boolean): Promise<void> {
+  while (sqlite.inTransaction) await new Promise((r) => setImmediate(r));
+  sqlite.pragma(`foreign_keys = ${on ? "ON" : "OFF"}`);
+}
+
 /**
- * A new till's first sync: every table's current rows, then the changes made meanwhile. Foreign
- * keys are checked once at the end (pages of one table can point at rows of a later page). Safe
- * to run again if it was interrupted: applying a row twice changes nothing.
+ * Every table's current rows from the server, then the cursor moves to where the download started
+ * (`last` runs with it). Foreign keys are off meanwhile: pages of one table can point at rows of a
+ * later page. Safe to run again if it was interrupted: applying a row twice changes nothing.
+ */
+async function downloadShop(
+  db: DbClient,
+  send: SyncTransport,
+  options: {
+    pageSize?: number;
+    onProgress?: (done: number, total: number) => void;
+    last?: (sqlite: Database.Database) => void;
+  } = {},
+): Promise<number> {
+  const sqlite = db.$client as Database.Database;
+  const { seq, lastRow } = await send<StatusResponse>(SYNC_PATHS.status, {});
+  let rows = 0;
+  await setForeignKeys(sqlite, false);
+  try {
+    for (const [index, table] of SYNCED_IN_ORDER.entries()) {
+      options.onProgress?.(index, SYNCED_IN_ORDER.length);
+      let afterId: string | undefined;
+      for (let more = true; more;) {
+        const page = await send<SnapshotResponse>(SYNC_PATHS.snapshot, { table, afterId, limit: options.pageSize ?? 500 });
+        await applyFromServer(
+          db,
+          page.rows.map((row) => ({ table, rowId: String(row.id), op: "insert" as const, data: row })),
+        );
+        rows += page.rows.length;
+        afterId = page.rows.at(-1)?.id as string | undefined;
+        more = page.more;
+      }
+    }
+    await withTransaction(db, async () => {
+      moveCursor(sqlite, seq, lastRow ?? null);
+      options.last?.(sqlite);
+    });
+  } finally {
+    await setForeignKeys(sqlite, true);
+  }
+  return rows;
+}
+
+/**
+ * A new till's first sync: every table's current rows, then the changes made meanwhile; foreign
+ * keys are checked once at the end. Interrupted, it runs again: a download that had finished isn't
+ * repeated, only what came after it.
  */
 export async function bootstrap(
   db: DbClient,
@@ -244,29 +374,11 @@ export async function bootstrap(
   onProgress?: (done: number, total: number) => void,
 ): Promise<void> {
   const sqlite = db.$client as Database.Database;
-  if (sqlite.prepare("SELECT 1 FROM this_device").get()) throw new Error("This till is already set up.");
-  const { seq } = await send<StatusResponse>(SYNC_PATHS.status, {});
-  sqlite.pragma("foreign_keys = OFF");
-  try {
-    for (const [index, table] of SYNCED_IN_ORDER.entries()) {
-      onProgress?.(index, SYNCED_IN_ORDER.length);
-      let afterId: string | undefined;
-      for (let more = true; more;) {
-        const page = await send<SnapshotResponse>(SYNC_PATHS.snapshot, { table, afterId, limit: pageSize });
-        await applyFromServer(
-          db,
-          page.rows.map((row) => ({ table, rowId: String(row.id), op: "insert" as const, data: row })),
-        );
-        afterId = page.rows.at(-1)?.id as string | undefined;
-        more = page.more;
-      }
-    }
-    await withTransaction(db, async () => {
-      sqlite.prepare("UPDATE sync_state SET pulled_seq = ? WHERE id = 1").run(seq);
-      sqlite.prepare("INSERT INTO this_device (device_id) VALUES (?)").run(deviceId);
-    });
-  } finally {
-    sqlite.pragma("foreign_keys = ON");
+  const already = sqlite.prepare("SELECT device_id AS id FROM this_device").get() as { id: string } | undefined;
+  if (already && already.id !== deviceId) throw new Error("This till is already set up.");
+  if (!already) {
+    const last = (s: Database.Database) => s.prepare("INSERT INTO this_device (device_id) VALUES (?)").run(deviceId);
+    await downloadShop(db, send, { pageSize, onProgress, last });
   }
   for (let more = true; more;) more = (await pullOnce(db, send, pageSize)).more;
   const broken = sqlite.pragma("foreign_key_check") as { table: string }[];

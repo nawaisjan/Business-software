@@ -1,12 +1,15 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { spawn, type ChildProcess } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
-import { userInfo } from "node:os";
+import { tmpdir, userInfo } from "node:os";
 import { fileURLToPath } from "node:url";
-import type Database from "better-sqlite3";
+import Database from "better-sqlite3";
+import { drizzle } from "drizzle-orm/better-sqlite3";
 import mysql from "mysql2/promise";
 import { createTestDb } from "@business-suite/core/test-utils";
 import { completeOnboarding, createDevice, getOnboardingStatus, type Db } from "@business-suite/core";
+import * as schema from "@business-suite/db/schema";
 import { API_CHANNELS, type ChannelName } from "@business-suite/api";
 import { createService, type PlatformHandlers, type Session } from "@business-suite/api/service";
 import {
@@ -16,6 +19,7 @@ import {
   pullOnce,
   pushOnce,
   startFirstUpload,
+  startNewOutbox,
   syncNow,
   waitingCount,
 } from "./client";
@@ -54,10 +58,14 @@ async function http<T>(url: string, body: unknown, headers: Record<string, strin
   return json;
 }
 
-/** A till's way to the server, with its device token. `dropNextReply` loses the next push's answer (a dropped connection). */
+/**
+ * A till's way to the server, with its device token. `dropNextReply` loses the next push's answer
+ * (a dropped connection); `dropAt` refuses every call to one path (the internet is down).
+ */
 function transportFor(deviceToken: string) {
-  const state = { dropNextReply: false };
+  const state: { dropNextReply: boolean; dropAt: string | null } = { dropNextReply: false, dropAt: null };
   const send: SyncTransport = async (url, body) => {
+    if (url === state.dropAt) throw new Error("Internet dropped");
     const reply = await http<never>(url, body, { authorization: `Bearer ${deviceToken}` });
     if (state.dropNextReply && url === "/sync/push") {
       state.dropNextReply = false;
@@ -90,25 +98,38 @@ const offline: PlatformHandlers<null> = new Proxy({} as PlatformHandlers<null>, 
   },
 });
 
-/** A new till: paired, first download, owner logged in with the PIN — then the desktop's own service. */
-async function newTill(name: string) {
+interface Paired {
+  deviceToken: string;
+  device: { id: string; code: string };
+}
+
+/** A device token for a new till of the shop. */
+async function pair(name: string): Promise<Paired> {
   const { code } = await http<{ code: string }>(
     "/auth/pairing-codes",
     { pin: OWNER_PIN },
     { authorization: `Bearer ${owner.deviceToken}`, "x-session-token": owner.sessionToken },
   );
-  const paired = await http<{ deviceToken: string; device: { id: string; code: string } }>("/auth/pair", {
-    code,
-    deviceName: name,
-  });
+  return http<Paired>("/auth/pair", { code, deviceName: name });
+}
+
+/** A new till: paired and downloaded. */
+async function newTill(name: string) {
+  const paired = await pair(name);
   const db = await createTestDb();
+  await bootstrap(db, transportFor(paired.deviceToken).send, paired.device.id, 7);
+  return tillOn(db, paired);
+}
+
+/** A till at work on its database: the owner logged in with the PIN, and the desktop's own service. */
+async function tillOn(db: Db, paired: Paired) {
   const { send, state } = transportFor(paired.deviceToken);
-  await bootstrap(db, send, paired.device.id, 7);
   const service = createService(db, offline);
   const session: Session = { context: await getOnboardingStatus(db), user: null, device: paired.device };
   await service.call("usersVerifyPin", session, null, [{ userId: owner.user.id, pin: OWNER_PIN }]);
   return {
     db,
+    paired,
     code: paired.device.code,
     state,
     send,
@@ -120,6 +141,20 @@ async function newTill(name: string) {
 type Till = Awaited<ReturnType<typeof newTill>>;
 
 const sqlite = (db: Db) => db.$client as unknown as Database.Database;
+
+const backupsDir = fs.mkdtempSync(path.join(tmpdir(), "bs-sync-"));
+/** A till's database saved to a backup file. */
+function backUp(db: Db): string {
+  const file = path.join(backupsDir, `${crypto.randomUUID()}.db`);
+  sqlite(db).prepare("VACUUM INTO ?").run(file);
+  return file;
+}
+/** A till's database, put back from a backup file. */
+function openBackup(file: string): Db {
+  const copy = new Database(file);
+  copy.pragma("foreign_keys = ON");
+  return drizzle(copy, { schema }) as unknown as Db;
+}
 const outboxSize = (db: Db) => (sqlite(db).prepare("SELECT COUNT(*) AS n FROM sync_queue").get() as { n: number }).n;
 
 /** What every copy must agree on. */
@@ -178,7 +213,7 @@ describe("sync end to end: two tills and the web", () => {
         )
       )
         break;
-      if (i > 200 || server.exitCode != null) throw new Error(`The server didn't start:\n${serverLog}`);
+      if (i > 800 || server.exitCode != null) throw new Error(`The server didn't start:\n${serverLog}`);
       await new Promise((r) => setTimeout(r, 150));
     }
 
@@ -202,6 +237,7 @@ describe("sync end to end: two tills and the web", () => {
 
   afterAll(async () => {
     server?.kill();
+    fs.rmSync(backupsDir, { recursive: true, force: true });
     await admin?.query(`DROP DATABASE IF EXISTS \`${DATABASE}\``);
     await admin?.end();
   });
@@ -298,6 +334,192 @@ describe("sync end to end: two tills and the web", () => {
     expect(d.code).toBe("D");
     expect(await picture(d.call)).toEqual(await picture(web));
     expect(sqlite(d.db).pragma("foreign_key_check")).toEqual([]);
+  });
+
+  /** One item sold for cash on a till, or on the web. Returns the bill's number. */
+  const sellOne = async (call: Till["call"], itemId = panadolId) =>
+    (
+      await call<{ invoiceNumber: string }>("salesCreate", {
+        partyId: null,
+        date: Date.now(),
+        channel: "pos",
+        items: [{ itemId, qty: 1, unitPrice: 10 }],
+        payments: [{ accountId: owner.context.cashAccountId, amount: 10 }],
+      })
+    ).invoiceNumber;
+  const setPrice = async (call: Till["call"], itemId: string, salePrice: number) => {
+    await new Promise((r) => setTimeout(r, 5)); // never two edits in one millisecond
+    const { name } = (await call<{ id: string; name: string }[]>("itemsList")).find((i) => i.id === itemId)!;
+    await call("itemsUpdate", itemId, { name, salePrice, purchasePrice: 5 });
+  };
+  const newItem = (name: string) =>
+    web<{ id: string }>("itemsCreate", { name, salePrice: 10, purchasePrice: 5, openingStock: 100 }).then((i) => i.id);
+
+  /** Every copy holds exactly the same shop. */
+  async function expectAllSame(...tills: Till[]) {
+    const server = await picture(web);
+    for (const till of tills) {
+      expect(await picture(till.call)).toEqual(server);
+      expect(await differencesOnline(till.db, till.send)).toEqual([]);
+      expect(sqlite(till.db).pragma("foreign_key_check")).toEqual([]);
+      expect(outboxSize(till.db)).toBe(0);
+    }
+    return server;
+  }
+
+  it("finishes a new till's first download when the internet drops at its last step", async () => {
+    const paired = await pair("Dropped");
+    const db = await createTestDb();
+    const { send, state } = transportFor(paired.deviceToken);
+    state.dropAt = "/sync/pull";
+    await expect(bootstrap(db, send, paired.device.id)).rejects.toThrow("Internet dropped");
+    await expect(bootstrap(db, send, paired.device.id)).rejects.toThrow("Internet dropped");
+    await sellOne(web);
+    state.dropAt = null;
+    await bootstrap(db, send, paired.device.id);
+    await expectAllSame(await tillOn(db, paired).then(async (t) => (await t.sync(), t)));
+    // Another device's download never lands on a computer that already has one.
+    await expect(bootstrap(db, send, crypto.randomUUID())).rejects.toThrow("already set up");
+  });
+
+  describe("a till restored from an older backup", () => {
+    /** A till that made a backup with changes still to send, then worked on and sent everything. */
+    async function tillWithOldBackup(name: string) {
+      const soap = await newItem(`Soap of ${name}`);
+      const till = await newTill(name);
+      expect(await sellOne(till.call, soap)).toBe(`${till.code}-000001`);
+      await till.sync();
+      await setPrice(till.call, soap, 11);
+      const file = backUp(till.db);
+      await till.sync();
+      await setPrice(till.call, soap, 12);
+      await sellOne(till.call, soap);
+      await sellOne(till.call, soap);
+      await till.sync();
+      return { till, soap, file };
+    }
+    const priceOf = async (call: Till["call"], id: string) =>
+      (await call<{ id: string; salePrice: number }[]>("itemsList")).find((i) => i.id === id)!.salePrice;
+
+    it("sends what it sells after the restore, gets back what it had sent, and undoes nothing", async () => {
+      const { till, soap, file } = await tillWithOldBackup("Restored");
+      const db = openBackup(file);
+      startNewOutbox(db);
+      const restored = await tillOn(db, till.paired);
+      // Sold before the internet is back: the number was already used by a bill the backup didn't have.
+      expect(await sellOne(restored.call, soap)).toBe(`${till.code}-000002`);
+      await restored.call("partiesCreate", { name: "After restore", type: "customer" });
+      await restored.sync();
+      await b.sync();
+
+      const server = await expectAllSame(restored, b);
+      expect(server.sales.map((s) => s.split(" ")[0]).filter((n) => n!.startsWith(`${till.code}-`))).toEqual(
+        ["000001", "000002", "000002-2", "000003"].map((n) => `${till.code}-${n}`),
+      );
+      expect(server.parties.map((p) => p.name)).toContain("After restore");
+      expect(await priceOf(web, soap)).toBe(1200);
+      expect(await sellOne(restored.call, soap)).toBe(`${till.code}-000004`);
+      await restored.sync();
+    });
+
+    it("loses nothing when the old file was copied back by hand", async () => {
+      const { till, soap, file } = await tillWithOldBackup("Copied");
+      const restored = await tillOn(openBackup(file), till.paired);
+      await sellOne(restored.call, soap);
+      await restored.sync();
+      await restored.sync();
+      const server = await expectAllSame(restored);
+      expect(server.sales.filter((s) => s.startsWith(`${till.code}-`))).toHaveLength(4);
+    });
+
+    it("comes back online on a new computer with the owner's login", async () => {
+      const { till, soap, file } = await tillWithOldBackup("New PC");
+      const db = openBackup(file);
+      startNewOutbox(db);
+      const rows = goOnlineRows(db, till.paired.device.id, owner.user.id);
+      await expect(http("/auth/go-online", { login: "0300-1234567", password: "wrong-pass", rows })).rejects.toThrow("401");
+      const { deviceToken } = await http<{ deviceToken: string }>("/auth/go-online", {
+        login: "0300-1234567",
+        password: "secret-pass",
+        rows,
+      });
+      startFirstUpload(db);
+      const restored = await tillOn(db, { ...till.paired, deviceToken });
+      await sellOne(restored.call, soap);
+      await restored.sync();
+      const server = await expectAllSame(restored);
+      expect(server.sales.filter((s) => s.startsWith(`${till.code}-`))).toHaveLength(4);
+      expect(await priceOf(web, soap)).toBe(1200);
+    });
+  });
+
+  describe("the server restored from an older backup", () => {
+    const COPY = `${DATABASE}_backup`;
+    const tablesOf = async () =>
+      (
+        (await admin.query(`SELECT TABLE_NAME AS t FROM information_schema.TABLES WHERE TABLE_SCHEMA = '${DATABASE}'`)) as any
+      )[0].map((r: { t: string }) => r.t) as string[];
+    async function backUpServer() {
+      await admin.query(`DROP DATABASE IF EXISTS \`${COPY}\``);
+      await admin.query(`CREATE DATABASE \`${COPY}\``);
+      for (const t of await tablesOf())
+        await admin.query(`CREATE TABLE \`${COPY}\`.\`${t}\` AS SELECT * FROM \`${DATABASE}\`.\`${t}\``);
+    }
+    async function restoreServer() {
+      await admin.query("SET FOREIGN_KEY_CHECKS = 0, @bs_maintenance = 1");
+      const tables = await tablesOf();
+      const put = async (t: string) => {
+        await admin.query(`DELETE FROM \`${DATABASE}\`.\`${t}\``);
+        await admin.query(`INSERT INTO \`${DATABASE}\`.\`${t}\` SELECT * FROM \`${COPY}\`.\`${t}\``);
+      };
+      // The change log last: filling the other tables writes to it.
+      const log = ["sync_changes", "sync_counters"];
+      for (const t of [...tables.filter((t) => !log.includes(t)), ...log]) await put(t);
+      await admin.query("SET FOREIGN_KEY_CHECKS = 1, @bs_maintenance = NULL");
+    }
+    afterAll(() => admin?.query(`DROP DATABASE IF EXISTS \`${COPY}\``));
+
+    it("gets everything back from the tills, and keeps what was done since", { timeout: 120_000 }, async () => {
+      const soap = await newItem("Server soap");
+      const [f, g, stale] = [b, await newTill("G"), c];
+      for (const till of [f, stale]) await till.sync();
+      await backUpServer();
+
+      // Lost from the server: bills of two tills and the web, a new customer, two price changes.
+      await sellOne(f.call, soap);
+      const lostWebBill = await sellOne(web, soap);
+      await setPrice(web, soap, 20);
+      await f.sync();
+      await setPrice(f.call, soap, 30);
+      await g.call("partiesCreate", { name: "Only on tills", type: "customer" });
+      await sellOne(g.call, soap);
+      for (const till of [f, g, f]) await till.sync();
+      const before = await picture(web);
+      await restoreServer();
+      expect((await picture(web)).sales.length).toBe(before.sales.length - 3);
+
+      // Since: the web reuses the lost bill's number, and a till goes on selling the customer only it knows.
+      expect(await sellOne(web, soap)).toBe(lostWebBill);
+      const only = (await g.call<{ id: string; name: string }[]>("partiesList")).find((p) => p.name === "Only on tills")!;
+      await g.call("partiesUpdate", { partyId: only.id, name: "Only on tills", phone: "0300 5555555" });
+
+      // G's internet drops while it is sending the shop again; a till with an old price comes last.
+      g.state.dropNextReply = true;
+      await expect(g.sync()).rejects.toThrow("Connection lost");
+      g.state.dropAt = "/sync/snapshot";
+      await expect(g.sync()).rejects.toThrow("Internet dropped");
+      g.state.dropAt = null;
+      for (const till of [g, stale, f, g, stale, f]) await till.sync();
+
+      const server = await expectAllSame(f, g, stale);
+      expect(server.sales).toHaveLength(before.sales.length + 1);
+      expect(server.sales.map((s) => s.split(" ")[0])).toEqual(expect.arrayContaining([lostWebBill, `${lostWebBill}-2`]));
+      expect(server.items.find((i) => i.name === "Server soap")).toMatchObject({ salePrice: 3000, stock: 96 });
+      expect(server.parties.find((p) => p.name === "Only on tills")!.phone).toBe("0300 5555555");
+      // The web's next bill takes a new number.
+      const next = await sellOne(web, soap);
+      expect(server.sales.map((s) => s.split(" ")[0])).not.toContain(next);
+    });
   });
 
   describe("an offline shop goes online, then a till joins its Karachi branch (B5)", () => {

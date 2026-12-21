@@ -2,9 +2,9 @@ import * as React from "react";
 import { Globe, Monitor } from "lucide-react";
 import { Button, DataTable, EmptyState, type DataTableColumn } from "@business-suite/ui";
 import type { ComputerRow } from "@business-suite/api/admin";
+import { LastOnline } from "../../components/LastOnline";
 import { RemoveComputer } from "../../components/RemoveComputer";
 import { Badge } from "../../components/ShopStatus";
-import { timeAgo } from "../../lib/format";
 import { useMay } from "../../lib/session";
 
 /** The shop's computers with the app, and the browsers it is signed in on. */
@@ -30,7 +30,7 @@ export function ShopComputers({ computers }: { computers: ComputerRow[] }) {
     },
     { key: "branch", header: "Branch", render: (c) => c.branchName ?? "—" },
     { key: "version", header: "App version", render: (c) => (c.browser ? "Web" : (c.appVersion ?? "Not known")) },
-    { key: "online", header: "Last online", render: (c) => timeAgo(c.lastOnlineAt) },
+    { key: "online", header: "Last online", render: (c) => <LastOnline computer={c} /> },
   ];
   if (mayRemove)
     columns.push({

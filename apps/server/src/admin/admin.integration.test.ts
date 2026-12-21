@@ -372,6 +372,26 @@ describe("Admin panel (integration, MariaDB)", () => {
       expect([isOlder("0.9.9", "0.10.0"), isOlder("1.0.0", "1.0.0"), isOlder("1.0.1", "1.0.0")]).toEqual([true, false, false]);
     });
 
+    it("shows a computer whose sync is stuck, and why", async () => {
+      const p = await panel();
+      const owner = await signUp();
+      const till = await pairTill(tokens(owner));
+      await post(
+        "/sync/push",
+        {
+          deviceTime: Date.now(),
+          entries: [
+            { seq: 1, table: "sync_state", rowId: crypto.randomUUID(), op: "insert", changed: null, data: {}, at: 1, seen: 0 },
+          ],
+        },
+        auth({ device: till.deviceToken }),
+      );
+      const stuck = { name: "Counter 2", syncProblem: '"sync_state" isn\'t a synced table.', syncProblemAt: expect.any(Number) };
+      expect((await p.call("computersList", { page: 1 })).rows).toMatchObject([stuck]);
+      const { computers } = await p.call("shopGet", { shopId: owner.context.business.id });
+      expect(computers).toMatchObject([{ browser: true, syncProblem: null, syncProblemAt: null }, stuck]);
+    });
+
     it("puts late shops, ending trials and quiet shops on Home", async () => {
       const p = await panel();
       const late = await signUp("0300-1111111", "Late Shop");

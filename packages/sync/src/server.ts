@@ -1,11 +1,20 @@
+import { isDeepStrictEqual } from "node:util";
 import { sql, type SQL } from "drizzle-orm";
 import { SYNC_OWNERS, SYNC_TABLES } from "@business-suite/db";
 import type { MysqlDbClient } from "@business-suite/db/mysql";
-import { recordAudit, withTransaction, type Db } from "@business-suite/core";
+import {
+  NUMBERED_TABLES,
+  parseDocumentNumber,
+  recordAudit,
+  skipUsedNumber,
+  withTransaction,
+  type Db,
+} from "@business-suite/core";
 import {
   CHECKED_TOTALS,
   UNCHECKED_TABLES,
   type Change,
+  type Cursor,
   type Fingerprint,
   type PullResponse,
   type PushEntry,
@@ -14,6 +23,7 @@ import {
   type RejectedFields,
   type RowData,
   type SnapshotResponse,
+  type StatusResponse,
 } from "./protocol";
 
 /**
@@ -120,6 +130,38 @@ interface Batch {
 /** An edit time on the server's clock: corrected for the till's clock, never in the future. */
 const serverTime = (batch: Batch, at: number) => Math.min(at + batch.offset, batch.now);
 
+function reject(batch: Batch, table: string, rowId: string, field: string): void {
+  const k = `${table}:${rowId}`;
+  const r = batch.rejected.get(k) ?? { table, rowId, fields: new Set<string>() };
+  r.fields.add(field);
+  batch.rejected.set(k, r);
+}
+
+/**
+ * A new document whose number is already used by another one: a till or the server was put back
+ * from an older backup and counted from there again. Both are kept; the one arriving gets the
+ * first free "A-000123-2", and its till takes that number too.
+ */
+async function giveFreeNumber(tx: MysqlDbClient, batch: Batch, table: string, rowId: string, data: RowData): Promise<void> {
+  const numbered = NUMBERED_TABLES[table];
+  if (!numbered) return;
+  const { column, docType } = numbered;
+  const { businessId, deviceCode } = batch.device;
+  const wanted = String(data[column]);
+  const used = async (number: string) =>
+    (await query(tx, sql`SELECT 1 FROM ${id(table)} WHERE business_id = ${businessId} AND ${id(column)} = ${number} LIMIT 1`))
+      .length > 0;
+  let number = wanted;
+  for (let n = 2; await used(number); n++) number = `${wanted}-${n}`;
+  if (number !== wanted) {
+    data[column] = number;
+    reject(batch, table, rowId, column);
+  }
+  // Another device's document (a till sending the whole shop again): that device's own count here may be behind it.
+  const from = parseDocumentNumber(wanted, docType);
+  if (from && from.deviceCode !== deviceCode) await skipUsedNumber(tx as unknown as Db, { businessId, docType, ...from });
+}
+
 async function applyEntry(tx: MysqlDbClient, batch: Batch, entry: PushEntry): Promise<void> {
   const { table, rowId } = entry;
   const kind = kindOf(table);
@@ -145,6 +187,7 @@ async function applyEntry(tx: MysqlDbClient, batch: Batch, entry: PushEntry): Pr
     if ((await businessOf(tx, table, data)) !== businessId)
       throw new SyncRefusedError(`A ${table} row belongs to another business.`);
     if (typeof data.updated_at === "number") data.updated_at = serverTime(batch, data.updated_at);
+    await giveFreeNumber(tx, batch, table, rowId, data);
     const columns = Object.keys(data);
     await tx.execute(
       sql`INSERT INTO ${id(table)} (${sql.join(columns.map(id), sql`, `)}) VALUES (${sql.join(
@@ -159,23 +202,31 @@ async function applyEntry(tx: MysqlDbClient, batch: Batch, entry: PushEntry): Pr
     return; // Already here (a retried push).
   }
 
-  // An edit of an existing row: field by field, the later edit wins.
-  const fields = (entry.op === "update" && entry.changed ? entry.changed : Object.keys(data)).filter(
-    (f) => !STAMPS.has(f) && f in data,
+  // An edit of an existing row: field by field, the later edit wins. A whole row that is already
+  // here (the shop sent again) edits only what differs, and only where it is newer than every edit
+  // here, the till's own included: it says what the till had, not what was changed just now.
+  const again = entry.op === "insert";
+  const fields = (!again && entry.changed ? entry.changed : Object.keys(data)).filter(
+    (f) => !STAMPS.has(f) && f in data && !(again && isDeepStrictEqual(existing[f], data[f])),
   );
+  if (!fields.length) return;
   if (fields.includes("business_id") && data.business_id !== existing.business_id)
     throw new SyncRefusedError("A row can't move to another business.");
   const at = serverTime(batch, entry.at);
   // Changes this till hadn't seen when it made the edit, made elsewhere (another till, the web).
-  const concurrent = await query<{ changed: string; at: number; device_id: string | null }>(
+  const concurrent = await query<{ changed: string | null; at: number }>(
     tx,
-    sql`SELECT changed, at, device_id FROM sync_changes
-        WHERE business_id = ${businessId} AND table_name = ${table} AND row_id = ${rowId} AND op = 'update'
-          AND seq > ${entry.seen} AND seq <= ${batch.start} AND (device_id IS NULL OR device_id <> ${batch.device.deviceId})
-        ORDER BY seq`,
+    again
+      ? sql`SELECT changed, at FROM sync_changes
+            WHERE business_id = ${businessId} AND table_name = ${table} AND row_id = ${rowId} ORDER BY seq`
+      : sql`SELECT changed, at FROM sync_changes
+            WHERE business_id = ${businessId} AND table_name = ${table} AND row_id = ${rowId} AND op = 'update'
+              AND seq > ${entry.seen} AND seq <= ${batch.start} AND (device_id IS NULL OR device_id <> ${batch.device.deviceId})
+            ORDER BY seq`,
   );
   const otherEdit = new Map<string, number>();
-  for (const change of concurrent) for (const f of JSON.parse(change.changed) as string[]) otherEdit.set(f, change.at);
+  for (const change of concurrent)
+    for (const f of change.changed ? (JSON.parse(change.changed) as string[]) : fields) otherEdit.set(f, change.at);
 
   const accepted: string[] = [];
   const conflicts: { field: string; kept: unknown; discarded: unknown; keptFrom: string }[] = [];
@@ -183,7 +234,7 @@ async function applyEntry(tx: MysqlDbClient, batch: Batch, entry: PushEntry): Pr
     const theirs = otherEdit.get(f);
     const mineWins = theirs == null || at > theirs;
     if (mineWins) accepted.push(f);
-    if (theirs != null && existing[f] !== data[f]) {
+    if (!again && theirs != null && existing[f] !== data[f]) {
       conflicts.push({
         field: f,
         kept: mineWins ? data[f] : existing[f],
@@ -191,12 +242,7 @@ async function applyEntry(tx: MysqlDbClient, batch: Batch, entry: PushEntry): Pr
         keptFrom: mineWins ? `till ${batch.device.deviceCode}` : "an edit made elsewhere",
       });
     }
-    if (!mineWins) {
-      const k = `${table}:${rowId}`;
-      const r = batch.rejected.get(k) ?? { table, rowId, fields: new Set<string>() };
-      r.fields.add(f);
-      batch.rejected.set(k, r);
-    }
+    if (!mineWins) reject(batch, table, rowId, f);
   }
   if (accepted.length) {
     const sets = [
@@ -221,10 +267,22 @@ async function applyEntry(tx: MysqlDbClient, batch: Batch, entry: PushEntry): Pr
   }
 }
 
+/** Whether the server no longer has the last change a till pulled: it was put back from an older backup. */
+async function wasRestored(db: MysqlDbClient, businessId: string, { after, lastRow }: Partial<Cursor>): Promise<boolean> {
+  if (!after) return false;
+  const [change] = await query<{ row_id: string }>(
+    db,
+    sql`SELECT row_id FROM sync_changes WHERE business_id = ${businessId} AND seq = ${after}`,
+  );
+  if (change) return lastRow != null && change.row_id !== lastRow;
+  return after > (await currentStatus(db, businessId)).seq;
+}
+
 /** Applies a till's outbox entries in order, in one transaction; entries already applied are skipped. */
 export async function applyPush(db: MysqlDbClient, device: SyncDevice, request: PushRequest): Promise<PushResponse> {
   const entries = [...request.entries].sort((a, b) => a.seq - b.seq);
   if (!entries.length) return { acked: 0, rejected: [] };
+  if (await wasRestored(db, device.businessId, request)) return { acked: 0, rejected: [], restored: true };
   const tables = await tablesOf(db);
   const now = Date.now();
   return withTransaction(db as unknown as Db, async (handle) => {
@@ -255,7 +313,7 @@ export async function applyPush(db: MysqlDbClient, device: SyncDevice, request: 
       sql`UPDATE sync_changes SET device_id = ${deviceId} WHERE business_id = ${businessId} AND seq > ${start} AND device_id IS NULL`,
     );
     await tx.execute(
-      sql`UPDATE sync_devices SET last_pushed_seq = ${acked}, last_push_at = ${now} WHERE device_id = ${deviceId}`,
+      sql`UPDATE sync_devices SET last_pushed_seq = ${acked}, last_push_at = ${now}, problem = NULL, problem_at = NULL WHERE device_id = ${deviceId}`,
     );
 
     const rejected: RejectedFields[] = [];
@@ -267,12 +325,23 @@ export async function applyPush(db: MysqlDbClient, device: SyncDevice, request: 
   });
 }
 
-/** The business's changes after `after`, in commit order. */
-export async function readChanges(db: MysqlDbClient, device: SyncDevice, after: number, limit: number): Promise<PullResponse> {
+/** Keeps why a till's push failed: it tries the same rows again and again, so its sync stands still until someone looks. */
+export async function recordPushProblem(db: MysqlDbClient, device: SyncDevice, problem: string): Promise<void> {
+  const text = problem.slice(0, 500);
+  await db.execute(
+    sql`INSERT INTO sync_devices (device_id, business_id, problem, problem_at)
+        VALUES (${device.deviceId}, ${device.businessId}, ${text}, ${Date.now()})
+        ON DUPLICATE KEY UPDATE problem = VALUES(problem), problem_at = COALESCE(problem_at, VALUES(problem_at))`,
+  );
+}
+
+/** The business's changes after the till's cursor, in commit order. */
+export async function readChanges(db: MysqlDbClient, device: SyncDevice, cursor: Cursor, limit: number): Promise<PullResponse> {
+  if (await wasRestored(db, device.businessId, cursor)) return { changes: [], more: false, restored: true };
   const rows = await query<{ seq: number; table_name: string; row_id: string; op: Change["op"]; data: string }>(
     db,
     sql`SELECT seq, table_name, row_id, op, data FROM sync_changes
-        WHERE business_id = ${device.businessId} AND seq > ${after} ORDER BY seq LIMIT ${limit + 1}`,
+        WHERE business_id = ${device.businessId} AND seq > ${cursor.after} ORDER BY seq LIMIT ${limit + 1}`,
   );
   await db.execute(
     sql`INSERT INTO sync_devices (device_id, business_id, last_pull_at) VALUES (${device.deviceId}, ${device.businessId}, ${Date.now()})
@@ -286,9 +355,13 @@ export async function readChanges(db: MysqlDbClient, device: SyncDevice, after: 
   };
 }
 
-/** The business's latest change number. */
-export async function currentSeq(db: MysqlDbClient, businessId: string): Promise<number> {
-  return (await query<{ seq: number }>(db, sql`SELECT seq FROM sync_counters WHERE business_id = ${businessId}`))[0]?.seq ?? 0;
+/** The business's latest change: where a till that downloads every table now goes on pulling from. */
+export async function currentStatus(db: MysqlDbClient, businessId: string): Promise<StatusResponse> {
+  const [last] = await query<{ seq: number; lastRow: string }>(
+    db,
+    sql`SELECT seq, row_id AS lastRow FROM sync_changes WHERE business_id = ${businessId} ORDER BY seq DESC LIMIT 1`,
+  );
+  return last ?? { seq: 0, lastRow: null };
 }
 
 /** A table's rows of one business (`t`), through the parent document for line tables. */

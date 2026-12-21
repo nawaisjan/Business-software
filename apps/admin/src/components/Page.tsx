@@ -43,7 +43,8 @@ export function Page({
         {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
         {toolbar && <div className="flex min-w-0 basis-full flex-wrap items-center gap-2">{toolbar}</div>}
       </header>
-      <div className="flex flex-col gap-5">{children}</div>
+      {/* pt-px: a card's outline sits just outside it, where the sticky title would cover it. */}
+      <div className="flex flex-col gap-5 pt-px">{children}</div>
     </>
   );
 }

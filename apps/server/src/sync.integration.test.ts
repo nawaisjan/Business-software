@@ -241,6 +241,42 @@ describe("sync (integration, MariaDB)", () => {
       expect(changes.map((c) => c.seq)).toEqual(changes.map((_, i) => i + 1));
     });
 
+    it("keeps why a till's push fails until one goes through, without the shop's data", async () => {
+      const { till, partyRow, party } = await shopWithTill();
+      const problem = async () =>
+        (await db.select().from(syncDevices).where(eq(syncDevices.deviceId, till.device.id)))[0]?.problem ?? null;
+      const missing = edit(crypto.randomUUID(), 1, { name: "Gone" }, Date.now(), 0);
+      expect((await push(till.deviceToken, [missing])).statusCode).toBe(400);
+      expect(await problem()).toBe("The server doesn't have the parties row this till changed.");
+      const [stuck] = await db.select().from(syncDevices).where(eq(syncDevices.deviceId, till.device.id));
+      expect(stuck!.problemAt).toBeGreaterThan(Date.now() - 60_000);
+      // A database error names the values it refused: only its code is kept.
+      const tooLong = newParty(partyRow, 1, "Secret name ".repeat(100));
+      expect((await push(till.deviceToken, [tooLong])).statusCode).toBe(500);
+      expect(await problem()).toBe("Server error (ER_DATA_TOO_LONG)");
+      await pushed(till.deviceToken, [edit(party.id, 1, { name: "Fine" }, Date.now(), await lastSeq(till.deviceToken))]);
+      expect(await problem()).toBeNull();
+    });
+
+    it("says it was put back from a backup when a till's last change isn't here any more", async () => {
+      const { till, partyRow } = await shopWithTill();
+      const last = (await pull(till.deviceToken)).changes.at(-1)!;
+      const ask = async (body: object) => (await call("/sync/pull", { limit: 10, ...body }, till.deviceToken)).json();
+      expect(await ask({ after: last.seq, lastRow: last.rowId })).toEqual({ changes: [], more: false });
+      expect(await ask({ after: last.seq })).toEqual({ changes: [], more: false }); // an app from before
+      const gone = { changes: [], more: false, restored: true };
+      expect(await ask({ after: last.seq + 5, lastRow: last.rowId })).toEqual(gone);
+      expect(await ask({ after: last.seq, lastRow: crypto.randomUUID() })).toEqual(gone);
+      const entry = newParty(partyRow, 1, "Not yet");
+      const res = await call(
+        "/sync/push",
+        { deviceTime: Date.now(), entries: [entry], after: last.seq + 5, lastRow: last.rowId },
+        till.deviceToken,
+      );
+      expect(res.json()).toEqual({ acked: 0, rejected: [], restored: true });
+      expect(await db.select().from(parties).where(eq(parties.name, "Not yet"))).toHaveLength(0);
+    });
+
     it("refuses a till that isn't paired", async () => {
       expect((await call("/sync/pull", { after: 0 }, "made-up-token")).statusCode).toBe(401);
     });

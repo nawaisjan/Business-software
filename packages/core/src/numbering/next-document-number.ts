@@ -19,6 +19,43 @@ export function formatDocumentNumber(deviceCode: string, sequence: number, docTy
   return `${DOC_PREFIX[docType]}${deviceCode}-${String(sequence).padStart(SEQUENCE_DIGITS, "0")}`;
 }
 
+/** Documents whose numbers must stay different: table → its number column and series. */
+export const NUMBERED_TABLES: Record<string, { column: string; docType: NumberedDocType }> = {
+  sales: { column: "invoice_number", docType: "sale" },
+  sale_returns: { column: "return_number", docType: "sale_return" },
+  purchase_returns: { column: "return_number", docType: "purchase_return" },
+  manual_journals: { column: "number", docType: "manual_journal" },
+  stock_transfers: { column: "number", docType: "stock_transfer" },
+};
+
+/** The device and place in its series behind a printed number; null when it isn't one of ours. */
+export function parseDocumentNumber(number: string, docType: NumberedDocType): { deviceCode: string; sequence: number } | null {
+  const prefix = DOC_PREFIX[docType];
+  const match = number.startsWith(prefix) ? /^([^-]+)-(\d+)(?:-\d+)?$/.exec(number.slice(prefix.length)) : null;
+  return match ? { deviceCode: match[1]!, sequence: Number(match[2]) } : null;
+}
+
+/**
+ * A document with this number arrived from elsewhere: its device's series here goes on after it.
+ * After a restore from an older backup the series is behind, and would give the same numbers again.
+ */
+export async function skipUsedNumber(
+  tx: Db,
+  input: NextDocumentNumberInput & { deviceCode: string; sequence: number },
+): Promise<void> {
+  const { businessId, docType, deviceCode } = input;
+  const nextNumber = input.sequence + 1;
+  const where = and(
+    eq(numberSeries.businessId, businessId),
+    eq(numberSeries.docType, docType),
+    eq(numberSeries.deviceCode, deviceCode),
+  );
+  const [series] = await tx.select().from(numberSeries).where(where);
+  if (!series) await tx.insert(numberSeries).values({ businessId, docType, deviceCode, nextNumber });
+  else if (series.nextNumber < nextNumber)
+    await tx.update(numberSeries).set({ nextNumber }).where(eq(numberSeries.id, series.id));
+}
+
 export interface NextDocumentNumberInput {
   businessId: string;
   docType: NumberedDocType;

@@ -73,6 +73,9 @@ export interface ComputerRow {
   removed: boolean;
   /** The web app in a browser, not an installed till. */
   browser: boolean;
+  /** Why the till can't send its work, and since when; null when it can. */
+  syncProblem: string | null;
+  syncProblemAt: number | null;
 }
 export type ComputerListRow = ComputerRow & { shopId: string; shopName: string; oldVersion: boolean };
 

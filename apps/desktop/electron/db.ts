@@ -4,6 +4,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import { createDbClient, migrateSqlite, type DbClient } from "@business-suite/db";
 import { postHistoryForAllBusinesses, redateOldDeletesForAllBusinesses } from "@business-suite/core";
+import { startNewOutbox } from "@business-suite/sync/client";
 import Database from "better-sqlite3";
 import { backupInto } from "./backups";
 
@@ -93,7 +94,8 @@ async function redateOldDeletes(db: DbClient, dbPath: string): Promise<void> {
   }
 }
 
-export async function initDb(): Promise<DbClient> {
+/** `restored`: the database was just put back from a backup (settings.ts). */
+export async function initDb({ restored }: { restored: boolean }): Promise<DbClient> {
   const userDataDir = app.getPath("userData");
   fs.mkdirSync(userDataDir, { recursive: true });
   const dbPath = path.join(userDataDir, "business-suite.db");
@@ -115,6 +117,7 @@ export async function initDb(): Promise<DbClient> {
   sqlite.close();
 
   dbClient = createDbClient(dbPath);
+  if (restored) startNewOutbox(dbClient); // before the first write below
   await postHistory(dbClient);
   await redateOldDeletes(dbClient, dbPath);
   return dbClient;

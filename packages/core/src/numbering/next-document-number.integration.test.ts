@@ -6,7 +6,7 @@ import { createTestDb } from "../test-utils/create-test-db";
 import { createSale } from "../invoice/create-sale";
 import { voidSale } from "../invoice/void-sale";
 import { replaceSale } from "../invoice/replace-sale";
-import { nextDocumentNumber, formatDocumentNumber } from "./next-document-number";
+import { nextDocumentNumber, formatDocumentNumber, parseDocumentNumber, skipUsedNumber } from "./next-document-number";
 import { insertRow, withTransaction } from "../lib/db";
 
 describe("sequential sale numbers (integration)", () => {
@@ -48,11 +48,13 @@ describe("sequential sale numbers (integration)", () => {
   it("a failed save doesn't use up a number (no gaps)", async () => {
     await sell();
     // Fails inside the transaction, after the number was taken: no receiving account.
-    await expect(createSale(
+    await expect(
+      createSale(
         db,
         { businessId, warehouseId, amountReceived: 100 },
         { partyId, date: Date.now(), items: [{ itemId, qty: 1, unitPrice: 500 }], channel: "invoice" },
-      )).rejects.toThrow(/receivingAccountId/);
+      ),
+    ).rejects.toThrow(/receivingAccountId/);
     expect((await sell()).invoiceNumber).toBe("A-000002");
   });
 
@@ -106,11 +108,31 @@ describe("sequential sale numbers (integration)", () => {
   it("different devices number independently, so offline tills never collide", async () => {
     // The device comes from the writer context, as the API boundary sets it per request.
     const next = (deviceCode: string) =>
-      runAsWriter({ userId: null, deviceCode }, () => withTransaction(db, (tx) => nextDocumentNumber(tx, { businessId, docType: "sale" })));
+      runAsWriter({ userId: null, deviceCode }, () =>
+        withTransaction(db, (tx) => nextDocumentNumber(tx, { businessId, docType: "sale" })),
+      );
     const a1 = await next("A");
     const b1 = await next("B");
     const a2 = await next("A");
     expect([a1, b1, a2]).toEqual(["A-000001", "B-000001", "A-000002"]);
+  });
+
+  it("goes on after a number that arrived from elsewhere, and never goes back", async () => {
+    const arrived = (sequence: number, deviceCode = "A") =>
+      withTransaction(db, (tx) => skipUsedNumber(tx, { businessId, docType: "sale", deviceCode, sequence }));
+    await arrived(7); // before this device made any
+    expect((await sell()).invoiceNumber).toBe("A-000008");
+    await arrived(3);
+    await arrived(50, "B");
+    expect((await sell()).invoiceNumber).toBe("A-000009");
+  });
+
+  it("reads a printed number back: its device and place, also one that was given a free number", () => {
+    expect(parseDocumentNumber("A-000123", "sale")).toEqual({ deviceCode: "A", sequence: 123 });
+    expect(parseDocumentNumber("A-000123-2", "sale")).toEqual({ deviceCode: "A", sequence: 123 });
+    expect(parseDocumentNumber("SR-B-000004", "sale_return")).toEqual({ deviceCode: "B", sequence: 4 });
+    expect(parseDocumentNumber("SR-B-000004", "sale")).toBeNull();
+    expect(parseDocumentNumber("my own number", "sale")).toBeNull();
   });
 
   it("pads to 6 digits and keeps counting past 999,999", async () => {

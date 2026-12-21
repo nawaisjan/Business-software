@@ -102,7 +102,8 @@ export function installSyncTriggers(sqlite: Database.Database): void {
 /**
  * A shop that worked offline goes online (plans/research/sync-engine.md, B5): its outbox is
  * replaced by every current row of every synced table, once, parents first and oldest first, so
- * the normal push uploads the whole shop (resumable; writes made meanwhile queue after it).
+ * the normal push uploads the whole shop (resumable; writes made meanwhile queue after it). Each
+ * row carries when it was last edited, so on a server that already has it the later edit wins.
  * Returns how many rows were queued.
  */
 export function queueWholeShop(sqlite: Database.Database): number {
@@ -111,11 +112,13 @@ export function queueWholeShop(sqlite: Database.Database): number {
     let queued = 0;
     for (const [table, kind] of Object.entries(SYNC_TABLES)) {
       if (kind === "local") continue;
-      const order = columnsOf(sqlite, table).columns.includes("created_at") ? "row.created_at, row.id" : "row.id";
+      const { columns } = columnsOf(sqlite, table);
+      const order = columns.includes("created_at") ? "row.created_at, row.id" : "row.id";
+      const at = columns.includes("updated_at") ? "row.updated_at" : NOW_MS;
       queued += sqlite
         .prepare(
           `INSERT INTO sync_queue (table_name, row_id, op, changed, data, seen_seq, created_at) ` +
-            `SELECT '${table}', row.id, 'insert', NULL, ${rowJson(sqlite, table, "row")}, 0, ${NOW_MS} FROM ${quote(table)} row ORDER BY ${order}`,
+            `SELECT '${table}', row.id, 'insert', NULL, ${rowJson(sqlite, table, "row")}, 0, ${at} FROM ${quote(table)} row ORDER BY ${order}`,
         )
         .run().changes;
     }

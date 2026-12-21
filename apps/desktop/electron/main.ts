@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { initDb } from "./db";
 import { registerIpcHandlers } from "./handlers";
+import { justRestored } from "./settings";
 import { startAutomaticBackups } from "./backups";
 import { startAutomaticUpdates } from "./updates";
 
@@ -32,7 +33,7 @@ const VITE_DEV_SERVER_URL = process.env["VITE_DEV_SERVER_URL"];
 let appReady: Promise<void> | null = null;
 function initAppOnce(): Promise<void> {
   appReady ??= (async () => {
-    const db = await initDb();
+    const db = await initDb({ restored: justRestored() });
     await registerIpcHandlers(db);
     startAutomaticBackups(() => db.$client);
   })();

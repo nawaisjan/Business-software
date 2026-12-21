@@ -37,6 +37,7 @@ const PLACES: { to: string; label: string; icon: LucideIcon; needs?: AdminCall }
   { to: "/pin-help", label: "PIN help", icon: KeyRound },
   { to: "/activity", label: "Activity", icon: History },
   { to: "/team", label: "Team", icon: UsersRound, needs: "teamList" },
+  { to: "/settings", label: "Settings", icon: Settings },
 ];
 
 /** The panel's frame: the side menu (a menu button on phones) and the page. */
@@ -145,12 +146,6 @@ function AccountMenu() {
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-52">
-          <DropdownMenuItem asChild>
-            <NavLink to="/settings">
-              <Settings className="h-4 w-4 text-neutral-400" aria-hidden="true" />
-              Settings
-            </NavLink>
-          </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => signOut.mutate()}>
             <LogOut className="h-4 w-4 text-neutral-400" aria-hidden="true" />
             Log out

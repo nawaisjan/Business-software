@@ -53,6 +53,9 @@ function restoreMarkerPath() {
   return path.join(app.getPath("userData"), "restored-from-backup.json");
 }
 
+/** Whether the app is starting on a database that was just put back from a backup. */
+export const justRestored = () => fs.existsSync(restoreMarkerPath());
+
 /**
  * Reads and removes the note a restore leaves behind, so the relaunched app can record the
  * restore in the activity log of the restored database. Null when there was no restore.

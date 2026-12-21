@@ -69,17 +69,27 @@ export const pushEntrySchema = z.object({
 });
 export type PushEntry = z.infer<typeof pushEntrySchema>;
 
+/**
+ * How far a till has pulled: the change's number and its row. When the server no longer has that
+ * change it was put back from an older backup: it answers `restored` and does nothing else, and
+ * the till sends the whole shop again. Tills from before this send no `lastRow`.
+ */
+const cursor = { after: z.number().int().nonnegative(), lastRow: uuid.nullish() };
+export type Cursor = { after: number; lastRow?: string | null };
+
 export const pushRequestSchema = z.object({
   /** The till's clock when sending: the server corrects edit times by the difference. */
   deviceTime: z.number().int(),
   entries: z.array(pushEntrySchema).max(1000),
+  ...cursor,
+  after: cursor.after.optional(),
 });
 export type PushRequest = z.infer<typeof pushRequestSchema>;
 
 export interface RejectedFields {
   table: string;
   rowId: string;
-  /** The server's values for fields where a later edit made elsewhere won. */
+  /** The server's values for fields where a later edit made elsewhere won, or a number that was already used. */
   values: RowData;
 }
 
@@ -87,10 +97,11 @@ export interface PushResponse {
   /** Every outbox entry up to this one is applied (or was already). */
   acked: number;
   rejected: RejectedFields[];
+  restored?: true;
 }
 
 export const pullRequestSchema = z.object({
-  after: z.number().int().nonnegative(),
+  ...cursor,
   limit: z.number().int().min(1).max(1000).default(500),
 });
 export type PullRequest = z.input<typeof pullRequestSchema>;
@@ -107,11 +118,14 @@ export interface PullResponse {
   changes: Change[];
   /** More changes are waiting after the last one. */
   more: boolean;
+  restored?: true;
 }
 
 export interface StatusResponse {
   /** The business's latest change number. */
   seq: number;
+  /** The row that change was about; null before any change. */
+  lastRow: string | null;
 }
 
 export const snapshotRequestSchema = z.object({

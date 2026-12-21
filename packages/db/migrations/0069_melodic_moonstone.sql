@@ -1,0 +1,1 @@
+ALTER TABLE `sync_state` ADD `pulled_row_id` text;

@@ -184,6 +184,9 @@ export const syncDevices = mysqlTable("sync_devices", {
   lastPushedSeq: bigint("last_pushed_seq", { mode: "number" }).notNull().default(0),
   lastPushAt: bigint("last_push_at", { mode: "number" }),
   lastPullAt: bigint("last_pull_at", { mode: "number" }),
+  /** Why its last push failed, and since when; null once one goes through (shown in the Admin panel). */
+  problem: varchar("problem", { length: 500 }),
+  problemAt: bigint("problem_at", { mode: "number" }),
 });
 
 /**

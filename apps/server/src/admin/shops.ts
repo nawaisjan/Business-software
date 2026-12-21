@@ -7,6 +7,7 @@ import {
   ownerLogins,
   shopAccounts,
   shopNotes,
+  syncDevices,
   type Admin,
 } from "@business-suite/db/server";
 import type { MysqlDbClient } from "@business-suite/db/mysql";
@@ -99,6 +100,8 @@ const computerColumns = {
   >`SUBSTRING_INDEX(GROUP_CONCAT(${deviceTokens.appVersion} ORDER BY ${deviceTokens.createdAt} DESC SEPARATOR ' '), ' ', 1)`,
   live: sql<number>`SUM(${deviceTokens.revokedAt} IS NULL)`,
   browser: sql<number>`MAX(${deviceTokens.browser})`,
+  syncProblem: sql<string | null>`MAX(${syncDevices.problem})`,
+  syncProblemAt: sql<number | null>`MAX(${syncDevices.problemAt})`,
 };
 
 const toComputer = <T extends { live: number; browser: number }>({ live, browser, ...row }: T) => ({
@@ -113,6 +116,7 @@ async function shopComputers(db: MysqlDbClient, shopId: string): Promise<Compute
     .from(devices)
     .innerJoin(deviceTokens, eq(deviceTokens.deviceId, devices.id))
     .leftJoin(branches, eq(branches.id, devices.branchId))
+    .leftJoin(syncDevices, eq(syncDevices.deviceId, devices.id))
     .where(eq(devices.businessId, shopId))
     .groupBy(devices.id)
     .orderBy(asc(devices.createdAt), asc(devices.code));
@@ -158,6 +162,7 @@ export async function listComputers(
       .innerJoin(devices, eq(devices.id, deviceTokens.deviceId))
       .innerJoin(businesses, eq(businesses.id, deviceTokens.businessId))
       .leftJoin(branches, eq(branches.id, devices.branchId))
+      .leftJoin(syncDevices, eq(syncDevices.deviceId, devices.id))
       .where(where)
       .groupBy(devices.id)
       .orderBy(sql`MAX(${deviceTokens.lastUsedAt}) DESC`, asc(devices.id))

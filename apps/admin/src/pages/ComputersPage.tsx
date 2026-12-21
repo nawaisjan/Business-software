@@ -4,10 +4,10 @@ import { Monitor, SearchX } from "lucide-react";
 import { Button, DataTable, EmptyState, SearchBox, type DataTableColumn } from "@business-suite/ui";
 import type { ComputerListRow } from "@business-suite/api/admin";
 import { Page, Pills, QueryView } from "../components/Page";
+import { LastOnline } from "../components/LastOnline";
 import { RemoveComputer } from "../components/RemoveComputer";
 import { Badge } from "../components/ShopStatus";
 import { useCall } from "../lib/api";
-import { timeAgo } from "../lib/format";
 import { useMay } from "../lib/session";
 import { useListParams } from "../lib/use-page";
 
@@ -45,7 +45,7 @@ export function ComputersPage() {
         </span>
       ),
     },
-    { key: "online", header: "Last online", render: (c) => timeAgo(c.lastOnlineAt) },
+    { key: "online", header: "Last online", render: (c) => <LastOnline computer={c} /> },
   ];
   if (mayRemove)
     columns.push({

@@ -34,10 +34,11 @@ import {
 } from "@business-suite/sync";
 import {
   applyPush,
-  currentSeq,
+  currentStatus,
   fingerprintOf,
   readChanges,
   readSnapshot,
+  recordPushProblem,
   SyncRefusedError,
   type SyncDevice,
 } from "@business-suite/sync/server";
@@ -295,16 +296,26 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     return { businessId: who.businessId, deviceId: who.device.id, deviceCode: who.device.code };
   }
 
-  app.post(SYNC_PATHS.push, { config: perDevice }, async (request) =>
-    applyPush(db, await syncDevice(request), pushRequestSchema.parse(request.body)),
-  );
-  app.post(SYNC_PATHS.pull, { config: perDevice }, async (request) => {
-    const { after, limit } = pullRequestSchema.parse(request.body ?? {});
-    return readChanges(db, await syncDevice(request), after, limit);
+  app.post(SYNC_PATHS.push, { config: perDevice }, async (request) => {
+    const device = await syncDevice(request);
+    try {
+      return await applyPush(db, device, pushRequestSchema.parse(request.body));
+    } catch (err) {
+      // Only our own words or an error code: a database message can hold the shop's data.
+      const problem =
+        err instanceof SyncRefusedError ? err.message : `Server error (${(err as { code?: string }).code ?? "unknown"})`;
+      const text = err instanceof ZodError ? "The till sent data the server can't read." : problem;
+      await recordPushProblem(db, device, text).catch((e) => request.log.error(e));
+      throw err;
+    }
   });
-  app.post(SYNC_PATHS.status, { config: perDevice }, async (request) => ({
-    seq: await currentSeq(db, (await syncDevice(request)).businessId),
-  }));
+  app.post(SYNC_PATHS.pull, { config: perDevice }, async (request) => {
+    const { limit, ...cursor } = pullRequestSchema.parse(request.body ?? {});
+    return readChanges(db, await syncDevice(request), cursor, limit);
+  });
+  app.post(SYNC_PATHS.status, { config: perDevice }, async (request) =>
+    currentStatus(db, (await syncDevice(request)).businessId),
+  );
   app.post(SYNC_PATHS.check, { config: perDevice }, async (request) => ({
     fingerprint: await fingerprintOf(db, (await syncDevice(request)).businessId),
   }));

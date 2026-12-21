@@ -346,8 +346,9 @@ export async function readChanges(db: MysqlDbClient, device: SyncDevice, cursor:
         WHERE business_id = ${device.businessId} AND seq > ${cursor.after} ORDER BY seq LIMIT ${limit + 1}`,
   );
   await db.execute(
-    sql`INSERT INTO sync_devices (device_id, business_id, last_pull_at) VALUES (${device.deviceId}, ${device.businessId}, ${Date.now()})
-        ON DUPLICATE KEY UPDATE last_pull_at = VALUES(last_pull_at)`,
+    sql`INSERT INTO sync_devices (device_id, business_id, last_pull_at, pulled_seq)
+        VALUES (${device.deviceId}, ${device.businessId}, ${Date.now()}, ${cursor.after})
+        ON DUPLICATE KEY UPDATE last_pull_at = VALUES(last_pull_at), pulled_seq = VALUES(pulled_seq)`,
   );
   return {
     changes: rows

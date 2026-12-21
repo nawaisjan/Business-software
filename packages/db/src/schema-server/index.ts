@@ -173,6 +173,23 @@ export const syncCounters = mysqlTable("sync_counters", {
   seq: bigint("seq", { mode: "number" }).notNull().default(0),
 });
 
+/**
+ * Per business: how much of `sync_changes` every till already has, so it could go
+ * (packages/sync/src/history.ts). Apart from `sync_counters`, whose row every write locks.
+ */
+export const syncCleanups = mysqlTable("sync_cleanups", {
+  businessId: foreignId("business_id").primaryKey(),
+  /** Changes up to here are at least 7 days old. */
+  oldSeq: bigint("old_seq", { mode: "number" }).notNull(),
+  /** The last change at `markAt`: becomes `oldSeq` 7 days later. */
+  markSeq: bigint("mark_seq", { mode: "number" }).notNull(),
+  markAt: bigint("mark_at", { mode: "number" }).notNull(),
+  /** What the last count found: changes nobody needs any more, and their text's size. */
+  rowCount: bigint("row_count", { mode: "number" }).notNull(),
+  byteCount: bigint("byte_count", { mode: "number" }).notNull(),
+  checkedAt: bigint("checked_at", { mode: "number" }).notNull(),
+});
+
 /** Per device: the last outbox entry applied (so a retried push is applied once) and when it last synced. */
 export const syncDevices = mysqlTable("sync_devices", {
   deviceId: foreignId("device_id")
@@ -184,6 +201,8 @@ export const syncDevices = mysqlTable("sync_devices", {
   lastPushedSeq: bigint("last_pushed_seq", { mode: "number" }).notNull().default(0),
   lastPushAt: bigint("last_push_at", { mode: "number" }),
   lastPullAt: bigint("last_pull_at", { mode: "number" }),
+  /** The last change it has applied, as its last pull said; 0 until it has said so. */
+  pulledSeq: bigint("pulled_seq", { mode: "number" }).notNull().default(0),
   /** Why its last push failed, and since when; null once one goes through (shown in the Admin panel). */
   problem: varchar("problem", { length: 500 }),
   problemAt: bigint("problem_at", { mode: "number" }),

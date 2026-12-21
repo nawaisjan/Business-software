@@ -96,6 +96,16 @@ export interface PaymentRow {
   canCancel: boolean;
 }
 
+/** Sync history every computer already has, so it could be cleaned. Only counted: nothing is deleted. */
+export interface OldHistory {
+  rows: number;
+  bytes: number;
+  /** Null until the first count. */
+  checkedAt: number | null;
+  /** The shops with the most, biggest first. */
+  shops: { id: string; name: string; rows: number; bytes: number }[];
+}
+
 export interface ShopNote {
   id: string;
   text: string;
@@ -236,6 +246,8 @@ export interface AdminCalls {
 
   settingsGet: { input: Record<string, never>; output: AdminSettings };
   settingsSave: { input: AdminSettings; output: null };
+
+  oldHistory: { input: Record<string, never>; output: OldHistory };
 }
 export type AdminCall = keyof AdminCalls;
 

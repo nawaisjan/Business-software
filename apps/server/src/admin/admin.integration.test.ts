@@ -4,7 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { createTestDb } from "@business-suite/core/test-utils";
 import { askPinHelp, newPinHelpKeys } from "@business-suite/core";
 import { auditLog } from "@business-suite/db/schema-mysql";
-import { adminActivity, admins, shopAccounts, shopPayments } from "@business-suite/db/server";
+import { adminActivity, admins, shopAccounts, shopPayments, syncCleanups } from "@business-suite/db/server";
 import type { MysqlDbClient } from "@business-suite/db/mysql";
 import { AUTH_ERROR_CODES } from "@business-suite/api";
 import { ADMIN_HEADER, ADMIN_ONLY, ADMIN_SIGNED_OUT, type AdminCall, type AdminCalls } from "@business-suite/api/admin";
@@ -759,6 +759,22 @@ describe("Admin panel (integration, MariaDB)", () => {
       await boss.refused("settingsSave", { ...(await boss.call("settingsGet", {})), whatsApp: "12" });
       await boss.refused("settingsSave", { ...(await boss.call("settingsGet", {})), trialDays: 0 });
     });
+  });
+
+  it("shows how much old sync history could be cleaned, the biggest shops first", async () => {
+    const p = await panel();
+    expect(await p.call("oldHistory", {})).toEqual({ rows: 0, bytes: 0, checkedAt: null, shops: [] });
+    const count = async (login: string, name: string, rowCount: number, checkedAt: number) => {
+      const businessId = (await signUp(login, name)).context.business.id;
+      await db
+        .insert(syncCleanups)
+        .values({ businessId, oldSeq: 0, markSeq: 0, markAt: 0, rowCount, byteCount: rowCount * 100, checkedAt });
+      return { id: businessId, name, rows: rowCount, bytes: rowCount * 100 };
+    };
+    const small = await count("0300-1111111", "Small", 5, 1000);
+    const big = await count("0300-2222222", "Big", 50, 2000);
+    await count("0300-3333333", "Nothing old", 0, 3000);
+    expect(await p.call("oldHistory", {})).toEqual({ rows: 55, bytes: 5500, checkedAt: 3000, shops: [big, small] });
   });
 
   it("limits how fast one address can try to sign in, and nothing else", async () => {

@@ -3,8 +3,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createMysqlDbClient, migrateMysql } from "@business-suite/db/mysql";
 import { redateOldDeletesForAllBusinesses, type Db } from "@business-suite/core";
+import { countOldHistory } from "@business-suite/sync/history";
 import { buildServer } from "./app";
 import { createFbrServer } from "./fbr";
+import { repeat } from "./repeat";
 import { parseSecret } from "./secrets";
 
 /**
@@ -71,6 +73,12 @@ async function start() {
   });
   await app.listen({ port: Number(process.env.PORT ?? 3000), host: process.env.HOST ?? "0.0.0.0" });
   fbr?.startWorker();
+  // Counts each shop once a day; hourly, so a restart or a sleeping host only delays it.
+  repeat(
+    () => countOldHistory(db),
+    60 * 60_000,
+    (error) => console.error("Counting old history failed:", error),
+  );
 }
 
 start().catch((error: unknown) => {

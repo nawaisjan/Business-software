@@ -19,7 +19,7 @@ import { readSettings, saveSettings } from "../shops/standing";
 import { recordActivity } from "./activity";
 import { AdminError, adminPersonSchema } from "./auth";
 import { addPayment, cancelPayment, listDue, listPayments, paymentTotals, previewPayment } from "./payments";
-import { getHome, getShop, giveDays, listActivity, listComputers, listShops, startShop, stopShop } from "./shops";
+import { getHome, getShop, giveDays, listActivity, listComputers, listShops, readOldHistory, startShop, stopShop } from "./shops";
 import { lockAccount, pageOf, shopOrThrow } from "./shop-rows";
 import { inviteMember, listTeam, newMemberLink, removeMember, setMemberRole } from "./team";
 
@@ -285,6 +285,8 @@ export function createPanelCalls(db: MysqlDbClient, options: PanelOptions): Call
           await recordActivity(tx, { admin, action: "settings.save", summary: `Changed settings (${told.join(", ")})` });
         }),
     },
+
+    oldHistory: { input: none, run: () => readOldHistory(db) },
   };
 }
 

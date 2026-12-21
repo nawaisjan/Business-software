@@ -20,6 +20,7 @@ import {
   type FbrSender,
   type FbrStep,
 } from "@business-suite/core";
+import { repeat } from "./repeat";
 import { parseSecret, seal, unseal } from "./secrets";
 
 /**
@@ -233,18 +234,7 @@ export function createFbrServer(db: MysqlDbClient, options: FbrServerOptions): F
     lookup,
     lastTests,
     startWorker({ intervalMs = 60_000, onError = (error: unknown) => console.error("FBR sending failed:", error) } = {}) {
-      let running = false;
-      const tick = () => {
-        if (running) return;
-        running = true;
-        sendRound()
-          .catch(onError)
-          .finally(() => (running = false));
-      };
-      const timer = setInterval(tick, intervalMs);
-      timer.unref();
-      tick();
-      return () => clearInterval(timer);
+      return repeat(sendRound, intervalMs, onError);
     },
   };
 }

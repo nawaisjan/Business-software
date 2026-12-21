@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, like, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, like, max, or, sql, type SQL } from "drizzle-orm";
 import { branches, businesses, devices, users } from "@business-suite/db/schema-mysql";
 import {
   adminActivity,
@@ -7,6 +7,7 @@ import {
   ownerLogins,
   shopAccounts,
   shopNotes,
+  syncCleanups,
   syncDevices,
   type Admin,
 } from "@business-suite/db/server";
@@ -17,6 +18,7 @@ import {
   type AdminHome,
   type ComputerListRow,
   type ComputerRow,
+  type OldHistory,
   type Page,
   type ShopDetail,
   type ShopRow,
@@ -183,6 +185,28 @@ export async function listComputers(
     total: found!.n,
     newest,
   };
+}
+
+/** What the daily count found (packages/sync/src/history.ts), and the ten shops with the most. */
+export async function readOldHistory(db: MysqlDbClient): Promise<OldHistory> {
+  const { rowCount: rows, byteCount: bytes, checkedAt } = syncCleanups;
+  const [[total], shops] = await Promise.all([
+    db
+      .select({
+        rows: sql`COALESCE(SUM(${rows}), 0)`.mapWith(Number),
+        bytes: sql`COALESCE(SUM(${bytes}), 0)`.mapWith(Number),
+        checkedAt: max(checkedAt),
+      })
+      .from(syncCleanups),
+    db
+      .select({ id: businesses.id, name: businesses.name, rows, bytes })
+      .from(syncCleanups)
+      .innerJoin(businesses, eq(businesses.id, syncCleanups.businessId))
+      .where(gt(rows, 0))
+      .orderBy(desc(bytes), asc(businesses.id))
+      .limit(10),
+  ]);
+  return { ...total!, shops };
 }
 
 export async function listActivity(

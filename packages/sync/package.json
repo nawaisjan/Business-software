@@ -8,7 +8,8 @@
   "exports": {
     ".": "./src/protocol.ts",
     "./client": "./src/client.ts",
-    "./server": "./src/server.ts"
+    "./server": "./src/server.ts",
+    "./history": "./src/history.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

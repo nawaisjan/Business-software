@@ -1,9 +1,11 @@
 import * as React from "react";
 import { Button, Card, CardTitle, Checkbox, Input, SkeletonCard, Textarea } from "@business-suite/ui";
+import { Link } from "react-router-dom";
 import { formatLogin } from "@business-suite/core/client";
 import type { AdminSettings } from "@business-suite/api/admin";
 import { FormError, Page, QueryView } from "../components/Page";
 import { useCall, useChange } from "../lib/api";
+import { agoInText, formatSize } from "../lib/format";
 import { useMay } from "../lib/session";
 
 export function SettingsPage() {
@@ -13,6 +15,7 @@ export function SettingsPage() {
       <QueryView query={settings} loading={<SkeletonCard className="h-72 max-w-2xl" />}>
         {(saved) => <SettingsForm key={JSON.stringify(saved)} saved={saved} />}
       </QueryView>
+      <OldHistoryCard />
     </Page>
   );
 }
@@ -115,5 +118,47 @@ function SettingsForm({ saved }: { saved: AdminSettings }) {
         <p className="text-caption text-neutral-500">Only an admin can change these.</p>
       )}
     </form>
+  );
+}
+
+/** How much old sync history could be cleaned. Nothing is deleted yet (packages/sync/src/history.ts). */
+function OldHistoryCard() {
+  const history = useCall("oldHistory", {});
+  return (
+    <Card className="flex max-w-2xl flex-col gap-4">
+      <CardTitle>Old sync history</CardTitle>
+      <p className="text-body text-neutral-600">
+        The server keeps a copy of every change, to send to each shop's computers. Old copies that every computer already has are
+        not needed. We only count them for now. Nothing is deleted.
+      </p>
+      <QueryView query={history}>
+        {({ rows, bytes, checkedAt, shops }) =>
+          rows ? (
+            <>
+              <p>
+                <span className="block text-headline tabular-nums text-neutral-900">{formatSize(bytes)}</span>
+                <span className="text-caption text-neutral-500">
+                  can be cleaned · {rows.toLocaleString("en-US")} old copies · counted {agoInText(checkedAt!)}
+                </span>
+              </p>
+              <ul className="divide-y divide-neutral-100">
+                {shops.map((shop) => (
+                  <li key={shop.id} className="flex items-center justify-between gap-4 py-2 text-body">
+                    <Link to={`/shops/${shop.id}`} className="min-w-0 truncate hover:underline">
+                      {shop.name}
+                    </Link>
+                    <span className="shrink-0 tabular-nums text-neutral-500">{formatSize(shop.bytes)}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p className="text-body text-neutral-500">
+              {checkedAt ? "Nothing to clean yet. Every copy is kept for at least 7 days." : "Not counted yet."}
+            </p>
+          )
+        }
+      </QueryView>
+    </Card>
   );
 }

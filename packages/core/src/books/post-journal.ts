@@ -255,6 +255,8 @@ export async function reverseJournal(
     date: number | "original";
     refTypes: string[];
     refId: string;
+    /** Only the entries that posted one of these ledger rows (one clearing of a cheque, not the others). */
+    rowIds?: string[];
     createdBy?: string | null;
     history?: boolean;
   },
@@ -279,6 +281,7 @@ export async function reverseJournal(
       .from(journalLines)
       .where(eq(journalLines.entryId, entry.id))
       .orderBy(asc(journalLines.position));
+    if (input.rowIds && !lines.some((l) => l.sourceRowId && input.rowIds!.includes(l.sourceRowId))) continue;
     await postJournal(db, {
       businessId: input.businessId,
       date: input.date === "original" ? entry.date : input.date,

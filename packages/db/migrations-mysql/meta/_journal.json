@@ -407,6 +407,13 @@
       "when": 1797879639461,
       "tag": "0057_cuddly_the_enforcers",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "5",
+      "when": 1797882548310,
+      "tag": "0058_white_captain_america",
+      "breakpoints": true
     }
   ]
 }

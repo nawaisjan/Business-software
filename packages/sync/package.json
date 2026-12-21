@@ -9,7 +9,8 @@
     ".": "./src/protocol.ts",
     "./client": "./src/client.ts",
     "./server": "./src/server.ts",
-    "./history": "./src/history.ts"
+    "./history": "./src/history.ts",
+    "./same-work": "./src/same-work.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

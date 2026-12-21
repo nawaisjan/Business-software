@@ -1,5 +1,5 @@
-import { eq, and } from "drizzle-orm";
-import { ledgerEvents, accountLedger, type DbClient } from "@business-suite/db";
+import { eq, and, inArray } from "drizzle-orm";
+import { ledgerEvents, accountLedger, journalEntries, type DbClient } from "@business-suite/db";
 import { formatMoney, toPaisa } from "@business-suite/types";
 import {
   newPartyPaymentSchema,
@@ -7,9 +7,10 @@ import {
   type RecordPartyPaymentInput,
   type EditPartyPaymentInput,
 } from "../validation/party.schema";
-import { withTransaction, insertRow } from "../lib/db";
+import { withTransaction, insertRow, type Db } from "../lib/db";
 import { reversalOf } from "../lib/fixed-id";
 import { postJournal, reverseJournal } from "../books/post-journal";
+import { undoDate } from "../books/month-lock";
 import { getPartyBalance } from "./get-party-balance";
 import { openAccount } from "../lib/owned";
 import { linkPaymentToBills } from "./bill-matching";
@@ -34,6 +35,8 @@ interface PaymentPairInput {
   discount?: number;
   /** Which bills it's for (rupees from the form). */
   links?: { billId: string; amount: number }[];
+  /** An edit: the entry this one replaces. */
+  replacesId?: string;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -45,6 +48,7 @@ async function insertPaymentPair(tx: any, businessId: string, input: PaymentPair
     amountDelta: input.ledgerDelta,
     refType: "payment",
     note: input.note || null,
+    replacesId: input.replacesId ?? null,
     createdAt: input.date,
   });
 
@@ -210,6 +214,7 @@ export async function reverseEntry(
     date: booksDate,
     refTypes: ["party_payment", "cheque"],
     refId: journalRefId ?? original.id,
+    rowIds: [original.id, originalAccountRow.id],
   });
 }
 
@@ -284,6 +289,7 @@ export async function editPartyPayment(db: DbClient, ctx: RecordPartyPaymentCont
         note: rest.notes,
         discount: rest.discount ? toPaisa(rest.discount) : undefined,
         links: rest.links,
+        replacesId: entryId,
       },
       ctx.branchId,
     );
@@ -302,4 +308,45 @@ export async function deletePartyPayment(db: DbClient, ctx: DeleteContext, entry
     await recordDeletion(tx, ctx, "party_payment", entryId, why);
     return { reversed: true as const };
   });
+}
+
+/**
+ * A payment edited on two devices while they were offline has two new entries. The one made last
+ * stays and the others are undone. Returns what was done, for the activity log; null when only one stands.
+ */
+export async function keepOnePaymentEdit(tx: Db, businessId: string, entryId: string): Promise<string | null> {
+  const edits: { id: string; amount: number; date: number }[] = [];
+  for (let from = [entryId]; from.length;) {
+    const next = await tx
+      .select({ id: ledgerEvents.id, amount: ledgerEvents.amountDelta, date: ledgerEvents.createdAt })
+      .from(ledgerEvents)
+      .where(and(eq(ledgerEvents.businessId, businessId), inArray(ledgerEvents.replacesId, from)));
+    edits.push(...next);
+    from = next.map((e) => e.id);
+  }
+  if (edits.length < 2) return null;
+  const ids = edits.map((e) => e.id);
+  const undone = await tx
+    .select({ id: ledgerEvents.refId })
+    .from(ledgerEvents)
+    .where(and(eq(ledgerEvents.refType, "reversal"), inArray(ledgerEvents.refId, ids)));
+  // The entry's own date is the one the user chose; the books know when it was made.
+  const made = await tx
+    .select({ id: journalEntries.refId, at: journalEntries.createdAt })
+    .from(journalEntries)
+    .where(and(eq(journalEntries.refType, "party_payment"), inArray(journalEntries.refId, ids)));
+  const madeAt = new Map(made.map((m) => [m.id, m.at]));
+  const [kept, ...extra] = edits
+    .filter((e) => !undone.some((u) => u.id === e.id))
+    .sort((a, b) => (madeAt.get(b.id) ?? 0) - (madeAt.get(a.id) ?? 0) || (a.id < b.id ? -1 : 1));
+  if (!kept || !extra.length) return null;
+  const rupees = (e: { amount: number }) => formatMoney(Math.abs(e.amount));
+  for (const edit of extra) {
+    const { original, originalAccountRow } = await findPaymentPair(tx, businessId, edit.id);
+    const booksDate = await undoDate(tx, businessId, edit.date);
+    await reverseEntry(tx, businessId, original, originalAccountRow, Date.now(), undefined, booksDate);
+    const note = `Also changed on another device. ${rupees(kept)} was kept.`;
+    await recordDeletion(tx, { businessId }, "party_payment", edit.id, { reason: "duplicate", note });
+  }
+  return `A khata payment was changed on two devices. ${rupees(kept)} was kept, ${extra.map(rupees).join(" and ")} was removed.`;
 }

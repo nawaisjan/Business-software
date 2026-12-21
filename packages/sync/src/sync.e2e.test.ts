@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterAll } from "vitest";
 import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -367,6 +367,13 @@ describe("sync end to end: two tills and the web", () => {
     return server;
   }
 
+  /** The books' balances (they must agree with the ledgers). */
+  const books = async (call: Till["call"]) => {
+    expect(await call("booksCheck")).toEqual([]);
+    const rows = await call<{ name: string; balance: number }[]>("booksTrialBalance", Date.now() + 86_400_000);
+    return Object.fromEntries(rows.filter((r) => r.balance).map((r) => [r.name, r.balance]));
+  };
+
   it("finishes a new till's first download when the internet drops at its last step", async () => {
     const paired = await pair("Dropped");
     const db = await createTestDb();
@@ -394,11 +401,6 @@ describe("sync end to end: two tills and the web", () => {
     const bought = [cup, plate].map((itemId) => ({ itemId, qty: 4, unitCost: 5 }));
     await b.sync();
     const start = await picture(web);
-    const books = async (call: Till["call"]) => {
-      expect(await call("booksCheck")).toEqual([]);
-      const rows = await call<{ name: string; balance: number }[]>("booksTrialBalance", Date.now() + 86_400_000);
-      return Object.fromEntries(rows.filter((r) => r.balance).map((r) => [r.name, r.balance]));
-    };
     const booksAtStart = await books(web);
 
     const sale = await web<{ id: string }>("salesCreate", {
@@ -473,6 +475,372 @@ describe("sync end to end: two tills and the web", () => {
     expect(await books(web)).toEqual(booksAtStart);
     await b.sync();
     expect(await books(b.call)).toEqual(booksAtStart);
+  });
+
+  describe("the same work done on two devices while they are offline", () => {
+    const cash = () => owner.context.cashAccountId;
+    const later = () => new Promise((r) => setTimeout(r, 5));
+    const newParty = (name: string) => web<{ id: string }>("partiesCreate", { name, type: "customer" }).then((p) => p.id);
+    const balanceOf = async (partyId: string) =>
+      (await web<{ id: string; balance: number }[]>("partiesList")).find((p) => p.id === partyId)!.balance;
+    const stockOf = async (itemId: string) =>
+      (await web<{ id: string; currentStock: number }[]>("itemsList")).find((i) => i.id === itemId)!.currentStock;
+    const cashNow = async () =>
+      (await web<{ id: string; balance: number }[]>("accountsList")).find((a) => a.id === cash())!.balance;
+    /** Everyone holds the same shop, and every copy's books agree with its ledgers. */
+    const settled = async (...tills: Till[]) => {
+      await expectAllSame(...tills);
+      const server = await books(web);
+      for (const till of tills) expect(await books(till.call)).toEqual(server);
+      expect(((await admin.query(`SELECT * FROM \`${DATABASE}\`.sync_same_work`)) as any)[0]).toEqual([]);
+    };
+    const syncAll = async (...tills: Till[]) => {
+      for (const till of tills) await till.sync();
+    };
+
+    describe("a bill edited on both", () => {
+      type Bill = { id: string; invoiceNumber: string };
+      let cup: string;
+      let party: string;
+      let moneyBefore: number;
+      const saveBill = (call: Till["call"], qty: number, paid: number, replacesSaleId?: string) =>
+        call<Bill>("salesCreate", {
+          partyId: party,
+          date: Date.now(),
+          channel: "invoice",
+          items: [{ itemId: cup, qty, unitPrice: 10 }],
+          payments: paid ? [{ accountId: cash(), amount: paid }] : [],
+          replacesSaleId,
+        });
+      const standing = async () =>
+        (await web<{ rows: Bill[] }>("salesList", 0, Date.now() + 86_400_000)).rows
+          .filter((r) => ids.includes(r.id))
+          .map((r) => r.id);
+      let ids: string[] = [];
+      /** What a bill of `qty` with `paid` leaves behind: once, whatever was undone. */
+      const expectOnly = async (bill: Bill, qty: number, paid: number) => {
+        expect(await stockOf(cup)).toBe(100 - qty);
+        expect(await balanceOf(party)).toBe((qty * 10 - paid) * 100);
+        expect(await cashNow()).toBe(moneyBefore + paid * 100);
+        expect(await standing()).toEqual([bill.id]);
+      };
+      let bill: Bill;
+      beforeEach(async () => {
+        cup = await newItem(`Cup ${crypto.randomUUID()}`);
+        party = await newParty(`Edited twice ${crypto.randomUUID()}`);
+        moneyBefore = await cashNow();
+        bill = await saveBill(web, 1, 0);
+        await syncAll(b, c);
+      });
+
+      it("keeps the later edit, whichever till comes back first", async () => {
+        const first = await saveBill(b.call, 2, 5, bill.id);
+        await later();
+        const second = await saveBill(c.call, 3, 10, bill.id);
+        ids = [bill.id, first.id, second.id];
+        await syncAll(c, b, c);
+        await expectOnly(second, 3, 10);
+        await settled(b, c);
+        // The other one is a deleted bill that says why; the first bill's history leads to the one that stands.
+        const undone = await web<{ deleted: { reason: string; note: string } }>("salesGetDetail", first.id);
+        expect(undone.deleted).toMatchObject({ reason: "duplicate", note: expect.stringContaining(second.invoiceNumber) });
+        const history = await web<{ kind: string; saleId?: string }[]>("salesGetHistory", bill.id);
+        expect(history.find((e) => e.kind === "edited")?.saleId).toBe(second.id);
+      });
+
+      it("follows an edit that was edited again, and a payment for the bill stays with the one that stands", async () => {
+        // An older bill: money not meant for a bill would pay this one first.
+        await web("salesCreate", {
+          partyId: party,
+          date: Date.now() - 86_400_000,
+          channel: "invoice",
+          items: [{ itemId: panadolId, qty: 1, unitPrice: 10 }],
+        });
+        await web("partiesRecordPayment", {
+          partyId: party,
+          accountId: cash(),
+          direction: "in",
+          amount: 4,
+          date: Date.now(),
+          links: [{ billId: bill.id, amount: 4 }],
+        });
+        await syncAll(b, c);
+        const once = await saveBill(b.call, 2, 0, bill.id);
+        const twice = await saveBill(b.call, 5, 0, once.id);
+        await later();
+        const other = await saveBill(web, 3, 0, bill.id);
+        ids = [bill.id, once.id, twice.id, other.id];
+        await syncAll(b, c);
+        expect(await standing()).toEqual([other.id]);
+        expect(await stockOf(cup)).toBe(97);
+        expect(await balanceOf(party)).toBe(3600);
+        const { rows } = await web<{ rows: { id: string; balance: number }[] }>("salesList", 0, Date.now() + 86_400_000);
+        expect(rows.find((r) => r.id === other.id)).toMatchObject({ balance: 2600 });
+        await settled(b, c);
+      });
+
+      it("keeps the one the customer has paid on since", async () => {
+        const first = await saveBill(b.call, 2, 0, bill.id);
+        await b.call("salesRecordPayment", { saleId: first.id, amount: 20, accountId: cash(), date: Date.now() });
+        await later();
+        const second = await saveBill(c.call, 3, 0, bill.id);
+        ids = [bill.id, first.id, second.id];
+        await syncAll(b, c, b);
+        await expectOnly(first, 2, 20);
+        await settled(b, c);
+      });
+
+      it("leaves an exchange credit used by the one that stays", async () => {
+        const credit = await web<{ id: string }>("salesCreateReturn", {
+          date: Date.now(),
+          refundMethod: "exchange",
+          lines: [{ itemId: cup, qty: 1, unitRefund: 10, restock: true }],
+        });
+        await syncAll(b, c);
+        const edit = (qty: number) => ({
+          partyId: party,
+          date: Date.now(),
+          channel: "invoice",
+          items: [{ itemId: cup, qty, unitPrice: 10 }],
+          exchangeReturnId: credit.id,
+          replacesSaleId: bill.id,
+        });
+        const first = await b.call<Bill>("salesCreate", edit(2));
+        await b.call("salesRecordPayment", { saleId: first.id, amount: 10, accountId: cash(), date: Date.now() });
+        await later();
+        const second = await c.call<Bill>("salesCreate", edit(3));
+        ids = [bill.id, first.id, second.id];
+        await syncAll(b, c, b);
+        expect(await standing()).toEqual([first.id]);
+        expect(await balanceOf(party)).toBe(0);
+        const open = await web<{ id: string }[]>("salesOpenExchangeCredits");
+        expect(open.map((o) => o.id)).not.toContain(credit.id);
+        await settled(b, c);
+      });
+
+      it("keeps both and says so when neither can be undone", async () => {
+        const made: Bill[] = [];
+        for (const till of [b, c]) {
+          const edited = await saveBill(till.call, 2, 0, bill.id);
+          await till.call("salesRecordPayment", { saleId: edited.id, amount: 5, accountId: cash(), date: Date.now() });
+          made.push(edited);
+          await later();
+        }
+        ids = made.map((m) => m.id);
+        await syncAll(b, c, b);
+        expect((await standing()).sort()).toEqual([...ids].sort());
+        const log = await web<{ action: string; summary: string }[]>("auditList");
+        const said = log.find((e) => e.action === "sync.conflict" && made.every((m) => e.summary.includes(m.invoiceNumber)));
+        expect(said?.summary).toContain("Please check");
+        await settled(b, c);
+      });
+
+      it("waits for a till that is still sending, and never undoes half a bill", async () => {
+        const first = await saveBill(b.call, 2, 5, bill.id);
+        await later();
+        const second = await saveBill(c.call, 3, 10, bill.id);
+        ids = [bill.id, first.id, second.id];
+        // B's internet drops after every entry until its new bill has arrived, but not all of it.
+        const arrived = async () =>
+          ((await admin.query(`SELECT COUNT(*) AS n FROM \`${DATABASE}\`.sales WHERE id = '${first.id}'`)) as any)[0][0].n > 0;
+        while (!(await arrived())) await pushOnce(b.db, b.send, { limit: 1 });
+        await c.sync();
+        expect((await standing()).sort()).toEqual([first.id, second.id].sort());
+        await syncAll(b, c);
+        await expectOnly(second, 3, 10);
+        await settled(b, c);
+      });
+    });
+
+    it("counts a payment once when it is edited on both", async () => {
+      const party = await newParty("Paid, edited twice");
+      const before = await cashNow();
+      const pay = { partyId: party, accountId: cash(), direction: "in" as const, date: Date.now() };
+      const bill = { partyId: party, date: Date.now(), channel: "invoice", payments: [] };
+      await web("salesCreate", { ...bill, items: [{ itemId: panadolId, qty: 1, unitPrice: 100 }] });
+      const payment = await web<{ id: string }>("partiesRecordPayment", { ...pay, amount: 10 });
+      await syncAll(b, c);
+      const once = await b.call<{ id: string }>("partiesEditPayment", { ...pay, entryId: payment.id, amount: 20, discount: 1 });
+      await b.call("partiesEditPayment", { ...pay, entryId: once.id, amount: 30, discount: 2 });
+      await later();
+      await c.call("partiesEditPayment", { ...pay, entryId: payment.id, amount: 40, discount: 3 });
+      await syncAll(c, b, c);
+      expect(await balanceOf(party)).toBe(10_000 - 4_000 - 300);
+      expect(await cashNow()).toBe(before + 4_000);
+      await settled(b, c);
+    });
+
+    it("counts a payment once when its month was closed before the tills came back", async () => {
+      const party = await newParty("Closed month");
+      const before = await cashNow();
+      const old = { partyId: party, accountId: cash(), direction: "in" as const, date: Date.now() - 3 * 86_400_000 };
+      const payment = await web<{ id: string }>("partiesRecordPayment", { ...old, amount: 10 });
+      await syncAll(b, c);
+      await b.call("partiesEditPayment", { ...old, entryId: payment.id, amount: 20 });
+      await later();
+      await c.call("partiesEditPayment", { ...old, entryId: payment.id, amount: 40 });
+      const close = (closedThrough: number | null) =>
+        web("settingsUpdateBooks", { accountantTools: true, closedThrough, reason: "Test" });
+      await close(Date.now() - 86_400_000);
+      await syncAll(b, c, b);
+      await close(null);
+      await syncAll(b, c);
+      expect([await balanceOf(party), await cashNow()]).toEqual([-4_000, before + 4_000]);
+      await settled(b, c);
+    });
+
+    describe("a cheque", () => {
+      let party: string;
+      let bank: string;
+      let before: number;
+      let cheque: string;
+      const inBank = async () =>
+        (await web<{ id: string; balance: number }[]>("accountsList")).find((a) => a.id === bank)!.balance;
+      const status = async () =>
+        (await web<{ id: string; status: string }[]>("chequesList")).find((q) => q.id === cheque)!.status;
+      beforeEach(async () => {
+        party = await newParty(`Cheque ${crypto.randomUUID()}`);
+        bank = (await web<{ id: string }>("accountsCreate", { name: `Bank ${crypto.randomUUID().slice(0, 8)}`, type: "bank" }))
+          .id;
+        before = await cashNow();
+        cheque = (
+          await web<{ id: string }>("chequesRecord", {
+            partyId: party,
+            direction: "in",
+            number: crypto.randomUUID().slice(0, 8),
+            bank: "HBL",
+            amount: 50,
+            chequeDate: Date.now() - 86_400_000,
+          })
+        ).id;
+        await syncAll(b, c);
+      });
+
+      it("clears once, into the account chosen last, and bounces once with one bank charge", async () => {
+        await b.call("chequesClear", { chequeId: cheque, accountId: cash(), date: Date.now() });
+        await later();
+        await c.call("chequesClear", { chequeId: cheque, accountId: bank, date: Date.now() });
+        await syncAll(c, b, c);
+        expect([await balanceOf(party), await cashNow(), await inBank()]).toEqual([-5_000, before, 5_000]);
+        await settled(b, c);
+
+        for (const till of [b, c]) {
+          await till.call("chequesBounce", { chequeId: cheque, charge: 3, date: Date.now() });
+          await later();
+        }
+        await syncAll(b, c, b);
+        expect([await status(), await balanceOf(party), await inBank()]).toEqual(["bounced", 300, 0]);
+        await settled(b, c);
+
+        // The bank may return it again: that charge is a new one.
+        await web("chequesRedeposit", cheque);
+        await web("chequesBounce", { chequeId: cheque, charge: 3, date: Date.now() });
+        await syncAll(b, c);
+        expect(await balanceOf(party)).toBe(600);
+        await settled(b, c);
+      });
+
+      it("has no money left when it was cleared on one and then bounced on the other", async () => {
+        await b.call("chequesClear", { chequeId: cheque, accountId: bank, date: Date.now() });
+        await later();
+        await c.call("chequesBounce", { chequeId: cheque, date: Date.now() });
+        await syncAll(b, c, b);
+        expect([await status(), await balanceOf(party), await inBank()]).toEqual(["bounced", 0, 0]);
+        await settled(b, c);
+      });
+    });
+
+    describe("a stock transfer", () => {
+      let cup: string;
+      let from: string;
+      let to: string;
+      let transfer: string;
+      let start: Record<string, number>;
+      const view = async () => {
+        const t = await web<{ status: string; lines: Record<string, number>[] }>("transfersGet", transfer);
+        const { received, broken, returned, lost, onTheWay } = t.lines[0]!;
+        const places = await web<{ warehouseId: string; stock: number }[]>("itemsGetStockByWarehouse", cup);
+        const at = (id: string) => places.find((p) => p.warehouseId === id)?.stock ?? 0;
+        return { status: t.status, received, broken, returned, lost, onTheWay, from: at(from), to: at(to) };
+      };
+      const receive = (call: Till["call"], received: number, broken = 0) =>
+        call("transfersReceive", { id: transfer, date: Date.now(), lines: [{ itemId: cup, received, broken }] });
+      const close = (call: Till["call"], mode: "return" | "lost") =>
+        call("transfersClose", {
+          id: transfer,
+          date: Date.now(),
+          mode,
+          why: mode === "return" ? { reason: "mistake" } : undefined,
+        });
+      beforeAll(async () => {
+        const [main] = await web<{ id: string; branchId: string }[]>("warehousesList");
+        from = main!.id;
+        const branch = await web<{ id: string }>("branchesCreate", { name: "Multan", mainName: "Main" });
+        to = (await web<{ id: string; branchId: string }[]>("warehousesList")).find((w) => w.branchId === branch.id)!.id;
+      });
+      beforeEach(async () => {
+        cup = await newItem(`Moved ${crypto.randomUUID()}`);
+        start = await books(web);
+        const lines = [{ itemId: cup, qty: 10 }];
+        const sent = { fromWarehouseId: from, toWarehouseId: to, date: Date.now(), lines };
+        transfer = (await web<{ id: string }>("transfersCreate", sent)).id;
+        await syncAll(b, c);
+      });
+      const nothing = { received: 0, broken: 0, returned: 0, lost: 0, onTheWay: 0 };
+
+      it("arrives once when it is received on both", async () => {
+        await receive(b.call, 10);
+        await later();
+        await receive(c.call, 8, 2);
+        await syncAll(c, b, c);
+        expect(await view()).toEqual({ ...nothing, status: "received", received: 8, broken: 2, from: 90, to: 8 });
+        await settled(b, c);
+      });
+
+      it("isn't lost when it was received on the other", async () => {
+        await receive(b.call, 10);
+        await later();
+        await close(c.call, "lost");
+        await syncAll(b, c, b);
+        expect(await view()).toEqual({ ...nothing, status: "received", received: 10, from: 90, to: 10 });
+        expect(await books(web)).toEqual(start);
+        await settled(b, c);
+      });
+
+      it("is lost once when it was written off on both", async () => {
+        for (const till of [b, c]) await close(till.call, "lost");
+        await syncAll(b, c, b);
+        expect(await view()).toEqual({ ...nothing, status: "cancelled", lost: 10, from: 90, to: 0 });
+        await settled(b, c);
+      });
+
+      it("follows the later one when it was received on one and sent back on the other", async () => {
+        await receive(b.call, 10);
+        await later();
+        await close(c.call, "return");
+        await syncAll(b, c, b);
+        expect(await view()).toEqual({ ...nothing, status: "cancelled", returned: 10, from: 100, to: 0 });
+        await settled(b, c);
+      });
+
+      it("comes back once when each till sent back a different rest", async () => {
+        await receive(b.call, 4);
+        await close(b.call, "return");
+        await later();
+        await close(c.call, "return");
+        await syncAll(b, c, b);
+        expect(await view()).toEqual({ ...nothing, status: "cancelled", returned: 10, from: 100, to: 0 });
+        await settled(b, c);
+      });
+
+      it("is finished when each till received a half", async () => {
+        await receive(b.call, 5);
+        await receive(c.call, 5);
+        await syncAll(b, c, b);
+        expect(await view()).toEqual({ ...nothing, status: "received", received: 10, from: 90, to: 10 });
+        await settled(b, c);
+      });
+    });
   });
 
   describe("a till restored from an older backup", () => {

@@ -209,6 +209,20 @@ export const syncDevices = mysqlTable("sync_devices", {
 });
 
 /**
+ * Work a device's push shares with another device: both did it while they couldn't see each other's
+ * (packages/sync/src/same-work.ts). Settled, and gone from here, once the device has sent everything.
+ */
+export const syncSameWork = mysqlTable(
+  "sync_same_work",
+  {
+    deviceId: foreignId("device_id").notNull(),
+    kind: varchar("kind", { length: 16, enum: ["sale", "payment", "cheque", "cheque_charge", "transfer"] }).notNull(),
+    refId: foreignId("ref_id").notNull(),
+  },
+  (t) => ({ pk: primaryKey({ columns: [t.deviceId, t.kind, t.refId] }) }),
+);
+
+/**
  * A business's FBR Digital Invoicing keys (plans/research/fbr-integration.md): one per environment,
  * encrypted with the server's key (AES-256-GCM); only the last four characters are ever shown.
  * Replaced, never kept in the clear, never synced.

@@ -24,6 +24,8 @@ export const ledgerEvents = sqliteTable(
     deviceId: text("device_id"),
     /** Free-text note the user typed on a You Gave / You Got payment (nullable). */
     note: text("note"),
+    /** An edited payment's new entry points at the entry it replaced (undone in the same save); null otherwise. */
+    replacesId: text("replaces_id"),
     createdAt: createdAt(),
   },
   (t) => ({

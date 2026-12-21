@@ -132,7 +132,7 @@ export async function matchPartyBills(
     .from(ledgerEvents)
     .where(scope(ledgerEvents));
   const saleRows = await db
-    .select({ id: sales.id, date: sales.date, dueDate: sales.dueDate, replaces: sales.replacesSaleId })
+    .select({ id: sales.id, date: sales.date, dueDate: sales.dueDate, replaces: sales.replacesSaleId, voidedAt: sales.voidedAt })
     .from(sales)
     .where(scope(sales));
   const purchaseRows = await db.select({ id: purchases.id, date: purchases.date }).from(purchases).where(scope(purchases));
@@ -161,7 +161,18 @@ export async function matchPartyBills(
   const returnSale = new Map(saleReturnRows.flatMap((r) => (r.billId ? [[r.id, r.billId] as const] : [])));
   const returnPurchase = new Map(purchaseReturnRows.flatMap((r) => (r.billId ? [[r.id, r.billId] as const] : [])));
   // An edited sale is voided and saved again: links to it follow to the corrected bill.
-  const replacedBy = new Map(saleRows.filter((s) => s.replaces).map((s) => [s.replaces!, s.id]));
+  // Edited on two devices offline, it has two corrected bills, and only one still stands.
+  const replacements = new Map<string, string[]>();
+  for (const s of saleRows) if (s.replaces) replacements.set(s.replaces, [...(replacements.get(s.replaces) ?? []), s.id]);
+  const standingBill = (id: string, depth = 0): string | undefined => {
+    if (!saleById.get(id)?.voidedAt) return id;
+    if (depth === 20) return undefined;
+    for (const next of replacements.get(id) ?? []) {
+      const standing = standingBill(next, depth + 1);
+      if (standing) return standing;
+    }
+    return undefined;
+  };
   const eventById = new Map(events.map((e) => [e.id, e]));
 
   type Event = (typeof events)[number];
@@ -221,9 +232,7 @@ export async function matchPartyBills(
     if (!partyId) continue;
     let to: string;
     if (l.saleId) {
-      let saleId = l.saleId;
-      for (let i = 0; replacedBy.has(saleId) && i < 20; i++) saleId = replacedBy.get(saleId)!;
-      to = billKey("sale", saleId);
+      to = billKey("sale", standingBill(l.saleId) ?? l.saleId);
     } else if (l.purchaseId) to = billKey("purchase", l.purchaseId);
     else continue;
     const list = linksByParty.get(partyId) ?? [];

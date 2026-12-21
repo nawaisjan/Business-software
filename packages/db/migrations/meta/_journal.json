@@ -505,6 +505,13 @@
       "when": 1797881045896,
       "tag": "0071_opposite_cloak",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "6",
+      "when": 1797882547308,
+      "tag": "0072_kind_tinkerer",
+      "breakpoints": true
     }
   ]
 }

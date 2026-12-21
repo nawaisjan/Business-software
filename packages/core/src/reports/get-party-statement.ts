@@ -34,11 +34,13 @@ export interface GetPartyStatementInput {
 
 /**
  * Entries whose undo hides both rows (plans/research/bills.md "Deleted bills"): a deleted or edited
- * bill or You gave / You got, and its settlement discount. The pair adds up to nothing, so the
- * balance is the same; the khata reads as if the wrong entry was never made. A bounced cheque
- * (also a reversal) stays: it really happened.
+ * bill or You gave / You got, its settlement discount, or a bank charge added twice. The pair adds
+ * up to nothing, so the balance is the same; the khata reads as if the wrong entry was never made.
+ * A bounced cheque (also a reversal) stays: it really happened.
  */
-const UNDONE_TYPES = sql.raw("'sale', 'purchase', 'payment', 'settlement_discount', 'sale_return', 'purchase_return'");
+const UNDONE_TYPES = sql.raw(
+  "'sale', 'purchase', 'payment', 'settlement_discount', 'sale_return', 'purchase_return', 'cheque_charge'",
+);
 /** True for a row that was undone, or the row that undid it (index ledger_events_ref_idx). */
 const isUndonePair = sql`(
   (${ledgerEvents.refType} IN (${UNDONE_TYPES}) AND EXISTS (

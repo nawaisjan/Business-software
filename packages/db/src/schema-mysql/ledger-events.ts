@@ -25,6 +25,8 @@ export const ledgerEvents = mysqlTable(
     deviceId: varchar("device_id", { length: 255 }),
     /** Free-text note the user typed on a You Gave / You Got payment (nullable). */
     note: varchar("note", { length: 255 }),
+    /** An edited payment's new entry points at the entry it replaced (undone in the same save); null otherwise. */
+    replacesId: varchar("replaces_id", { length: 255 }),
     createdAt: createdAt(),
   },
   (t) => ({

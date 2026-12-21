@@ -42,6 +42,7 @@ import {
   SyncRefusedError,
   type SyncDevice,
 } from "@business-suite/sync/server";
+import { settleSameWork } from "@business-suite/sync/same-work";
 import {
   AuthError,
   assertOpen,
@@ -311,7 +312,10 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
   });
   app.post(SYNC_PATHS.pull, { config: perDevice }, async (request) => {
     const { limit, ...cursor } = pullRequestSchema.parse(request.body ?? {});
-    return readChanges(db, await syncDevice(request), cursor, limit);
+    const device = await syncDevice(request);
+    // Not settled now, it is tried again at the next pull; the till still gets its changes.
+    await settleSameWork(db, device).catch((err) => request.log.error(err));
+    return readChanges(db, device, cursor, limit);
   });
   app.post(SYNC_PATHS.status, { config: perDevice }, async (request) =>
     currentStatus(db, (await syncDevice(request)).businessId),

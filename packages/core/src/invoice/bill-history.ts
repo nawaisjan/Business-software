@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
   accountLedger,
   accounts,
@@ -123,6 +123,9 @@ async function saleHistory(db: DbClient, businessId: string, saleId: string): Pr
       .select({ id: sales.id, number: sales.invoiceNumber })
       .from(sales)
       .where(and(eq(sales.businessId, businessId), eq(sales.replacesSaleId, saleId)))
+      // Edited on two devices offline: the one still standing.
+      .orderBy(asc(sql`COALESCE(${sales.voidedAt}, 0)`))
+      .limit(1)
   )[0];
   // Who cancelled it (and, on edits from before bills were linked, the new number) is in the activity log.
   const cancelled = sale.voidedAt

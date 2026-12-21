@@ -25,6 +25,7 @@ import {
   type SnapshotResponse,
   type StatusResponse,
 } from "./protocol";
+import { noteSameEdit, noteSameRow } from "./same-work";
 
 /**
  * The server's side of sync (plans/research/sync-engine.md), on MariaDB. The change log itself is
@@ -195,10 +196,12 @@ async function applyEntry(tx: MysqlDbClient, batch: Batch, entry: PushEntry): Pr
         sql`, `,
       )})`,
     );
+    if (kind === "append") await noteSameRow(tx, batch.device, entry, data, batch.start, true);
     return;
   }
   if (kind === "append") {
     if (entry.op === "update") throw new SyncRefusedError(`${table} rows can't be changed.`);
+    await noteSameRow(tx, batch.device, entry, data, batch.start, false);
     return; // Already here (a retried push).
   }
 
@@ -216,19 +219,24 @@ async function applyEntry(tx: MysqlDbClient, batch: Batch, entry: PushEntry): Pr
     throw new SyncRefusedError("A row can't move to another business.");
   const at = serverTime(batch, entry.at);
   // Changes this till hadn't seen when it made the edit, made elsewhere (another till, the web).
-  const concurrent = await query<{ changed: string | null; at: number }>(
+  const concurrent = await query<{ changed: string | null; at: number; device: string | null }>(
     tx,
     again
-      ? sql`SELECT changed, at FROM sync_changes
+      ? sql`SELECT changed, at, device_id AS device FROM sync_changes
             WHERE business_id = ${businessId} AND table_name = ${table} AND row_id = ${rowId} ORDER BY seq`
-      : sql`SELECT changed, at FROM sync_changes
+      : sql`SELECT changed, at, device_id AS device FROM sync_changes
             WHERE business_id = ${businessId} AND table_name = ${table} AND row_id = ${rowId} AND op = 'update'
               AND seq > ${entry.seen} AND seq <= ${batch.start} AND (device_id IS NULL OR device_id <> ${batch.device.deviceId})
             ORDER BY seq`,
   );
   const otherEdit = new Map<string, number>();
+  const editors = new Map<string, (string | null)[]>();
   for (const change of concurrent)
-    for (const f of change.changed ? (JSON.parse(change.changed) as string[]) : fields) otherEdit.set(f, change.at);
+    for (const f of change.changed ? (JSON.parse(change.changed) as string[]) : fields) {
+      otherEdit.set(f, change.at);
+      editors.set(f, [...(editors.get(f) ?? []), change.device]);
+    }
+  if (!again) await noteSameEdit(tx, batch.device, entry, editors);
 
   const accepted: string[] = [];
   const conflicts: { field: string; kept: unknown; discarded: unknown; keptFrom: string }[] = [];

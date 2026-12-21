@@ -1,5 +1,14 @@
 import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
-import { accountLedger, accounts, cheques, ledgerEvents, parties, type Cheque, type DbClient } from "@business-suite/db";
+import {
+  accountLedger,
+  accounts,
+  cheques,
+  journalLines,
+  ledgerEvents,
+  parties,
+  type Cheque,
+  type DbClient,
+} from "@business-suite/db";
 import type { ChequeStatus, PaymentDirection } from "@business-suite/types";
 import { toPaisa } from "@business-suite/types";
 import {
@@ -15,7 +24,9 @@ import {
   type RecordChequeInput,
 } from "../validation/party.schema";
 import { insertRow, updateRow, withTransaction, type Db } from "../lib/db";
-import { postJournal } from "../books/post-journal";
+import { undoDate } from "../books/month-lock";
+import { postJournal, reverseJournal } from "../books/post-journal";
+import { reversalOf } from "../lib/fixed-id";
 import { reverseEntry } from "./record-party-payment";
 import { dayLabel } from "../lib/day-label";
 import { openAccount } from "../lib/owned";
@@ -130,8 +141,8 @@ export async function clearCheque(db: DbClient, ctx: { businessId: string }, raw
   });
 }
 
-/** The cheque's khata and account rows that aren't reversed yet (one pair while cleared). */
-async function liveClearing(tx: Db, businessId: string, chequeId: string) {
+/** The cheque's clearings that aren't undone yet: each its khata and account row (one, or more when two devices cleared it offline). */
+async function liveClearings(tx: Db, businessId: string, chequeId: string) {
   const entries = await tx
     .select()
     .from(ledgerEvents)
@@ -141,23 +152,88 @@ async function liveClearing(tx: Db, businessId: string, chequeId: string) {
     .from(accountLedger)
     .where(and(eq(accountLedger.businessId, businessId), eq(accountLedger.refType, "cheque"), eq(accountLedger.refId, chequeId)));
   const ids = [...entries.map((e) => e.id), ...accountRows.map((a) => a.id)];
+  if (!ids.length) return [];
   const reversed = new Set<string | null>();
-  if (ids.length) {
+  for (const ledger of [ledgerEvents, accountLedger] as (typeof ledgerEvents)[])
     for (const r of await tx
-      .select({ refId: ledgerEvents.refId })
-      .from(ledgerEvents)
-      .where(and(eq(ledgerEvents.refType, "reversal"), inArray(ledgerEvents.refId, ids))))
+      .select({ refId: ledger.refId })
+      .from(ledger)
+      .where(and(eq(ledger.refType, "reversal"), inArray(ledger.refId, ids))))
       reversed.add(r.refId);
-    for (const r of await tx
-      .select({ refId: accountLedger.refId })
-      .from(accountLedger)
-      .where(and(eq(accountLedger.refType, "reversal"), inArray(accountLedger.refId, ids))))
-      reversed.add(r.refId);
+  // The two rows of one clearing are in one entry of the books.
+  const posted = await tx
+    .select({ rowId: journalLines.sourceRowId, entryId: journalLines.entryId })
+    .from(journalLines)
+    .where(inArray(journalLines.sourceRowId, ids));
+  const booksEntry = new Map(posted.map((p) => [p.rowId, p.entryId]));
+  const rows = accountRows.filter((a) => !reversed.has(a.id));
+  return entries
+    .filter((e) => !reversed.has(e.id))
+    .flatMap((entry) => {
+      const same = rows.findIndex((a) => booksEntry.get(a.id) === booksEntry.get(entry.id));
+      const [accountRow] = rows.splice(Math.max(same, 0), 1);
+      return accountRow ? [{ entry, accountRow }] : [];
+    });
+}
+
+async function liveClearing(tx: Db, businessId: string, chequeId: string) {
+  const [clearing] = await liveClearings(tx, businessId, chequeId);
+  if (!clearing) throw new Error("Could not find this cheque's clearing entries.");
+  return clearing;
+}
+
+/**
+ * A cheque cleared on two devices while they were offline, or cleared on one and bounced or
+ * cancelled on the other: the cheque's status (the later change) says whether its money is in.
+ * Leaves one clearing for a cleared cheque and none otherwise. Returns what was done, for the
+ * activity log; null when it already was so.
+ */
+export async function keepOneClearing(tx: Db, businessId: string, chequeId: string): Promise<string | null> {
+  const cheque = await findCheque(tx, businessId, chequeId);
+  const clearings = await liveClearings(tx, businessId, chequeId);
+  const intoItsAccount = clearings.filter((c) => c.accountRow.accountId === cheque.accountId);
+  const kept =
+    cheque.status === "cleared"
+      ? (intoItsAccount.find((c) => c.accountRow.createdAt === cheque.clearedAt) ?? intoItsAccount[0] ?? clearings[0])
+      : undefined;
+  const extra = clearings.filter((c) => c !== kept);
+  if (!extra.length) return null;
+  for (const { entry, accountRow } of extra) {
+    const booksDate = await undoDate(tx, businessId, entry.createdAt);
+    await reverseEntry(tx, businessId, entry, accountRow, Date.now(), cheque.id, booksDate);
+    if (kept)
+      await recordDeletion(tx, { businessId }, "cheque_clearing", entry.id, {
+        reason: "duplicate",
+        note: "Also cleared on another device.",
+      });
   }
-  const entry = entries.find((e) => !reversed.has(e.id));
-  const accountRow = accountRows.find((a) => !reversed.has(a.id));
-  if (!entry || !accountRow) throw new Error("Could not find this cheque's clearing entries.");
-  return { entry, accountRow };
+  return kept
+    ? `Cheque ${cheque.number} was cleared on two devices. It is counted once.`
+    : `Cheque ${cheque.number} was cleared on one device and changed on another. It is ${cheque.status} now, so its money was taken out.`;
+}
+
+/** The bank's charge for one bounce, added on two devices while they were offline: undoes this one. */
+export async function undoExtraCharge(tx: Db, businessId: string, chargeId: string): Promise<string | null> {
+  const [charge] = await tx
+    .select()
+    .from(ledgerEvents)
+    .where(and(eq(ledgerEvents.id, chargeId), eq(ledgerEvents.businessId, businessId)));
+  if (!charge?.refId) return null;
+  const cheque = await findCheque(tx, businessId, charge.refId);
+  await tx.insert(ledgerEvents).values({
+    businessId,
+    partyId: charge.partyId,
+    amountDelta: -charge.amountDelta,
+    ...reversalOf(businessId, charge.id),
+  });
+  await reverseJournal(tx, {
+    businessId,
+    date: await undoDate(tx, businessId, charge.createdAt),
+    refTypes: ["cheque_charge"],
+    refId: cheque.id,
+    rowIds: [charge.id],
+  });
+  return `Cheque ${cheque.number} was marked bounced on two devices. The bank charge is counted once.`;
 }
 
 /** The bank returned it: undo the clearing (if it had cleared) and, optionally, charge the customer the bank's fee. */

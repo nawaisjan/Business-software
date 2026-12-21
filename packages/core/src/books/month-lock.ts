@@ -48,6 +48,15 @@ export async function assertBooksOpen(
     throw new Error(refusal(dayLabel(business.closedThrough)));
 }
 
+/** The books' date for undoing something dated `date` as if it never was: its own, or today once its month is closed. */
+export async function undoDate(db: DbClient, businessId: string, date: number): Promise<number> {
+  const [business] = await db
+    .select({ closedThrough: businesses.booksClosedThrough })
+    .from(businesses)
+    .where(eq(businesses.id, businessId));
+  return date <= (business?.closedThrough ?? -Infinity) ? Date.now() : date;
+}
+
 /** Entries dated in the closed months but added after closing (a till that was offline): newest first. */
 export async function entriesAfterClosing(db: DbClient, businessId: string): Promise<string[]> {
   const [business] = await db

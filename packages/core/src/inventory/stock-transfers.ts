@@ -15,6 +15,7 @@ import { insertRow, updateRow, withTransaction, type Db } from "../lib/db";
 import { fixedId } from "../lib/fixed-id";
 import { nextDocumentNumber } from "../numbering/next-document-number";
 import { recordStockMovement } from "../costing/stock-cost";
+import { postJournal } from "../books/post-journal";
 import { postStockAdjustment } from "../books/stock-adjustment";
 import { PermissionDeniedError } from "../users/permissions";
 import { searchItemIds } from "../search/full-text";
@@ -127,12 +128,12 @@ async function move(
   lines: { itemId: string; qty: number }[],
   date: number,
   note: string | null = null,
-  /** Taking the transfer back: it happens once, so two devices doing it offline make the same rows. */
+  /** Taking stock back: two devices taking the same quantity back offline make the same rows. */
   back = false,
 ) {
   for (const line of lines.filter((l) => l.qty > 0)) {
     const id = (way: "out" | "in") =>
-      back ? { id: fixedId("transfer-back", t.businessId, `${t.id}:${line.itemId}:${way}`) } : {};
+      back ? { id: fixedId("transfer-back", t.businessId, `${t.id}:${line.itemId}:${way}:${line.qty}`) } : {};
     const row = { businessId: t.businessId, itemId: line.itemId, refType: REF, refId: t.id, note, createdAt: date };
     await insertRow(tx, stockLedger, { ...id("out"), ...row, warehouseId: from, changeQty: -line.qty, reason: "transfer_out" });
     await insertRow(tx, stockLedger, { ...id("in"), ...row, warehouseId: to, changeQty: line.qty, reason: "transfer_in" });
@@ -200,7 +201,8 @@ async function transferLines(tx: Db, t: StockTransfer): Promise<TransferLine[]> 
     .from(stockLedger)
     .where(and(eq(stockLedger.businessId, t.businessId), eq(stockLedger.refType, REF), eq(stockLedger.refId, t.id)));
   return lines.map((line) => {
-    const view = { ...line, received: 0, broken: 0, returned: 0, lost: 0, onTheWay: 0 };
+    // What came back is what the sending place is short of less than was sent.
+    const view = { ...line, received: 0, broken: 0, returned: line.sent, lost: 0, onTheWay: 0 };
     for (const m of moves.filter((m) => m.itemId === line.itemId)) {
       if (m.reason === "manual_adjustment") {
         if (m.adjustmentReason === "lost") view.lost -= m.changeQty;
@@ -208,7 +210,7 @@ async function transferLines(tx: Db, t: StockTransfer): Promise<TransferLine[]> 
         view.onTheWay += m.changeQty;
       } else if (m.warehouseId === t.toWarehouseId) view.received += m.changeQty;
       else if (m.warehouseId !== t.fromWarehouseId) view.onTheWay += m.changeQty;
-      else if (m.changeQty > 0) view.returned += m.changeQty;
+      else view.returned += m.changeQty;
     }
     return view;
   });
@@ -372,6 +374,94 @@ export async function closeTransfer(db: DbClient, ctx: TransferContext, rawInput
     await updateRow(tx, stockTransfers, t.id, { status: anyArrived ? "received" : "cancelled", closedAt: input.date });
   });
   return getTransfer(db, ctx.businessId, input.id);
+}
+
+/**
+ * A transfer between branches received, sent back or written off on two devices while they were
+ * offline: more has left the way than was sent. Takes the extra back until it adds up: stock
+ * written off as lost first (someone has counted it), then what goes against the transfer's status
+ * (the later change). Returns what was done, for the activity log; null when it already adds up.
+ */
+export async function settleTransfer(tx: Db, businessId: string, id: string): Promise<string | null> {
+  const t = await findTransfer(tx, businessId, id);
+  if (t.fromBranchId === t.toBranchId) return null;
+  const transit = await transitPlace(tx, businessId);
+  const now = Date.now();
+  const note = "Also done on another device";
+  const order =
+    t.status === "cancelled"
+      ? (["lost", "received", "broken", "returned"] as const)
+      : (["lost", "returned", "received", "broken"] as const);
+  let extra = false;
+  for (const line of await transferLines(tx, t)) {
+    let over = -line.onTheWay;
+    for (const kind of order) {
+      const qty = Math.min(over, line[kind]);
+      if (qty <= 0) continue;
+      const back = [{ itemId: line.itemId, qty }];
+      if (kind === "received") await move(tx, t, t.toWarehouseId, transit, back, now, note);
+      else if (kind === "returned") await move(tx, t, t.fromWarehouseId, transit, back, now, note);
+      else await undoWriteOff(tx, t, transit, line.itemId, qty, kind === "lost" ? "lost" : "damaged", now, note);
+      over -= qty;
+      extra = true;
+    }
+  }
+  const lines = await transferLines(tx, t);
+  if (lines.every((l) => l.onTheWay <= 0)) {
+    const status = lines.some((l) => l.received + l.broken > 0) ? "received" : "cancelled";
+    if (status !== t.status) await updateRow(tx, stockTransfers, t.id, { status, closedAt: t.closedAt ?? now });
+  }
+  return extra ? `${t.number} was received or closed on two devices. Its stock is counted once.` : null;
+}
+
+/** Takes back part of what was written off on the way, at the value it was written off for. */
+async function undoWriteOff(
+  tx: Db,
+  t: Pick<StockTransfer, "id" | "businessId">,
+  place: string,
+  itemId: string,
+  qty: number,
+  reason: StockAdjustmentReason,
+  date: number,
+  note: string,
+) {
+  const [written] = await tx
+    .select({
+      qty: sql<number>`COALESCE(SUM(${stockLedger.changeQty}), 0)`.mapWith(Number),
+      value: sql<number>`COALESCE(SUM(${stockLedger.valueDelta}), 0)`.mapWith(Number),
+    })
+    .from(stockLedger)
+    .where(
+      and(
+        eq(stockLedger.businessId, t.businessId),
+        eq(stockLedger.refType, REF),
+        eq(stockLedger.refId, t.id),
+        eq(stockLedger.itemId, itemId),
+        eq(stockLedger.adjustmentReason, reason),
+      ),
+    );
+  const entry = await insertRow(tx, stockLedger, {
+    businessId: t.businessId,
+    warehouseId: place,
+    itemId,
+    changeQty: qty,
+    valueDelta: written?.qty ? Math.round((written.value * qty) / written.qty) : 0,
+    reason: "manual_adjustment",
+    adjustmentReason: reason,
+    refType: REF,
+    refId: t.id,
+    note,
+    createdAt: date,
+  });
+  await postJournal(tx, {
+    businessId: t.businessId,
+    date,
+    refType: "adjustment",
+    refId: entry.id,
+    fromLedgers: [{ rowIds: [entry.id] }],
+    // Off the loss it was booked as, not a gain.
+    balanceTo: "stock_loss",
+  });
 }
 
 /** Transfers, newest first, a page at a time. */

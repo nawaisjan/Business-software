@@ -9,7 +9,7 @@ import {
   type Loan,
   type MoneyEntry,
 } from "@business-suite/db";
-import { formatMoney, MONEY_IN_KINDS, toPaisa, type MoneyEntryKind } from "@business-suite/types";
+import { formatMoney, MONEY_IN_KINDS, now, toPaisa, type MoneyEntryKind } from "@business-suite/types";
 import { insertRow, updateRow, withTransaction } from "../lib/db";
 import { reversalOf } from "../lib/fixed-id";
 import { recordAccountChange } from "./record-account-change";
@@ -139,7 +139,7 @@ export async function voidMoneyEntry(
     if (entry.kind === "loan_taken" && (await loanOwed(tx, businessId, entry.loanId!)) < entry.amount) {
       throw new Error("Part of this loan was already paid back. Delete the payments first.");
     }
-    const voidedAt = Date.now();
+    const voidedAt = now();
     const [original] = await tx
       .select()
       .from(accountLedgerRows)

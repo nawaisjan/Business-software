@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Check, Lock } from "lucide-react";
 import { cn } from "@business-suite/ui";
-import { formatMoney, toPaisa } from "@business-suite/types";
+import { formatMoney, now, toPaisa } from "@business-suite/types";
 import { BUSINESS_PRESETS } from "@business-suite/core/client";
 import { formatDateLabel } from "../../lib/date-range";
 import { ONBOARDING_STEPS, type OnboardingAnswers } from "./onboarding-state";
@@ -89,7 +89,7 @@ function ReceiptPreview({ answers }: { answers: OnboardingAnswers }) {
           {t("onboarding:preview.invoice")}
         </p>
         <p dir="auto" className="text-neutral-500">
-          {formatDateLabel(Date.now())}
+          {formatDateLabel(now())}
         </p>
       </div>
       <div className="my-2 border-t border-dashed border-neutral-300" />

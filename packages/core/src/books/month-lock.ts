@@ -4,6 +4,7 @@ import { updateRow } from "../lib/db";
 import { dayLabel } from "../lib/day-label";
 import { toBusinessProfile, type BusinessProfile } from "../onboarding/get-onboarding-status";
 import { updateBooksSettingsSchema, type UpdateBooksSettingsInput } from "../validation/books.schema";
+import { now } from "@business-suite/types";
 
 /**
  * Settings → Books (plans/research/accounting.md, step 7): the accountant tools switch and the
@@ -17,8 +18,8 @@ export async function updateBooksSettings(
   const input = updateBooksSettingsSchema.parse(rawInput);
   const [before] = await db.select().from(businesses).where(eq(businesses.id, businessId));
   if (!before) throw new Error("Business not found");
-  const now = Date.now();
-  if (input.closedThrough != null && input.closedThrough >= now)
+  const today = now();
+  if (input.closedThrough != null && input.closedThrough >= today)
     throw new Error("Only days that are over can be closed. Choose yesterday or earlier.");
   const reopens = before.booksClosedThrough != null && (input.closedThrough ?? 0) < before.booksClosedThrough;
   if (reopens && !input.reason) throw new Error("Say why the closed month is being reopened.");
@@ -26,7 +27,7 @@ export async function updateBooksSettings(
   const business = await updateRow(db, businesses, businessId, {
     accountantTools: input.accountantTools,
     booksClosedThrough: input.closedThrough,
-    booksClosedAt: moved ? (input.closedThrough == null ? null : now) : before.booksClosedAt,
+    booksClosedAt: moved ? (input.closedThrough == null ? null : today) : before.booksClosedAt,
   });
   if (!business) throw new Error("Business not found");
   return toBusinessProfile(business);
@@ -54,7 +55,7 @@ export async function undoDate(db: DbClient, businessId: string, date: number): 
     .select({ closedThrough: businesses.booksClosedThrough })
     .from(businesses)
     .where(eq(businesses.id, businessId));
-  return date <= (business?.closedThrough ?? -Infinity) ? Date.now() : date;
+  return date <= (business?.closedThrough ?? -Infinity) ? now() : date;
 }
 
 /** Entries dated in the closed months but added after closing (a till that was offline): newest first. */

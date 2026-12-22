@@ -2,7 +2,7 @@ import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Button, Input, Modal, Select, useToast } from "@business-suite/ui";
-import { formatMoney, toRupees } from "@business-suite/types";
+import { formatMoney, now, toRupees } from "@business-suite/types";
 import { ipcErrorMessage } from "../../lib/errors";
 import { invalidateBusinessData } from "../../lib/invalidate";
 import type { SaleActionTarget } from "./use-sale-actions";
@@ -28,7 +28,7 @@ export function RecordPaymentModal({ sale, onClose }: { sale: SaleActionTarget |
         saleId: sale!.id,
         amount: amount!,
         accountId,
-        date: Date.now(),
+        date: now(),
       }),
     onSuccess: () => {
       invalidateBusinessData(queryClient);

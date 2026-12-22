@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
 import { MessageCircle } from "lucide-react";
 import { Button, Skeleton, SkeletonRows, useToast } from "@business-suite/ui";
-import { formatMoney } from "@business-suite/types";
+import { formatMoney, now } from "@business-suite/types";
 import type { PartyStatementResult, PartyWithBalance } from "@business-suite/core";
 import { whatsAppUrl } from "@business-suite/core/client";
 import { DocumentShell } from "../../components/DocumentShell";
@@ -28,7 +28,7 @@ const DOCUMENT_SKELETON = (
 function wholeKhata(party: PartyWithBalance): DateRange {
   const start = new Date(party.createdAt);
   start.setHours(0, 0, 0, 0);
-  const end = new Date();
+  const end = new Date(now());
   end.setHours(0, 0, 0, 0);
   end.setDate(end.getDate() + 1);
   return { start: start.getTime(), end: end.getTime() };
@@ -71,7 +71,7 @@ function Statement({ party, onDone }: { party: PartyWithBalance; onDone: () => v
     queryKey: ["parties", "statement", party.id, range.start, range.end],
     queryFn: () => window.api.getPartyStatement(party.id, range.start, range.end),
   });
-  const fileName = `Statement-${party.name.replace(/[^\p{L}\p{N}]+/gu, "-")}-${formatDateLabel(Date.now()).replace(/\s+/g, "-")}.pdf`;
+  const fileName = `Statement-${party.name.replace(/[^\p{L}\p{N}]+/gu, "-")}-${formatDateLabel(now()).replace(/\s+/g, "-")}.pdf`;
 
   /** wa.me can't carry a file: save the PDF, then open the chat so the user attaches it. */
   async function sendOnWhatsApp(closing: number) {
@@ -239,7 +239,7 @@ export function StatementView({
       {statement.closingBalance > 0 && <PaymentDetailsBlock />}
 
       <p className="border-t border-neutral-200 pt-3 text-caption text-neutral-500">
-        {t("parties:statement.footer", { date: formatDateLabel(Date.now()) })}
+        {t("parties:statement.footer", { date: formatDateLabel(now()) })}
       </p>
     </div>
   );

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { Input } from "@business-suite/ui";
 import { dateInputValue, parseDateInputStart } from "../lib/date-range";
+import { now } from "@business-suite/types";
 
 /** The bill's number and date, stacked at the top right of a bill (Sale, Purchase): label left, value right. */
 export function BillMeta({ children }: { children: React.ReactNode }) {
@@ -33,7 +34,7 @@ export function BillDateField({
   value: string | null;
   onChange: (value: string | null) => void;
 }) {
-  const today = dateInputValue(Date.now());
+  const today = dateInputValue(now());
   return (
     <Input
       id={id}
@@ -63,7 +64,7 @@ export function BillDueDateField({
   creditDays: number;
   onChange: (value: string | null) => void;
 }) {
-  const from = billDate ?? dateInputValue(Date.now());
+  const from = billDate ?? dateInputValue(now());
   const fallback = dateInputValue(billDateTimestamp(billDate) + creditDays * 86_400_000);
   return (
     <Input
@@ -78,7 +79,7 @@ export function BillDueDateField({
 
 /** The timestamp a bill is saved with: now for today (keeps the order of today's bills), else the start of the chosen day. */
 export function billDateTimestamp(value: string | null): number {
-  return (value && parseDateInputStart(value)) || Date.now();
+  return (value && parseDateInputStart(value)) || now();
 }
 
 /** Extra charges on a bill (delivery, packing): what for, and how much in rupees. */

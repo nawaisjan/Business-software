@@ -4,6 +4,7 @@ import { deleteReasonSchema, type DeleteReasonInput } from "../validation/delete
 import { withTransaction, updateRow, type Db } from "../lib/db";
 import { recordDeletion, refuseIfClosed, refuseOtherBranch, type DeleteContext } from "../deletions/deletions";
 import { deleteEffects, reverseDocument, type DeleteEffects } from "../deletions/reverse-document";
+import { now } from "@business-suite/types";
 
 const ref = (purchaseId: string) => ({ refType: "purchase", refId: purchaseId });
 
@@ -59,7 +60,7 @@ export async function voidPurchase(db: DbClient, ctx: DeleteContext, purchaseId:
     const purchase = await findPurchase(tx, ctx.businessId, purchaseId);
     const { blocked } = await checkPurchase(tx, ctx, purchase);
     if (blocked) throw new Error(blocked);
-    const voidedAt = Date.now();
+    const voidedAt = now();
     // What was owed for it, and what was paid on it when it was entered.
     await reverseDocument(tx, ctx.businessId, {
       ...ref(purchaseId),

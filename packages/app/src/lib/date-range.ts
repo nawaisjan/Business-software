@@ -1,3 +1,5 @@
+import { now } from "@business-suite/types";
+
 export interface DateRange {
   start: number;
   end: number; // exclusive
@@ -5,9 +7,9 @@ export interface DateRange {
 
 /** Every report defaults to this — brief §4.7. */
 export function getThisMonthRange(): DateRange {
-  const now = new Date();
-  const start = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
-  const end = new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime();
+  const today = new Date(now());
+  const start = new Date(today.getFullYear(), today.getMonth(), 1).getTime();
+  const end = new Date(today.getFullYear(), today.getMonth() + 1, 1).getTime();
   return { start, end };
 }
 
@@ -72,8 +74,8 @@ export function formatDateTimeLabel(timestamp: number): string {
 }
 
 /** The time alone for today, with its date for any other day. */
-export const formatLastTime = (timestamp: number, now = new Date()): string =>
-  new Date(timestamp).toDateString() === now.toDateString() ? formatTimeLabel(timestamp) : formatDateTimeLabel(timestamp);
+export const formatLastTime = (timestamp: number, today = new Date(now())): string =>
+  new Date(timestamp).toDateString() === today.toDateString() ? formatTimeLabel(timestamp) : formatDateTimeLabel(timestamp);
 
 export function formatTimeLabel(timestamp: number): string {
   return new Date(timestamp).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });

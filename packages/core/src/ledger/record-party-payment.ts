@@ -1,6 +1,6 @@
 import { eq, and, inArray } from "drizzle-orm";
 import { ledgerEvents, accountLedger, journalEntries, type DbClient } from "@business-suite/db";
-import { formatMoney, toPaisa } from "@business-suite/types";
+import { formatMoney, now, toPaisa } from "@business-suite/types";
 import {
   newPartyPaymentSchema,
   editPartyPaymentSchema,
@@ -304,7 +304,7 @@ export async function deletePartyPayment(db: DbClient, ctx: DeleteContext, entry
   return withTransaction(db, async (tx) => {
     const { original, originalAccountRow } = await findPaymentPair(tx, ctx.businessId, entryId);
     await refuseIfClosed(tx, ctx.businessId, original.createdAt, "this entry");
-    await reverseEntry(tx, ctx.businessId, original, originalAccountRow, Date.now(), undefined, "original");
+    await reverseEntry(tx, ctx.businessId, original, originalAccountRow, now(), undefined, "original");
     await recordDeletion(tx, ctx, "party_payment", entryId, why);
     return { reversed: true as const };
   });
@@ -344,7 +344,7 @@ export async function keepOnePaymentEdit(tx: Db, businessId: string, entryId: st
   for (const edit of extra) {
     const { original, originalAccountRow } = await findPaymentPair(tx, businessId, edit.id);
     const booksDate = await undoDate(tx, businessId, edit.date);
-    await reverseEntry(tx, businessId, original, originalAccountRow, Date.now(), undefined, booksDate);
+    await reverseEntry(tx, businessId, original, originalAccountRow, now(), undefined, booksDate);
     const note = `Also changed on another device. ${rupees(kept)} was kept.`;
     await recordDeletion(tx, { businessId }, "party_payment", edit.id, { reason: "duplicate", note });
   }

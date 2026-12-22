@@ -14,7 +14,7 @@ import {
   cn,
   useToast,
 } from "@business-suite/ui";
-import { formatMoney } from "@business-suite/types";
+import { formatMoney, now } from "@business-suite/types";
 import type { ChequeBatchResult, ChequeWithParty, DeleteReasonInput } from "@business-suite/core";
 import { dateInputValue, formatDateLabel, parseDateInputStart } from "../lib/date-range";
 import { toOptionalNumber } from "../lib/form-number";
@@ -34,7 +34,7 @@ const STATUS_TONE: Record<ChequeWithParty["status"], string> = {
 /** "To clear", "Cleared", "Bounced", "Cancelled"; a waiting cheque past its date reads "Due". */
 export function ChequeStatus({ cheque }: { cheque: ChequeWithParty }) {
   const { t } = useTranslation("cheques");
-  const due = cheque.status === "pending" && cheque.chequeDate <= Date.now();
+  const due = cheque.status === "pending" && cheque.chequeDate <= now();
   return (
     <span className={cn("inline-flex rounded-full px-2 py-0.5 text-caption font-medium", STATUS_TONE[cheque.status])}>
       {due ? t("status.due") : t(`status.${cheque.status}`)}
@@ -239,13 +239,13 @@ export function ClearChequeModal({
     if (!open) return;
     // A cheque normally clears through the bank; cash only if the shop has no bank account.
     setAccountId((accounts.find((a) => a.type !== "cash") ?? accounts[0])?.id ?? "");
-    setDate(dateInputValue(Date.now()));
+    setDate(dateInputValue(now()));
     run.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, one?.id, accounts.length]);
 
   const parsed = parseDateInputStart(date);
-  const todayStart = new Date().setHours(0, 0, 0, 0);
+  const todayStart = new Date(now()).setHours(0, 0, 0, 0);
   // A cheque clears when the bank pays it: not before its date, and not in the future. With many,
   // the ones dated later are skipped (said here, before anything happens).
   const tooEarly = parsed == null ? [] : cheques.filter((c) => parsed < c.chequeDate);
@@ -262,7 +262,7 @@ export function ClearChequeModal({
   const submit = () => {
     if (!open || parsed == null || dateError || !accountId) return;
     // Today's entry keeps its time of day; a chosen past day posts at its start.
-    const at = parsed === todayStart ? Date.now() : parsed;
+    const at = parsed === todayStart ? now() : parsed;
     run.mutate({ kind: "clear", cheques, accountId, date: at }, { onSuccess: onDone });
   };
 
@@ -315,7 +315,7 @@ export function ClearChequeModal({
           required
           value={date}
           min={one && !many ? dateInputValue(one.chequeDate) : undefined}
-          max={dateInputValue(Date.now())}
+          max={dateInputValue(now())}
           onChange={(e) => setDate(e.target.value)}
           error={dateError}
           hint={many && !dateError && tooEarly.length > 0 ? t("cheques:someTooEarly", { count: tooEarly.length }) : undefined}
@@ -361,7 +361,7 @@ export function BounceChequeModal({
         cheques,
         reason: reason.trim() || undefined,
         charge: many ? undefined : chargeValue || undefined,
-        date: Date.now(),
+        date: now(),
       },
       { onSuccess: onDone },
     );

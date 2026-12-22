@@ -10,7 +10,7 @@ import {
   type DbClient,
 } from "@business-suite/db";
 import type { ChequeStatus, PaymentDirection } from "@business-suite/types";
-import { toPaisa } from "@business-suite/types";
+import { now, toPaisa } from "@business-suite/types";
 import {
   bounceChequeSchema,
   bounceChequesSchema,
@@ -106,7 +106,7 @@ export async function clearCheque(db: DbClient, ctx: { businessId: string }, raw
     if (cheque.status === "bounced") throw new Error("This cheque bounced. Deposit it again before clearing it.");
     if (cheque.status === "cancelled") throw new Error("This cheque was cancelled.");
     // A cheque clears when the bank pays it: never in the future (the khata would show money not yet in).
-    if (input.date > Date.now() + CLOCK_SLACK_MS) throw new Error("A cheque can't be marked cleared on a future date.");
+    if (input.date > now() + CLOCK_SLACK_MS) throw new Error("A cheque can't be marked cleared on a future date.");
     if (input.date < cheque.chequeDate) {
       throw new Error(`This cheque is dated ${dayLabel(cheque.chequeDate)}. It can be cleared on or after that day.`);
     }
@@ -200,7 +200,7 @@ export async function keepOneClearing(tx: Db, businessId: string, chequeId: stri
   if (!extra.length) return null;
   for (const { entry, accountRow } of extra) {
     const booksDate = await undoDate(tx, businessId, entry.createdAt);
-    await reverseEntry(tx, businessId, entry, accountRow, Date.now(), cheque.id, booksDate);
+    await reverseEntry(tx, businessId, entry, accountRow, now(), cheque.id, booksDate);
     if (kept)
       await recordDeletion(tx, { businessId }, "cheque_clearing", entry.id, {
         reason: "duplicate",
@@ -320,9 +320,9 @@ export async function undoChequeClearing(
   return withTransaction(db, async (tx) => {
     const cheque = await findCheque(tx, ctx.businessId, String(chequeId));
     if (cheque.status !== "cleared") throw new Error("Only a cleared cheque's clearing can be undone.");
-    await refuseIfClosed(tx, ctx.businessId, cheque.clearedAt ?? Date.now(), "this cheque's clearing");
+    await refuseIfClosed(tx, ctx.businessId, cheque.clearedAt ?? now(), "this cheque's clearing");
     const { entry, accountRow } = await liveClearing(tx, ctx.businessId, cheque.id);
-    await reverseEntry(tx, ctx.businessId, entry, accountRow, Date.now(), cheque.id, "original");
+    await reverseEntry(tx, ctx.businessId, entry, accountRow, now(), cheque.id, "original");
     // A cheque can clear more than once (clear, bounce, clear again): the record is per clearing.
     await recordDeletion(tx, ctx, "cheque_clearing", entry.id, why);
     return updateRow(tx, cheques, cheque.id, { status: "pending", accountId: null, clearedAt: null });

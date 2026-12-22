@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { ConfirmDialog, useToast } from "@business-suite/ui";
-import { FBR_CANCEL_MS, formatMoney } from "@business-suite/types";
+import { FBR_CANCEL_MS, formatMoney, now } from "@business-suite/types";
 import type { DeleteReasonInput, SaleDetail } from "@business-suite/core";
 import { formatDateTimeLabel } from "../lib/date-range";
 import { ipcErrorMessage } from "../lib/errors";
@@ -13,7 +13,7 @@ import { DeleteDialog, useSaleDeleteLines } from "./DeleteDialog";
 function FbrSteps({ fbr }: { fbr: NonNullable<SaleDetail["fbr"]> }) {
   const { t } = useTranslation("sales");
   const until = (fbr.sentAt ?? 0) + FBR_CANCEL_MS;
-  const key = Date.now() < until ? "inTime" : "late";
+  const key = now() < until ? "inTime" : "late";
   return (
     <div className="flex flex-col gap-2 rounded-lg bg-warning-50 px-3 py-2.5 text-neutral-800">
       <p className="font-medium">{t("fbr.cancel.hasIt")}</p>

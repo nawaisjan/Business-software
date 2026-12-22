@@ -151,6 +151,10 @@
       "offline": "Yeh computer {{days}} din se online nahin hua. Isay internet se jorein. Aap ka kaam yahan mehfooz hai.",
       "problem": "Yeh computer {{days}} din se apna kaam online nahin bhej saka. Aap ka kaam yahan mehfooz hai. Hum se rabta karein.",
       "tryNow": "Abhi koshish karein"
+    },
+    "clock": {
+      "wrong": "Aap ke computer ki tareekh ya waqt ghalat hai. App sahi waqt istemal kar rahi hai, lekin computer ki settings mein isay theek karein.",
+      "wentBack": "Aap ke computer ki tareekh ghalat lagti hai: yeh aap ke pichle sync se pehle ki hai. Computer ki settings mein isay theek karein."
     }
   },
   "salesTax": "Sales tax",

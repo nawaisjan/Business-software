@@ -8,6 +8,7 @@ import { formatDateLabel } from "../lib/date-range";
 import { ipcErrorMessage } from "../lib/errors";
 import { useSessionStore } from "../lib/session-store";
 import { PrintOverlay } from "./PrintOverlay";
+import { now } from "@business-suite/types";
 
 /**
  * The owner's recovery code for a forgotten PIN, shown once (plans/research/web-app.md): copy it
@@ -45,7 +46,7 @@ export function RecoveryCodePanel({ code, ownerName }: { code: string; ownerName
           <div className="w-[72mm] p-2 text-center font-mono text-[12px] text-black">
             <p className="font-bold">{t("recovery.printTitle")}</p>
             <p>{t("recovery.printFor", { name: ownerName })}</p>
-            <p>{formatDateLabel(Date.now())}</p>
+            <p>{formatDateLabel(now())}</p>
             <p className="my-3 text-[16px] font-bold">{code}</p>
             <p>{t("recovery.printNote")}</p>
           </div>

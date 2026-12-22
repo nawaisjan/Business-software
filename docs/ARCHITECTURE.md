@@ -2,7 +2,7 @@
 
 Where each part of Business Suite lives, how its data moves, and what else to check when you change it. Read the section for the area you are about to touch before reading code. The code is the truth: if it disagrees with this map, follow the code and fix the map in the same branch.
 
-Last checked against the code: 2026-12-22 (main at `add4c39`).
+Last checked against the code: 2026-12-22 (main at `a4b7347`, plus the wrong-date fix).
 
 ## The whole picture
 
@@ -113,6 +113,14 @@ Last checked against the code: 2026-12-22 (main at `add4c39`).
 ### Desktop shell
 - **Code:** `apps/desktop/electron/`: `main.ts`, `db.ts` (opens SQLite, runs migrations), `handlers.ts` (IPC → service, plus desktop-only calls: files, printers, backups, devices), `preload.ts`, `sync.ts`, `backups.ts` (before migrations + daily), `printing.ts`, `pdf.ts`, `updates.ts`, `this-device.ts`.
 
+### Time (a wrong computer clock)
+- **Code:** `packages/types/src/clock.ts` (`now()`, `heardServerTime`, `setClock`, `clockIsWrong`). Research: `../plans/research/computer-clock.md`.
+- **How it works:** `now()` = this computer's clock + the difference to the server's clock, learned from the `Date` header of the server's replies:
+  - web: in `packages/api/src/http.ts`;
+  - desktop: in `request()` in `apps/desktop/electron/sync.ts` (main process, so core uses it too). Its screens get the difference with the sync status (`SyncStatus.clock`), in `ClockBanner` (`components/ConnectionStatus.tsx`).
+  The difference is never saved, because a dead clock battery is wrong by a different amount after each start. Under 2 minutes counts as right. Offline, a desktop clock earlier than the last sync shows the warning too.
+- **The server never sets a difference,** so there `now()` is `Date.now()`.
+
 ### Database and migrations
 - One schema, written for SQLite in `packages/db/src/schema/`. The MariaDB schema `schema-mysql/` is generated from it. Migrations: `packages/db/migrations/` (SQLite, latest `0072`) and `migrations-mysql/` (latest `0059`). Follow the `db-change` skill. Never edit or delete a committed migration.
 
@@ -130,5 +138,5 @@ Last checked against the code: 2026-12-22 (main at `add4c39`).
 | A screen that saves business data | `invalidateBusinessData` (or the right query keys), loading/empty/error states, all 4 locale files |
 | Server routes, env or startup | `pnpm build:online` still builds; no top-level await; `/health`; the `release-check` skill |
 | Sign-in, tokens or shop standing | a stopped shop's desktop till still sells; `shop_stopped` vs `device_signed_out` |
-| Dates | `checkBillDate` refuses only future dates; past dates come from the user's own clock |
+| Dates or "today" | use `now()` (`packages/types/src/clock.ts`), never `Date.now()`, for dates people see; keep `Date.now()` for technical stamps (`created_at` defaults, `updated_at`, `deviceTime`), which the server corrects itself |
 | The item list | every list screen loads all items; keep it fast with thousands of items (photos stay out) |

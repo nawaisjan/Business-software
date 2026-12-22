@@ -151,6 +151,10 @@
       "offline": "This computer hasn't connected for {{days}} days. Connect it to the internet. Your work is safe here.",
       "problem": "This computer couldn't send its work online for {{days}} days. Your work is safe here. Please contact us.",
       "tryNow": "Try now"
+    },
+    "clock": {
+      "wrong": "Your computer's date or time is wrong. The app is using the right time, but please fix it in the computer's settings.",
+      "wentBack": "Your computer's date looks wrong: it is earlier than your last sync. Please fix it in the computer's settings."
     }
   },
   "salesTax": "Sales tax",

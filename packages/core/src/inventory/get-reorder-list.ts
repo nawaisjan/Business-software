@@ -11,6 +11,7 @@ import {
 } from "@business-suite/db";
 import { listItemsWithStock } from "./list-items-with-stock";
 import { stockStatus } from "./stock-status";
+import { now } from "@business-suite/types";
 
 const DAY = 86_400_000;
 /** Sales speed is the average over this many days; a suggested order covers the same span. */
@@ -48,7 +49,7 @@ export function suggestReorderQty(stock: number, reorderLevel: number | null, av
 }
 
 /** Out-of-stock and low items with how fast they sell, what to order, and who from. */
-export async function getReorderList(db: DbClient, businessId: string, asOf = Date.now()): Promise<ReorderRow[]> {
+export async function getReorderList(db: DbClient, businessId: string, asOf = now()): Promise<ReorderRow[]> {
   const items = (await listItemsWithStock(db, { businessId }))
     .map((item) => ({ item, status: stockStatus(item.currentStock, item.minStockAlert, item.isService) }))
     .filter((x): x is { item: (typeof x)["item"]; status: "out" | "low" } => x.status !== "ok");

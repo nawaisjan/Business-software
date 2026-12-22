@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { FileX2, PackageCheck } from "lucide-react";
 import { Button, Card, DataTable, EmptyState, Input, SkeletonList, SkeletonRows, useDebouncedValue } from "@business-suite/ui";
-import { formatMoney, toPaisa } from "@business-suite/types";
+import { formatMoney, now, toPaisa } from "@business-suite/types";
 import { lineShare } from "@business-suite/core/client";
 import type { ReturnablePurchaseLine } from "@business-suite/core";
 import { QueryView } from "../../components/QueryStates";
@@ -181,7 +181,7 @@ function ReturnAgainstPurchase({
                     ? Promise.reject(new Error("Exchange credit is for customers only."))
                     : window.api.createPurchaseReturn({
                         purchaseId: purchase.purchaseId,
-                        date: Date.now(),
+                        date: now(),
                         refundMethod,
                         reason: reason || undefined,
                         remadeFromId,
@@ -274,7 +274,7 @@ function ReturnWithoutPurchase({ onSaved, onBack }: { onSaved: (r: SavedReturn) 
             ? Promise.reject(new Error("Exchange credit is for customers only."))
             : window.api.createPurchaseReturn({
                 partyId: supplier?.id ?? null,
-                date: Date.now(),
+                date: now(),
                 refundMethod,
                 reason: reason || undefined,
                 remadeFromId,

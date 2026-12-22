@@ -14,7 +14,7 @@ import {
   useIsPhone,
 } from "@business-suite/ui";
 import { PERIOD_PRESETS, presetRange } from "@business-suite/core/client";
-import { PAYMENT_STATUSES, type PaymentStatus } from "@business-suite/types";
+import { now, PAYMENT_STATUSES, type PaymentStatus } from "@business-suite/types";
 import {
   dateInputValue,
   formatDateLabel,
@@ -311,10 +311,9 @@ export function SearchBox(props: Omit<React.ComponentProps<typeof BaseSearchBox>
 export function DateRangeButton({ range, onChange }: { range: DateRange; onChange: (range: DateRange) => void }) {
   const { t } = useTranslation(["books", "common"]);
   const fyStartMonth = useFinancialYearStartMonth();
-  const now = Date.now();
   const presets = PERIOD_PRESETS.map((preset) => ({
     preset,
-    range: presetRange(preset, now, fyStartMonth),
+    range: presetRange(preset, now(), fyStartMonth),
   }));
   const picked = presets.find((p) => p.range.start === range.start && p.range.end === range.end);
   const label = picked

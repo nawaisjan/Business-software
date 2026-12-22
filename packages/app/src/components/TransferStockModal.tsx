@@ -9,6 +9,7 @@ import { useErrorToast } from "../lib/use-error-toast";
 import { invalidateBusinessData } from "../lib/invalidate";
 import { useSessionStore } from "../lib/session-store";
 import { usePlaceLabel } from "../screens/transfers/transfer-parts";
+import { now } from "@business-suite/types";
 
 interface TransferFormValues {
   fromWarehouseId: string;
@@ -48,7 +49,7 @@ export function TransferStockModal({ open, itemId, onClose }: { open: boolean; i
       window.api.createTransfer({
         fromWarehouseId: values.fromWarehouseId,
         toWarehouseId: values.toWarehouseId,
-        date: Date.now(),
+        date: now(),
         lines: [{ itemId: itemId!, qty: values.qty }],
       }),
     onSuccess: (transfer) => {

@@ -33,7 +33,7 @@ import {
   useIsPhone,
   useMediaQuery,
 } from "@business-suite/ui";
-import { formatMoney, toPaisa, toRupees } from "@business-suite/types";
+import { formatMoney, now, toPaisa, toRupees } from "@business-suite/types";
 import { billProfit, calculateInvoiceTotals, pricedPerPack, type CreateSaleInput } from "@business-suite/core/client";
 import { useShowBillProfit } from "../components/BillTotals";
 import { useBillTax } from "../lib/tax";
@@ -342,7 +342,7 @@ export function PosScreen() {
     setError(null);
     saveMutation.mutate({
       partyId: party?.id ?? null,
-      date: Date.now(),
+      date: now(),
       items: lines.map((l) =>
         l.custom
           ? { name: l.name, qty: l.qty, unitPrice: l.unitPrice }

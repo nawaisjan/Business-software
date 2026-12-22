@@ -14,7 +14,7 @@ import {
   cn,
   useDebouncedValue,
 } from "@business-suite/ui";
-import { formatMoney, toPaisa } from "@business-suite/types";
+import { formatMoney, now, toPaisa } from "@business-suite/types";
 import { lineShare } from "@business-suite/core/client";
 import type { ReturnableLine } from "@business-suite/core";
 import { QueryView } from "../../components/QueryStates";
@@ -223,7 +223,7 @@ function ReturnAgainstSale({
                 submit={(refundMethod, reason) =>
                   window.api.createSaleReturn({
                     saleId: sale.saleId,
-                    date: Date.now(),
+                    date: now(),
                     refundMethod,
                     reason: reason || undefined,
                     remadeFromId,
@@ -324,7 +324,7 @@ function ReturnWithoutBill({ onSaved, onBack }: { onSaved: (r: SavedReturn) => v
         submit={(refundMethod, reason) =>
           window.api.createSaleReturn({
             partyId: party?.id ?? null,
-            date: Date.now(),
+            date: now(),
             refundMethod,
             reason: reason || undefined,
             remadeFromId,

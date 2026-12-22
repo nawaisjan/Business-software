@@ -8,6 +8,7 @@ import { getReorderList } from "../inventory/get-reorder-list";
 import { getReceivablesAgeing } from "../reports/get-receivables-ageing";
 import { toBusinessProfile, type BusinessProfile } from "../onboarding/get-onboarding-status";
 import { alertSettingsSchema, ALERT_KINDS, type AlertKind, type AlertSettingsInput } from "../validation/alerts.schema";
+import { now } from "@business-suite/types";
 
 /** Cheques counted as "due": pending ones dated up to a week ahead. */
 export const CHEQUES_DUE_DAYS = 7;
@@ -85,7 +86,7 @@ export async function getAlerts(
   db: DbClient,
   businessId: string,
   kinds: AlertKind[],
-  asOf = Date.now(),
+  asOf = now(),
   branchId: string | null = null,
   viewerId: string | null = null,
 ): Promise<Alerts> {

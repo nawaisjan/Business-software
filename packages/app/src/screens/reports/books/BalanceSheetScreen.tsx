@@ -2,7 +2,7 @@ import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { CheckCircle2, AlertTriangle, GitCompare } from "lucide-react";
-import { formatMoney } from "@business-suite/types";
+import { formatMoney, now } from "@business-suite/types";
 import { financialYearStart } from "@business-suite/core/client";
 import type { BalanceSheet, BooksLinesQuery } from "@business-suite/core";
 import { ReportShell } from "../../../components/ReportShell";
@@ -33,7 +33,7 @@ function compareDay(day: number, mode: Exclude<Compare, "none">): number {
 export function BalanceSheetScreen() {
   const { t } = useTranslation(["books", "common"]);
   const fyMonth = useFinancialYearStartMonth();
-  const [day, setDay] = React.useState(() => startOfDay(Date.now()));
+  const [day, setDay] = React.useState(() => startOfDay(now()));
   const [compare, setCompare] = React.useState<Compare>("none");
   const days = compare === "none" ? [day] : [day, compareDay(day, compare)];
   const columns = days.map((d) => ({
@@ -95,7 +95,7 @@ export function BalanceSheetScreen() {
       skeleton={{ cards: 0, columns: days.length + 1 }}
       filters={
         <>
-          <AsOfDate label={t("bs.asOf")} value={day} max={Date.now()} onChange={setDay} />
+          <AsOfDate label={t("bs.asOf")} value={day} max={now()} onChange={setDay} />
           <ChoiceFilter
             label={t("bs.compare")}
             icon={GitCompare}

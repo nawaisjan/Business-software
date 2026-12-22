@@ -5,7 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslation } from "react-i18next";
 import { Wallet, Landmark, Smartphone } from "lucide-react";
 import { Button, ConfirmDialog, Input, Modal, Select, cn, useToast } from "@business-suite/ui";
-import { formatMoney, toPaisa, type AccountType } from "@business-suite/types";
+import { formatMoney, now, toPaisa, type AccountType } from "@business-suite/types";
 import { createAccountSchema, type CreateAccountInput } from "@business-suite/core/client";
 import type { AccountWithBalance } from "@business-suite/core";
 import { numberField } from "../../lib/form-number";
@@ -224,7 +224,7 @@ export function MoveMoneyModal({
 
   const mutation = useMutation({
     mutationFn: (values: MoveMoneyFormValues) =>
-      window.api.transferMoney({ ...values, note: values.note.trim() || undefined, date: Date.now() }),
+      window.api.transferMoney({ ...values, note: values.note.trim() || undefined, date: now() }),
     onSuccess: (_, values) => {
       invalidateBusinessData(queryClient);
       const name = (id: string) => accounts.find((a) => a.id === id)?.name ?? "";

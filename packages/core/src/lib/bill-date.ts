@@ -1,13 +1,14 @@
 import { eq } from "drizzle-orm";
 import { businesses, parties } from "@business-suite/db";
 import type { Db } from "./db";
+import { now } from "@business-suite/types";
 
 /** A few minutes' grace for a till whose clock runs slightly ahead. */
 const CLOCK_SLACK_MS = 5 * 60_000;
 
 /** A sale or purchase can be dated today or earlier (an old bill entered late), never in the future. */
 export function checkBillDate(date: number) {
-  if (date > Date.now() + CLOCK_SLACK_MS) throw new Error("A bill can't be dated in the future.");
+  if (date > now() + CLOCK_SLACK_MS) throw new Error("A bill can't be dated in the future.");
 }
 
 export const DAY = 86_400_000;

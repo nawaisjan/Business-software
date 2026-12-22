@@ -53,6 +53,8 @@ export interface SyncStatus {
   /** Grows each time changes made elsewhere arrive, so open screens can refresh. */
   received: number;
   server: string;
+  /** Desktop: this computer's clock against the server's (packages/types clock.ts); the screens use the same. */
+  clock?: { offset: number; wrong: boolean };
 }
 
 /** "I don't have my code": the message the owner sends us on WhatsApp, and until when our code for it works. */

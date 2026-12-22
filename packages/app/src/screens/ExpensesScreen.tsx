@@ -17,7 +17,7 @@ import {
   useIsPhone,
   type DataTableSelection,
 } from "@business-suite/ui";
-import { formatMoney } from "@business-suite/types";
+import { formatMoney, now } from "@business-suite/types";
 import type { DeleteReasonInput, ExpenseList, ExpenseRow } from "@business-suite/core";
 import { QueryView } from "../components/QueryStates";
 import { DateRangeButton } from "../components/ListToolbar";
@@ -225,7 +225,7 @@ function AddExpenseModal({ open, from, onClose }: { open: boolean; from?: Expens
   const [amount, setAmount] = React.useState("");
   const [category, setCategory] = React.useState("");
   const [accountId, setAccountId] = React.useState("");
-  const [date, setDate] = React.useState(() => dateInputValue(Date.now()));
+  const [date, setDate] = React.useState(() => dateInputValue(now()));
   const [party, setParty] = React.useState<PickedParty | null>(null);
   const [note, setNote] = React.useState("");
   // Bring back: the deleted expense's details, checked and saved as a new one.
@@ -248,7 +248,7 @@ function AddExpenseModal({ open, from, onClose }: { open: boolean; from?: Expens
         partyId: party?.id ?? null,
         note: note.trim() || undefined,
         // Today keeps the current time (so the list orders correctly); a past date starts that day.
-        date: date === dateInputValue(Date.now()) ? Date.now() : (parseDateInputStart(date) ?? Date.now()),
+        date: date === dateInputValue(now()) ? now() : (parseDateInputStart(date) ?? now()),
         remadeFromId: from?.id,
       }),
     onSuccess: (expense) => {
@@ -338,7 +338,7 @@ function AddExpenseModal({ open, from, onClose }: { open: boolean; from?: Expens
           label={t("common:date")}
           type="date"
           value={date}
-          max={dateInputValue(Date.now())}
+          max={dateInputValue(now())}
           onChange={(e) => setDate(e.target.value)}
         />
         <PartyPicker label={t("expenses:paidTo")} noneLabel={t("expenses:noPayee")} value={party} onChange={setParty} />

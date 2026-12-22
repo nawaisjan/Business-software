@@ -4,6 +4,7 @@ import { deleteReasonSchema, type DeleteReasonInput } from "../validation/delete
 import { withTransaction, updateRow, type Db } from "../lib/db";
 import { recordDeletion, refuseIfClosed, refuseOtherBranch, type DeleteContext } from "../deletions/deletions";
 import { deleteEffects, reverseDocument, type DeleteEffects } from "../deletions/reverse-document";
+import { now } from "@business-suite/types";
 
 export type ReturnKind = "sale" | "purchase";
 
@@ -93,7 +94,7 @@ export async function voidReturn(
     const ret = await findReturn(tx, ctx.businessId, kind, returnId);
     const { blocked } = await checkReturn(tx, ctx, kind, ret);
     if (blocked) throw new Error(blocked);
-    const voidedAt = Date.now();
+    const voidedAt = now();
     await reverseDocument(tx, ctx.businessId, { refType, refId: returnId, stockReason, moneyReason, at: voidedAt });
     await recordDeletion(tx, ctx, kind === "sale" ? "sale_return" : "purchase_return", returnId, why);
     return kind === "sale"

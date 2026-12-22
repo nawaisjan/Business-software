@@ -11,6 +11,7 @@ import { LinePackSwitch, withDisplayQty, withPack, type PackedLine } from "../..
 import { useSessionStore } from "../../lib/session-store";
 import { QtyInput, RemoveLineButton } from "../returns/return-parts";
 import { usePlaceLabel } from "./transfer-parts";
+import { now } from "@business-suite/types";
 
 interface Line extends PackedLine {
   itemId: string;
@@ -83,7 +84,7 @@ export function NewTransferScreen() {
       window.api.createTransfer({
         fromWarehouseId: from,
         toWarehouseId: toId,
-        date: Date.now(),
+        date: now(),
         note: note || undefined,
         lines: lines.map(({ itemId, qty, packingId }) => ({ itemId, qty, packingId: packingId ?? undefined })),
       }),

@@ -12,7 +12,7 @@ import type {
   DuplicateMode,
   ImportResult,
 } from "@business-suite/core";
-import { FBR_ENVS, formatMoney, MONEY_IN_KINDS, type FbrEnv, type PartyType } from "@business-suite/types";
+import { FBR_ENVS, formatMoney, MONEY_IN_KINDS, now, type FbrEnv, type PartyType } from "@business-suite/types";
 import {
   getBusinessContext,
   findBranch,
@@ -606,13 +606,13 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>, 
         ["fbr", "settings.manage"],
       ];
       const kinds = allowed.filter(([k, p]) => !off.includes(k) && hasPermission(s.user?.role, p)).map(([k]) => k);
-      return getAlerts(db, business.id, kinds, Date.now(), requireContext(s).branchId, s.user?.id ?? null);
+      return getAlerts(db, business.id, kinds, now(), requireContext(s).branchId, s.user?.id ?? null);
     },
 
     dashboardSummary: async (s) => {
       const activeCtx = requireContext(s);
-      const now = new Date();
-      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      const today = new Date(now());
+      const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
       const todayEnd = todayStart + 24 * 60 * 60 * 1000;
       // Today's sales are the till's branch (the cashier's Home); people who see every branch view the one they picked.
       return getDashboardSummary(db, { businessId: activeCtx.business.id, todayStart, todayEnd, branchId: activeCtx.branchId });
@@ -1653,7 +1653,7 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>, 
       return getSaleReport(db, {
         ...filters,
         businessId: requireContext(s).business.id,
-        dateStart: ownToday ? Math.max(Number(dateStart), new Date().setHours(0, 0, 0, 0)) : Number(dateStart),
+        dateStart: ownToday ? Math.max(Number(dateStart), new Date(now()).setHours(0, 0, 0, 0)) : Number(dateStart),
         dateEnd: Number(dateEnd),
         // No user can't happen past the permission check; "" would match no sale rather than all.
         // A cashier's own-sales limit always wins over a Staff filter they might send.

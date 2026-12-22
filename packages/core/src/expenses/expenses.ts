@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gte, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { expenses, accounts, accountLedger, parties, type DbClient, type Expense } from "@business-suite/db";
-import { toPaisa } from "@business-suite/types";
+import { now, toPaisa } from "@business-suite/types";
 import { createExpenseSchema, type CreateExpenseInput } from "../validation/expense.schema";
 import { postJournal, reverseJournal } from "../books/post-journal";
 import { withTransaction, insertRow, updateRow } from "../lib/db";
@@ -113,7 +113,7 @@ export async function voidExpense(db: DbClient, ctx: DeleteContext, expenseId: s
         ...reversalOf(ctx.businessId, row.id),
       });
     }
-    const voidedAt = Date.now();
+    const voidedAt = now();
     await reverseJournal(tx, { businessId: ctx.businessId, date: "original", refTypes: ["expense"], refId: expenseId });
     await recordDeletion(tx, ctx, "expense", expenseId, why);
     return await updateRow(tx, expenses, expenseId, { voidedAt });

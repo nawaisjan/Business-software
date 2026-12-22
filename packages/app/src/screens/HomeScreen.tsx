@@ -30,6 +30,7 @@ import { useHideAmounts, useMoney } from "../lib/hide-amounts";
 import { formatTimeLabel } from "../lib/date-range";
 import { toPeriod } from "./reports/books/BooksReportParts";
 import { useFinancialYearStartMonth } from "../lib/use-financial-year";
+import { now } from "@business-suite/types";
 
 /**
  * Home (plans/research/home-dashboard.md, "Visual redesign"): the owner's dashboard. One sales
@@ -109,7 +110,7 @@ function HideAmountsButton() {
 function OwnerHome({ period }: { period: HomePeriod }) {
   const fyMonth = useFinancialYearStartMonth();
   // Worked out once per choice, so the query key stays put while the screen is open.
-  const ranges = React.useMemo(() => homeRanges(period, Date.now(), fyMonth), [period, fyMonth]);
+  const ranges = React.useMemo(() => homeRanges(period, now(), fyMonth), [period, fyMonth]);
   const { branchId } = useBranchView();
   const query = useQuery({
     queryKey: ["home-overview", period, ranges.current.start, branchId],

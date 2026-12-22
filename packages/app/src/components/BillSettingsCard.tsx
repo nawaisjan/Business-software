@@ -15,6 +15,7 @@ import { ToggleGroup } from "./ToggleGroup";
 import { ReceiptView } from "./ReceiptView";
 import { InvoiceView } from "./InvoiceView";
 import { useReportUnsaved } from "../lib/unsaved-changes";
+import { now } from "@business-suite/types";
 
 type Paper = "58" | "80" | "a4";
 
@@ -38,12 +39,12 @@ function sampleBill(t: (key: string) => string, own: { name: string; salePrice: 
   const charges = 10_000;
   const total = subtotal - discount + charges;
   const paid = Math.round(total / 2 / 100) * 100;
-  const now = Date.now();
+  const at = now();
   return {
     kind: "invoice",
     number: "A-0042",
-    date: now,
-    time: now,
+    date: at,
+    time: at,
     party: { name: t("settings:bills.sampleCustomer"), phone: "0300 1234567" },
     cashierName: t("settings:bills.sampleCashier"),
     lines,
@@ -52,7 +53,7 @@ function sampleBill(t: (key: string) => string, own: { name: string; salePrice: 
     tax: 0,
     charges,
     chargesLabel: t("settings:bills.sampleCharge"),
-    dueDate: now + 15 * 86_400_000,
+    dueDate: at + 15 * 86_400_000,
     total,
     payments: [{ account: t("settings:bills.sampleCash"), cash: true, amount: paid }],
     exchangeCredit: 0,

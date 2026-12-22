@@ -2,9 +2,10 @@ import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Cloud, CloudOff, RefreshCw } from "lucide-react";
+import { AlertTriangle, Clock, Cloud, CloudOff, RefreshCw } from "lucide-react";
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, cn } from "@business-suite/ui";
 import type { SyncStatus } from "@business-suite/api";
+import { clockIsWrong, clockOffset, now, onClockChange, setClock } from "@business-suite/types";
 import { useHost, useOnline } from "../lib/host";
 import { DAY_MS, formatLastTime } from "../lib/date-range";
 import { AppBanner } from "./AppBanner";
@@ -237,7 +238,7 @@ export function SyncReminder() {
   const { data: status, refetch } = useSyncStatus();
   const { busy, syncNow } = useSyncNow(refetch);
   if (!status?.lastSyncedAt || (status.failure !== "offline" && status.failure !== "problem")) return null;
-  const days = Math.floor((Date.now() - status.lastSyncedAt) / DAY_MS);
+  const days = Math.floor((now() - status.lastSyncedAt) / DAY_MS);
   if (days < REMIND_AFTER_DAYS) return null;
   return (
     <AppBanner
@@ -250,6 +251,26 @@ export function SyncReminder() {
       }
     >
       {t(`sync.remind.${status.failure}`, { days })}
+    </AppBanner>
+  );
+}
+
+/**
+ * This computer's clock is wrong (plans/research/computer-clock.md). Dates follow the server's clock
+ * once it has answered; the web learns it from every reply, the desktop's screens from its main process.
+ */
+export function ClockBanner() {
+  const { t } = useTranslation("common");
+  const { offset, wrong: wrongThere } = useSyncStatus().data?.clock ?? {};
+  React.useEffect(() => {
+    if (offset !== undefined) setClock(offset, !!wrongThere);
+  }, [offset, wrongThere]);
+  const wrong = React.useSyncExternalStore(onClockChange, clockIsWrong);
+  const corrected = React.useSyncExternalStore(onClockChange, clockOffset) !== 0;
+  if (!wrong) return null;
+  return (
+    <AppBanner tone="warning" icon={Clock}>
+      {t(corrected ? "sync.clock.wrong" : "sync.clock.wentBack")}
     </AppBanner>
   );
 }

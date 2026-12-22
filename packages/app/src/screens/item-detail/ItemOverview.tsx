@@ -2,7 +2,7 @@ import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { BarChart, Card, CardTitle, Skeleton, cn } from "@business-suite/ui";
-import { formatMoney } from "@business-suite/types";
+import { formatMoney, now } from "@business-suite/types";
 import { chartBars } from "@business-suite/core/client";
 import type { ItemPack, ItemWithStock } from "@business-suite/core";
 import { QueryView } from "../../components/QueryStates";
@@ -78,7 +78,7 @@ function SalesChartCard({ itemId, range }: { itemId: string; range: DateRange })
         <QueryView query={query} compact loading={<Skeleton className="h-40 w-full" />}>
           {(rows) => {
             const first = rows.reduce((min, r) => Math.min(min, r.date), Infinity);
-            const { bars, barsBy } = chartBars(range, Date.now(), Number.isFinite(first) ? first : range.end);
+            const { bars, barsBy } = chartBars(range, now(), Number.isFinite(first) ? first : range.end);
             if (rows.length === 0 || bars.length === 0)
               return <p className="py-10 text-center text-body text-neutral-500">{t("detail.chartEmpty")}</p>;
             const data = bars.map((bar) => ({

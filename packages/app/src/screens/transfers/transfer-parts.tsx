@@ -16,6 +16,7 @@ import { PackNote } from "../../lib/line-packs";
 import { QueryView } from "../../components/QueryStates";
 import { DeleteDialog, ENTRY_DELETE_REASONS } from "../../components/DeleteDialog";
 import { QtyInput } from "../returns/return-parts";
+import { now } from "@business-suite/types";
 
 /** What a transfer shows as: on the way, partly received, received or cancelled. */
 export type TransferState = "in_transit" | "partly" | "received" | "cancelled";
@@ -100,7 +101,7 @@ function TransferDetail({ transfer }: { transfer: TransferView }) {
 
   const close = useMutation({
     mutationFn: ({ mode, why }: { mode: "return" | "lost"; why?: DeleteReasonInput }) =>
-      window.api.closeTransfer({ id: transfer.id, date: Date.now(), mode, why }),
+      window.api.closeTransfer({ id: transfer.id, date: now(), mode, why }),
     onSuccess: () => {
       invalidateBusinessData(queryClient);
       setClosing(null);
@@ -231,7 +232,7 @@ function ReceiveModal({ transfer, onClose }: { transfer: TransferView; onClose: 
     mutationFn: () =>
       window.api.receiveTransfer({
         id: transfer.id,
-        date: Date.now(),
+        date: now(),
         lines: due.map((l) => ({ itemId: l.itemId, ...counts[l.itemId]! })),
       }),
     onSuccess: () => {

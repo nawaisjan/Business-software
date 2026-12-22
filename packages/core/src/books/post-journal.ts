@@ -19,7 +19,7 @@ import {
   type DbClient,
   type JournalEntry,
 } from "@business-suite/db";
-import { formatMoney } from "@business-suite/types";
+import { formatMoney, now } from "@business-suite/types";
 import { insertRow } from "../lib/db";
 import { fixedId } from "../lib/fixed-id";
 import { ledgerAccountFor, type LedgerAccountTarget } from "./chart";
@@ -119,7 +119,7 @@ async function entryBranch(db: DbClient, input: PostJournalInput, rowIds: string
 export function postOpeningBalance(db: DbClient, input: { businessId: string; refType: string; refId: string; date?: number }) {
   return postJournal(db, {
     businessId: input.businessId,
-    date: input.date ?? Date.now(),
+    date: input.date ?? now(),
     refType: input.refType,
     refId: input.refId,
     fromLedgers: [{ refType: input.refType, refIds: [input.refId] }],

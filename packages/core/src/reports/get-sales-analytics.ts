@@ -1,5 +1,6 @@
 import { and, eq, gte, isNull, lt, sql, type SQL } from "drizzle-orm";
 import { accountLedger, accounts, items, parties, saleItems, saleReturns, sales, users, type DbClient } from "@business-suite/db";
+import { now } from "@business-suite/types";
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
@@ -99,7 +100,7 @@ export async function getSalesAnalytics(
 ): Promise<SalesAnalytics> {
   const { businessId, dateStart } = input;
   // "This month" on the 5th covers 5 days, compared with the 5 days before — never future days.
-  const dateEnd = Math.max(dateStart + 1, Math.min(input.dateEnd, input.asOf ?? Date.now()));
+  const dateEnd = Math.max(dateStart + 1, Math.min(input.dateEnd, input.asOf ?? now()));
   const offset = input.utcOffsetMinutes * 60_000;
   const inRange = salesBetween(businessId, dateStart, dateEnd);
 

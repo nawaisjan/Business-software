@@ -46,7 +46,7 @@ import {
   useTicking,
   type DataTableSelection,
 } from "@business-suite/ui";
-import { formatMoney, toPaisa, toRupees, type PartyType } from "@business-suite/types";
+import { formatMoney, now, toPaisa, toRupees, type PartyType } from "@business-suite/types";
 import type { DeletedPartyPayment, DeleteReasonInput, PartyWithBalance, PartyStatementRow, OpenBill } from "@business-suite/core";
 import { dateInputValue, formatDateLabel, parseDateInputStart } from "../lib/date-range";
 import { numberField } from "../lib/form-number";
@@ -387,7 +387,7 @@ function PaymentModal({
       notes: from?.note ?? "",
       chequeNumber: "",
       bank: "",
-      chequeDate: dateInputValue(Date.now()),
+      chequeDate: dateInputValue(now()),
     });
     // The keypad's amount has no input of its own: register it (again after each reset) so it's checked.
     if (isPhone) form.register("amount", { required: true, min: 0.01 });
@@ -406,7 +406,7 @@ function PaymentModal({
           number: values.chequeNumber ?? "",
           bank: values.bank ?? "",
           amount: values.amount,
-          chequeDate: parseDateInputStart(values.chequeDate ?? "") ?? Date.now(),
+          chequeDate: parseDateInputStart(values.chequeDate ?? "") ?? now(),
           note: values.notes,
         });
         return { kind: "cheque" as const, amount: formatMoney(cheque.amount) };
@@ -418,7 +418,7 @@ function PaymentModal({
         amount: values.amount,
         discount: values.discount || undefined,
         notes: values.notes,
-        date: Date.now(),
+        date: now(),
         links: choiceToLinks(choice),
         remadeFromId: from?.id,
       });
@@ -1184,7 +1184,7 @@ export function PartiesScreen({ page }: { page: PartyPage }) {
         phone: p.phone,
         balance: p.balance,
         overdue: byId.get(p.id)?.overdue ?? 0,
-        oldestOpenAt: byId.get(p.id)?.oldestOpenAt ?? Date.now(),
+        oldestOpenAt: byId.get(p.id)?.oldestOpenAt ?? now(),
         remindersOff: p.remindersOff,
       })),
     );

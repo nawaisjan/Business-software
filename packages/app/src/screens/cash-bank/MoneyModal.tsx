@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { ArrowDownCircle, ArrowUpCircle } from "lucide-react";
 import { Button, Input, Modal, Select, useToast } from "@business-suite/ui";
-import { formatMoney, MONEY_ENTRY_KINDS, MONEY_IN_KINDS, type MoneyEntryKind } from "@business-suite/types";
+import { formatMoney, MONEY_ENTRY_KINDS, MONEY_IN_KINDS, now, type MoneyEntryKind } from "@business-suite/types";
 import type { AccountWithBalance, DeletedMoneyEntry } from "@business-suite/core";
 import { dateInputValue, parseDateInputStart } from "../../lib/date-range";
 import { invalidateBusinessData } from "../../lib/invalidate";
@@ -64,7 +64,7 @@ export function MoneyModal({
   const [lender, setLender] = React.useState(from?.kind === "loan_taken" ? (from.lender ?? "") : "");
   const [loanId, setLoanId] = React.useState(from?.kind === "loan_repaid" ? (from.loanId ?? "") : "");
   const [category, setCategory] = React.useState(from?.category ?? "");
-  const [date, setDate] = React.useState(() => dateInputValue(from?.date ?? Date.now()));
+  const [date, setDate] = React.useState(() => dateInputValue(from?.date ?? now()));
   const [note, setNote] = React.useState(from?.note ?? "");
 
   const owing = loans.filter((l) => l.owed > 0);
@@ -83,7 +83,7 @@ export function MoneyModal({
         category: kind === "other_income" ? category.trim() : undefined,
         note: note.trim() || undefined,
         // Today keeps the current time (so the list orders correctly); a past date starts that day.
-        date: date === dateInputValue(Date.now()) ? Date.now() : (parseDateInputStart(date) ?? Date.now()),
+        date: date === dateInputValue(now()) ? now() : (parseDateInputStart(date) ?? now()),
         remadeFromId: from?.id,
       });
     },
@@ -255,7 +255,7 @@ export function MoneyModal({
             label={t("common:date")}
             type="date"
             value={date}
-            max={dateInputValue(Date.now())}
+            max={dateInputValue(now())}
             onChange={(e) => setDate(e.target.value)}
           />
           <Input label={t("common:notes")} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />

@@ -6,6 +6,7 @@ import { reversalOf } from "../lib/fixed-id";
 import { reverseJournal } from "../books/post-journal";
 import { recordDeletion, refuseIfClosed, refuseOtherBranch, type DeleteContext } from "../deletions/deletions";
 import { stockComingOut, type DeleteEffects } from "../deletions/reverse-document";
+import { now } from "@business-suite/types";
 
 /** Stock in/out made by hand: the Stock In / Out form and bulk stock edits (their own documents). */
 const HAND_MADE = ["adjustment", "bulk_update"];
@@ -67,7 +68,7 @@ export async function voidStockAdjustment(
     const row = await findAdjustment(tx, ctx.businessId, rowId);
     const { blocked } = await checkAdjustment(tx, ctx, row);
     if (blocked) throw new Error(blocked);
-    const at = Date.now();
+    const at = now();
     const reversal = await insertRow(tx, stockLedger, {
       businessId: ctx.businessId,
       warehouseId: row.entry.warehouseId,

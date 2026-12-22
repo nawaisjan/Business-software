@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { ClipboardList, HandCoins, MessageCircle } from "lucide-react";
 import { Button, DataTable, EmptyState, cn, Stat, StatCard } from "@business-suite/ui";
-import { formatMoney } from "@business-suite/types";
+import { formatMoney, now } from "@business-suite/types";
 import type { AgeingRow } from "@business-suite/core";
 import { ReportShell } from "../../components/ReportShell";
 import { PaymentReminder, type ReminderFor } from "../../components/PaymentReminder";
@@ -253,7 +253,7 @@ function CollectionList({
 }) {
   const { t } = useTranslation(["reports", "common"]);
   const total = rows.reduce((s, r) => s + r.balance, 0);
-  const today = formatDateLabel(Date.now());
+  const today = formatDateLabel(now());
   return (
     <DocumentShell
       fileName={`Collection-list-${areaLabel.replace(/[^\p{L}\p{N}]+/gu, "-")}-${today.replace(/\s+/g, "-")}.pdf`}

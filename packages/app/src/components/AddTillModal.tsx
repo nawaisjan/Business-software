@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Button, Input, Modal } from "@business-suite/ui";
 import { ipcErrorMessage } from "../lib/errors";
 import { formatTimeLabel } from "../lib/date-range";
+import { now } from "@business-suite/types";
 
 /**
  * Add a till to a branch (plans/research/sync-engine.md, B5): the owner confirms with their PIN and
@@ -12,14 +13,14 @@ import { formatTimeLabel } from "../lib/date-range";
 export function AddTillModal({ branch, onClose }: { branch: { id: string; name: string } | null; onClose: () => void }) {
   const { t } = useTranslation("settings");
   const [pin, setPin] = React.useState("");
-  const [now, setNow] = React.useState(Date.now());
+  const [time, setTime] = React.useState(now);
   const create = useMutation({ mutationFn: () => window.api.createPairingCode({ branchId: branch!.id, pin }) });
   const code = create.data;
-  const expired = code != null && now >= code.expiresAt;
+  const expired = code != null && time >= code.expiresAt;
 
   React.useEffect(() => {
     if (!code) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
+    const timer = setInterval(() => setTime(now()), 1000);
     return () => clearInterval(timer);
   }, [code]);
 
@@ -70,7 +71,7 @@ export function AddTillModal({ branch, onClose }: { branch: { id: string; name: 
               ? t("branches.addTill.expired")
               : t("branches.addTill.validUntil", {
                   time: formatTimeLabel(code.expiresAt),
-                  minutes: Math.max(1, Math.ceil((code.expiresAt - now) / 60_000)),
+                  minutes: Math.max(1, Math.ceil((code.expiresAt - time) / 60_000)),
                 })}
           </p>
           <ol className="flex list-decimal flex-col gap-1 ps-5 text-body text-neutral-700">

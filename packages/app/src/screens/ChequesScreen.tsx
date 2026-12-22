@@ -12,7 +12,7 @@ import {
   SummaryStats,
   type DataTableSelection,
 } from "@business-suite/ui";
-import { formatMoney } from "@business-suite/types";
+import { formatMoney, now } from "@business-suite/types";
 import type { ChequeWithParty } from "@business-suite/core";
 import { QueryView } from "../components/QueryStates";
 import { ToggleGroup } from "../components/ToggleGroup";
@@ -49,7 +49,7 @@ export function ChequeTable({
           render: (c) => (
             <span className="flex flex-col whitespace-nowrap">
               {formatDateLabel(c.chequeDate)}
-              {c.status === "pending" && c.chequeDate > Date.now() && (
+              {c.status === "pending" && c.chequeDate > now() && (
                 <span className="text-caption text-neutral-500">{t("cheques:postDated")}</span>
               )}
             </span>
@@ -163,7 +163,7 @@ export function ChequesScreen() {
         {(all) => {
           const waiting = all.filter((c) => c.status === "pending");
           const sum = (list: ChequeWithParty[]) => list.reduce((s, c) => s + c.amount, 0);
-          const due = waiting.filter((c) => c.chequeDate <= Date.now());
+          const due = waiting.filter((c) => c.chequeDate <= now());
           const rows = all.filter(
             (c) => (status === "all" || c.status === status) && (direction === "all" || c.direction === direction),
           );

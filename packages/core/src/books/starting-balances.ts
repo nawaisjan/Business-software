@@ -9,7 +9,7 @@ import {
   stockLedger,
   type DbClient,
 } from "@business-suite/db";
-import { formatMoney, toPaisa, type AccountType, type PartyType } from "@business-suite/types";
+import { formatMoney, now, toPaisa, type AccountType, type PartyType } from "@business-suite/types";
 import { insertRow, updateRow, withTransaction } from "../lib/db";
 import { recordAccountChange } from "../accounts/record-account-change";
 import { loanOwed } from "../accounts/money-entries";
@@ -87,7 +87,7 @@ export async function saveStartingBalances(
   rawInput: SaveStartingBalancesInput,
 ): Promise<{ changed: number }> {
   const input = saveStartingBalancesSchema.parse(rawInput);
-  if (input.asOf > Date.now()) throw new Error("The starting date can't be in the future.");
+  if (input.asOf > now()) throw new Error("The starting date can't be in the future.");
   const { businessId } = ctx;
   const date = input.asOf;
   return withTransaction(db, async (tx) => {

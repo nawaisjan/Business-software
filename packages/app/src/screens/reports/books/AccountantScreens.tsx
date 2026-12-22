@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { BookOpen, Check, Pencil, Plus, Archive, ArchiveRestore, TriangleAlert, Trash2, Undo2 } from "lucide-react";
-import { formatMoney, LEDGER_ACCOUNT_TYPES, toPaisa, type LedgerAccountType } from "@business-suite/types";
+import { formatMoney, LEDGER_ACCOUNT_TYPES, now, toPaisa, type LedgerAccountType } from "@business-suite/types";
 import { manualJournalSchema, saveLedgerAccountSchema } from "@business-suite/core/client";
 import type { ChartAccount, GeneralLedgerLine, JournalEntryView } from "@business-suite/core";
 import {
@@ -33,7 +33,7 @@ import { usePeriodChoice } from "./ColumnsReport";
 /* The accountant tools (plans/research/accounting.md, step 7): on when the owner switches them on. */
 
 const NS = ["accountant", "books", "cashBank", "common"];
-const endOfToday = () => parseDateInputEnd(dateInputValue(Date.now()))! - 1;
+const endOfToday = () => parseDateInputEnd(dateInputValue(now()))! - 1;
 const typeLabel = (t: TFunction, type: LedgerAccountType) => t(`accountant:types.${type}`);
 const useChart = () =>
   useQuery({
@@ -513,7 +513,7 @@ function ManualEntryModal({ onClose }: { onClose: () => void }) {
   const toast = useToast();
   const changed = useBooksChanged();
   const chart = useChart();
-  const [day, setDay] = React.useState(() => dateInputValue(Date.now()));
+  const [day, setDay] = React.useState(() => dateInputValue(now()));
   const [note, setNote] = React.useState("");
   const [lines, setLines] = React.useState<LineDraft[]>(() => [blankLine(), blankLine()]);
   const [error, setError] = React.useState<string | null>(null);
@@ -531,9 +531,9 @@ function ManualEntryModal({ onClose }: { onClose: () => void }) {
 
   const save = useMutation({
     mutationFn: async () => {
-      const today = dateInputValue(Date.now());
+      const today = dateInputValue(now());
       const input = {
-        date: day === today ? Date.now() : (parseDateInputStart(day) ?? NaN),
+        date: day === today ? now() : (parseDateInputStart(day) ?? NaN),
         note,
         lines: lines.map((l) => ({
           ledgerAccountId: l.ledgerAccountId,

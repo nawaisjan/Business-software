@@ -1,4 +1,5 @@
 import type { AppContext, CompleteOnboardingInput, SafeUser } from "@business-suite/core";
+import { heardServerTime } from "@business-suite/types";
 import { API_CHANNELS } from "./channels";
 import type { Invoke } from "./client";
 import type { PairingCode, PairingCodeInput } from "./device-types";
@@ -169,7 +170,10 @@ export function createHttpTransport(options: HttpTransportOptions) {
       throw new ApiHttpError(options.offlineMessage ?? "Can't reach the server. Check the internet connection and try again.", 0);
     }
     // A proxy's own error page (502, 504) means the server itself isn't reachable.
-    options.onReachable?.(response.status !== 502 && response.status !== 503 && response.status !== 504);
+    const reachable = response.status !== 502 && response.status !== 503 && response.status !== 504;
+    options.onReachable?.(reachable);
+    // "Now" on this computer follows the server's clock (a wrong computer clock would date bills wrong).
+    if (reachable) heardServerTime(response.headers.get("date"));
 
     const nextSession = response.headers.get(SESSION_HEADER);
     if (nextSession) sessionToken = nextSession;

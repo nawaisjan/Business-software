@@ -10,7 +10,7 @@ import {
   type LedgerAccount,
   type ManualJournal,
 } from "@business-suite/db";
-import { toPaisa, type LedgerAccountRole } from "@business-suite/types";
+import { now, toPaisa, type LedgerAccountRole } from "@business-suite/types";
 import { insertRow, updateRow, withTransaction } from "../lib/db";
 import { nextDocumentNumber } from "../numbering/next-document-number";
 import { postJournal, reverseJournal } from "./post-journal";
@@ -198,7 +198,7 @@ export async function voidManualJournal(
       .where(and(eq(manualJournals.id, input.id), eq(manualJournals.businessId, ctx.businessId)));
     if (!journal) throw new Error("Entry not found.");
     if (journal.voidedAt != null) throw new Error("This entry was already undone.");
-    const voidedAt = Date.now();
+    const voidedAt = now();
     await reverseJournal(tx, {
       businessId: ctx.businessId,
       date: voidedAt,

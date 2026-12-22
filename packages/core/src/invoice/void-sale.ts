@@ -6,6 +6,7 @@ import { withTransaction, updateRow, type Db } from "../lib/db";
 import { reversalOf } from "../lib/fixed-id";
 import { reverseJournal } from "../books/post-journal";
 import { refuseIfClosed } from "../deletions/deletions";
+import { now } from "@business-suite/types";
 
 export interface VoidSaleContext {
   businessId: string;
@@ -127,7 +128,7 @@ export async function voidSaleInTx(tx: Db, ctx: VoidSaleContext, saleId: string,
   await tx.update(saleReturns).set({ exchangeSaleId: null }).where(eq(saleReturns.exchangeSaleId, saleId));
 
   // The books: the sale's entries (and payments on it) mirrored, dated the day of the void.
-  const voidedAt = Date.now();
+  const voidedAt = now();
   await reverseJournal(tx, { businessId: ctx.businessId, date: "original", refTypes: ["sale", "sale_payment"], refId: saleId });
   return await updateRow(tx, sales, saleId, {
     voidedAt,

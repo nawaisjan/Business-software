@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { MessageCircle, Undo2 } from "lucide-react";
 import { Button, Input, Card, useToast } from "@business-suite/ui";
-import { toPaisa } from "@business-suite/types";
+import { now, toPaisa } from "@business-suite/types";
 import {
   billProfit,
   calculateInvoiceTotals,
@@ -110,7 +110,7 @@ export function SaleScreen() {
     drafts.clear("sale");
     drafts.setValue("sale.party", prefill.party);
     // Editing an older sale keeps its day (today stays "today").
-    if (prefill.date && dateInputValue(prefill.date) !== dateInputValue(Date.now()))
+    if (prefill.date && dateInputValue(prefill.date) !== dateInputValue(now()))
       drafts.setValue("sale.date", dateInputValue(prefill.date));
     if (prefill.discount) drafts.setValue("sale.discount", prefill.discount);
     if (prefill.charges) drafts.setValue("sale.charges", prefill.charges);

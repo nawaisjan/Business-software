@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Printer, ReceiptText, Undo2 } from "lucide-react";
 import { Button, Drawer, EmptyState, SkeletonList } from "@business-suite/ui";
-import { formatMoney } from "@business-suite/types";
+import { formatMoney, now } from "@business-suite/types";
 import type { SaleReportRow } from "@business-suite/core";
 import { QueryView } from "../../components/QueryStates";
 import { presetRange } from "@business-suite/core/client";
@@ -29,7 +29,7 @@ export function RecentSales({
   const { t } = useTranslation(["pos", "common"]);
   const canReturn = useCan("sales.return");
   // The financial-year start doesn't matter for "today".
-  const today = presetRange("today", Date.now(), 1);
+  const today = presetRange("today", now(), 1);
   const query = useQuery({
     queryKey: ["sales", "pos-recent", today.start],
     queryFn: () => window.api.listSales(today.start, today.end),

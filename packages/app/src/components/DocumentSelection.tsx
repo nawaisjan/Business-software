@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Printer } from "lucide-react";
 import { Button, Skeleton, useToast, type DataTableSelection } from "@business-suite/ui";
-import { formatMoney } from "@business-suite/types";
+import { formatMoney, now } from "@business-suite/types";
 import type { Bill } from "../lib/bill";
 import { DocumentShell } from "./DocumentShell";
 import { InvoiceView } from "./InvoiceView";
@@ -151,7 +151,7 @@ export function PrintList<T>({
 }) {
   const { t } = useTranslation("common");
   useReportBack({ label: backLabel, onClick: onDone });
-  const today = formatDateLabel(Date.now());
+  const today = formatDateLabel(now());
   const cell = (c: ListColumn<T>, r: T) => (c.money ? formatMoney(c.get(r) as number) : c.get(r));
   return (
     <DocumentShell fileName={`${title}-${today}.pdf`.replace(/[^\p{L}\p{N}.]+/gu, "-")} onDone={onDone}>

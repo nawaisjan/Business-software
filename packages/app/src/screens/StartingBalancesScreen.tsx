@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Plus, X } from "lucide-react";
 import { Button, Card, Input, SkeletonCard, useToast } from "@business-suite/ui";
-import { formatMoney, toPaisa, toRupees } from "@business-suite/types";
+import { formatMoney, now, toPaisa, toRupees } from "@business-suite/types";
 import type { StartingBalances } from "@business-suite/core";
 import { QueryView } from "../components/QueryStates";
 import { dateInputValue, parseDateInputStart } from "../lib/date-range";
@@ -136,7 +136,7 @@ function StartingBalancesForm({ data }: { data: StartingBalances }) {
         required
         className="w-56"
         value={asOf}
-        max={dateInputValue(Date.now())}
+        max={dateInputValue(now())}
         onChange={(e) => setAsOf(e.target.value)}
       />
 

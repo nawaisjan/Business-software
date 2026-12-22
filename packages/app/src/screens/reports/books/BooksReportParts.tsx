@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { ArrowDown, ArrowUp, Columns3 } from "lucide-react";
 import { DataTable, Drawer, SkeletonRows, cn } from "@business-suite/ui";
-import { formatMoney } from "@business-suite/types";
+import { formatMoney, now } from "@business-suite/types";
 import { percentChange, presetRange, type ColumnsMode, type PeriodPreset, type Range } from "@business-suite/core/client";
 import type { BooksLine, BooksLinesQuery, StatementRow } from "@business-suite/core";
 import { QueryView } from "../../../components/QueryStates";
@@ -52,7 +52,7 @@ export function initialPeriod(
   columns: ColumnsMode = "previous",
   preset: PeriodPreset = "thisMonth",
 ): PeriodChoice {
-  return { range: presetRange(preset, Date.now(), fyStartMonth), columns };
+  return { range: presetRange(preset, now(), fyStartMonth), columns };
 }
 
 const COLUMN_MODES = ["single", "previous", "lastYear", "months", "years"] as const;

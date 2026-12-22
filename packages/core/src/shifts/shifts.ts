@@ -9,7 +9,7 @@ import {
   type DbClient,
   type Shift,
 } from "@business-suite/db";
-import { toPaisa } from "@business-suite/types";
+import { now, toPaisa } from "@business-suite/types";
 import { accountBalanceInTx } from "../accounts/get-account-balance";
 import { resolveAccount } from "../lib/owned";
 import { openShiftSchema, closeShiftSchema, type OpenShiftInput, type CloseShiftInput } from "../validation/shift.schema";
@@ -63,7 +63,7 @@ export async function openShift(db: DbClient, ctx: ShiftContext, rawInput: OpenS
 
     const counted = toPaisa(input.openingCounted);
     const expected = await accountBalanceInTx(tx, { businessId: ctx.businessId, accountId: ctx.cashAccountId });
-    const openedAt = Date.now();
+    const openedAt = now();
     const shift = await insertRow(tx, shifts, {
       businessId: ctx.businessId,
       deviceCode: currentDeviceCode(),
@@ -124,7 +124,7 @@ export async function getShiftReport(db: Db, businessId: string, shiftId: string
   )[0];
   if (!shift) throw new Error("Shift not found.");
   const start = shift.openedAt;
-  const end = shift.closedAt ?? Date.now();
+  const end = shift.closedAt ?? now();
   const inWindow = (col: typeof accountLedger.createdAt) => and(gte(col, start), lte(col, end));
 
   const cashMovements = (
@@ -213,7 +213,7 @@ export async function closeShift(
     )[0];
     if (!shift) throw new Error("Shift not found.");
     if (shift.closedAt) throw new Error("This shift is already closed.");
-    const closedAt = Date.now();
+    const closedAt = now();
     const report = await getShiftReport(tx, ctx.businessId, shift.id);
     const counted = toPaisa(input.closingCounted);
     const difference = counted - report.expectedCash;

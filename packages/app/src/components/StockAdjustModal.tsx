@@ -4,7 +4,7 @@ import { Controller, useForm, type DefaultValues } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Modal, Button, Select, Input, cn, useToast } from "@business-suite/ui";
 import type { AdjustItemStockInput } from "@business-suite/core/client";
-import { STOCK_ADJUSTMENT_REASONS_BY_DIRECTION, type StockAdjustmentReason } from "@business-suite/types";
+import { now, STOCK_ADJUSTMENT_REASONS_BY_DIRECTION, type StockAdjustmentReason } from "@business-suite/types";
 import { ItemPicker, type PickedItem } from "./ItemPicker";
 import { numberField } from "../lib/form-number";
 import { useErrorToast } from "../lib/use-error-toast";
@@ -130,7 +130,7 @@ export function StockAdjustModal({
       note: values.note.trim() || undefined,
       itemId: itemId!,
       direction,
-      date: Date.now(),
+      date: now(),
       remadeFromId: remaking ?? undefined,
     } as AdjustItemStockInput);
   }

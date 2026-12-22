@@ -3,6 +3,7 @@ import { businesses, parties, type DbClient } from "@business-suite/db";
 import { matchPartyBills } from "../ledger/bill-matching";
 import { pendingChequesByParty } from "../ledger/cheques";
 import { DAY } from "../lib/bill-date";
+import { now } from "@business-suite/types";
 
 /** Upper bounds (days) of the first three buckets; the fourth is everything older. */
 export const AGEING_BUCKET_DAYS = [30, 60, 90] as const;
@@ -57,7 +58,7 @@ export async function getReceivablesAgeing(
   businessId: string,
   options: { partyId?: string; asOf?: number } = {},
 ): Promise<ReceivablesAgeing> {
-  const asOf = options.asOf ?? Date.now();
+  const asOf = options.asOf ?? now();
   const defaultCreditDays =
     (await db.select({ days: businesses.defaultCreditDays }).from(businesses).where(eq(businesses.id, businessId)))[0]?.days ??
     30;

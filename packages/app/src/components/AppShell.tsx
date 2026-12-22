@@ -2,7 +2,7 @@ import * as React from "react";
 import { useLocation } from "react-router-dom";
 import { cn } from "@business-suite/ui";
 import { AppCommandPalette, usePaletteHotkey } from "./AppCommandPalette";
-import { OfflineBanner, SyncReminder } from "./ConnectionStatus";
+import { ClockBanner, OfflineBanner, SyncReminder } from "./ConnectionStatus";
 import { UpdateBanner } from "./UpdateBanner";
 import { useIsFullScreen } from "../lib/full-screen";
 import { ShopBanner } from "./ShopBanner";
@@ -35,6 +35,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         >
           <OfflineBanner />
           <UpdateBanner />
+          <ClockBanner />
           {!fullScreen && <SyncReminder />}
           {!fullScreen && <ShopBanner />}
           {children}

@@ -3,7 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { useTranslation } from "react-i18next";
 import { LayoutGrid, List, Package, PackagePlus, Plus, SearchX, Star } from "lucide-react";
 import { Button, EmptyState, ErrorState, Skeleton, cn } from "@business-suite/ui";
-import { formatMoney } from "@business-suite/types";
+import { formatMoney, now } from "@business-suite/types";
 import { stockStatus } from "@business-suite/core/client";
 import type { ItemWithStock } from "@business-suite/core";
 import { ItemThumb } from "../../components/ItemThumb";
@@ -56,7 +56,7 @@ export const ProductBrowser = React.forwardRef<
   const { data: categories = [] } = useQuery({ queryKey: ["categories"], queryFn: () => window.api.listCategories() });
   const { data: bestIds = [] } = useQuery({
     queryKey: ["items", "top-selling"],
-    queryFn: () => window.api.listTopSellingItemIds(Date.now() - BEST_SELLERS.days * 86_400_000, BEST_SELLERS.count),
+    queryFn: () => window.api.listTopSellingItemIds(now() - BEST_SELLERS.days * 86_400_000, BEST_SELLERS.count),
     staleTime: 5 * 60_000,
   });
 

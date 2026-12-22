@@ -28,6 +28,7 @@ import {
   type ShopStanding,
   type SyncStatus,
 } from "@business-suite/api";
+import { CLOCK_WRONG_MS, clockIsWrong, clockOffset, heardServerTime, now, setClock } from "@business-suite/types";
 import type { GoOnlineResponse, SyncTransport } from "@business-suite/sync";
 import { bootstrap, differencesOnline, goOnlineRows, startFirstUpload, syncNow, waitingCount } from "@business-suite/sync/client";
 import { backupInto } from "./backups";
@@ -119,8 +120,9 @@ class ServerError extends Error {
 }
 
 async function request(url: string, body: unknown, headers: Record<string, string> = {}, timeoutMs = 60_000): Promise<Response> {
+  let res: Response;
   try {
-    return await fetch(SERVER + url, {
+    res = await fetch(SERVER + url, {
       method: "POST",
       headers: { "content-type": "application/json", [APP_VERSION_HEADER]: app.getVersion(), ...headers },
       body: JSON.stringify(body),
@@ -129,6 +131,9 @@ async function request(url: string, body: unknown, headers: Record<string, strin
   } catch {
     throw new OfflineError("Can't reach the shop online. Check the internet connection and try again.");
   }
+  // Bill dates follow the server's clock from now on (this computer's may be wrong). A proxy's error page isn't our server.
+  if (res.status < 502 || res.status > 504) heardServerTime(res.headers.get("date"));
+  return res;
 }
 
 async function post<T>(url: string, body: unknown, headers: Record<string, string> = {}, timeoutMs?: number): Promise<T> {
@@ -158,6 +163,8 @@ export function createSync(db: DbClient, hooks: SyncHooks) {
   let message: string | null = null;
   let failure: SyncStatus["failure"] = null;
   let lastSyncedAt: number | null = connection?.lastSyncedAt ?? null;
+  // Offline, a clock earlier than the last sync has gone back (a dead clock battery): warn until the server answers.
+  if (lastSyncedAt && Date.now() < lastSyncedAt - CLOCK_WRONG_MS) setClock(0, true);
   let received = 0;
   let download: SyncStatus["download"] = null;
   let failedChecks = 0;
@@ -183,6 +190,7 @@ export function createSync(db: DbClient, hooks: SyncHooks) {
       message,
       received,
       server: SERVER,
+      clock: { offset: clockOffset(), wrong: clockIsWrong() },
     };
   }
 
@@ -208,7 +216,8 @@ export function createSync(db: DbClient, hooks: SyncHooks) {
   /** A round went through. */
   function synced() {
     failure = null;
-    lastSyncedAt = Date.now();
+    // On the server's clock, so the check above can tell when this computer's clock goes back.
+    lastSyncedAt = now();
     if (Math.abs(lastSyncedAt - (connection!.lastSyncedAt ?? 0)) < REMEMBER_SYNC_MS) return;
     connection = { ...connection!, lastSyncedAt };
     writeConnection(connection);

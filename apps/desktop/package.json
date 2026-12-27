@@ -3,7 +3,7 @@
   "productName": "Business Suite",
   "description": "Billing, stock and khata for your shop",
   "author": "Business Suite",
-  "version": "0.7.2",
+  "version": "0.8.0",
   "private": true,
   "main": "dist-electron/main.js",
   "scripts": {

@@ -1127,4 +1127,125 @@ describe("sync end to end: two tills and the web", () => {
       expect(await differencesOnline(karachiDb, transportFor(paired.deviceToken).send)).toEqual([]);
     });
   });
+
+  describe("a till offline for a month", () => {
+    const DAY = 86_400_000;
+    /** About 100 bills a day: a busy counter. */
+    const BILLS = 3000;
+
+    it(
+      "sends every bill once when it is back, through a dropped connection, while it keeps selling",
+      { timeout: 900_000 },
+      async () => {
+        const cash = owner.context.cashAccountId;
+        // A new minute, so the calls of the tests before don't count against the server's limits.
+        await new Promise((r) => setTimeout(r, 61_000));
+        const away = await newTill("A month away");
+        const online = await newTill("Stays online");
+        const soap = (
+          await web<{ id: string }>("itemsCreate", { name: "Month soap", salePrice: 50, purchasePrice: 30, openingStock: 9000 })
+        ).id;
+        const customer = (await web<{ id: string }>("partiesCreate", { name: "Month customer", type: "customer" })).id;
+        await syncNow(away.db, away.send);
+        await syncNow(online.db, online.send);
+        await syncNow(away.db, away.send);
+        const salesOf = async (code: string) =>
+          (
+            (await admin.query(`SELECT invoice_number AS n FROM \`${DATABASE}\`.sales WHERE invoice_number LIKE ?`, [
+              `${code}-%`,
+            ])) as any
+          )[0]
+            .map((r: { n: string }) => r.n)
+            .sort() as string[];
+
+        const before = new Set(await salesOf(away.code));
+        // A month with no internet: cash bills, khata bills, payments in, a new item and a price change.
+        const start = Date.now() - 30 * DAY;
+        let sold = 0;
+        let owed = 0;
+        const sell = (call: Till["call"], date: number, onKhata: boolean, itemId = soap, qty = 1 + (sold % 3)) => {
+          if (itemId === soap) sold += qty;
+          if (onKhata) owed += 50 * qty * 100;
+          return call("salesCreate", {
+            partyId: onKhata ? customer : null,
+            date,
+            channel: onKhata ? "invoice" : "pos",
+            items: [{ itemId, qty, unitPrice: 50 }],
+            payments: onKhata ? [] : [{ accountId: cash, amount: 50 * qty }],
+          });
+        };
+        for (let i = 0; i < BILLS; i++) {
+          const date = start + Math.floor((i * 30 * DAY) / BILLS);
+          await sell(away.call, date, i % 3 === 0);
+          if (i % 100 === 99) {
+            await away.call("partiesRecordPayment", { partyId: customer, accountId: cash, direction: "in", amount: 500, date });
+            owed -= 500 * 100;
+          }
+        }
+        const brush = (
+          await away.call<{ id: string }>("itemsCreate", {
+            name: "Month brush",
+            salePrice: 80,
+            purchasePrice: 50,
+            openingStock: 4,
+          })
+        ).id;
+        await sell(away.call, Date.now(), false, brush, 1);
+        await away.call("itemsUpdate", soap, { name: "Month soap", salePrice: 55, purchasePrice: 30 });
+        // Meanwhile the shop works online: the web and the other till sell, the owner sets a later price.
+        for (let i = 0; i < 20; i++) await sell(i % 2 ? online.call : web, Date.now(), false);
+        await online.sync();
+        await new Promise((r) => setTimeout(r, 5));
+        await web("itemsUpdate", soap, { name: "Month soap", salePrice: 60, purchasePrice: 30 });
+        const waiting = outboxSize(away.db);
+        expect(waiting).toBeGreaterThan(BILLS * 5);
+
+        // Back online, and the internet drops again after a few batches: what went up stays, nothing twice.
+        let pushes = 0;
+        const flaky: typeof away.send = (url, body) => {
+          if (url === "/sync/push" && ++pushes === 4) return Promise.reject(new Error("Internet dropped"));
+          return away.send(url, body);
+        };
+        await expect(syncNow(away.db, flaky)).rejects.toThrow("Internet dropped");
+        const halfway = await salesOf(away.code);
+        expect(halfway.length).toBeGreaterThan(before.size);
+        expect(halfway.length).toBeLessThan(before.size + BILLS);
+        expect(outboxSize(away.db)).toBeLessThan(waiting);
+
+        // It sends the rest while the cashier keeps selling.
+        let calls = pushes;
+        const counted: typeof away.send = (url, body) => {
+          calls++;
+          return away.send(url, body);
+        };
+        const sending = syncNow(away.db, counted);
+        for (let i = 0; i < 20; i++) {
+          await sell(away.call, Date.now(), i % 4 === 0);
+          await new Promise((r) => setImmediate(r));
+        }
+        await sending;
+        // With the app's own batch sizes, far below the server's limit of 600 calls a minute.
+        await syncNow(away.db, counted);
+        await syncNow(online.db, online.send);
+        await syncNow(away.db, counted);
+        expect(calls).toBeLessThan(200);
+
+        // Every bill of the month is online exactly once, numbered without a gap.
+        const month = (await salesOf(away.code)).filter((n) => !before.has(n));
+        const order = month.map((n) => Number(n.slice(away.code.length + 1)));
+        expect(month).toHaveLength(BILLS + 1 + 20);
+        expect(order.at(-1)! - order[0]! + 1).toBe(month.length);
+        // The same shop everywhere: stock, khata, cash, books; the owner's price is the later one.
+        await expectAllSame(away, online);
+        const server = await books(web);
+        expect(await books(away.call)).toEqual(server);
+        expect(await books(online.call)).toEqual(server);
+        const items = await web<{ id: string; salePrice: number; currentStock: number }[]>("itemsList");
+        expect(items.find((i) => i.id === soap)).toMatchObject({ salePrice: 6000, currentStock: 9000 - sold });
+        expect(items.find((i) => i.id === brush)).toMatchObject({ currentStock: 3 });
+        const parties = await web<{ id: string; balance: number }[]>("partiesList");
+        expect(parties.find((p) => p.id === customer)!.balance).toBe(owed);
+      },
+    );
+  });
 });

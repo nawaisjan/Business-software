@@ -307,9 +307,9 @@ export async function recordStockBack(
       batchId: stockLedger.batchId,
       refType: stockLedger.refType,
       qty: stockLedger.changeQty,
-      createdAt: stockLedger.createdAt,
     })
     .from(stockLedger)
+    .leftJoin(itemBatches, eq(itemBatches.id, stockLedger.batchId))
     .where(
       and(
         eq(stockLedger.businessId, row.businessId),
@@ -318,7 +318,9 @@ export async function recordStockBack(
           OR ${stockLedger.refType} = 'sale_return' AND ${stockLedger.refId} IN (SELECT ${saleReturns.id} FROM ${saleReturns} WHERE ${saleReturns.saleId} = ${saleId}))`,
       ),
     )
-    .orderBy(stockLedger.createdAt);
+    // Back first into the batch that expires first, as it went out. Rows of one bill share a time,
+    // so ordering by time left the choice to the database.
+    .orderBy(itemBatches.expiresOn, itemBatches.batchNo);
   const open = new Map<string | null, number>();
   for (const r of rows.filter((r) => r.refType === "sale")) open.set(r.batchId, round3((open.get(r.batchId) ?? 0) - r.qty));
   for (const r of rows.filter((r) => r.refType === "sale_return"))

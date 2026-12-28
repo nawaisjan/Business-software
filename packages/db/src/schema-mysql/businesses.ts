@@ -70,6 +70,8 @@ export const businesses = mysqlTable("businesses", {
   billLineDiscount: boolean("bill_line_discount").notNull().default(false),
   /** Refuse a sale that would take an item's stock below zero in that warehouse. Off by default (selling into minus is allowed). */
   stopSaleBelowZero: boolean("stop_sale_below_zero").notNull().default(false),
+  /** Items marked "Has batch" keep stock by batch and expiry (pharmacies; plans/research/batches-and-expiry.md). Off by default. */
+  trackBatches: boolean("track_batches").notNull().default(false),
   // Sales tax (plans/research/sales-tax.md). Off: nothing about tax shows anywhere.
   salesTaxEnabled: boolean("sales_tax_enabled").notNull().default(false),
   /** On: shelf prices already include the tax (as printed on packs); off: tax is added on top. */

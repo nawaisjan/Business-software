@@ -8,6 +8,7 @@ export * from "./categories";
 export * from "./units";
 export * from "./brands";
 export * from "./item-packings";
+export * from "./item-batches";
 export * from "./item-branches";
 export * from "./stock-transfers";
 export * from "./tax-types";

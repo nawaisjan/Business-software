@@ -477,6 +477,41 @@ describe("sync end to end: two tills and the web", () => {
     expect(await books(b.call)).toEqual(booksAtStart);
   });
 
+  it("keeps one batch when two tills enter the same batch while offline (plans/research/batches-and-expiry.md)", async () => {
+    // A till's own app: the server would ask every till to update first (these test tills never say their version).
+    await b.call("settingsUpdateStock", { trackBatches: true });
+    const brufen = await b.call<{ id: string }>("itemsCreate", {
+      name: "Brufen 400",
+      salePrice: 50,
+      openingStock: 0,
+      hasBatch: true,
+    });
+    await b.sync();
+    await c.sync();
+    const expiresOn = Date.UTC(2027, 7, 31);
+    const buy = (call: Till["call"], batchNo: string) =>
+      call("purchasesCreate", {
+        partyId: null,
+        date: Date.now(),
+        items: [{ itemId: brufen.id, qty: 2, unitCost: 5, batch: { batchNo, expiresOn } }],
+        amountPaid: 10,
+      });
+    await buy(b.call, "BR77");
+    await buy(c.call, "br77");
+    for (const till of [b, c, b]) await till.sync();
+
+    for (const read of [b.call, c.call, web]) {
+      const { batches, noBatchQty } = await read<{ batches: { batchNo: string; qty: number }[]; noBatchQty: number }>(
+        "itemsBatches",
+        { itemId: brufen.id },
+      );
+      expect(batches.map((x) => x.qty)).toEqual([4]);
+      expect(noBatchQty).toBe(0);
+    }
+    await b.call("settingsUpdateStock", { trackBatches: false });
+    await b.sync();
+  });
+
   describe("the same work done on two devices while they are offline", () => {
     const cash = () => owner.context.cashAccountId;
     const later = () => new Promise((r) => setTimeout(r, 5));

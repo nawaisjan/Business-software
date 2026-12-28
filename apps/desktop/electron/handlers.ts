@@ -177,7 +177,7 @@ export async function registerIpcHandlers(db: DbClient) {
     },
   };
 
-  const service = createService(db, platform, { pinHelp });
+  const service = createService(db, platform, { pinHelp, oldTillsForBatches: () => sync.oldTillsForBatches() });
 
   // A restore relaunches the app with the restored database, so it is recorded here, in
   // that database, from the note settings.ts left behind.

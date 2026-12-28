@@ -34,6 +34,8 @@ import {
   billDateTimestamp,
 } from "../components/BillFields";
 import { useHotkey } from "../lib/use-hotkey";
+import { useTrackBatches } from "../lib/batches";
+import { BatchFields } from "../components/BatchFields";
 import { RemakingBanner } from "../components/DeletedView";
 
 export function PurchaseScreen() {
@@ -71,6 +73,9 @@ export function PurchaseScreen() {
   const [party, setParty] = useDraftState<PickedParty | null>("purchase.party", null);
   const [billNumber, setBillNumber] = useDraftState("purchase.billNumber", "");
   const [lines, setLines] = useDraftState<PurchaseLine[]>("purchase.lines", []);
+  // A batch item's line takes the batch and expiry from the box (plans/research/batches-and-expiry.md).
+  const trackBatches = useTrackBatches();
+  const needsBatch = (line: PurchaseLine) => trackBatches && !!line.hasBatch;
   const [itemsError, setItemsError] = React.useState<string | null>(null);
   // Paying now moves money: people without purchases.pay (Stock Keeper) record the bill on credit.
   const canPay = useCan("purchases.pay");
@@ -124,11 +129,17 @@ export function PurchaseScreen() {
 
   function addLine(item: PickedItem) {
     setItemsError(null);
-    // The same item in the same pack again (a second scan of the carton) counts up its line, unless it has a note or a discount of its own.
+    // The same item in the same pack again (a second scan of the carton) counts up its line, unless it has a note,
+    // a discount or a typed batch of its own (another batch of the same medicine is a line of its own).
     const packingId = item.packingId ?? null;
     setLines((prev) => {
       const same = prev.find(
-        (l) => !l.description && !l.discount?.value && l.itemId === item.id && (l.packingId ?? null) === packingId,
+        (l) =>
+          !l.description &&
+          !l.discount?.value &&
+          !(needsBatch(l) && l.batch?.batchNo.trim()) &&
+          l.itemId === item.id &&
+          (l.packingId ?? null) === packingId,
       );
       if (!same) return [...prev, newPurchaseLine(item)];
       return prev.map((l) => (l === same ? withDisplayQty(l, l.displayQty + 1) : l));
@@ -156,6 +167,11 @@ export function PurchaseScreen() {
       setItemsError(t("purchases:addItemBeforeSaving"));
       return;
     }
+    const noBatch = lines.find((l) => needsBatch(l) && !l.batch?.batchNo.trim());
+    if (noBatch) {
+      setItemsError(t("purchases:batchMissing", { name: noBatch.name }));
+      return;
+    }
     if (!party && !paidNow) {
       setItemsError(t(canPay ? "purchases:noSupplierMustPay" : "purchases:noSupplier"));
       return;
@@ -175,6 +191,7 @@ export function PurchaseScreen() {
         unitCost: l.unitCost,
         packingId: l.packingId ?? undefined,
         description: l.description,
+        batch: needsBatch(l) ? l.batch : undefined,
         ...(l.discount ? discountForSave(l.discount) : {}),
       })),
       amountPaid: paidNow ? toRupees(totals.total) : 0,
@@ -244,6 +261,9 @@ export function PurchaseScreen() {
               onDescription: (description) => updateLine(line.rowId, { description }),
               onDiscount: (discount) => updateLine(line.rowId, { discount }),
               onRemove: () => removeLine(line.rowId),
+              below: needsBatch(line) && (
+                <BatchFields compact value={line.batch} onChange={(batch) => updateLine(line.rowId, { batch })} />
+              ),
               labels: {
                 qty: t("purchases:quantityFor", { name: line.name }),
                 price: t("purchases:unitCostFor", { name: line.name }),
@@ -290,7 +310,12 @@ export function PurchaseScreen() {
             totals={totals}
             taxMode={taxMode}
             discount={
-              <DiscountInput label={t("common:discount")} value={discount} onChange={setDiscount} className="h-10 w-32 max-md:h-12 max-md:rounded-xl" />
+              <DiscountInput
+                label={t("common:discount")}
+                value={discount}
+                onChange={setDiscount}
+                className="h-10 w-32 max-md:h-12 max-md:rounded-xl"
+              />
             }
             charges={<BillChargesField value={charges} onChange={setCharges} placeholder={t("purchases:chargesExample")} />}
           />

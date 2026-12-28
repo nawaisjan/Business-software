@@ -60,5 +60,6 @@
     "stockOut_other": "{{count}} items come out of stock",
     "khataBack": "{{name}}'s khata goes back to how it was",
     "notCounted": "It is not counted in purchases anymore"
-  }
+  },
+  "batchMissing": "Type the batch number for {{name}}."
 }

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { batchInputSchema } from "./batch.schema";
 
 /** FBR's form of an HS code (PCT code): 3401.1100. */
 export const HS_CODE_PATTERN = /^\d{4}\.\d{4}$/;
@@ -45,11 +46,15 @@ export const createItemSchema = z.object({
   packs: z.array(itemPackSchema).max(10).optional(),
   /** A service (no stock, no packs, no low-stock alert); left out = unchanged (new items: a product). */
   isService: z.boolean().optional(),
+  /** Stock kept by batch and expiry (while the shop tracks batches); left out = unchanged. */
+  hasBatch: z.boolean().optional(),
   salePrice: z.number().nonnegative("Sale price can't be negative"),
   purchasePrice: z.number().nonnegative().optional(),
   wholesalePrice: z.number().nonnegative().optional(),
   minWholesaleQty: z.number().int().positive().optional(),
   openingStock: z.number().int().nonnegative().default(0),
+  /** The opening stock's batch, for an item with a batch. */
+  openingBatch: batchInputSchema.nullable().optional(),
   minStockAlert: z.number().int().nonnegative().optional(),
   hsnCode: hsCodeSchema.optional(),
   /** Sales tax type; null = the shop's default type. */
@@ -74,6 +79,8 @@ export const updateItemSchema = z.object({
   packs: z.array(itemPackSchema).max(10).optional(),
   /** A service (no stock, no packs, no low-stock alert); left out = unchanged (new items: a product). */
   isService: z.boolean().optional(),
+  /** Stock kept by batch and expiry (while the shop tracks batches); left out = unchanged. */
+  hasBatch: z.boolean().optional(),
   salePrice: z.number().nonnegative("Sale price can't be negative"),
   purchasePrice: z.number().nonnegative().optional(),
   wholesalePrice: z.number().nonnegative().optional(),

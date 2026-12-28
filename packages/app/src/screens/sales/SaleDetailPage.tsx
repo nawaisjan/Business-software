@@ -9,7 +9,7 @@ import { CELL, EXTRA, useItemDetails, useLineColumns } from "../../components/Bi
 import { BILL_PAGE, BillSummary, BillTotals } from "../../components/BillTotals";
 import { SaleNotices } from "../../components/DocumentDrawers";
 import { MoreMenu, PageHeader, type MoreMenuItem } from "../../components/PageHeader";
-import { billDateLine, LineDiscount } from "../../components/BillParts";
+import { billDateLine, LineBatches, LineDiscount } from "../../components/BillParts";
 import { billFromSale, type Bill } from "../../lib/bill";
 import { formatDateLabel } from "../../lib/date-range";
 import { useCan } from "../../lib/use-can";
@@ -226,12 +226,16 @@ function SoldLines({ sale, lines }: { sale: SaleDetail; lines: Bill["lines"] }) 
   const details = useItemDetails(!isPhone && (columns.code || columns.category));
   const anyDiscount = lines.some((l) => l.discount);
   const detailOf = (i: number) => (sale.lines[i]!.lineName ? undefined : details.get(sale.lines[i]!.itemId));
-  const description = (line: Bill["lines"][number]) =>
-    line.description && (
-      <span dir="auto" className="block break-words text-caption text-neutral-500">
-        {line.description}
-      </span>
-    );
+  const description = (line: Bill["lines"][number]) => (
+    <>
+      {line.description && (
+        <span dir="auto" className="block break-words text-caption text-neutral-500">
+          {line.description}
+        </span>
+      )}
+      <LineBatches line={line} t={t} className="text-neutral-500" />
+    </>
+  );
 
   if (isPhone)
     return (

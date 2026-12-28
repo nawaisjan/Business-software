@@ -11,7 +11,7 @@ import {
 } from "@business-suite/db";
 import { formatMoney, toPaisa } from "@business-suite/types";
 import { createSaleReturnSchema, type CreateSaleReturnInput } from "../validation/sale-return.schema";
-import { recordStockMovement } from "../costing/stock-cost";
+import { recordStockBack } from "../inventory/batches";
 import { nextDocumentNumber } from "../numbering/next-document-number";
 import { getReturnableSale } from "./get-returnable-sale";
 import { lineShare } from "./line-share";
@@ -199,7 +199,7 @@ export async function createSaleReturn(
       if (restock) {
         // Back on the shelf at the cost it left with (the purchase path blends it into the
         // average); unknown cost → current average, recorded so profit can reverse it.
-        const movement = await recordStockMovement(tx, {
+        const movement = await recordStockBack(tx, {
           businessId: ctx.businessId,
           warehouseId: ctx.warehouseId,
           itemId: line.itemId,
@@ -208,6 +208,8 @@ export async function createSaleReturn(
           refType: "sale_return",
           refId: saleReturn.id,
           knownValue: line.costTotal ?? undefined,
+          // Back into the batches it was sold from.
+          saleId: input.saleId ?? null,
         });
         costTotal = line.costTotal ?? (movement.valueDelta || null);
         restockedValue += movement.valueDelta;

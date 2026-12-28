@@ -72,5 +72,7 @@
   "fbrWaiting": "FBR number: waiting",
   "fbrQr": "FBR QR code",
   "fbrMark": "FBR Digital Invoicing",
-  "fbrInvoiceNo": "FBR Invoice No."
+  "fbrInvoiceNo": "FBR Invoice No.",
+  "batchLine": "Batch {{batch}} · Exp {{expiry}}",
+  "batchLineNoExpiry": "Batch {{batch}}"
 }

@@ -190,6 +190,9 @@ import type {
   FbrReadiness,
   FbrBills,
   FbrBillProblem,
+  ItemBatchStock,
+  ItemBatches,
+  UpdateBatchInput,
 } from "@business-suite/core";
 import type {
   Category,
@@ -294,6 +297,9 @@ export function createApi(invoke: Invoke) {
     getItemLedger: (itemId: string): Promise<ItemLedgerRow[]> => call("itemsGetLedger", itemId),
     /** Every item's active packs (Carton = 12), for bill lines and scanning. */
     listItemPacks: (): Promise<ItemPack[]> => call("itemsPacks"),
+    /** An item's batches with their stock, and its stock without a batch (plans/research/batches-and-expiry.md). */
+    listItemBatches: (input: { itemId: string; branchId?: string | null }): Promise<ItemBatches> => call("itemsBatches", input),
+    updateBatch: (input: UpdateBatchInput): Promise<ItemBatchStock> => call("itemsUpdateBatch", input),
     /** Which branches sell the item, and at what price (plans/research/branches.md, B2). */
     getItemBranches: (itemId: string): Promise<ItemBranches | null> => call("itemsBranches", itemId),
     setItemBranch: (input: SetItemBranchInput): Promise<ItemBranch> => call("itemsSetBranch", input),

@@ -6,6 +6,7 @@ import { branches } from "./branches";
 import { warehouses } from "./warehouses";
 import { parties } from "./parties";
 import { items } from "./items";
+import { itemBatches } from "./item-batches";
 import { users } from "./users";
 import { PAYMENT_STATUSES, TAX_KINDS } from "@business-suite/types";
 
@@ -48,6 +49,8 @@ export const purchaseItems = mysqlTable("purchase_items", {
   itemId: foreignId("item_id")
     .notNull()
     .references(() => items.id),
+  /** The batch bought (items with a batch, plans/research/batches-and-expiry.md); NULL: none. */
+  batchId: foreignId("batch_id").references(() => itemBatches.id),
   /** A note on this line ("Red, batch 12"), shown under the item's name. */
   description: varchar("description", { length: 255 }),
   /** Place on the bill (0, 1, 2…): lines always show in the order they were entered, on any database. */

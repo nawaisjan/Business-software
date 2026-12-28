@@ -1,4 +1,5 @@
 import { recordStockMovement } from "../costing/stock-cost";
+import { batchFor, checkBatchOf, itemsNeedingBatch } from "./batches";
 import { withTransaction } from "../lib/db";
 import { postStockAdjustment } from "../books/stock-adjustment";
 import { markSoldAt } from "./item-branches";
@@ -21,6 +22,11 @@ export async function adjustItemStock(db: DbClient, ctx: AdjustItemStockContext,
   const id = crypto.randomUUID();
 
   return withTransaction(db, async (tx) => {
+    const needed = await itemsNeedingBatch(tx, ctx.businessId, [input.itemId]);
+    const batchId =
+      input.direction === "in"
+        ? await batchFor(tx, ctx.businessId, input.itemId, needed, input.batch)
+        : await checkBatchOf(tx, ctx.businessId, input.itemId, needed, input.batchId);
     const { entry } = await recordStockMovement(tx, {
       id,
       businessId: ctx.businessId,
@@ -33,6 +39,7 @@ export async function adjustItemStock(db: DbClient, ctx: AdjustItemStockContext,
       adjustmentReason: input.reason,
       note: input.note || null,
       createdAt: input.date,
+      batchId,
     });
     await postStockAdjustment(tx, ctx.businessId, entry, input.date);
     if (input.remadeFromId) await markRemade(tx, ctx.businessId, "stock_adjustment", input.remadeFromId, entry.id);

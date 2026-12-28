@@ -2,6 +2,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { linePack } from "../inventory/item-packings";
 import { purchases, purchaseItems, items, ledgerEvents, accountLedger, type DbClient } from "@business-suite/db";
 import { recordStockMovement } from "../costing/stock-cost";
+import { batchFor, itemsNeedingBatch } from "../inventory/batches";
 import { markSoldAt } from "../inventory/item-branches";
 import { resolveAccount, resolveWarehouse } from "../lib/owned";
 import { toPaisa } from "@business-suite/types";
@@ -119,10 +120,17 @@ export async function createPurchase(db: DbClient, ctx: CreatePurchaseContext, r
       input.items.map((l) => l.itemId),
     );
     let costCorrection = 0;
+    const needBatch = await itemsNeedingBatch(
+      tx,
+      ctx.businessId,
+      input.items.map((l) => l.itemId),
+    );
     for (const [position, line] of input.items.entries()) {
       const lineTotals = totals.lines[position]!;
+      const batchId = await batchFor(tx, ctx.businessId, line.itemId, needBatch, line.batch);
       await tx.insert(purchaseItems).values({
         purchaseId: purchase.id,
+        batchId,
         position,
         itemId: line.itemId,
         description: line.description || null,
@@ -150,6 +158,7 @@ export async function createPurchase(db: DbClient, ctx: CreatePurchaseContext, r
         refType: "purchase",
         refId: purchase.id,
         knownValue: stockValue,
+        batchId,
       });
       // Arriving into negative or unvalued stock restarts the average, so the stock value
       // moves by more or less than the bill: the gap corrects the cost of goods already sold.

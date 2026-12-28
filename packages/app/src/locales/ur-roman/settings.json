@@ -353,7 +353,11 @@
       "stopSaleBelowZero": "Stop sale when stock would go below zero",
       "stopSaleBelowZeroHint": "A bill can't sell more than the warehouse has. Services are never stopped. Off: selling into minus is allowed.",
       "on": "Sales can no longer go below zero stock",
-      "off": "Sales may go below zero stock again"
+      "off": "Sales may go below zero stock again",
+      "trackBatches": "Track batch and expiry",
+      "trackBatchesHint": "For medicines and food. Mark an item as \"Has batch\", then type its batch and expiry date when you buy it.",
+      "batchesOn": "Batch and expiry is on",
+      "batchesOff": "Batch and expiry is off"
     },
     "fbrUnit": "FBR unit",
     "fbrUnitHint": "The unit name FBR uses, like KG. Leave blank for pieces (Numbers, pieces, units)."

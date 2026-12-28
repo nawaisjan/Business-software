@@ -61,6 +61,8 @@ export const CHANNEL_PERMISSIONS: Record<ChannelName, ChannelAccess> = {
   itemsGetLedger: "items.view",
   itemsStockMoves: "items.view",
   itemsPacks: "authenticated",
+  itemsBatches: "items.view",
+  itemsUpdateBatch: "items.manage",
   itemsBranches: "items.view",
   itemsSetBranch: "items.manage", // a Branch Manager: their own branch only
   itemsSetAllBranches: "items.manage", // all-branch users only

@@ -47,6 +47,7 @@ export async function updateItem(db: DbClient, ctx: UpdateItemContext, itemId: s
         minWholesaleQty: input.minWholesaleQty,
         minStockAlert: isService ? null : input.minStockAlert,
         isService,
+        ...((input.hasBatch !== undefined || isService) && { hasBatch: !isService && !!input.hasBatch }),
         taxTypeId: input.taxTypeId,
         ...(input.hsnCode !== undefined && { hsnCode: input.hsnCode }),
       })

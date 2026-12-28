@@ -118,6 +118,7 @@ export async function reverseDocument(
       reason: doc.stockReason,
       ...reversalOf(businessId, entry.id),
       adjustmentReason: entry.adjustmentReason,
+      batchId: entry.batchId,
     });
   }
 

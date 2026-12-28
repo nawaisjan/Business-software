@@ -48,6 +48,8 @@ export const items = sqliteTable("items", {
   posFavourite: integer("pos_favourite", { mode: "boolean" }).notNull().default(false),
   /** Sold at every branch, new ones included, unless a branch says otherwise (item_branches). */
   allBranches: integer("all_branches", { mode: "boolean" }).notNull().default(true),
+  /** Stock kept by batch and expiry (medicines), while the shop tracks batches (plans/research/batches-and-expiry.md). */
+  hasBatch: integer("has_batch", { mode: "boolean" }).notNull().default(false),
   /**
    * Deleted by the owner (Items → Delete): hidden from lists, the till, scanning and pickers, kept for
    * old bills and history. Never a real delete (synced rows are never deleted); Restore clears it.

@@ -6,6 +6,7 @@ import { businessContactLines, usePrintBusiness } from "../lib/use-print-busines
 import { useDeviceSettings } from "../lib/device-settings";
 import { useBillDesign, type Bill } from "../lib/bill";
 import {
+  LineBatches,
   BillAdvanceTaxRow,
   BillChargesRow,
   BillDueLine,
@@ -148,6 +149,7 @@ export const ReceiptView = React.forwardRef<
                 {line.description}
               </p>
             )}
+            <LineBatches line={line} t={t} />
             {/* Too long for one line (a pack at a big price): the amount drops below, the numbers never break. */}
             <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-caption">
               <span dir="ltr" className="whitespace-nowrap tabular-nums">

@@ -142,7 +142,8 @@
       "overview": "Overview",
       "sales": "Sales",
       "purchases": "Purchases",
-      "stock": "Stock history"
+      "stock": "Stock history",
+      "batches": "Batches"
     },
     "alerts": {
       "noPrice": "No selling price yet. This item will sell for Rs 0.",
@@ -373,5 +374,34 @@
   "missingHs": {
     "showing_one": "{{count}} item has no HS code. Open it to add one, or tick items and use Bulk edit.",
     "showing_other": "{{count}} items have no HS code. Open each to add one, or tick items and use Bulk edit."
+  },
+  "batch": {
+    "number": "Batch number",
+    "numberPlaceholder": "Like PN2411",
+    "expiry": "Expiry month",
+    "expiryPlaceholder": "MM/YY",
+    "expiryBad": "Type the month like 08/27",
+    "hasBatch": "Has batch and expiry",
+    "hasBatchHint": "Type the batch and expiry from the box when you buy it.",
+    "noBatch": "No batch",
+    "title": "Batches",
+    "expiryColumn": "Expiry",
+    "stockColumn": "In stock",
+    "noExpiry": "No expiry",
+    "expired": "Expired",
+    "soon": "Expires soon",
+    "stopped": "Not for sale",
+    "none": "No batches yet",
+    "noneHint": "Batches show here when you buy this item with its batch and expiry.",
+    "noBatchHint": "Stock from before batches were turned on.",
+    "edit": "Edit batch",
+    "stop": "Stop selling this batch",
+    "stopHint": "For a recall, or stock you will return. Its stock stays.",
+    "saved": "Batch saved",
+    "pick": "Batch",
+    "pickPlaceholder": "Choose the batch",
+    "pickRequired": "Choose the batch",
+    "left": "{{qty}} left",
+    "numberRequired": "Type the batch number"
   }
 }

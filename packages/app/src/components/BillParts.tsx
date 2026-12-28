@@ -3,7 +3,7 @@ import type { TFunction } from "i18next";
 import { cn, QrCode } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
 import { balanceLabel, billTaxSummaryOf, billTime, useBillDesign, type Bill } from "../lib/bill";
-import { amountInWords } from "@business-suite/core/client";
+import { amountInWords, formatExpiry } from "@business-suite/core/client";
 import { formatDateLabel } from "../lib/date-range";
 import { Barcode } from "./Barcode";
 
@@ -260,6 +260,17 @@ export function LineDiscount({ line, t, className }: { line: Bill["lines"][numbe
       {t("discount")} <Money paisa={line.discount} negative />
     </span>
   );
+}
+
+/** The batch and expiry of each batch a medicine left from ("Batch PN2411 · Exp 08/2027"). */
+export function LineBatches({ line, t, className }: { line: Bill["lines"][number]; t: TFunction; className?: string }) {
+  return line.batches?.map((b) => (
+    <span key={b.batchNo} dir="ltr" className={cn("block text-caption", className)}>
+      {b.expiresOn == null
+        ? t("bill:batchLineNoExpiry", { batch: b.batchNo })
+        : t("bill:batchLine", { batch: b.batchNo, expiry: formatExpiry(b.expiresOn) })}
+    </span>
+  ));
 }
 
 /** The total in words ("Rupees Two Thousand Only"), on A4 bills in English or Roman Urdu. */

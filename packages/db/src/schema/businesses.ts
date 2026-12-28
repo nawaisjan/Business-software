@@ -69,6 +69,8 @@ export const businesses = sqliteTable("businesses", {
   billLineDiscount: integer("bill_line_discount", { mode: "boolean" }).notNull().default(false),
   /** Refuse a sale that would take an item's stock below zero in that warehouse. Off by default (selling into minus is allowed). */
   stopSaleBelowZero: integer("stop_sale_below_zero", { mode: "boolean" }).notNull().default(false),
+  /** Items marked "Has batch" keep stock by batch and expiry (pharmacies; plans/research/batches-and-expiry.md). Off by default. */
+  trackBatches: integer("track_batches", { mode: "boolean" }).notNull().default(false),
   // Sales tax (plans/research/sales-tax.md). Off: nothing about tax shows anywhere.
   salesTaxEnabled: integer("sales_tax_enabled", { mode: "boolean" }).notNull().default(false),
   /** On: shelf prices already include the tax (as printed on packs); off: tax is added on top. */

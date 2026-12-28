@@ -41,7 +41,12 @@ export const AUTH_PATHS = {
   links: "/auth/links",
   linkCheck: "/auth/links/check",
   linkApprove: "/auth/links/approve",
+  /** The shop's computers whose app is older than a version: names, for "Update these computers first". */
+  oldTills: "/auth/old-tills",
 } as const;
+
+/** The first desktop version that knows batches and expiry: a shop turns them on only when all its tills have it. */
+export const BATCHES_APP_VERSION = "0.9.0";
 
 /**
  * A phone as a wireless scanner for a till (plans/research/camera-scanning.md, step 2). The till

@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import {
   purchaseReturns,
   purchaseReturnItems,
+  purchaseItems,
   items,
   parties,
   ledgerEvents,
@@ -11,7 +12,7 @@ import {
 } from "@business-suite/db";
 import { formatMoney, toPaisa } from "@business-suite/types";
 import { createPurchaseReturnSchema, type CreatePurchaseReturnInput } from "../validation/purchase-return.schema";
-import { recordStockMovement } from "../costing/stock-cost";
+import { recordStockOut } from "../inventory/batches";
 import { stockAt } from "../inventory/service-items";
 import { nextDocumentNumber } from "../numbering/next-document-number";
 import { getReturnablePurchase } from "./get-returnable-purchase";
@@ -160,7 +161,12 @@ export async function createPurchaseReturn(
       });
       // Leaves at the purchase rate (ERPNext rule): takes back exactly what it added in value
       // (the purchase left the claimable tax out of the stock's cost, so this does too).
-      await recordStockMovement(tx, {
+      // Goes back from the batch it was bought in (expired or not: that is what goes back to the
+      // supplier); without a bill, from the batch that expires first.
+      const [bought] = line.purchaseItemId
+        ? await tx.select({ batchId: purchaseItems.batchId }).from(purchaseItems).where(eq(purchaseItems.id, line.purchaseItemId))
+        : [];
+      await recordStockOut(tx, {
         businessId: ctx.businessId,
         warehouseId,
         itemId: line.itemId,
@@ -169,6 +175,9 @@ export async function createPurchaseReturn(
         refType: "purchase_return",
         refId: purchaseReturn.id,
         knownValue: line.amount - line.tax,
+        at: input.date,
+        chosenBatchId: bought ? bought.batchId : undefined,
+        anyBatch: true,
       });
     }
 

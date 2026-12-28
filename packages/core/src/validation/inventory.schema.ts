@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { deleteReasonSchema } from "./delete.schema";
+import { batchInputSchema } from "./batch.schema";
 import { STOCK_ADJUSTMENT_REASONS, STOCK_ADJUSTMENT_REASONS_BY_DIRECTION, type StockLedgerReason } from "@business-suite/types";
 
 /** A stock transfer (inventory/stock-transfers.ts): one or more items from one place to another. */
@@ -92,6 +93,10 @@ export const adjustItemStockSchema = z
     date: z.number().int().positive(),
     /** "Bring back": the deleted stock in/out this one is made again from. */
     remadeFromId: z.string().min(1).optional(),
+    /** Stock in of an item with a batch: the batch, as on the box. */
+    batch: batchInputSchema.nullable().optional(),
+    /** Stock out of an item with a batch: which batch it comes from. */
+    batchId: z.string().min(1).nullable().optional(),
   })
   .refine((input) => STOCK_ADJUSTMENT_REASONS_BY_DIRECTION[input.direction].includes(input.reason), {
     message: "This reason doesn't fit that direction",

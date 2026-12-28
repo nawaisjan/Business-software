@@ -14,7 +14,7 @@ import type { StockAdjustmentReason } from "@business-suite/types";
 import { insertRow, updateRow, withTransaction, type Db } from "../lib/db";
 import { fixedId } from "../lib/fixed-id";
 import { nextDocumentNumber } from "../numbering/next-document-number";
-import { recordStockMovement } from "../costing/stock-cost";
+import { batchPartsOut, recordStockOut } from "./batches";
 import { postJournal } from "../books/post-journal";
 import { postStockAdjustment } from "../books/stock-adjustment";
 import { PermissionDeniedError } from "../users/permissions";
@@ -132,11 +132,31 @@ async function move(
   back = false,
 ) {
   for (const line of lines.filter((l) => l.qty > 0)) {
-    const id = (way: "out" | "in") =>
-      back ? { id: fixedId("transfer-back", t.businessId, `${t.id}:${line.itemId}:${way}:${line.qty}`) } : {};
-    const row = { businessId: t.businessId, itemId: line.itemId, refType: REF, refId: t.id, note, createdAt: date };
-    await insertRow(tx, stockLedger, { ...id("out"), ...row, warehouseId: from, changeQty: -line.qty, reason: "transfer_out" });
-    await insertRow(tx, stockLedger, { ...id("in"), ...row, warehouseId: to, changeQty: line.qty, reason: "transfer_in" });
+    // Batches travel with the stock: each batch's part leaves one place and arrives at the other.
+    const parts = await batchPartsOut(tx, {
+      businessId: t.businessId,
+      warehouseId: from,
+      itemId: line.itemId,
+      qty: line.qty,
+      at: date,
+      anyBatch: true,
+    });
+    for (const part of parts) {
+      // Rows without a batch keep their old fixed ids, so older tills taking the same stock back agree.
+      const key = `${t.id}:${line.itemId}:%s:${part.qty}${part.batchId ? `:${part.batchId}` : ""}`;
+      const id = (way: "out" | "in") => (back ? { id: fixedId("transfer-back", t.businessId, key.replace("%s", way)) } : {});
+      const row = {
+        businessId: t.businessId,
+        itemId: line.itemId,
+        batchId: part.batchId,
+        refType: REF,
+        refId: t.id,
+        note,
+        createdAt: date,
+      };
+      await insertRow(tx, stockLedger, { ...id("out"), ...row, warehouseId: from, changeQty: -part.qty, reason: "transfer_out" });
+      await insertRow(tx, stockLedger, { ...id("in"), ...row, warehouseId: to, changeQty: part.qty, reason: "transfer_in" });
+    }
   }
 }
 
@@ -151,7 +171,7 @@ async function writeOff(
   note: string | null,
 ) {
   for (const line of lines.filter((l) => l.qty > 0)) {
-    const { entry } = await recordStockMovement(tx, {
+    const { entries } = await recordStockOut(tx, {
       businessId: t.businessId,
       warehouseId: place,
       itemId: line.itemId,
@@ -162,8 +182,10 @@ async function writeOff(
       refId: t.id,
       note,
       createdAt: date,
+      at: date,
+      anyBatch: true,
     });
-    await postStockAdjustment(tx, t.businessId, entry, date);
+    for (const entry of entries) await postStockAdjustment(tx, t.businessId, entry, date);
   }
 }
 
@@ -425,8 +447,10 @@ async function undoWriteOff(
   date: number,
   note: string,
 ) {
-  const [written] = await tx
+  // Back into the batches it was written off from, at the value it was written off at.
+  const written = await tx
     .select({
+      batchId: stockLedger.batchId,
       qty: sql<number>`COALESCE(SUM(${stockLedger.changeQty}), 0)`.mapWith(Number),
       value: sql<number>`COALESCE(SUM(${stockLedger.valueDelta}), 0)`.mapWith(Number),
     })
@@ -439,26 +463,39 @@ async function undoWriteOff(
         eq(stockLedger.itemId, itemId),
         eq(stockLedger.adjustmentReason, reason),
       ),
-    );
-  const entry = await insertRow(tx, stockLedger, {
-    businessId: t.businessId,
-    warehouseId: place,
-    itemId,
-    changeQty: qty,
-    valueDelta: written?.qty ? Math.round((written.value * qty) / written.qty) : 0,
-    reason: "manual_adjustment",
-    adjustmentReason: reason,
-    refType: REF,
-    refId: t.id,
-    note,
-    createdAt: date,
-  });
+    )
+    .groupBy(stockLedger.batchId);
+  if (!written.length) written.push({ batchId: null, qty: 0, value: 0 });
+  const rowIds: string[] = [];
+  let left = qty;
+  for (const [i, w] of written.entries()) {
+    const last = i === written.length - 1;
+    const take = last ? left : Math.min(left, Math.max(0, -w.qty));
+    if (take <= 0) continue;
+    left -= take;
+    const entry = await insertRow(tx, stockLedger, {
+      businessId: t.businessId,
+      warehouseId: place,
+      itemId,
+      batchId: w.batchId,
+      changeQty: take,
+      valueDelta: w.qty ? Math.round((w.value * take) / w.qty) : 0,
+      reason: "manual_adjustment",
+      adjustmentReason: reason,
+      refType: REF,
+      refId: t.id,
+      note,
+      createdAt: date,
+    });
+    rowIds.push(entry.id);
+  }
+  if (!rowIds.length) return;
   await postJournal(tx, {
     businessId: t.businessId,
     date,
     refType: "adjustment",
-    refId: entry.id,
-    fromLedgers: [{ rowIds: [entry.id] }],
+    refId: rowIds[0]!,
+    fromLedgers: [{ rowIds }],
     // Off the loss it was booked as, not a gain.
     balanceTo: "stock_loss",
   });

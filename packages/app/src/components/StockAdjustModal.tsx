@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Controller, useForm, type DefaultValues } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Modal, Button, Select, Input, cn, useToast } from "@business-suite/ui";
-import type { AdjustItemStockInput } from "@business-suite/core/client";
+import { formatExpiry, type AdjustItemStockInput, type BatchInput } from "@business-suite/core/client";
 import { now, STOCK_ADJUSTMENT_REASONS_BY_DIRECTION, type StockAdjustmentReason } from "@business-suite/types";
 import { ItemPicker, type PickedItem } from "./ItemPicker";
 import { numberField } from "../lib/form-number";
@@ -11,18 +11,27 @@ import { useErrorToast } from "../lib/use-error-toast";
 import { useUndoAction } from "../lib/use-undo-action";
 import { invalidateBusinessData } from "../lib/invalidate";
 import { RemakingBanner } from "./DeletedView";
+import { BatchFields } from "./BatchFields";
 
 interface StockAdjustFormValues {
   warehouseId: string;
   qty: number;
   reason: StockAdjustmentReason | "";
   note: string;
+  /** Stock in of a batch item: the batch from the box. */
+  batch?: BatchInput;
+  /** Stock out of a batch item: the batch it leaves from ("" not chosen yet; NO_BATCH its stock without one). */
+  batchId: string;
 }
+
+/** Stock out from the item's stock without a batch. */
+const NO_BATCH = "no-batch";
 
 const EMPTY_FORM: DefaultValues<StockAdjustFormValues> = {
   warehouseId: "",
   reason: "",
   note: "",
+  batchId: "",
 };
 
 /**
@@ -104,6 +113,27 @@ export function StockAdjustModal({
     reset(EMPTY_FORM);
   }
 
+  // Batch and expiry (plans/research/batches-and-expiry.md): stock in takes the box's batch, stock out picks one.
+  const { data: batchInfo } = useQuery({
+    queryKey: ["items", "batches", itemId],
+    queryFn: () => window.api.listItemBatches({ itemId: itemId! }),
+    enabled: open && !!itemId,
+  });
+  const needsBatch = batchInfo?.needsBatch ?? false;
+  const batchOptions = [
+    ...(batchInfo?.batches ?? [])
+      .filter((b) => b.qty !== 0)
+      .map((b) => ({
+        value: b.id,
+        label: [b.batchNo, b.expiresOn != null && formatExpiry(b.expiresOn), t("items:batch.left", { qty: b.qty })]
+          .filter(Boolean)
+          .join(" · "),
+      })),
+    ...(batchInfo && batchInfo.noBatchQty !== 0
+      ? [{ value: NO_BATCH, label: `${t("items:batch.noBatch")} · ${t("items:batch.left", { qty: batchInfo.noBatchQty })}` }]
+      : []),
+  ];
+
   // Smart default (plan §5.10): most shops have one warehouse, so pre-pick the first.
   const selectedWarehouse = watch("warehouseId");
   React.useEffect(() => {
@@ -124,9 +154,11 @@ export function StockAdjustModal({
     onError: (e) => showError(e),
   });
 
-  function submit(values: StockAdjustFormValues) {
+  function submit({ batch, batchId, ...values }: StockAdjustFormValues) {
     mutation.mutate({
       ...values,
+      ...(needsBatch && direction === "in" && { batch }),
+      ...(needsBatch && direction === "out" && { batchId: batchId === NO_BATCH ? null : batchId }),
       note: values.note.trim() || undefined,
       itemId: itemId!,
       direction,
@@ -207,6 +239,34 @@ export function StockAdjustModal({
               />
             )}
           />
+          {needsBatch && direction === "in" && (
+            <Controller
+              control={control}
+              name="batch"
+              rules={{ validate: (b) => !!b?.batchNo.trim() || t("items:batch.numberRequired") }}
+              render={({ field, fieldState }) => (
+                <BatchFields value={field.value} onChange={field.onChange} errors={{ batchNo: fieldState.error?.message }} />
+              )}
+            />
+          )}
+          {needsBatch && direction === "out" && (
+            <Controller
+              control={control}
+              name="batchId"
+              rules={{ required: t("items:batch.pickRequired") }}
+              render={({ field, fieldState }) => (
+                <Select
+                  label={t("items:batch.pick")}
+                  required
+                  placeholder={t("items:batch.pickPlaceholder")}
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  error={fieldState.error?.message}
+                  options={batchOptions}
+                />
+              )}
+            />
+          )}
           <Input
             label={t("items:transfer.qty")}
             type="number"

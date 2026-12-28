@@ -74,6 +74,9 @@ import {
   type TransferView,
   adjustItemStock,
   getItemLedger,
+  listItemBatches,
+  updateBatch,
+  type UpdateBatchInput,
   listItemList,
   saveItemListEntry,
   archiveItemListEntry,
@@ -463,6 +466,11 @@ export interface ServiceOptions {
   fbr?: FbrServices;
   /** "Forgot PIN" with our help, on a shop's own computer; the web proves the owner with their password instead. */
   pinHelp?: PinHelpDesk;
+  /**
+   * The shop's tills whose app is too old for batches (names). The server knows them; a till asks the
+   * server while the shop is online. None when nobody can tell (a shop that was never online).
+   */
+  oldTillsForBatches?: (businessId: string) => Promise<string[]>;
 }
 
 /** What this computer keeps while an owner waits for our code (a local file, never synced). */
@@ -1070,6 +1078,36 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>, 
     },
 
     itemsPacks: async (s) => listItemPacks(db, requireContext(s).business.id),
+
+    itemsBatches: async (s, input: { itemId: string; branchId?: string | null }) =>
+      listItemBatches(db, {
+        businessId: requireContext(s).business.id,
+        itemId: input.itemId,
+        branchId: viewBranch(s, input.branchId),
+      }),
+
+    itemsUpdateBatch: async (s, input: UpdateBatchInput) => {
+      const businessId = requireContext(s).business.id;
+      const { before, after } = await updateBatch(db, businessId, input);
+      const fields = (b: typeof before) => ({
+        batchNo: b.batchNo,
+        expiresOn: b.expiresOn,
+        manufacturedOn: b.manufacturedOn,
+        stopped: !!b.stoppedAt,
+      });
+      await audit(s, {
+        action: "items.updateBatch",
+        entityType: "item",
+        entityId: after.itemId,
+        summary:
+          !!before.stoppedAt !== !!after.stoppedAt
+            ? `${after.stoppedAt ? "Stopped" : "Allowed"} selling batch ${after.batchNo}`
+            : `Changed batch ${before.batchNo}`,
+        details: { batchId: after.id, before: fields(before), after: fields(after) },
+      });
+      const { batches } = await listItemBatches(db, { businessId, itemId: after.itemId });
+      return batches.find((b) => b.id === after.id)!;
+    },
 
     itemsStockMoves: async (s, input: ListStockMovesInput) => listStockMoves(db, requireContext(s).business.id, input),
 
@@ -1953,15 +1991,25 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>, 
 
     settingsUpdateStock: async (s, input: UpdateStockSettingsInput) => {
       const activeCtx = requireContext(s);
-      const before = activeCtx.business.stopSaleBelowZero;
+      const before = { stopSaleBelowZero: activeCtx.business.stopSaleBelowZero, trackBatches: activeCtx.business.trackBatches };
+      if (input.trackBatches && !before.trackBatches) {
+        // An older till can't take batches from sync: every till must have the new app first.
+        const old = (await options.oldTillsForBatches?.(activeCtx.business.id)) ?? [];
+        if (old.length) throw new Error(`Update the app on these computers first: ${old.join(", ")}.`);
+      }
       const business = await updateStockSettings(db, activeCtx.business.id, input);
       s.context = { ...activeCtx, business };
+      const after = { stopSaleBelowZero: business.stopSaleBelowZero, trackBatches: business.trackBatches };
+      const turned = (on: boolean, what: string) => `Turned ${on ? "on" : "off"}: ${what}`;
       await audit(s, {
         action: "settings.update",
         entityType: "business",
         entityId: business.id,
-        summary: business.stopSaleBelowZero ? "Turned on: stop sale below zero stock" : "Turned off: stop sale below zero stock",
-        details: { before: { stopSaleBelowZero: before }, after: { stopSaleBelowZero: business.stopSaleBelowZero } },
+        summary:
+          after.trackBatches !== before.trackBatches
+            ? turned(after.trackBatches, "batch and expiry")
+            : turned(after.stopSaleBelowZero, "stop sale below zero stock"),
+        details: { before, after },
       });
       return business;
     },

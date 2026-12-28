@@ -34,6 +34,8 @@ export interface Bill {
     name: string;
     /** The line's own note, under its name. */
     description?: string | null;
+    /** The batches a medicine left from, under its name. */
+    batches?: { batchNo: string; expiresOn: number | null }[];
     qty: number;
     unit?: string | null;
     unitPrice: number;
@@ -100,6 +102,7 @@ export function billFromSale(sale: SaleDetail, options: { duplicate?: boolean; c
     lines: sale.lines.map((l) => ({
       name: l.itemName,
       description: l.description,
+      batches: l.batches,
       // Sold in packs: "2 Carton × Rs 1,200" (the line keeps base units and the price per base unit).
       qty: l.qty / l.unitFactor,
       unit: l.unitName,

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { discountFields } from "./discount";
 import { lineDescriptionSchema } from "./line-description";
+import { batchInputSchema } from "./batch.schema";
 
 const purchaseLineItemSchema = z.object({
   itemId: z.string().min(1),
@@ -9,6 +10,8 @@ const purchaseLineItemSchema = z.object({
   /** The pack it was entered in (qty is still in base units); none = the base unit. */
   packingId: z.string().min(1).optional(),
   description: lineDescriptionSchema,
+  /** The batch bought, for an item with a batch (plans/research/batches-and-expiry.md). */
+  batch: batchInputSchema.nullable().optional(),
   /** On this line alone, before the bill discount. */
   ...discountFields,
 });

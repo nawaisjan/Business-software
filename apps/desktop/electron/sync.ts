@@ -451,6 +451,12 @@ export function createSync(db: DbClient, hooks: SyncHooks) {
       return post<ShopStanding>(AUTH_PATHS.standing, {}, bearer(connection.token));
     },
 
+    /** The shop's tills too old for batches; none on a computer that works on its own. */
+    async oldTillsForBatches(): Promise<string[]> {
+      if (!connection || connection.joiningDeviceId || state === "removed") return [];
+      return post<string[]>(AUTH_PATHS.oldTills, {}, bearer(connection.token));
+    },
+
     /** A phone as this till's wireless scanner: the server relays its codes (apps/server/src/phone-scanner.ts). */
     startPhoneScanner(): Promise<ScannerSession> {
       return post<ScannerSession>(SCANNER_PATHS.start, {}, onlineAuth());

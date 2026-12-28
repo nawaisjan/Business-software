@@ -49,6 +49,8 @@ export const API_CHANNELS = {
   itemsGetLedger: "items:get-ledger",
   itemsStockMoves: "items:stock-moves",
   itemsPacks: "items:packs",
+  itemsBatches: "items:batches",
+  itemsUpdateBatch: "items:update-batch",
   itemsBranches: "items:branches",
   itemsSetBranch: "items:set-branch",
   itemsSetAllBranches: "items:set-all-branches",

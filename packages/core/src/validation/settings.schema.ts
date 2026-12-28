@@ -43,8 +43,12 @@ export const updateBillSettingsSchema = z.object({
 export type UpdateBillSettingsInput = z.infer<typeof updateBillSettingsSchema>;
 
 /** Settings → Items: how selling treats stock. */
-export const updateStockSettingsSchema = z.object({
-  stopSaleBelowZero: z.boolean(),
-});
+/** Only the switches sent change. */
+export const updateStockSettingsSchema = z
+  .object({
+    stopSaleBelowZero: z.boolean().optional(),
+    trackBatches: z.boolean().optional(),
+  })
+  .refine((v) => v.stopSaleBelowZero !== undefined || v.trackBatches !== undefined, "Nothing to change.");
 
 export type UpdateStockSettingsInput = z.infer<typeof updateStockSettingsSchema>;

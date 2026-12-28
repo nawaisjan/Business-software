@@ -3,6 +3,7 @@ import { id, createdAt, foreignId } from "./_helpers";
 import { businesses } from "./businesses";
 import { warehouses } from "./warehouses";
 import { items } from "./items";
+import { itemBatches } from "./item-batches";
 import { STOCK_ADJUSTMENT_REASONS, STOCK_LEDGER_REASONS } from "@business-suite/types";
 
 /**
@@ -38,6 +39,8 @@ export const stockLedger = sqliteTable(
      * SUM(valueDelta) across all its rows and warehouses; its average cost is that value ÷
      * SUM(changeQty). Written only by packages/core/src/costing — see that module. */
     valueDelta: integer("value_delta").notNull().default(0),
+    /** The batch this stock went into or came out of (plans/research/batches-and-expiry.md); NULL: no batch. */
+    batchId: foreignId("batch_id").references(() => itemBatches.id),
     createdAt: createdAt(),
   },
   (t) => ({

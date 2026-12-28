@@ -5,7 +5,7 @@ import { toPaisa } from "@business-suite/types";
 import { createSaleSchema, type CreateSaleInput } from "../validation/sale.schema";
 import { calculateInvoiceTotals, discountInPaisa, pricedPerPack } from "./calculate-totals";
 import { nextDocumentNumber } from "../numbering/next-document-number";
-import { recordStockMovement } from "../costing/stock-cost";
+import { recordStockOut } from "../inventory/batches";
 import { settleSalePayment } from "./settle-sale-payment";
 import { resolveWarehouse } from "../lib/owned";
 import { withTransaction, insertRow, type Db } from "../lib/db";
@@ -150,7 +150,7 @@ export async function createSaleInTx(tx: Db, ctx: CreateSaleContext, rawInput: C
     // A service has no stock: nothing leaves the shelf and it costs nothing (the whole line is income).
     const movement = services.has(line.itemId)
       ? { valueDelta: 0, unitCost: 0, costTotal: 0 }
-      : await recordStockMovement(tx, {
+      : await recordStockOut(tx, {
           businessId: ctx.businessId,
           warehouseId,
           itemId: line.itemId,
@@ -158,6 +158,8 @@ export async function createSaleInTx(tx: Db, ctx: CreateSaleContext, rawInput: C
           reason: "sale",
           refType: "sale",
           refId: sale.id,
+          // A medicine leaves from the batch that expires first; an expired one is never sold.
+          at: input.date,
         });
     cogs -= movement.valueDelta;
 

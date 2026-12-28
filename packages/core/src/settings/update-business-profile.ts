@@ -69,14 +69,17 @@ export async function updateBillSettings(
   return toBusinessProfile(business);
 }
 
-/** Settings → Items: whether a sale may take stock below zero (one setting for every till). */
+/** Settings → Items: whether a sale may take stock below zero, and batch and expiry (one setting for every till). */
 export async function updateStockSettings(
   db: DbClient,
   businessId: string,
   rawInput: UpdateStockSettingsInput,
 ): Promise<BusinessProfile> {
   const input = updateStockSettingsSchema.parse(rawInput);
-  const business = await updateRow(db, businesses, businessId, { stopSaleBelowZero: input.stopSaleBelowZero });
+  const business = await updateRow(db, businesses, businessId, {
+    ...(input.stopSaleBelowZero !== undefined && { stopSaleBelowZero: input.stopSaleBelowZero }),
+    ...(input.trackBatches !== undefined && { trackBatches: input.trackBatches }),
+  });
   if (!business) throw new Error("Business not found");
   return toBusinessProfile(business);
 }

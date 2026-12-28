@@ -60,6 +60,13 @@ Last checked against the code: 2026-12-22 (main at `a4b7347`, plus the wrong-dat
   - transfers between branches (`stock-transfers.ts`): sent, received, returned and written-off amounts, and `settleTransfer` / `undoWriteOff` for the same transfer received on two devices;
   - stock value in the books (`books/stock-adjustment.ts`) and reports (`reports/get-stock-summary.ts`, `get-item-ledger.ts`);
   - cashiers never get purchase prices (`withoutCosts` in the service).
+- **Batch and expiry** (`../plans/research/batches-and-expiry.md`): on when the shop has `businesses.track_batches` and the item `items.has_batch`.
+  - **Code:** `inventory/batches.ts` (`itemsNeedingBatch`, `batchFor` for stock coming in, `checkBatchOf` for stock going out, `listItemBatches`, `updateBatch`), `inventory/expiry.ts` (the month as printed, "expires soon"); screens `components/BatchFields.tsx`, `screens/item-detail/ItemBatches.tsx`.
+  - **Data:** `item_batches` (editable) holds number and expiry; `stock_ledger.batch_id` and `purchase_items.batch_id` point to it. A batch's stock is the sum of its ledger rows; rows without one are the item's "No batch" stock. Costing stays one average per item.
+  - **Same batch on two tills:** a new batch's id is fixed from item, number (any case) and expiry, so two offline tills make one row.
+  - **Stock going out picks batches** (`batchPartsOut`, `recordStockOut`): earliest expiry first, then "No batch" stock. A sale never takes an expired or stopped batch and refuses when only such stock is left (expiry is checked against the bill date); transfers, write-offs and supplier returns may take any batch (a supplier return takes the batch of its purchase line). A customer return goes back into the batches its bill sold from (`recordStockBack`). One row per batch; a line's cost is the sum. Bills show each batch (`getSaleDetail` lines `batches`, `LineBatches` in `BillParts.tsx`).
+  - **Old tills:** a till that doesn't know `item_batches` stops on it, so the switch turns on only when every till runs `BATCHES_APP_VERSION` or later (`apps/server/src/old-tills.ts`; a till asks the server at `/auth/old-tills`).
+  - **If you write stock rows for a batch item:** stock going out goes through `recordStockOut` (it picks the batches and refuses expired stock on a sale); carry `batchId`, and copy it on every reversal (void, undo, delete).
 
 ### Khata (parties, payments, cheques)
 - **Screens:** `PartiesScreen.tsx` + `screens/parties/`, `PartiesImportScreen.tsx`, `ChequesScreen.tsx`, `components/PartyCreditPanel.tsx`, `PaymentReminder.tsx`.
@@ -131,7 +138,8 @@ Last checked against the code: 2026-12-22 (main at `a4b7347`, plus the wrong-dat
 | A table or column | the `db-change` skill: both migrations, `sync-tables.ts`, the MariaDB schema test, and whether old tills (older app versions) still sync |
 | Anything two offline devices can both do (void, edit, clear, receive, close a month) | the `sync-change` skill and `same-work.ts`: does it need a `noteSameEdit` / `noteSameRow` case and a settle step? |
 | A ledger (`stock_ledger`, `ledger_events`, `account_ledger`, journal) | append-only: corrections are reversal rows; balances, reports and the books all read the sums |
-| Stock writes | `recordStockMovement` only; `stock_totals` and item value follow by themselves; transfers |
+| Stock writes | `recordStockMovement` only; `stock_totals` and item value follow by themselves; transfers; `batchId` on batch items and on their reversals |
+| A new synced table | old tills stop on a table they don't know: gate the feature on every till's app version (`apps/server/src/old-tills.ts`) |
 | A document's total or tax | the screen, printout, PDF, FBR payload, books entry and reports all agree |
 | Voiding or editing a document | its books entry is reversed, it leaves reports, khata bill matching, sale details history |
 | A new API call | `channels.ts`, `permissions.ts`, the service handler, `client.ts`, `audit()` if sensitive; it runs on both desktop and web |

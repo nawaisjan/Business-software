@@ -15,6 +15,8 @@ export * from "./invoice/calculate-totals";
 export * from "./lib/amount-in-words";
 export * from "./validation/party.schema";
 export * from "./validation/item.schema";
+export * from "./validation/batch.schema";
+export * from "./inventory/expiry";
 export * from "./validation/sale.schema";
 export * from "./validation/delete.schema";
 export * from "./validation/purchase.schema";

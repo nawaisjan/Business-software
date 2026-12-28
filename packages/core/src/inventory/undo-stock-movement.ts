@@ -58,6 +58,7 @@ export async function undoStockMovement(
           ...reversalOf(ctx.businessId, entry.id),
           // The same reason, so the books reverse the same account.
           adjustmentReason: entry.adjustmentReason,
+          batchId: entry.batchId,
         }),
       );
     }

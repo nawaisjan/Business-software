@@ -20,6 +20,7 @@ export const SYNC_TABLES = {
   tax_types: "editable",
   items: "editable",
   item_packings: "editable",
+  item_batches: "editable",
   item_branches: "editable",
   parties: "editable",
   cheques: "editable",

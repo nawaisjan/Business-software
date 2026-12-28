@@ -61,6 +61,8 @@ interface LineProps<L extends BillLine> {
   priceLocked?: string;
   /** The ⓘ cost tip shown beside the name (Sale only, when switched on). */
   costTip?: React.ReactNode;
+  /** More boxes for this line, under its name (a purchase line's batch and expiry). */
+  below?: React.ReactNode;
 }
 
 /**
@@ -183,6 +185,7 @@ function LinesTable<L extends BillLine>({
                 labels,
                 priceLocked,
                 costTip,
+                below,
               },
               i,
             ) => {
@@ -200,6 +203,7 @@ function LinesTable<L extends BillLine>({
                       {costTip && <span className="inline-flex shrink-0">{costTip}</span>}
                     </span>
                     <DescriptionInput line={line} on={columns.description} onChange={onDescription} />
+                    {below && <div className="mt-1">{below}</div>}
                   </td>
                   {columns.code && (
                     <td className={cn(CELL, EXTRA, "truncate tabular-nums text-neutral-600")} title={detail?.code ?? undefined}>
@@ -420,6 +424,7 @@ function LineCard<L extends BillLine>({
   labels,
   priceLocked,
   costTip,
+  below,
   showDescription,
   onDiscount,
   showDiscount,
@@ -489,6 +494,7 @@ function LineCard<L extends BillLine>({
         onChange={onDescription}
         className="ms-0 h-11 rounded-xl border-neutral-300 px-3 text-[16px]"
       />
+      {below}
     </div>
   );
 }

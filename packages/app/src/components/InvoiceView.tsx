@@ -5,6 +5,7 @@ import { billTaxSummaryOf, useBillDesign, type Bill } from "../lib/bill";
 import { usePrintBusiness } from "../lib/use-print-business";
 import { DocumentHeader, PaymentDetailsBlock } from "./DocumentHeader";
 import {
+  LineBatches,
   BillAdvanceTaxRow,
   BillAmountInWords,
   BillChargesRow,
@@ -160,6 +161,7 @@ export function InvoiceView({ bill, preview }: { bill: Bill; /** On screen only:
                     {line.description}
                   </span>
                 )}
+                <LineBatches line={line} t={t} className="text-neutral-500" />
                 <LineDiscount line={line} t={t} className="text-neutral-500" />
                 {taxed && line.hsCode && (
                   <span dir="ltr" className="block text-neutral-500 [overflow-wrap:normal]">

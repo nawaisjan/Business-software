@@ -21,9 +21,11 @@ import {
   AUTH_ERROR_CODES,
   AUTH_PATHS,
   SCANNER_PATHS,
+  BATCHES_APP_VERSION,
   SESSION_HEADER,
   type ChannelName,
 } from "@business-suite/api";
+import { oldTills } from "./old-tills";
 import { createService, type PlatformHandlers, type Session } from "@business-suite/api/service";
 import {
   SYNC_PATHS,
@@ -186,7 +188,10 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
   const { db } = options;
   const webUrl = (options.webUrl ?? "http://localhost:5180").replace(/\/+$/, "");
   const app = Fastify({ logger: options.logger ?? false, trustProxy: options.trustProxy ?? false, bodyLimit: 10 * 1024 * 1024 });
-  const service = createService<FastifyRequest>(db as unknown as Db, SERVER_PLATFORM, { fbr: options.fbr });
+  const service = createService<FastifyRequest>(db as unknown as Db, SERVER_PLATFORM, {
+    fbr: options.fbr,
+    oldTillsForBatches: (businessId) => oldTills(db, businessId, BATCHES_APP_VERSION),
+  });
 
   await app.register(rateLimit, { global: false });
   app.setErrorHandler((error, request, reply) => sendError(reply, request, error));
@@ -255,6 +260,7 @@ export async function buildServer(options: ServerOptions): Promise<FastifyInstan
     return { ok: true };
   });
   app.post(AUTH_PATHS.standing, async (request) => readStanding(db, (await anyCaller(request)).businessId));
+  app.post(AUTH_PATHS.oldTills, async (request) => oldTills(db, (await caller(request)).businessId, BATCHES_APP_VERSION));
   app.post(AUTH_PATHS.contact, { config: authLimit }, async () => ({ whatsApp: (await readSettings(db)).whatsApp }));
   app.post<{ Body: { token?: unknown } }>(AUTH_PATHS.passwordLink, { config: authLimit }, async (request) =>
     readPasswordLink(db, request.body?.token),

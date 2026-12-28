@@ -3,13 +3,14 @@ import { useQuery } from "@tanstack/react-query";
 import type { UseFormReturn } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Plus, Sparkles } from "lucide-react";
-import { Button, Input, Modal, Select, cn } from "@business-suite/ui";
-import type { UpdateItemInput } from "@business-suite/core/client";
+import { Button, Checkbox, Input, Modal, Select, cn } from "@business-suite/ui";
+import type { BatchInput, UpdateItemInput } from "@business-suite/core/client";
 import { formatMoney } from "@business-suite/types";
 import { CreatableSelect } from "./CreatableSelect";
 import { CameraScanButton } from "./CameraScanner";
 import { ToggleGroup } from "./ToggleGroup";
 import { ItemPacksField } from "./ItemPacksField";
+import { BatchFields } from "./BatchFields";
 import { HsCodeField } from "./FbrFields";
 import { categoryPath, pickerOptions, useAddListEntry, useItemList } from "../lib/item-lists";
 import { numberField } from "../lib/form-number";
@@ -26,9 +27,10 @@ export async function pickItemPhoto(): Promise<string | null> {
 /** The picker's "use the shop's default" choice (stored as no tax type). */
 const DEFAULT_TAX = "default";
 
-/** Fields shared by Add item and Edit item; opening stock exists only when adding. */
+/** Fields shared by Add item and Edit item; opening stock (and its batch) exists only when adding. */
 export type ItemFormValues = UpdateItemInput & {
   openingStock?: number;
+  openingBatch?: BatchInput | null;
 };
 
 /** A titled part of the form (Price, Stock), split from the one above by a hairline. */
@@ -105,6 +107,14 @@ export function ItemFormModal({
     enabled: open && salesTax,
   });
   const defaultTaxType = taxTypes.find((tt) => tt.isDefault);
+  // Batch and expiry (plans/research/batches-and-expiry.md): only in shops that track them.
+  const trackBatches = status?.business.trackBatches ?? false;
+  const hasBatch = trackBatches && (watch("hasBatch") ?? false);
+  const openingStock = watch("openingStock");
+  const needsOpeningBatch = !!withOpeningStock && hasBatch && typeof openingStock === "number" && openingStock > 0;
+  React.useEffect(() => {
+    if (!needsOpeningBatch) setValue("openingBatch", undefined);
+  }, [needsOpeningBatch, setValue]);
 
   const unitId = watch("unitId");
   // A service (repair, stitching, delivery) has no stock: no packs, opening stock or low-stock alert.
@@ -363,6 +373,18 @@ export function ItemFormModal({
                   hint={t("items:form.minStockAlertHint")}
                 />
               </div>
+              {trackBatches && (
+                <Checkbox label={t("items:batch.hasBatch")} hint={t("items:batch.hasBatchHint")} {...register("hasBatch")} />
+              )}
+              {needsOpeningBatch && (
+                <BatchFields
+                  value={watch("openingBatch")}
+                  onChange={(batch) =>
+                    setValue("openingBatch", batch, { shouldDirty: true, shouldValidate: !!errors.openingBatch })
+                  }
+                  errors={{ batchNo: errors.openingBatch?.batchNo?.message, expiresOn: errors.openingBatch?.expiresOn?.message }}
+                />
+              )}
               {unitId && <ItemPacksField form={form} units={units} baseUnitId={unitId} onCreateUnit={addUnit} />}
             </Section>
           </div>

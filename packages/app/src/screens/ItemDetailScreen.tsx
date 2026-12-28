@@ -52,6 +52,7 @@ import { MoreMenu, tabClass } from "../components/PageHeader";
 import { DateRangeButton } from "../components/ListToolbar";
 import { DeleteItemsDialog } from "../components/ItemBulkDialogs";
 import { ItemOverview, itemCost } from "./item-detail/ItemOverview";
+import { ItemBatches } from "./item-detail/ItemBatches";
 import { ItemBills, billTotals, useItemBills } from "./item-detail/ItemBills";
 
 function ItemLedgerTable({ rows }: { rows: ItemLedgerRow[] }) {
@@ -124,6 +125,7 @@ function EditItemModal({ open, item, onClose }: { open: boolean; item: ItemWithS
       taxTypeId: item.taxTypeId,
       hsnCode: item.hsnCode ?? "",
       isService: item.isService,
+      hasBatch: item.hasBatch,
     },
   });
 
@@ -202,7 +204,7 @@ function useItemPhoto(itemId: string) {
   };
 }
 
-type ItemTab = "overview" | "sales" | "purchases" | "stock";
+type ItemTab = "overview" | "sales" | "purchases" | "stock" | "batches";
 
 const STATUS_PILL = {
   ok: "bg-success-50 text-success-700",
@@ -385,6 +387,7 @@ function ItemDetail({ item }: { item: ItemWithStock }) {
       !item.isService && { value: "purchases" as const, label: t("detail.tabs.purchases") },
     // A service never moves stock: no stock history.
     !item.isService && { value: "stock" as const, label: t("detail.tabs.stock") },
+    !item.isService && item.hasBatch && { value: "batches" as const, label: t("detail.tabs.batches") },
   ].filter((tab): tab is { value: ItemTab; label: string } => !!tab);
   const tab = tabs.find((x) => x.value === params.get("tab"))?.value ?? "overview";
   // Replace, so Back leaves the item instead of walking back through its tabs.
@@ -516,6 +519,7 @@ function ItemDetail({ item }: { item: ItemWithStock }) {
         {tab === "sales" && <ItemBills itemId={item.id} side="sold" range={range} unit={unit} />}
         {tab === "purchases" && <ItemBills itemId={item.id} side="bought" range={range} unit={unit} />}
         {tab === "stock" && <ItemLedgerSection itemId={item.id} />}
+        {tab === "batches" && <ItemBatches itemId={item.id} unit={unit} canEdit={canManageItems} />}
       </div>
 
       <StockAdjustModal open={stockAdjustOpen} itemId={item.id} itemName={item.name} onClose={() => setStockAdjustOpen(false)} />

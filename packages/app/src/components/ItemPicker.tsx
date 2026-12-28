@@ -26,6 +26,8 @@ export interface PickedItem {
   packs: LinePack[];
   /** Sales tax type; null = the shop's default. */
   taxTypeId: string | null;
+  /** Its stock is kept per batch and expiry (when the shop tracks them). */
+  hasBatch: boolean;
   /** Paisa per base unit for the owner's profit line: average cost, else purchase price; null when unknown or hidden (cashiers). */
   cost: number | null;
   /** The pack whose barcode was scanned (a carton scan adds a carton); unset = the base unit. */
@@ -43,6 +45,7 @@ export function toPickedItem(
     averageCost?: number | null;
     unitId: string | null;
     taxTypeId?: string | null;
+    hasBatch?: boolean;
   },
   units: { id: string; name: string }[],
   packs: ItemPack[],
@@ -58,6 +61,7 @@ export function toPickedItem(
     unitName,
     packs: linePacksOf(item.id, unitName, packs),
     taxTypeId: item.taxTypeId ?? null,
+    hasBatch: item.hasBatch ?? false,
     cost: item.averageCost ?? item.purchasePrice ?? null,
   };
 }

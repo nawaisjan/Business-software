@@ -78,6 +78,7 @@ export async function voidStockAdjustment(
       reason: "adjustment_void",
       ...reversalOf(ctx.businessId, row.entry.id),
       adjustmentReason: row.entry.adjustmentReason,
+      batchId: row.entry.batchId,
       createdAt: at,
     });
     await reverseJournal(tx, { businessId: ctx.businessId, date: "original", refTypes: ["adjustment"], refId: row.entry.id });

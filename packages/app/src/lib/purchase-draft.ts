@@ -1,4 +1,5 @@
 import { toRupees } from "@business-suite/types";
+import type { BatchInput } from "@business-suite/core/client";
 import type { PickedItem } from "../components/ItemPicker";
 import type { PickedParty } from "../components/PartyPicker";
 import type { BillChargesValue } from "../components/BillFields";
@@ -19,6 +20,9 @@ export interface PurchaseLine extends PackedLine {
   unitName: string | null;
   /** The item's sales tax type (null = the shop's default; lines from before: unknown, the default). */
   taxTypeId?: string | null;
+  /** The item is kept per batch: the line needs the batch and expiry from the box (when the shop tracks them). */
+  hasBatch?: boolean;
+  batch?: BatchInput;
 }
 
 /** A new purchase line for a picked item, at its purchase price: qty in its base unit, or in the scanned pack. */
@@ -35,6 +39,7 @@ export function newPurchaseLine(item: PickedItem, qty = 1): PurchaseLine {
     packs: item.packs,
     packingId: null,
     taxTypeId: item.taxTypeId,
+    hasBatch: item.hasBatch,
   };
   return item.packingId ? withPack(line, item.packingId) : line;
 }
@@ -94,6 +99,7 @@ export async function loadPurchasePrefill(purchaseId: string): Promise<PurchaseP
         packs,
         packingId: pack?.packingId ?? null,
         taxTypeId: current?.taxTypeId ?? null,
+        hasBatch: current?.hasBatch ?? false,
       };
     }),
   };

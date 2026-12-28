@@ -12,6 +12,8 @@ import {
   accounts,
   accountLedger,
   ledgerEvents,
+  itemBatches,
+  stockLedger,
   type DbClient,
 } from "@business-suite/db";
 
@@ -43,6 +45,8 @@ export interface SaleDetailLine {
   amount: number | null;
   /** The item's HS code, printed on a tax invoice. */
   hsCode: string | null;
+  /** The batches the item left from (a medicine), soonest expiry first; printed under its name. */
+  batches: { batchNo: string; expiresOn: number | null }[];
 }
 
 export interface SaleDetail {
@@ -190,7 +194,7 @@ export async function getSaleDetail(db: DbClient, input: GetSaleDetailInput): Pr
 
   if (!sale) return null;
 
-  const lines = await db
+  const soldLines = await db
     .select({
       itemId: saleItems.itemId,
       itemName: sql<string>`COALESCE(${saleItems.lineName}, ${items.name})`,
@@ -214,6 +218,18 @@ export async function getSaleDetail(db: DbClient, input: GetSaleDetailInput): Pr
     .innerJoin(items, eq(items.id, saleItems.itemId))
     .where(eq(saleItems.saleId, input.saleId))
     .orderBy(asc(saleItems.position));
+  const sold = await db
+    .selectDistinct({ itemId: stockLedger.itemId, batchNo: itemBatches.batchNo, expiresOn: itemBatches.expiresOn })
+    .from(stockLedger)
+    .innerJoin(itemBatches, eq(itemBatches.id, stockLedger.batchId))
+    .where(
+      and(eq(stockLedger.businessId, input.businessId), eq(stockLedger.refType, "sale"), eq(stockLedger.refId, input.saleId)),
+    );
+  sold.sort((a, b) => (a.expiresOn ?? Infinity) - (b.expiresOn ?? Infinity));
+  const lines = soldLines.map((line) => ({
+    ...line,
+    batches: sold.filter((b) => b.itemId === line.itemId).map(({ batchNo, expiresOn }) => ({ batchNo, expiresOn })),
+  }));
 
   const payments = await db
     .select({

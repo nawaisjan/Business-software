@@ -91,6 +91,7 @@ export async function voidSaleInTx(tx: Db, ctx: VoidSaleContext, saleId: string,
       valueDelta: -entry.valueDelta,
       reason: "sale_void",
       ...reversalOf(ctx.businessId, entry.id),
+      batchId: entry.batchId,
     });
   }
 

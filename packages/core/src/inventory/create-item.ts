@@ -1,6 +1,7 @@
 import { items, type DbClient } from "@business-suite/db";
 import { toPaisa } from "@business-suite/types";
 import { createItemSchema, type CreateItemInput } from "../validation/item.schema";
+import { batchFor, itemsNeedingBatch } from "./batches";
 import { recordStockMovement } from "../costing/stock-cost";
 import { withTransaction, insertRow } from "../lib/db";
 import { postOpeningBalance } from "../books/post-journal";
@@ -43,6 +44,7 @@ export async function createItem(db: DbClient, ctx: CreateItemContext, rawInput:
       openingStock: input.openingStock,
       minStockAlert: isService ? null : input.minStockAlert,
       isService,
+      hasBatch: !isService && (input.hasBatch ?? false),
       hsnCode: input.hsnCode,
       taxTypeId: input.taxTypeId ?? null,
     });
@@ -54,6 +56,7 @@ export async function createItem(db: DbClient, ctx: CreateItemContext, rawInput:
 
     if (input.openingStock !== 0) {
       // Valued at the purchase price entered on the form (cost unknown if none).
+      const needed = await itemsNeedingBatch(tx, ctx.businessId, [item.id]);
       await recordStockMovement(tx, {
         businessId: ctx.businessId,
         warehouseId: ctx.warehouseId,
@@ -62,6 +65,7 @@ export async function createItem(db: DbClient, ctx: CreateItemContext, rawInput:
         reason: "opening_stock",
         refType: "item",
         refId: item.id,
+        batchId: await batchFor(tx, ctx.businessId, item.id, needed, input.openingBatch),
       });
       await postOpeningBalance(tx, { businessId: ctx.businessId, refType: "item", refId: item.id });
     }

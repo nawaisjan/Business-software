@@ -195,6 +195,7 @@ export const API_CHANNELS = {
   reportsPartyStatement: "reports:party-statement",
   reportsAgeing: "reports:ageing",
   reportsStockSummary: "reports:stock-summary",
+  reportsExpiry: "reports:expiry",
   reportsReorder: "reports:reorder",
   reportsProfit: "reports:profit",
   reportsPartyItems: "reports:party-items",

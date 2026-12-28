@@ -64,6 +64,7 @@ import { PartyStatementScreen } from "./screens/reports/PartyStatementScreen";
 import { StatementScreen } from "./screens/parties/StatementScreen";
 import { ChequesScreen } from "./screens/ChequesScreen";
 import { StockSummaryScreen } from "./screens/reports/StockSummaryScreen";
+import { ExpiryScreen } from "./screens/reports/ExpiryScreen";
 import { BarcodeGeneratorScreen } from "./screens/BarcodeGeneratorScreen";
 import { BulkImportScreen } from "./screens/BulkImportScreen";
 import { PartiesImportScreen } from "./screens/PartiesImportScreen";
@@ -637,6 +638,14 @@ export function App({ devTools = false }: { devTools?: boolean }) {
             element={
               <RequirePermission permission="reports.view">
                 <StockSummaryScreen />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/reports/expiry"
+            element={
+              <RequirePermission permission="reports.view">
+                <ExpiryScreen />
               </RequirePermission>
             }
           />

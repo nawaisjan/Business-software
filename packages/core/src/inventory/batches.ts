@@ -367,3 +367,36 @@ async function recordParts(
   if (parts.length > 1) unitCost = costTotal === null || qty === 0 ? null : Math.round(costTotal / qty);
   return { valueDelta, unitCost, costTotal, entries };
 }
+
+/**
+ * Stock that can't be sold, by item: what is left in expired batches, or in batches stopped from selling.
+ * Counted at the branch's places when one is given; empty when the shop doesn't track batches.
+ */
+export async function unsellableStock(
+  db: DbClient,
+  input: { businessId: string; branchId?: string | null; asOf?: number },
+): Promise<Map<string, number>> {
+  const [shop] = await db.select({ on: businesses.trackBatches }).from(businesses).where(eq(businesses.id, input.businessId));
+  if (!shop?.on) return new Map();
+  // Good through the whole day of its expiry month's last day (expiry.ts).
+  const expiredBefore = (input.asOf ?? now()) - 86_400_000;
+  const here = input.branchId
+    ? sql`${stockLedger.warehouseId} IN (SELECT ${warehouses.id} FROM ${warehouses} WHERE ${warehouses.branchId} = ${input.branchId})`
+    : undefined;
+  const rows = await db
+    .select({ itemId: stockLedger.itemId, qty: sql<number>`SUM(${stockLedger.changeQty})`.mapWith(Number) })
+    .from(stockLedger)
+    .innerJoin(itemBatches, eq(itemBatches.id, stockLedger.batchId))
+    .where(
+      and(
+        eq(stockLedger.businessId, input.businessId),
+        sql`(${itemBatches.stoppedAt} IS NOT NULL OR ${itemBatches.expiresOn} <= ${expiredBefore})`,
+        here,
+      ),
+    )
+    .groupBy(stockLedger.itemId, itemBatches.id)
+    .having(sql`SUM(${stockLedger.changeQty}) > 0`);
+  const out = new Map<string, number>();
+  for (const r of rows) out.set(r.itemId, (out.get(r.itemId) ?? 0) + r.qty);
+  return out;
+}

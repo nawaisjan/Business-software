@@ -5,6 +5,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   ArrowRight,
   Bell,
+  CalendarClock,
   CircleCheck,
   Clock,
   DatabaseBackup,
@@ -97,6 +98,18 @@ export function useAlertItems(): { items: AlertItem[]; loading: boolean } {
       to: canReports ? "/items/reorder" : "/items",
       icon: PackageX,
       text: t("lowStock", { count: a.lowStock.count, out: a.lowStock.out }),
+    });
+  if (a?.expiry)
+    items.push({
+      key: "expiry",
+      to: "/reports/expiry",
+      icon: CalendarClock,
+      text: [
+        a.expiry.expired > 0 && t("expired", { count: a.expiry.expired }),
+        a.expiry.soon > 0 && t("expiringSoon", { count: a.expiry.soon }),
+      ]
+        .filter(Boolean)
+        .join(" · "),
     });
   if (a?.fbr)
     items.push({

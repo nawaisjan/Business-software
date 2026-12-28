@@ -282,6 +282,15 @@ const PAGES: StaticEntry[] = [
     keywords: ["report", "inventory value"],
   },
   {
+    id: "expiry",
+    labelKey: "expiry.title",
+    ns: "reports",
+    icon: FileText,
+    to: "/reports/expiry",
+    permission: "reports.view",
+    keywords: ["report", "batch", "medicine", "expired"],
+  },
+  {
     id: "settings",
     labelKey: "settings",
     ns: "nav",

@@ -7,23 +7,13 @@ import { now } from "@business-suite/types";
 import { batchInputSchema, expiryState, formatExpiry, type BatchInput } from "@business-suite/core/client";
 import type { ItemBatchStock } from "@business-suite/core";
 import { QueryView } from "../../components/QueryStates";
-import { BatchFields } from "../../components/BatchFields";
+import { BatchFields, BatchTag } from "../../components/BatchFields";
 import { useErrorToast } from "../../lib/use-error-toast";
 
 /** The "No batch" row: stock from before the shop tracked batches. */
 const NO_BATCH = "no-batch";
 type Row = ItemBatchStock | { id: typeof NO_BATCH; qty: number };
 const isBatch = (r: Row): r is ItemBatchStock => r.id !== NO_BATCH;
-
-const TAG = {
-  expired: "bg-danger-50 text-danger-700",
-  soon: "bg-warning-50 text-warning-800",
-  stopped: "bg-neutral-100 text-neutral-700",
-} as const;
-
-function Tag({ tone, children }: { tone: keyof typeof TAG; children: React.ReactNode }) {
-  return <span className={cn("rounded-full px-2 py-0.5 text-caption font-medium", TAG[tone])}>{children}</span>;
-}
 
 /** An item's Batches tab (plans/research/batches-and-expiry.md): stock per batch, earliest expiry first. */
 export function ItemBatches({ itemId, unit, canEdit }: { itemId: string; unit: string; canEdit: boolean }) {
@@ -76,8 +66,10 @@ export function ItemBatches({ itemId, unit, canEdit }: { itemId: string; unit: s
                         <span dir="ltr" className="tabular-nums">
                           {r.expiresOn != null ? formatExpiry(r.expiresOn) : t("items:batch.noExpiry")}
                         </span>
-                        {(state === "expired" || state === "soon") && <Tag tone={state}>{t(`items:batch.${state}`)}</Tag>}
-                        {r.stoppedAt != null && <Tag tone="stopped">{t("items:batch.stopped")}</Tag>}
+                        {(state === "expired" || state === "soon") && (
+                          <BatchTag tone={state}>{t(`items:batch.${state}`)}</BatchTag>
+                        )}
+                        {r.stoppedAt != null && <BatchTag tone="stopped">{t("items:batch.stopped")}</BatchTag>}
                       </span>
                     );
                   },

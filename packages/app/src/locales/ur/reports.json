@@ -26,6 +26,9 @@
     },
     "reorder": {
       "description": "Items running low or out, what to order and from whom."
+    },
+    "expiry": {
+      "description": "Medicines that have expired or expire soon, by batch."
     }
   },
   "shell": {
@@ -309,5 +312,25 @@
     "noBillsHint": "It may have changed since the list loaded. Refresh the report."
   },
   "staffLeft": "{{name}} (left)",
-  "staffUnknown": "Not recorded"
+  "staffUnknown": "Not recorded",
+  "expiry": {
+    "title": "Expiry report",
+    "window": "Show",
+    "windows": {
+      "expired": "Expired",
+      "30": "Within 30 days",
+      "60": "Within 60 days",
+      "90": "Within 90 days"
+    },
+    "expiredCount_one": "{{count}} batch expired",
+    "expiredCount_other": "{{count}} batches expired",
+    "soonCount_one": "{{count}} batch expires soon",
+    "soonCount_other": "{{count}} batches expire soon",
+    "item": "Medicine",
+    "supplier": "Bought from",
+    "value": "Value",
+    "state": "Status",
+    "emptyTitle": "Nothing expires soon",
+    "emptyDescription": "No stock in this time has expired or is about to expire."
+  }
 }

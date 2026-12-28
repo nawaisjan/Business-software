@@ -25,6 +25,10 @@ const DAY = 24 * 60 * 60 * 1000;
 /** Stock expiring within this many days is shown as "Expires soon". */
 export const EXPIRY_WARNING_DAYS = 90;
 
+/** How far ahead the expiry report looks: expired only, or expiring within 30, 60 or 90 days. */
+export const EXPIRY_WINDOWS = ["expired", "30", "60", "90"] as const;
+export type ExpiryWindow = (typeof EXPIRY_WINDOWS)[number];
+
 /** Where an expiry date stands at `at` (now()): good through its whole last day. null when there is none. */
 export function expiryState(expiresOn: number | null, at: number): "expired" | "soon" | "ok" | null {
   if (expiresOn == null) return null;

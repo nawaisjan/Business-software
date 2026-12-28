@@ -4,11 +4,14 @@ import { branchesDiffer } from "./item-branches";
 import { searchItemIds } from "../search/full-text";
 import { byRank } from "../search/rank";
 import { customItemId } from "./custom-item";
+import { unsellableStock } from "./batches";
 
 export interface ItemWithStock extends Omit<Item, "image"> {
   /** Whether the item has a picture (fetched on its own with getItemImage). */
   hasImage: boolean;
   currentStock: number;
+  /** Of currentStock, what can't be sold: in expired batches or batches stopped from selling. */
+  cantSell: number;
   /** Weighted average cost per unit (paisa, rounded), or null when there's no valid average
    * (no stock, or stock never valued). A cost — stripped by withoutCosts for cashiers. */
   averageCost: number | null;
@@ -118,6 +121,7 @@ export async function listItemsWithStock(db: DbClient, input: ListItemsWithStock
       elsewhere.set(h.itemId, [...(elsewhere.get(h.itemId) ?? []), { branchName: h.branchName, qty: Number(h.qty) }]);
   }
 
+  const cantSell = await unsellableStock(db, { businessId: input.businessId, branchId });
   const ordered = matchIds ? byRank(rows, matchIds, (r) => r.item.id) : rows;
   return ordered.map((r) => {
     const currentStock = Number(r.currentStock);
@@ -128,6 +132,7 @@ export async function listItemsWithStock(db: DbClient, input: ListItemsWithStock
       salePrice: r.branchPrice != null ? Number(r.branchPrice) : r.item.salePrice,
       hasImage: Number(r.hasImage) === 1,
       currentStock,
+      cantSell: cantSell.get(r.item.id) ?? 0,
       ...(branchId
         ? { averageCost: whole.averageCost, stockValue: currentStock > 0 ? Math.round(currentStock * unit) : 0 }
         : whole),

@@ -33,7 +33,8 @@
     "out": "Out of stock",
     "low": "Low: {{count}}",
     "inStock": "{{count}} in stock",
-    "elsewhere": "{{count}} in {{branch}}"
+    "elsewhere": "{{count}} in {{branch}}",
+    "expired": "Expired"
   },
   "pin": "Pin {{name}} to Favourites",
   "unpin": "Unpin {{name}} from Favourites",
@@ -187,5 +188,6 @@
     "paused": "Scanner paused",
     "pausedHint": "The till keeps the bill. Start again when you have more items.",
     "scanAgain": "Scan again"
-  }
+  },
+  "expiredItem": "{{name}} has expired. It can't be sold."
 }

@@ -308,13 +308,15 @@ function MoreSentinel({ onSeen }: { onSeen: () => void }) {
 /** How much stock this branch has, in words, and how loudly to say it. */
 function useStockText(item: ItemWithStock) {
   const { t } = useTranslation("pos");
-  const status = stockStatus(item.currentStock, item.minStockAlert);
+  // Expired or stopped batches can't be sold: they don't count here.
+  const sellable = item.currentStock - item.cantSell;
+  const status = stockStatus(sellable, item.minStockAlert);
   const label =
     status === "out"
-      ? t("stock.out")
+      ? t(item.cantSell > 0 ? "stock.expired" : "stock.out")
       : status === "low"
-        ? t("stock.low", { count: item.currentStock })
-        : t("stock.inStock", { count: item.currentStock });
+        ? t("stock.low", { count: sellable })
+        : t("stock.inStock", { count: sellable });
   return { status, label };
 }
 

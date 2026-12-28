@@ -6,6 +6,7 @@ import { countIncomingTransfers } from "../inventory/stock-transfers";
 import { updateRow } from "../lib/db";
 import { getReorderList } from "../inventory/get-reorder-list";
 import { getReceivablesAgeing } from "../reports/get-receivables-ageing";
+import { getExpiryReport } from "../reports/get-expiry-report";
 import { toBusinessProfile, type BusinessProfile } from "../onboarding/get-onboarding-status";
 import { alertSettingsSchema, ALERT_KINDS, type AlertKind, type AlertSettingsInput } from "../validation/alerts.schema";
 import { now } from "@business-suite/types";
@@ -79,6 +80,8 @@ export interface Alerts {
   deleted?: { count: number };
   /** Bills waiting for FBR over 12 hours, and bills FBR refused or didn't answer. */
   fbr?: { late: number; problems: number };
+  /** Medicines with expired stock left, and with stock expiring within 90 days. */
+  expiry?: { expired: number; soon: number };
 }
 
 /** Worked out live from the reports behind each, so an alert goes away once it is dealt with. */
@@ -115,6 +118,11 @@ export async function getAlerts(
   if (kinds.includes("fbr")) {
     const fbr = await countFbrAlerts(db, businessId, asOf);
     if (fbr.late + fbr.problems > 0) alerts.fbr = fbr;
+  }
+  if (kinds.includes("expiry")) {
+    const report = await getExpiryReport(db, { businessId, branchId, asOf });
+    const items = (state: "expired" | "soon") => new Set(report.rows.filter((r) => r.state === state).map((r) => r.itemId)).size;
+    if (report.rows.length > 0) alerts.expiry = { expired: items("expired"), soon: items("soon") };
   }
   return alerts;
 }

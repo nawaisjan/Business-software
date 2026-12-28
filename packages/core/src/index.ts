@@ -72,6 +72,7 @@ export * from "./settings/update-business-profile";
 export * from "./tax/tax-types";
 export * from "./reports/get-sale-report";
 export * from "./reports/get-day-book";
+export * from "./reports/get-expiry-report";
 export * from "./reports/get-account-statement";
 export * from "./reports/get-party-statement";
 export * from "./reports/get-stock-summary";

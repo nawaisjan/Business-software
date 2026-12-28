@@ -229,6 +229,7 @@ export const CHANNEL_PERMISSIONS: Record<ChannelName, ChannelAccess> = {
   reportsPartyStatement: "parties.view", // the khata screen's statement
   reportsAgeing: "reports.view",
   reportsStockSummary: "reports.view",
+  reportsExpiry: "reports.view",
   reportsReorder: "reports.view",
   reportsProfit: "costs.view",
   reportsPartyItems: "reports.view", // the bought side needs purchases.view, checked in the handler

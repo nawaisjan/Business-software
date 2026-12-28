@@ -204,6 +204,8 @@ import {
   type PartyItemBillsQuery,
   getSalesAnalytics,
   getStockSummary,
+  getExpiryReport,
+  type ExpiryWindow,
   listUsers,
   createUser,
   verifyUserPin,
@@ -612,6 +614,8 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>, 
         ["deleted_bills", "sales.void"],
         // Whoever may send a bill again (Reports → FBR bills).
         ["fbr", "settings.manage"],
+        // Whoever may open the expiry report.
+        ["expiry", "reports.view"],
       ];
       const kinds = allowed.filter(([k, p]) => !off.includes(k) && hasPermission(s.user?.role, p)).map(([k]) => k);
       return getAlerts(db, business.id, kinds, now(), requireContext(s).branchId, s.user?.id ?? null);
@@ -2239,6 +2243,12 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>, 
       return getPartyStatement(db, { businessId: requireContext(s).business.id, partyId, dateStart, dateEnd });
     },
 
+    reportsExpiry: async (s, input?: { window?: ExpiryWindow; branchId?: string }) =>
+      getExpiryReport(db, {
+        businessId: requireContext(s).business.id,
+        window: input?.window,
+        branchId: viewBranch(s, input?.branchId),
+      }),
     reportsStockSummary: async (s, branchId?: string) => {
       return getStockSummary(db, requireContext(s).business.id, viewBranch(s, branchId));
     },

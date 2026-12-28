@@ -136,6 +136,8 @@ import type {
   AccountStatement,
   PartyStatementResult,
   StockSummaryResult,
+  ExpiryReport,
+  ExpiryWindow,
   SafeUser,
   AuditLogRow,
   AuditLogCursor,
@@ -545,6 +547,7 @@ export function createApi(invoke: Invoke) {
       call("reportsPartyStatement", partyId, dateStart, dateEnd),
     getReceivablesAgeing: (): Promise<ReceivablesAgeing> => call("reportsAgeing"),
     getStockSummary: (branchId?: string): Promise<StockSummaryResult> => call("reportsStockSummary", branchId),
+    getExpiryReport: (input: { window?: ExpiryWindow; branchId?: string }): Promise<ExpiryReport> => call("reportsExpiry", input),
     getReorderList: (): Promise<ReorderRow[]> => call("reportsReorder"),
     getProfitReport: (dateStart: number, dateEnd: number, branchId?: string): Promise<ProfitReport> =>
       call("reportsProfit", dateStart, dateEnd, branchId),

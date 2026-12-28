@@ -124,7 +124,8 @@ export function PosCart({
     lines.map((l) => [l.rowId, linePacksOf(l.itemId, units.find((u) => u.id === l.unitId)?.name ?? null, allPacks)]),
   );
   const showUnit = [...packsOf.values()].some((p) => p.length > 1);
-  const stockOf = new Map(items?.filter((i) => !i.isService).map((i) => [i.id, i.currentStock]));
+  // What can be sold: expired or stopped batches left out.
+  const stockOf = new Map(items?.filter((i) => !i.isService).map((i) => [i.id, i.currentStock - i.cantSell]));
   const taking = new Map<string, number>();
   for (const l of lines) taking.set(l.itemId, (taking.get(l.itemId) ?? 0) + baseQty(l));
 

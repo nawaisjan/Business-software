@@ -32,6 +32,7 @@ import {
   useDebouncedValue,
   useIsPhone,
   useMediaQuery,
+  useToast,
 } from "@business-suite/ui";
 import { formatMoney, now, toPaisa, toRupees } from "@business-suite/types";
 import { billProfit, calculateInvoiceTotals, pricedPerPack, type CreateSaleInput } from "@business-suite/core/client";
@@ -82,6 +83,7 @@ const WIDE = "(min-width: 1100px)";
 export function PosScreen() {
   const { t } = useTranslation(["pos", "common"]);
   const queryClient = useQueryClient();
+  const toast = useToast();
   const searchRef = React.useRef<HTMLInputElement>(null);
   const browserRef = React.useRef<ProductBrowserHandle>(null);
   const [search, setSearch] = React.useState("");
@@ -216,9 +218,16 @@ export function PosScreen() {
   function addItem(
     item: Pick<ItemWithStock, "id" | "name" | "sku" | "salePrice" | "purchasePrice" | "taxTypeId" | "unitId"> & {
       averageCost?: number | null;
+      currentStock?: number;
+      cantSell?: number;
     },
     found?: ItemPack | null,
   ) {
+    // Only expired (or stopped) batches left: the sale would be refused, so say it now.
+    if (item.cantSell && (item.currentStock ?? 0) - item.cantSell <= 0) {
+      toast.error(t("pos:expiredItem", { name: item.name }));
+      return;
+    }
     const pack = found ? { packingId: found.id, name: found.unitName, factor: found.factor } : null;
     // Draft updaters run at once on the latest cart, so two quick scans never make two lines.
     // A scanned carton is its own line (Chai Cup · Carton ×12), apart from single pieces.

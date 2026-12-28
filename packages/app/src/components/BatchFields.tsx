@@ -63,3 +63,14 @@ export function BatchFields({
     </div>
   );
 }
+
+const TAG = {
+  expired: "bg-danger-50 text-danger-700",
+  soon: "bg-warning-50 text-warning-800",
+  stopped: "bg-neutral-100 text-neutral-700",
+} as const;
+
+/** A batch's state: "Expired", "Expires soon" or "Not for sale". */
+export function BatchTag({ tone, children }: { tone: keyof typeof TAG; children: React.ReactNode }) {
+  return <span className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-caption font-medium", TAG[tone])}>{children}</span>;
+}

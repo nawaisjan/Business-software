@@ -12,6 +12,7 @@ import {
   BarChart3,
   TrendingUp,
   PackageX,
+  CalendarClock,
   Scale,
   ArrowLeftRight,
   CircleDollarSign,
@@ -52,6 +53,8 @@ type ReportLink = {
   accountant?: boolean;
   /** Shown only while the shop is on FBR (Settings → FBR). */
   fbr?: boolean;
+  /** Shown only while the shop tracks batch and expiry (Settings → Items). */
+  batches?: boolean;
 };
 
 /** The three main statements from the books (plans/research/accounting.md step 5). */
@@ -156,6 +159,13 @@ const REPORTS: ReportLink[] = [
     labelKey: "reports:stockSummary.title",
     descriptionKey: "reports:landing.stockSummary.description",
     icon: Package,
+  },
+  {
+    to: "/reports/expiry",
+    labelKey: "reports:expiry.title",
+    descriptionKey: "reports:landing.expiry.description",
+    icon: CalendarClock,
+    batches: true,
   },
 ];
 
@@ -275,6 +285,7 @@ export function ReportsLandingScreen() {
   const salesTax = status?.business?.salesTaxEnabled ?? false;
   const accountantTools = status?.business?.accountantTools ?? false;
   const fbrOn = (status?.business?.fbrMode ?? "off") !== "off";
+  const batchesOn = status?.business?.trackBatches ?? false;
   const [search, setSearch] = React.useState("");
   // Every word typed must be in the report's name or description.
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
@@ -285,6 +296,7 @@ export function ReportsLandingScreen() {
         (!r.salesTax || salesTax) &&
         (!r.accountant || accountantTools) &&
         (!r.fbr || fbrOn) &&
+        (!r.batches || batchesOn) &&
         words.every((w) => `${t(r.labelKey)} ${t(r.descriptionKey)}`.toLowerCase().includes(w)),
     );
   const business = allowed(BUSINESS_REPORTS);

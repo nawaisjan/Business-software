@@ -173,9 +173,9 @@ function Overview({ shop, connected }: { shop: ShopDetail; connected: number }) 
           }
         />
         <Stat
-          label="Price per month"
-          value={shop.monthlyPrice ? formatMoney(shop.monthlyPrice) : "Not set"}
-          detail={shop.ownPrice ? "Own price" : shop.monthlyPrice > 0 && "Usual price"}
+          label="Price per year"
+          value={shop.yearlyPrice ? formatMoney(shop.yearlyPrice) : "Not set"}
+          detail={shop.ownPrice ? "Own price" : shop.yearlyPrice > 0 && "Usual price"}
         />
         <Stat label="Last online" value={timeAgo(shop.lastOnlineAt)} />
       </StatCard>

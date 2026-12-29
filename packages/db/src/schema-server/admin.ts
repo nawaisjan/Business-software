@@ -89,8 +89,8 @@ export const adminSettings = mysqlTable("admin_settings", {
   warningDays: int("warning_days").notNull().default(7),
   /** Off: a late shop stays "late" until someone stops it by hand. */
   autoStop: boolean("auto_stop").notNull().default(false),
-  /** Per month, paisa. 0: not set yet. */
-  monthlyPrice: bigint("monthly_price", { mode: "number" }).notNull().default(0),
+  /** Per year, paisa. 0: not set yet. */
+  yearlyPrice: bigint("yearly_price", { mode: "number" }).notNull().default(0),
   /** Shown to shops: account numbers and names. */
   howToPay: varchar("how_to_pay", { length: 1000 }).notNull().default(""),
   /** 923001234567, or empty. */
@@ -109,8 +109,8 @@ export const shopAccounts = mysqlTable("shop_accounts", {
   trialEndsOn: day("trial_ends_on"),
   /** The last day paid for. */
   paidUntil: day("paid_until"),
-  /** Its own price per month (paisa); null: the usual one. */
-  monthlyPrice: bigint("monthly_price", { mode: "number" }),
+  /** Its own price per year (paisa); null: the usual one. */
+  yearlyPrice: bigint("yearly_price", { mode: "number" }),
   /** Stopped by hand. */
   stoppedAt: bigint("stopped_at", { mode: "number" }),
   stopReason: varchar("stop_reason", { length: 200 }),

@@ -6,7 +6,7 @@ import type { MysqlDbClient } from "@business-suite/db/mysql";
 import { formatMoney, toPaisa } from "@business-suite/types";
 import type { AdminCalls, DueRow, Page, PaymentRow } from "@business-suite/api/admin";
 import { addDays, dayOf, daysBetween, lastDayOfMonths, startOfDay } from "../shops/days";
-import { lastDaySql, monthlyPriceSql, readSettings, settingsRow, statusSql } from "../shops/standing";
+import { lastDaySql, yearlyPriceSql, readSettings, settingsRow, statusSql } from "../shops/standing";
 import { recordActivity } from "./activity";
 import { AdminError } from "./auth";
 import { assertSeen, lockAccount, pageOf, selectShops, toShopRow } from "./shop-rows";
@@ -76,7 +76,7 @@ const dueWhere = (view: "late" | "soon", today: string) =>
 
 const countDue = (db: MysqlDbClient, view: "late" | "soon", today: string) =>
   db
-    .select({ n: count(), amount: sql<number>`COALESCE(SUM(${monthlyPriceSql}), 0)` })
+    .select({ n: count(), amount: sql<number>`COALESCE(SUM(${yearlyPriceSql}), 0)` })
     .from(businesses)
     .innerJoin(shopAccounts, eq(shopAccounts.businessId, businesses.id))
     .leftJoin(adminSettings, settingsRow)
@@ -91,7 +91,7 @@ export async function listDue(db: MysqlDbClient, view: "late" | "soon", page: nu
     selectShops(db, today).where(dueWhere(view, today)).orderBy(asc(lastDaySql), asc(businesses.id)).limit(limit).offset(offset),
     countDue(db, view, today),
   ]);
-  return { rows: rows.map((row) => ({ ...toShopRow(row, today), monthlyPrice: row.monthlyPrice })), total: n };
+  return { rows: rows.map((row) => ({ ...toShopRow(row, today), yearlyPrice: row.yearlyPrice })), total: n };
 }
 
 export async function paymentTotals(db: MysqlDbClient): Promise<AdminCalls["paymentsTotals"]["output"]> {

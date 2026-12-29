@@ -41,7 +41,7 @@ export function GiveDays({ shop, onClose }: ShopDialogProps) {
 }
 
 export function SetPrice({ shop, onClose }: ShopDialogProps) {
-  const [price, setPrice] = React.useState(shop.ownPrice ? String(toRupees(shop.monthlyPrice)) : "");
+  const [price, setPrice] = React.useState(shop.ownPrice ? String(toRupees(shop.yearlyPrice)) : "");
   const save = useChange("shopSetPrice", { done: "Price saved", onSuccess: onClose });
   return (
     <FormModal
@@ -50,11 +50,11 @@ export function SetPrice({ shop, onClose }: ShopDialogProps) {
       saveLabel="Save price"
       isSaving={save.isPending}
       error={save.error}
-      onSubmit={() => save.mutate({ shopId: shop.id, monthlyPrice: price.trim() ? Number(price) : null })}
+      onSubmit={() => save.mutate({ shopId: shop.id, yearlyPrice: price.trim() ? Number(price) : null })}
       onClose={onClose}
     >
       <Input
-        label="Price per month (Rs)"
+        label="Price per year (Rs)"
         type="number"
         min={0}
         inputMode="decimal"

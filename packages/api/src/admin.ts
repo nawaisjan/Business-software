@@ -126,8 +126,8 @@ export interface ShopDetail extends ShopRow {
   worksUntil: string | null;
   stoppedByHand: boolean;
   stopReason: string | null;
-  /** What it pays each month (paisa); `ownPrice` when it isn't the usual price. */
-  monthlyPrice: number;
+  /** What it pays each year (paisa); `ownPrice` when it isn't the usual price. */
+  yearlyPrice: number;
   ownPrice: boolean;
   branches: number;
   computers: ComputerRow[];
@@ -137,7 +137,7 @@ export interface ShopDetail extends ShopRow {
 }
 
 export interface DueRow extends ShopRow {
-  monthlyPrice: number;
+  yearlyPrice: number;
 }
 
 export interface AdminHome {
@@ -153,7 +153,7 @@ export interface AdminSettings {
   warningDays: number;
   autoStop: boolean;
   /** Rupees. */
-  monthlyPrice: number;
+  yearlyPrice: number;
   howToPay: string;
   whatsApp: string;
 }
@@ -204,8 +204,8 @@ export interface AdminCalls {
   shopStop: { input: { shopId: string; reason: string }; output: null };
   shopStart: { input: { shopId: string }; output: null };
   shopGiveDays: { input: Seen & { days: number }; output: null };
-  /** Rupees per month; null: the usual price. */
-  shopSetPrice: { input: { shopId: string; monthlyPrice: number | null }; output: null };
+  /** Rupees per year; null: the usual price. */
+  shopSetPrice: { input: { shopId: string; yearlyPrice: number | null }; output: null };
   noteAdd: { input: { shopId: string; text: string }; output: null };
   passwordLink: { input: { shopId: string }; output: SendLink };
   shopInvite: { input: { shopName: string; ownerName: string; login: string }; output: SendLink };

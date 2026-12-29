@@ -36,7 +36,7 @@ export function PaymentsPage() {
           label="Late"
           value={totals.data?.lateShops ?? "…"}
           tone={totals.data?.lateShops ? "negative" : "neutral"}
-          detail={totals.data && totals.data.lateAmount > 0 && `${formatMoney(totals.data.lateAmount)} a month`}
+          detail={totals.data && totals.data.lateAmount > 0 && `${formatMoney(totals.data.lateAmount)} a year`}
         />
         <Stat label="Due this week" value={totals.data?.soonShops ?? "…"} />
       </StatCard>
@@ -91,11 +91,11 @@ function Due({ view }: { view: "late" | "soon" }) {
     { key: "lastDay", header: "Until", render: (shop) => <EndDay shop={shop} /> },
     {
       key: "price",
-      mobileRender: (shop) => (shop.monthlyPrice ? formatMoney(shop.monthlyPrice) : null),
-      header: "Per month",
+      mobileRender: (shop) => (shop.yearlyPrice ? formatMoney(shop.yearlyPrice) : null),
+      header: "Per year",
       align: "end",
       render: (shop) => (
-        <span className="whitespace-nowrap tabular-nums">{shop.monthlyPrice ? formatMoney(shop.monthlyPrice) : "—"}</span>
+        <span className="whitespace-nowrap tabular-nums">{shop.yearlyPrice ? formatMoney(shop.yearlyPrice) : "—"}</span>
       ),
     },
     {
@@ -153,7 +153,7 @@ function reminder(shop: DueRow, { howToPay }: AdminSettings): string {
   return [
     `Assalam o Alaikum${shop.ownerName ? ` ${shop.ownerName}` : ""}.`,
     `The ${what} for ${shop.name} ${ends} ${formatDay(shop.lastDay!)}.`,
-    shop.monthlyPrice > 0 && `To carry on, please pay ${formatMoney(shop.monthlyPrice)} for one month.`,
+    shop.yearlyPrice > 0 && `To carry on, please pay ${formatMoney(shop.yearlyPrice)} for one year.`,
     howToPay,
   ]
     .filter(Boolean)

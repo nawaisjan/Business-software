@@ -100,8 +100,8 @@ export interface ShopStanding {
   daysLeft: number | null;
   /** Late: the last day online still works; null when nothing stops by itself. */
   worksUntil: string | null;
-  /** Per month, paisa; 0: not set. */
-  monthlyPrice: number;
+  /** Per year, paisa; 0: not set. */
+  yearlyPrice: number;
   howToPay: string;
   /** Our WhatsApp number (923001234567), or "". */
   whatsApp: string;

@@ -10,13 +10,13 @@ import { useErrorToast } from "../lib/use-error-toast";
 /** What the shop pays us, how, and a WhatsApp message to send the payment's proof or ask. */
 export function HowToPay({ standing }: { standing: ShopStanding }) {
   const { t } = useTranslation("plan");
-  const { monthlyPrice, howToPay, whatsApp, shopName } = standing;
+  const { yearlyPrice, howToPay, whatsApp, shopName } = standing;
   return (
     <div className="flex flex-col gap-4">
-      {(monthlyPrice > 0 || howToPay) && (
+      {(yearlyPrice > 0 || howToPay) && (
         <div className="flex flex-col gap-3 rounded-lg border border-neutral-200 bg-white p-4">
-          {monthlyPrice > 0 && (
-            <p className="text-headline text-neutral-900">{t("perMonth", { amount: formatMoney(monthlyPrice) })}</p>
+          {yearlyPrice > 0 && (
+            <p className="text-headline text-neutral-900">{t("perYear", { amount: formatMoney(yearlyPrice) })}</p>
           )}
           {howToPay && (
             <div className="flex flex-col gap-1">

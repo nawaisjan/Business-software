@@ -4,7 +4,7 @@ import { adminSettings, ownerLogins, shopAccounts } from "@business-suite/db/ser
 import type { MysqlDbClient } from "@business-suite/db/mysql";
 import { ADMIN_PAGE_SIZE, type ShopRow } from "@business-suite/api/admin";
 import { daysBetween } from "../shops/days";
-import { lastDaySql, monthlyPriceSql, settingsRow, statusSql } from "../shops/standing";
+import { lastDaySql, yearlyPriceSql, settingsRow, statusSql } from "../shops/standing";
 import { AdminError } from "./auth";
 
 /** What every page of the panel starts from: the shops with their accounts, and one shop locked for a change. */
@@ -28,7 +28,7 @@ export function selectShops(db: MysqlDbClient, today: string) {
       paidUntil: shopAccounts.paidUntil,
       lastDay: lastDaySql,
       lastOnlineAt: lastOnlineSql,
-      monthlyPrice: monthlyPriceSql,
+      yearlyPrice: yearlyPriceSql,
     })
     .from(businesses)
     .leftJoin(ownerLogins, eq(ownerLogins.businessId, businesses.id))
@@ -40,7 +40,7 @@ export function selectShops(db: MysqlDbClient, today: string) {
 type SelectedShop = Awaited<ReturnType<typeof selectShops>>[number];
 
 export function toShopRow(row: SelectedShop, today: string): ShopRow {
-  const { email, phone, paidUntil, monthlyPrice: _price, ...shop } = row;
+  const { email, phone, paidUntil, yearlyPrice: _price, ...shop } = row;
   return {
     ...shop,
     hasPaid: paidUntil != null,

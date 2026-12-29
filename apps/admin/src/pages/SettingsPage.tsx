@@ -23,7 +23,7 @@ export function SettingsPage() {
 /** What every shop pays and how long it gets. A shop's own price is set on the shop's page. */
 function SettingsForm({ saved }: { saved: AdminSettings }) {
   const maySave = useMay("settingsSave");
-  const [price, setPrice] = React.useState(String(saved.monthlyPrice || ""));
+  const [price, setPrice] = React.useState(String(saved.yearlyPrice || ""));
   const [howToPay, setHowToPay] = React.useState(saved.howToPay);
   const [whatsApp, setWhatsApp] = React.useState(formatLogin(saved.whatsApp));
   const [trialDays, setTrialDays] = React.useState(String(saved.trialDays));
@@ -31,7 +31,7 @@ function SettingsForm({ saved }: { saved: AdminSettings }) {
   const [autoStop, setAutoStop] = React.useState(saved.autoStop);
   const save = useChange("settingsSave", { done: "Settings saved" });
   const next: AdminSettings = {
-    monthlyPrice: Number(price),
+    yearlyPrice: Number(price),
     howToPay: howToPay.trim(),
     whatsApp: whatsApp.trim(),
     trialDays: Number(trialDays),
@@ -53,7 +53,7 @@ function SettingsForm({ saved }: { saved: AdminSettings }) {
         <Card className="flex flex-col gap-4">
           <CardTitle>Price and payment</CardTitle>
           <Input
-            label="Price per month (Rs)"
+            label="Price per year (Rs)"
             type="number"
             min={0}
             inputMode="decimal"

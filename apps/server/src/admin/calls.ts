@@ -63,7 +63,7 @@ const settingsSchema = z.object({
   trialDays: z.number().int().min(1, "At least 1 day.").max(90, "At most 90 days."),
   warningDays: z.number().int().min(0, "Enter 0 or more days.").max(60, "At most 60 days."),
   autoStop: z.boolean(),
-  monthlyPrice: rupees,
+  yearlyPrice: rupees,
   howToPay: z.string().trim().max(1000, "Keep it under 1000 letters."),
   whatsApp: z
     .string()
@@ -103,13 +103,13 @@ export function createPanelCalls(db: MysqlDbClient, options: PanelOptions): Call
       run: (input, admin) => change((tx) => giveDays(tx, admin, input)),
     },
     shopSetPrice: {
-      input: z.object({ shopId: id, monthlyPrice: rupees.nullable() }),
-      run: ({ shopId, monthlyPrice }, admin) =>
+      input: z.object({ shopId: id, yearlyPrice: rupees.nullable() }),
+      run: ({ shopId, yearlyPrice }, admin) =>
         change(async (tx) => {
           const { shop } = await lockAccount(tx, shopId);
-          const price = monthlyPrice == null ? null : toPaisa(monthlyPrice);
-          await tx.update(shopAccounts).set({ monthlyPrice: price }).where(eq(shopAccounts.businessId, shopId));
-          const what = price == null ? "the usual price" : `${formatMoney(price)} a month`;
+          const price = yearlyPrice == null ? null : toPaisa(yearlyPrice);
+          await tx.update(shopAccounts).set({ yearlyPrice: price }).where(eq(shopAccounts.businessId, shopId));
+          const what = price == null ? "the usual price" : `${formatMoney(price)} a year`;
           await recordActivity(tx, { admin, action: "shop.price", businessId: shopId, summary: `Set ${shop.name} to ${what}` });
         }),
     },
@@ -267,7 +267,7 @@ export function createPanelCalls(db: MysqlDbClient, options: PanelOptions): Call
       input: none,
       run: async () => {
         const settings = await readSettings(db);
-        return { ...settings, monthlyPrice: toRupees(settings.monthlyPrice) };
+        return { ...settings, yearlyPrice: toRupees(settings.yearlyPrice) };
       },
     },
     settingsSave: {
@@ -275,7 +275,7 @@ export function createPanelCalls(db: MysqlDbClient, options: PanelOptions): Call
       run: (input, admin) =>
         change(async (tx) => {
           const before = await readSettings(tx);
-          const after = { ...input, monthlyPrice: toPaisa(input.monthlyPrice) };
+          const after = { ...input, yearlyPrice: toPaisa(input.yearlyPrice) };
           await saveSettings(tx, after);
           const changed = (Object.keys(after) as (keyof typeof after)[]).filter((key) => before[key] !== after[key]);
           if (!changed.length) return;

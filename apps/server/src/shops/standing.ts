@@ -16,7 +16,7 @@ import { addDays, dayOf, daysBetween } from "./days";
  */
 
 /** Used until someone saves the settings. */
-export const DEFAULT_SETTINGS = { trialDays: 14, warningDays: 7, autoStop: false, monthlyPrice: 0, howToPay: "", whatsApp: "" };
+export const DEFAULT_SETTINGS = { trialDays: 14, warningDays: 7, autoStop: false, yearlyPrice: 0, howToPay: "", whatsApp: "" };
 const SETTINGS_ID = 1;
 
 /** Joins the one settings row (it may not exist yet). */
@@ -25,8 +25,8 @@ const warningDays = sql`COALESCE(${adminSettings.warningDays}, ${DEFAULT_SETTING
 
 /** The last day of the trial or the paid time. */
 export const lastDaySql = sql<string | null>`COALESCE(${shopAccounts.paidUntil}, ${shopAccounts.trialEndsOn})`;
-/** What the shop pays per month (paisa). */
-export const monthlyPriceSql = sql<number>`COALESCE(${shopAccounts.monthlyPrice}, ${adminSettings.monthlyPrice}, 0)`;
+/** What the shop pays per year (paisa). */
+export const yearlyPriceSql = sql<number>`COALESCE(${shopAccounts.yearlyPrice}, ${adminSettings.yearlyPrice}, 0)`;
 
 /** For queries that join `shopAccounts` and `adminSettings` (left, both). */
 export const statusSql = (today: string): SQL<ShopStatus> => sql<ShopStatus>`CASE
@@ -43,7 +43,7 @@ export async function readStanding(db: MysqlDbClient, businessId: string, now = 
       shopName: businesses.name,
       status: statusSql(today),
       lastDay: lastDaySql,
-      monthlyPrice: monthlyPriceSql,
+      yearlyPrice: yearlyPriceSql,
       settings: adminSettings,
     })
     .from(businesses)
@@ -58,7 +58,7 @@ export async function readStanding(db: MysqlDbClient, businessId: string, now = 
     lastDay: row?.lastDay ?? null,
     daysLeft: row?.lastDay ? daysBetween(today, row.lastDay) : null,
     worksUntil: row ? worksUntil(row.status, row.lastDay, settings) : null,
-    monthlyPrice: row?.monthlyPrice ?? 0,
+    yearlyPrice: row?.yearlyPrice ?? 0,
     howToPay: settings.howToPay,
     whatsApp: settings.whatsApp,
   };

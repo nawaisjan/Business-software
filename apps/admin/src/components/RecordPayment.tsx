@@ -11,18 +11,20 @@ export function RecordPayment({
   shop,
   onClose,
 }: {
-  shop: { id: string; name: string; lastDay: string | null; monthlyPrice: number };
+  shop: { id: string; name: string; lastDay: string | null; yearlyPrice: number };
   onClose: () => void;
 }) {
   // One id per form: pressing twice, or again after the internet dropped, records it once.
   const [id] = React.useState(() => crypto.randomUUID());
-  const [months, setMonths] = React.useState("1");
+  const [months, setMonths] = React.useState("12");
   const [typedAmount, setTypedAmount] = React.useState<string | null>(null);
   const [method, setMethod] = React.useState<PaymentMethod>("cash");
   const [note, setNote] = React.useState("");
   const monthCount = Number(months);
   const validMonths = Number.isInteger(monthCount) && monthCount >= 1 && monthCount <= 36;
-  const amount = typedAmount ?? (shop.monthlyPrice && validMonths ? String(toRupees(shop.monthlyPrice * monthCount)) : "");
+  // The price is per year: a shorter or longer time is its share, in whole rupees.
+  const amount =
+    typedAmount ?? (shop.yearlyPrice && validMonths ? String(Math.round(toRupees((shop.yearlyPrice * monthCount) / 12))) : "");
 
   const covers = useCall("paymentPreview", { shopId: shop.id, months: monthCount }, { keep: true, enabled: validMonths });
   const add = useChange("paymentAdd", { done: "Payment saved", onSuccess: onClose });

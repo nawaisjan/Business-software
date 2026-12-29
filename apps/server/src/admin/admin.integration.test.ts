@@ -100,7 +100,7 @@ describe("Admin panel (integration, MariaDB)", () => {
       trialDays: 14,
       warningDays: 7,
       autoStop: true,
-      monthlyPrice: 3000,
+      yearlyPrice: 3000,
       howToPay: "JazzCash 0300-1234567",
       whatsApp: "0300 1234567",
       ...more,
@@ -326,7 +326,7 @@ describe("Admin panel (integration, MariaDB)", () => {
           "lastDay",
           "lastOnlineAt",
           "login",
-          "monthlyPrice",
+          "yearlyPrice",
           "name",
           "notes",
           "ownPrice",
@@ -437,7 +437,7 @@ describe("Admin panel (integration, MariaDB)", () => {
         lastDay: "2027-01-02",
         daysLeft: -1,
         worksUntil: "2027-01-09",
-        monthlyPrice: 300_000,
+        yearlyPrice: 300_000,
         howToPay: "JazzCash 0300-1234567",
         whatsApp: "923001234567",
       });
@@ -577,7 +577,7 @@ describe("Admin panel (integration, MariaDB)", () => {
       const p = await panel();
       await autoStop(p, { autoStop: false });
       const shopId = (await signUp("0300-1111111", "Own Price")).context.business.id;
-      await p.call("shopSetPrice", { shopId, monthlyPrice: 2000 });
+      await p.call("shopSetPrice", { shopId, yearlyPrice: 2000 });
       await signUp("0300-2222222", "Usual Price");
       await db.update(shopAccounts).set({ trialEndsOn: "2026-12-18" });
       expect(await p.call("paymentsTotals", {})).toEqual({
@@ -587,9 +587,9 @@ describe("Admin panel (integration, MariaDB)", () => {
         soonShops: 0,
       });
       const { rows } = await p.call("paymentsDue", { view: "late", page: 1 });
-      expect(rows.map((r) => r.monthlyPrice).sort()).toEqual([200_000, 300_000]);
-      await p.call("shopSetPrice", { shopId, monthlyPrice: null });
-      expect(await p.call("shopGet", { shopId })).toMatchObject({ monthlyPrice: 300_000, ownPrice: false });
+      expect(rows.map((r) => r.yearlyPrice).sort()).toEqual([200_000, 300_000]);
+      await p.call("shopSetPrice", { shopId, yearlyPrice: null });
+      expect(await p.call("shopGet", { shopId })).toMatchObject({ yearlyPrice: 300_000, ownPrice: false });
       await pay(p, shopId, 1);
       await db.update(shopAccounts).set({ paidUntil: "2026-12-24" }).where(eq(shopAccounts.businessId, shopId));
       expect((await p.call("paymentsDue", { view: "soon", page: 1 })).rows).toMatchObject([{ name: "Own Price", daysLeft: 4 }]);
@@ -755,7 +755,7 @@ describe("Admin panel (integration, MariaDB)", () => {
       const { rows } = await boss.call("activityList", { page: 1 });
       expect(rows[0]).toMatchObject({ adminName: "Faizan", summary: expect.stringContaining("autoStop: - → true") });
       expect((await db.select().from(adminActivity)).length).toBe(rows.length);
-      expect(await boss.call("settingsGet", {})).toMatchObject({ autoStop: true, monthlyPrice: 3000, whatsApp: "923001234567" });
+      expect(await boss.call("settingsGet", {})).toMatchObject({ autoStop: true, yearlyPrice: 3000, whatsApp: "923001234567" });
       await boss.refused("settingsSave", { ...(await boss.call("settingsGet", {})), whatsApp: "12" });
       await boss.refused("settingsSave", { ...(await boss.call("settingsGet", {})), trialDays: 0 });
     });

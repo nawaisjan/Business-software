@@ -1,6 +1,6 @@
 // GENERATED from src/schema/purchases.ts by scripts/generate-mysql-schema.mjs — do not edit by hand.
 import { mysqlTable, varchar, bigint, boolean } from "drizzle-orm/mysql-core";
-import { id, createdAt, foreignId, editStamps } from "./_helpers";
+import { id, createdAt, foreignId, editStamps, quantity } from "./_helpers";
 import { businesses } from "./businesses";
 import { branches } from "./branches";
 import { warehouses } from "./warehouses";
@@ -55,7 +55,7 @@ export const purchaseItems = mysqlTable("purchase_items", {
   description: varchar("description", { length: 255 }),
   /** Place on the bill (0, 1, 2…): lines always show in the order they were entered, on any database. */
   position: bigint("position", { mode: "number" }).notNull().default(0),
-  qty: bigint("qty", { mode: "number" }).notNull(),
+  qty: quantity("qty").notNull(),
   /** The pack the line was entered in (plans/research/items-and-stock.md); qty stays in base units. Factor 1 = the item's own unit (NULL: it had none, or an older bill). */
   unitName: varchar("unit_name", { length: 255 }),
   unitFactor: bigint("unit_factor", { mode: "number" }).notNull().default(1),

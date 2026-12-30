@@ -1,5 +1,5 @@
 import { sqliteTable, text, integer, index } from "drizzle-orm/sqlite-core";
-import { id, createdAt, foreignId } from "./_helpers";
+import { id, createdAt, foreignId, quantity } from "./_helpers";
 import { businesses } from "./businesses";
 import { warehouses } from "./warehouses";
 import { items } from "./items";
@@ -27,7 +27,7 @@ export const stockLedger = sqliteTable(
     itemId: foreignId("item_id")
       .notNull()
       .references(() => items.id),
-    changeQty: integer("change_qty").notNull(),
+    changeQty: quantity("change_qty").notNull(),
     reason: text("reason", { enum: STOCK_LEDGER_REASONS }).notNull(),
     refType: text("ref_type"),
     refId: text("ref_id"),

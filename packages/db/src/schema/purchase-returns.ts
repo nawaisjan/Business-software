@@ -1,5 +1,5 @@
 import { sqliteTable, text, integer, uniqueIndex, index } from "drizzle-orm/sqlite-core";
-import { id, createdAt, foreignId, editStamps } from "./_helpers";
+import { id, createdAt, foreignId, editStamps, quantity } from "./_helpers";
 import { businesses } from "./businesses";
 import { branches } from "./branches";
 import { warehouses } from "./warehouses";
@@ -66,7 +66,7 @@ export const purchaseReturnItems = sqliteTable(
       .references(() => items.id),
     /** Place on the bill (0, 1, 2…): lines always show in the order they were entered, on any database. */
     position: integer("position").notNull().default(0),
-    qty: integer("qty").notNull(),
+    qty: quantity("qty").notNull(),
     /** The pack the line was entered in (plans/research/items-and-stock.md); qty stays in base units. NULL = the base unit. */
     unitName: text("unit_name"),
     unitFactor: integer("unit_factor").notNull().default(1),

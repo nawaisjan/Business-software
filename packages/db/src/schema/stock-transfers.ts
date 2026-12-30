@@ -1,6 +1,6 @@
 import { integer, sqliteTable, text, index } from "drizzle-orm/sqlite-core";
 import { STOCK_TRANSFER_STATUSES } from "@business-suite/types";
-import { id, createdAt, foreignId, editStamps } from "./_helpers";
+import { id, createdAt, foreignId, editStamps, quantity } from "./_helpers";
 import { businesses } from "./businesses";
 import { branches } from "./branches";
 import { warehouses } from "./warehouses";
@@ -59,7 +59,7 @@ export const stockTransferItems = sqliteTable(
       .notNull()
       .references(() => items.id),
     /** Base units sent. */
-    qty: integer("qty").notNull(),
+    qty: quantity("qty").notNull(),
     /** The pack it was entered in ("Carton") and its size, or null and 1. */
     unitName: text("unit_name"),
     unitFactor: integer("unit_factor").notNull().default(1),

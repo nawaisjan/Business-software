@@ -52,7 +52,7 @@ Last checked against the code: 2026-12-22 (main at `a4b7347`, plus the wrong-dat
 ### Items and stock
 - **Screens:** `ItemsScreen.tsx`, `ItemDetailScreen.tsx` (+ `item-detail/`), `StockScreen.tsx`, `BulkEditScreen.tsx`, `BulkImportScreen.tsx`, `BarcodeGeneratorScreen.tsx`, `screens/transfers/`.
 - **Core:** `packages/core/src/inventory/` (create, update, bulk, packings, codes, images, adjust, transfers), `costing/stock-cost.ts` (average cost and stock value), `import/import-items.ts`.
-- **Data:** `stock_ledger` is append-only: stock is the sum of its rows. `stock_totals` (local) keeps that sum ready per item and warehouse. Triggers fill it on SQLite and MariaDB (`packages/db/src/sync-triggers*.ts`). The SQL that checks and rebuilds it is in `packages/db/src/stock-totals.ts`. Both are run at startup on the till and once a day on the server (`apps/server/src/main.ts`).
+- **Data:** `stock_ledger` is append-only: stock is the sum of its rows. `stock_totals` (local) keeps that sum ready per item and warehouse, rounded to 3 decimals (quantities can be parts, like 1.5 kg). Triggers fill it on SQLite and MariaDB (`packages/db/src/sync-triggers*.ts`). The SQL that checks and rebuilds it is in `packages/db/src/stock-totals.ts`. Both are run at startup on the till and once a day on the server (`apps/server/src/main.ts`).
 - **Every list loads the whole item list:** `listItemsWithStock` (`inventory/list-items-with-stock.ts`, channel `itemsList`). There is no paging yet, and photos are left out (`get-item-image.ts` loads one on demand).
 - **If you change stock, also check:**
   - write stock only through `recordStockMovement` / `recordStockChange`; anything else misses cost and value;
@@ -161,4 +161,5 @@ Last checked against the code: 2026-12-22 (main at `a4b7347`, plus the wrong-dat
 | Dates or "today" | use `now()` (`packages/types/src/clock.ts`), never `Date.now()`, for dates people see; keep `Date.now()` for technical stamps (`created_at` defaults, `updated_at`, `deviceTime`), which the server corrects itself |
 | The item list | every list screen loads all items; keep it fast with thousands of items (photos stay out) |
 | A button inside a form (item form, packs, formula rows) | the design-system `Button` has no default `type`, so it submits the form: helper buttons need `type="button"` |
+| A quantity column, or code that totals quantities | quantities can be parts (1.5 kg, at most 3 decimals): use `quantity()` from the schema `_helpers` (MariaDB `DECIMAL(18,3)`, never `bigint`, which silently rounds 1.5 to 2), take bill quantities through `lineQuantity` (`validation/quantity.ts`), and round summed quantities to 3 decimals (SQLite adds them as floats) |
 | Which columns item search reads | rebuild both `items_fts` (SQLite) and `items_search_idx` (MariaDB) in custom migrations, and test search on both |

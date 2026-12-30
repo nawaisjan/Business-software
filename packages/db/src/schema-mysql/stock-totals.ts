@@ -1,6 +1,6 @@
 // GENERATED from src/schema/stock-totals.ts by scripts/generate-mysql-schema.mjs — do not edit by hand.
 import { mysqlTable, bigint, index, primaryKey } from "drizzle-orm/mysql-core";
-import { foreignId } from "./_helpers";
+import { foreignId, quantity } from "./_helpers";
 
 /**
  * Each item's stock in each place, ready to read: the sum of its stock_ledger rows, kept by the
@@ -15,7 +15,7 @@ export const stockTotals = mysqlTable(
     warehouseId: foreignId("warehouse_id").notNull(),
     businessId: foreignId("business_id").notNull(),
     /** SUM(stock_ledger.change_qty) */
-    qty: bigint("qty", { mode: "number" }).notNull(),
+    qty: quantity("qty").notNull(),
     /** SUM(stock_ledger.value_delta), paisa */
     value: bigint("value", { mode: "number" }).notNull(),
   },

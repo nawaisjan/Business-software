@@ -37,3 +37,10 @@ export const editStamps = () => ({
     .$onUpdateFn(() => Date.now()),
   updatedBy: text("updated_by").$onUpdateFn(() => currentWriter()?.userId ?? sql`NULL`),
 });
+
+/**
+ * A quantity: whole or a part (1.5 kg, at most 3 decimals; plans/research/selling-in-parts.md).
+ * SQLite keeps 1.5 as is in an integer column (type affinity), so the column type stays integer;
+ * MariaDB's version is an exact DECIMAL(18,3).
+ */
+export const quantity = (name: string) => integer(name, { mode: "number" });

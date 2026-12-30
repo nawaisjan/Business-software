@@ -29,7 +29,7 @@ const NOW_MS = "ROUND(UNIX_TIMESTAMP(NOW(3)) * 1000)";
 const ADD_TO_STOCK_TOTAL =
   "INSERT INTO stock_totals (item_id, warehouse_id, business_id, qty, value) " +
   "VALUES (NEW.item_id, NEW.warehouse_id, NEW.business_id, NEW.change_qty, NEW.value_delta) " +
-  "ON DUPLICATE KEY UPDATE qty = qty + NEW.change_qty, value = value + NEW.value_delta;";
+  "ON DUPLICATE KEY UPDATE qty = ROUND(qty + NEW.change_qty, 3), value = value + NEW.value_delta;";
 
 const q = (name: string) => `\`${name.replace(/`/g, "``")}\``;
 

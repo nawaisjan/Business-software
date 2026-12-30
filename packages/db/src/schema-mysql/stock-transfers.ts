@@ -1,7 +1,7 @@
 // GENERATED from src/schema/stock-transfers.ts by scripts/generate-mysql-schema.mjs — do not edit by hand.
 import { mysqlTable, varchar, bigint, index } from "drizzle-orm/mysql-core";
 import { STOCK_TRANSFER_STATUSES } from "@business-suite/types";
-import { id, createdAt, foreignId, editStamps } from "./_helpers";
+import { id, createdAt, foreignId, editStamps, quantity } from "./_helpers";
 import { businesses } from "./businesses";
 import { branches } from "./branches";
 import { warehouses } from "./warehouses";
@@ -60,7 +60,7 @@ export const stockTransferItems = mysqlTable(
       .notNull()
       .references(() => items.id),
     /** Base units sent. */
-    qty: bigint("qty", { mode: "number" }).notNull(),
+    qty: quantity("qty").notNull(),
     /** The pack it was entered in ("Carton") and its size, or null and 1. */
     unitName: varchar("unit_name", { length: 255 }),
     unitFactor: bigint("unit_factor", { mode: "number" }).notNull().default(1),

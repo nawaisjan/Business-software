@@ -27,7 +27,7 @@ const PREFIX = "sync_";
 const ADD_TO_STOCK_TOTAL =
   "INSERT INTO stock_totals (item_id, warehouse_id, business_id, qty, value) " +
   "VALUES (NEW.item_id, NEW.warehouse_id, NEW.business_id, NEW.change_qty, NEW.value_delta) " +
-  "ON CONFLICT (item_id, warehouse_id, business_id) DO UPDATE SET qty = qty + excluded.qty, value = value + excluded.value;";
+  "ON CONFLICT (item_id, warehouse_id, business_id) DO UPDATE SET qty = ROUND(qty + excluded.qty, 3), value = value + excluded.value;";
 
 const quote = (name: string) => `"${name.replace(/"/g, '""')}"`;
 

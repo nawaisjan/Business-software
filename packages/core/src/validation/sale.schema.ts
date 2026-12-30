@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { PAYMENT_MODES, SALE_CHANNELS } from "@business-suite/types";
 import { discountFields } from "./discount";
+import { lineQuantity } from "./quantity";
 import { lineDescriptionSchema } from "./line-description";
 
 const saleLineItemSchema = z
@@ -9,7 +10,7 @@ const saleLineItemSchema = z
     itemId: z.string().min(1).optional(),
     /** A custom line's name ("Plastic bag"): a price for something not in the item list. */
     name: z.string().trim().min(1, "Give the custom item a name").max(60, "Keep the name under 60 characters").optional(),
-    qty: z.number().positive("Quantity must be greater than 0"),
+    qty: lineQuantity,
     unitPrice: z.number().nonnegative(),
     /** The pack it was entered in (qty is still in base units); none = the base unit. */
     packingId: z.string().min(1).optional(),

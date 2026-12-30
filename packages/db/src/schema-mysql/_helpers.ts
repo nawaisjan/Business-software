@@ -33,3 +33,9 @@ export const editStamps = () => ({
   updatedAt: bigint("updated_at", { mode: "number" }).notNull().$onUpdateFn(() => Date.now()),
   updatedBy: uuid("updated_by").$onUpdateFn(() => currentWriter()?.userId ?? sql`NULL`),
 });
+
+/** Quantities (see ../schema/_helpers.ts): exact DECIMAL(18,3), so 1.5 kg is never rounded to 2. */
+export const quantity = customType<{ data: number; driverData: number | string }>({
+  dataType: () => "decimal(18,3)",
+  fromDriver: (value) => Number(value),
+});

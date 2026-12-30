@@ -1,6 +1,6 @@
 // GENERATED from src/schema/stock-ledger.ts by scripts/generate-mysql-schema.mjs — do not edit by hand.
 import { mysqlTable, varchar, bigint, index } from "drizzle-orm/mysql-core";
-import { id, createdAt, foreignId } from "./_helpers";
+import { id, createdAt, foreignId, quantity } from "./_helpers";
 import { businesses } from "./businesses";
 import { warehouses } from "./warehouses";
 import { items } from "./items";
@@ -28,7 +28,7 @@ export const stockLedger = mysqlTable(
     itemId: foreignId("item_id")
       .notNull()
       .references(() => items.id),
-    changeQty: bigint("change_qty", { mode: "number" }).notNull(),
+    changeQty: quantity("change_qty").notNull(),
     reason: varchar("reason", { length: 32, enum: STOCK_LEDGER_REASONS }).notNull(),
     refType: varchar("ref_type", { length: 255 }),
     refId: varchar("ref_id", { length: 255 }),

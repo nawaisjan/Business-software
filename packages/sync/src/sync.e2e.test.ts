@@ -512,6 +512,25 @@ describe("sync end to end: two tills and the web", () => {
     await b.sync();
   });
 
+  it("keeps a part quantity (1.5 kg) exact online and on the other till (plans/research/selling-in-parts.md)", async () => {
+    const sugar = await newItem("Sugar");
+    await b.sync();
+    await b.call("salesCreate", {
+      partyId: null,
+      date: Date.now(),
+      channel: "invoice",
+      items: [{ itemId: sugar, qty: 1.5, unitPrice: 10 }],
+      payments: [{ accountId: owner.context.cashAccountId, amount: 15 }],
+    });
+    await b.sync();
+    await c.sync();
+    for (const read of [b.call, c.call, web]) {
+      const items = await read<{ id: string; currentStock: number }[]>("itemsList");
+      expect(items.find((i) => i.id === sugar)!.currentStock).toBe(98.5);
+    }
+    await expectAllSame(b, c);
+  });
+
   describe("the same work done on two devices while they are offline", () => {
     const cash = () => owner.context.cashAccountId;
     const later = () => new Promise((r) => setTimeout(r, 5));

@@ -1,5 +1,5 @@
 import { sqliteTable, integer, index, primaryKey } from "drizzle-orm/sqlite-core";
-import { foreignId } from "./_helpers";
+import { foreignId, quantity } from "./_helpers";
 
 /**
  * Each item's stock in each place, ready to read: the sum of its stock_ledger rows, kept by the
@@ -14,7 +14,7 @@ export const stockTotals = sqliteTable(
     warehouseId: foreignId("warehouse_id").notNull(),
     businessId: foreignId("business_id").notNull(),
     /** SUM(stock_ledger.change_qty) */
-    qty: integer("qty").notNull(),
+    qty: quantity("qty").notNull(),
     /** SUM(stock_ledger.value_delta), paisa */
     value: integer("value").notNull(),
   },

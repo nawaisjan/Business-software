@@ -1,11 +1,12 @@
 import { z } from "zod";
 import { discountFields } from "./discount";
+import { lineQuantity } from "./quantity";
 import { lineDescriptionSchema } from "./line-description";
 import { batchInputSchema } from "./batch.schema";
 
 const purchaseLineItemSchema = z.object({
   itemId: z.string().min(1),
-  qty: z.number().positive("Quantity must be greater than 0"),
+  qty: lineQuantity,
   unitCost: z.number().nonnegative(),
   /** The pack it was entered in (qty is still in base units); none = the base unit. */
   packingId: z.string().min(1).optional(),

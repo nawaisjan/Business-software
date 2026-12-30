@@ -39,6 +39,7 @@ import {
   billProfit,
   calculateInvoiceTotals,
   pricedPerPack,
+  roundQty,
   sameFormula,
   type CreateSaleInput,
 } from "@business-suite/core/client";
@@ -46,6 +47,8 @@ import { useShowBillProfit } from "../components/BillTotals";
 import { useBillTax } from "../lib/tax";
 import type { ItemPack, ItemWithStock } from "@business-suite/core";
 import type { Item } from "@business-suite/db";
+import { useItemList } from "../lib/item-lists";
+import { LooseQty } from "./pos/LooseQty";
 import { PartyBalanceLine, PartyPicker, type PickedParty } from "../components/PartyPicker";
 import { usePageTitle } from "../lib/page-bar";
 import { PartyFormModal } from "../components/PartyFormModal";
@@ -79,6 +82,13 @@ import { CustomItem } from "./pos/CustomItem";
 import { setFullScreen, useIsFullScreen } from "../lib/full-screen";
 import { playPosSound } from "./pos/pos-sounds";
 
+/** What the register can put on a bill: an item from the grid, a search, a scan or Price check. */
+type SellableItem = Pick<ItemWithStock, "id" | "name" | "sku" | "salePrice" | "purchasePrice" | "taxTypeId" | "unitId"> & {
+  averageCost?: number | null;
+  currentStock?: number;
+  cantSell?: number;
+};
+
 /** Below this window width the bill moves into a drawer opened from a bar at the bottom. */
 const WIDE = "(min-width: 1100px)";
 
@@ -109,6 +119,9 @@ export function PosScreen() {
   const [error, setError] = React.useState<string | null>(null);
   const [unknownCode, setUnknownCode] = React.useState<string | null>(null);
   const [newItem, setNewItem] = React.useState<{ name?: string; sku?: string } | null>(null);
+  // A loose item waiting for "how much?" (plans/research/selling-in-parts.md, 2c).
+  const [loose, setLoose] = React.useState<{ item: SellableItem; unitName: string; decimals: number } | null>(null);
+  const { data: units = [] } = useItemList("units");
   const [confirmClear, setConfirmClear] = React.useState(false);
   const [shortcutsOpen, setShortcutsOpen] = React.useState(false);
   const [cartOpen, setCartOpen] = React.useState(false);
@@ -225,14 +238,7 @@ export function PosScreen() {
     if (!isPhone) searchRef.current?.focus();
   }
 
-  function addItem(
-    item: Pick<ItemWithStock, "id" | "name" | "sku" | "salePrice" | "purchasePrice" | "taxTypeId" | "unitId"> & {
-      averageCost?: number | null;
-      currentStock?: number;
-      cantSell?: number;
-    },
-    found?: ItemPack | null,
-  ) {
+  function addItem(item: SellableItem, found?: ItemPack | null) {
     const instead = inStockInstead(item.id);
     const offer = instead && {
       description: t("pos:sameFormula.description", { name: instead.name, price: formatMoney(instead.salePrice) }),
@@ -244,6 +250,17 @@ export function PosScreen() {
       return;
     }
     if (offer) toast.info(t("pos:sameFormula.title", { name: item.name }), offer);
+    // Sold loose (its unit takes parts, like Kg): ask how much first. A pack (a 50 Kg bag) adds whole.
+    const unit = found ? undefined : units.find((u) => u.id === item.unitId);
+    if (unit && unit.decimals > 0) {
+      setLoose({ item, unitName: unit.name, decimals: unit.decimals });
+      return;
+    }
+    putLine(item, found, 1);
+  }
+
+  /** Puts `qty` of an item on the bill: a new line, or more on its line. */
+  function putLine(item: SellableItem, found: ItemPack | null | undefined, qty: number) {
     const pack = found ? { packingId: found.id, name: found.unitName, factor: found.factor } : null;
     // Draft updaters run at once on the latest cart, so two quick scans never make two lines.
     // A scanned carton is its own line (Chai Cup · Carton ×12), apart from single pieces.
@@ -259,7 +276,7 @@ export function PosScreen() {
             itemId: item.id,
             sku: item.sku,
             name: item.name,
-            qty: 1,
+            qty,
             unitPrice: price,
             listPrice: price,
             cost: item.averageCost ?? item.purchasePrice,
@@ -270,7 +287,7 @@ export function PosScreen() {
         ];
       }
       rowId = existing.rowId;
-      return prev.map((l) => (l === existing ? { ...l, qty: l.qty + 1 } : l));
+      return prev.map((l) => (l === existing ? { ...l, qty: roundQty(l.qty + qty) } : l));
     });
     lineAdded(rowId);
   }
@@ -767,6 +784,18 @@ export function PosScreen() {
       />
       <PhoneScannerDialog open={phoneOpen} onOpenChange={setPhoneOpen} scanner={phoneScanner} />
       <PriceCheck open={priceCheckOpen} onOpenChange={setPriceCheckOpen} onAdd={(item) => addItem(item)} />
+      <LooseQty
+        item={
+          loose && {
+            name: loose.item.name,
+            price: toRupees(loose.item.salePrice),
+            unitName: loose.unitName,
+            decimals: loose.decimals,
+          }
+        }
+        onOpenChange={(open) => !open && setLoose(null)}
+        onAdd={(qty) => loose && putLine(loose.item, null, qty)}
+      />
       <RecentSales open={recentOpen} onOpenChange={setRecentOpen} onOpenBill={openBill} onReturn={startReturn} />
       <PartyFormModal
         open={newCustomer !== null}

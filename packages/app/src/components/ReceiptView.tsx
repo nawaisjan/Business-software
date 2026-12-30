@@ -25,6 +25,7 @@ import {
   billDateLine,
   billShowsSubtotal,
 } from "./BillParts";
+import { roundQty } from "@business-suite/core/client";
 
 /** A rule across the paper: solid black, since grey prints faint and dithered on thermal heads. */
 function Rule() {
@@ -111,7 +112,7 @@ export const ReceiptView = React.forwardRef<
   { bill: Bill; printerType: PrinterType; widthMm?: number; preview?: boolean }
 >(function ReceiptView({ bill, printerType, widthMm, preview }, ref) {
   const { t } = useBillDesign();
-  const itemCount = bill.lines.reduce((s, l) => s + l.qty, 0);
+  const itemCount = roundQty(bill.lines.reduce((s, l) => s + l.qty, 0));
   const showSubtotal = billShowsSubtotal(bill);
   const anyExempt = bill.lines.some((l) => l.tax?.kind === "exempt");
   return (

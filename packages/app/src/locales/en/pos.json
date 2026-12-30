@@ -194,5 +194,16 @@
     "title": "{{name}} is out of stock",
     "description": "Same formula in stock: {{name}}, {{price}}",
     "add": "Add it"
+  },
+  "loose": {
+    "price": "{{price}} per {{unit}}",
+    "quick": "Quick amounts",
+    "howMuch": "Or type how much ({{unit}})",
+    "total": "{{qty}} {{unit}} × {{price}} = {{total}}",
+    "hint": "Tap an amount, or type one like 1.250.",
+    "add": "Add to bill",
+    "missing": "Enter how much",
+    "tooFine_one": "Use at most 1 decimal",
+    "tooFine_other": "Use at most {{count}} decimals"
   }
 }

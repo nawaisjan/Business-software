@@ -41,6 +41,37 @@ describe("importItems (integration)", () => {
     expect(await getStockLevel(db, { businessId, itemId: cup.id, warehouseId })).toBe(10);
   });
 
+  it("reads the Formula column: spelled the shop's way, blank keeps it, a bad one is a row error", async () => {
+    const first = await importItems(
+      db,
+      { businessId, warehouseId },
+      [
+        { name: "Panadol Extra", salePrice: 40, formula: "Paracetamol 500mg + Caffeine 65mg" },
+        { name: "Calpol", salePrice: 30, formula: "paracetamol 120 mg/5ml" },
+        { name: "Odd", salePrice: 10, formula: "Paracetamol 500mg + paracetamol 650mg" },
+      ],
+      "skip",
+    );
+    expect(first.created).toBe(2);
+    expect(first.errors).toEqual([{ row: 3, message: "paracetamol is in the formula twice." }]);
+    const formulaOf = async (name: string) =>
+      (await db.select({ formula: itemsTable.formula }).from(itemsTable).where(eq(itemsTable.name, name)))[0]?.formula;
+    expect(await formulaOf("Panadol Extra")).toBe("Paracetamol 500mg + Caffeine 65mg");
+    expect(await formulaOf("Calpol")).toBe("Paracetamol 120 mg/5ml");
+    // Updating: a blank cell keeps the formula, a filled one replaces it.
+    await importItems(
+      db,
+      { businessId, warehouseId },
+      [
+        { name: "Panadol Extra", salePrice: 45 },
+        { name: "Calpol", salePrice: 30, formula: "Paracetamol 250mg/5ml" },
+      ],
+      "update",
+    );
+    expect(await formulaOf("Panadol Extra")).toBe("Paracetamol 500mg + Caffeine 65mg");
+    expect(await formulaOf("Calpol")).toBe("Paracetamol 250mg/5ml");
+  });
+
   it("skips invalid rows but still creates the valid ones, reporting which row failed", async () => {
     const result = await importItems(
       db,

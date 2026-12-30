@@ -1,4 +1,5 @@
 import { and, eq, isNull } from "drizzle-orm";
+import { ZodError } from "zod";
 import { items, type DbClient, type TaxType } from "@business-suite/db";
 import { toPaisa } from "@business-suite/types";
 import { recordStockMovement } from "../costing/stock-cost";
@@ -9,6 +10,8 @@ import { postOpeningBalance } from "../books/post-journal";
 import { listTaxTypes } from "../tax/tax-types";
 import { listItemList, saveItemListEntry } from "../item-lists/item-lists";
 import { codeOwner } from "../inventory/item-codes";
+import { compositionColumns, saltSpellings } from "../inventory/formula";
+import { parseFormula } from "../inventory/formula-text";
 
 export interface ImportItemsContext {
   businessId: string;
@@ -45,6 +48,8 @@ export async function importItems(
       units: await listItemList(tx, ctx.businessId, "units"),
       categories: await listItemList(tx, ctx.businessId, "categories"),
     };
+    // Each salt spelled the shop's way, and one way across the whole file.
+    const spelling = await saltSpellings(tx, ctx.businessId);
     /** The entry a cell names, added when missing; an error when only an archived entry has that name. */
     const listEntry = async (
       kind: "units" | "categories",
@@ -104,6 +109,16 @@ export async function importItems(
         result.errors.push({ row: index + 1, message: listError });
         continue;
       }
+      let formula: ReturnType<typeof compositionColumns> | undefined;
+      try {
+        formula = row.formula ? compositionColumns(parseFormula(row.formula), spelling) : undefined;
+      } catch (e) {
+        result.errors.push({
+          row: index + 1,
+          message: e instanceof ZodError ? (e.issues[0]?.message ?? "Invalid formula") : String(e),
+        });
+        continue;
+      }
       if (matchId) {
         // Blank cells keep what's there; stock never changes here.
         await tx
@@ -118,6 +133,7 @@ export async function importItems(
             ...(row.minStockAlert !== undefined && { minStockAlert: row.minStockAlert }),
             ...(taxTypeId && { taxTypeId }),
             ...(row.hsCode && { hsnCode: row.hsCode }),
+            ...formula,
           })
           .where(and(eq(items.id, matchId), eq(items.businessId, ctx.businessId)));
         result.updated++;
@@ -136,6 +152,7 @@ export async function importItems(
         minStockAlert: row.minStockAlert,
         taxTypeId: taxTypeId ?? null,
         hsnCode: row.hsCode ?? null,
+        ...formula,
       });
       if (row.openingStock !== 0) {
         // Valued at the purchase price on the row (cost unknown if none).

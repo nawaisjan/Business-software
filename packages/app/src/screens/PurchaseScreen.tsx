@@ -34,7 +34,7 @@ import {
   billDateTimestamp,
 } from "../components/BillFields";
 import { useHotkey } from "../lib/use-hotkey";
-import { useTrackBatches } from "../lib/batches";
+import { useFeature } from "../lib/features";
 import { BatchFields } from "../components/BatchFields";
 import { RemakingBanner } from "../components/DeletedView";
 
@@ -74,7 +74,7 @@ export function PurchaseScreen() {
   const [billNumber, setBillNumber] = useDraftState("purchase.billNumber", "");
   const [lines, setLines] = useDraftState<PurchaseLine[]>("purchase.lines", []);
   // A batch item's line takes the batch and expiry from the box (plans/research/batches-and-expiry.md).
-  const trackBatches = useTrackBatches();
+  const trackBatches = useFeature("trackBatches");
   const needsBatch = (line: PurchaseLine) => trackBatches && !!line.hasBatch;
   const [itemsError, setItemsError] = React.useState<string | null>(null);
   // Paying now moves money: people without purchases.pay (Stock Keeper) record the bill on credit.

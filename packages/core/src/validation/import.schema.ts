@@ -43,6 +43,8 @@ export const importItemRowSchema = z.object({
   taxType: text(60),
   /** FBR's HS code; blank keeps what an existing item has. */
   hsCode: hsCodeSchema.optional(),
+  /** A medicine's formula, "Paracetamol 500mg + Caffeine 65mg"; blank keeps what an existing item has. */
+  formula: text(400),
 });
 
 export type ImportItemRow = z.infer<typeof importItemRowSchema>;

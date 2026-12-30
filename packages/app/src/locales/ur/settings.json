@@ -581,7 +581,8 @@
   "features": {
     "intro": "اپنی دکان کی ضرورت کی چیزیں آن کریں۔ سوئچ فوراً ہر کمپیوٹر پر کام کرتا ہے۔ بند کرنے سے صرف چھپ جاتا ہے، کچھ ڈیلیٹ نہیں ہوتا۔",
     "groups": {
-      "stock": "اسٹاک"
+      "stock": "اسٹاک",
+      "items": "Items"
     },
     "goodForYou": "آپ کی دکان کے لیے اچھا",
     "turnOff": "بند کریں",
@@ -592,6 +593,14 @@
       "off": "بیچ اور ایکسپائری بند ہے",
       "offTitle": "بیچ اور ایکسپائری بند کریں؟",
       "offHint": "بیچ اور ایکسپائری کے خانے چھپ جائیں گے۔ آپ کا اسٹاک، بیچ اور پرانے بل ویسے ہی رہیں گے، اور دوبارہ آن کرنے پر واپس آ جائیں گے۔"
+    },
+    "trackFormula": {
+      "name": "Medicine formula",
+      "hint": "For pharmacies. Save the salts in each medicine, like Paracetamol 500mg. Search by salt and see other brands with the same formula.",
+      "on": "Medicine formula is on",
+      "off": "Medicine formula is off",
+      "offTitle": "Turn off medicine formula?",
+      "offHint": "Formulas will hide. Nothing is deleted, and they come back if you turn it on again."
     }
   },
   "shopType": {
@@ -606,5 +615,19 @@
     "saved": "دکان کی قسم محفوظ ہو گئی",
     "savedWithLists_one": "دکان کی قسم محفوظ ہو گئی۔ {{count}} نیا نام شامل ہوا۔",
     "savedWithLists_other": "دکان کی قسم محفوظ ہو گئی۔ {{count}} نئے نام شامل ہوئے۔"
+  },
+  "salts": {
+    "title": "Formula list",
+    "hint": "The salts your medicines use. Rename one to fix its spelling on every medicine.",
+    "empty": "No salts yet. Add a formula on a medicine.",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items",
+    "rename": "Rename",
+    "renameTitle": "Rename {{name}}",
+    "newName": "New name",
+    "renameHint_one": "This changes {{count}} item. If the new name is already in the list, the two become one.",
+    "renameHint_other": "This changes {{count}} items. If the new name is already in the list, the two become one.",
+    "renamed_one": "{{name}} saved on {{count}} item",
+    "renamed_other": "{{name}} saved on {{count}} items"
   }
 }

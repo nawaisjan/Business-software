@@ -4,11 +4,13 @@ import { importItemRowSchema } from "@business-suite/core/client";
 import { ImportWizard, type ImportField } from "../components/ImportWizard";
 import { invalidateBusinessData } from "../lib/invalidate";
 import { PageHeader } from "../components/PageHeader";
+import { useFeature } from "../lib/features";
 
 /** Items from Excel or CSV (plans/research/import-export.md). */
 export function BulkImportScreen() {
   const { t } = useTranslation(["bulkImport", "import"]);
   const queryClient = useQueryClient();
+  const trackFormula = useFeature("trackFormula");
   const fields: ImportField[] = [
     {
       key: "name",
@@ -62,6 +64,16 @@ export function BulkImportScreen() {
       synonyms: ["hscode", "hs", "pctcode", "pct", "hsncode", "hsn"],
       example: "3401.1100",
     },
+    ...(trackFormula
+      ? [
+          {
+            key: "formula",
+            label: t("bulkImport:fields.formula"),
+            synonyms: ["formula", "salt", "salts", "generic", "genericname", "composition", "فارمولا"],
+            example: "Paracetamol 500mg + Caffeine 65mg",
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -76,8 +88,8 @@ export function BulkImportScreen() {
         onImport={(rows, duplicates) => window.api.importItems(rows, duplicates)}
         onImported={() => {
           invalidateBusinessData(queryClient);
-          // Unit and Category cells can add entries to the shop's lists.
-          for (const kind of ["units", "categories"]) void queryClient.invalidateQueries({ queryKey: [kind] });
+          // Unit, Category and Formula cells can add entries to the shop's lists.
+          for (const kind of ["units", "categories", "salts"]) void queryClient.invalidateQueries({ queryKey: [kind] });
         }}
       />
     </div>

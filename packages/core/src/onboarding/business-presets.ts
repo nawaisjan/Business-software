@@ -4,7 +4,7 @@ import type { BusinessType } from "@business-suite/types";
  * Settings → Features: the switches a shop type can suggest (plans/research/shop-types.md). Each is a
  * yes/no column on the business; a later step adds its own name here and its row on the Features page.
  */
-export const SHOP_FEATURES = ["trackBatches"] as const;
+export const SHOP_FEATURES = ["trackBatches", "trackFormula"] as const;
 export type ShopFeature = (typeof SHOP_FEATURES)[number];
 
 export interface BusinessPreset {
@@ -42,7 +42,7 @@ export const BUSINESS_PRESETS: Record<BusinessType, BusinessPreset> = {
       { name: "Panadol 500mg", unit: "Strip", price: 35 },
       { name: "Cough syrup 120ml", unit: "Bottle", price: 220 },
     ],
-    features: ["trackBatches"],
+    features: ["trackBatches", "trackFormula"],
   },
   garments: {
     categories: ["Men", "Women", "Kids", "Unstitched fabric", "Accessories"],

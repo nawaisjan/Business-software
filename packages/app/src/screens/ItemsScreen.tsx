@@ -57,6 +57,7 @@ import { useItemsTabs } from "../components/ItemsTabs";
 import { QueryView } from "../components/QueryStates";
 import { MutedTag, ServiceTag } from "../components/ServiceTag";
 import { BranchFilter, useBranchView } from "../components/BranchFilter";
+import { ItemFormula } from "../components/ItemFormula";
 
 /** Filter values that can't clash with a real id. */
 const ANY = " any";
@@ -149,6 +150,7 @@ export function ItemsScreen() {
   const missingHs = searchParams.get("hs") === "missing";
   const { data: status } = useQuery({ queryKey: ["onboarding-status"], queryFn: () => window.api.getOnboardingStatus() });
   const salesTax = status?.business.salesTaxEnabled ?? false;
+  const trackFormula = status?.business.trackFormula ?? false;
   const filtered = (itemsQuery.data ?? []).filter(
     (i) =>
       inCategory(i) &&
@@ -214,6 +216,8 @@ export function ItemsScreen() {
         { header: t("items:columns.sellPrice"), get: (r: ItemWithStock) => csvMoney(r.salePrice) },
         // Filled in a spreadsheet and imported back (FBR needs one per item).
         ...(salesTax ? [{ header: t("items:form.hsCode"), get: (r: ItemWithStock) => r.hsnCode ?? "" }] : []),
+        // Same words the import reads back: "Paracetamol 500mg + Caffeine 65mg".
+        ...(trackFormula ? [{ header: t("items:formula.title"), get: (r: ItemWithStock) => r.formula ?? "" }] : []),
       ],
       rows,
       format,
@@ -554,6 +558,7 @@ export function ItemsScreen() {
                             <span className="truncate">{r.name}</span>
                             {r.variesByBranch && <MutedTag>{t("items:variesByBranch")}</MutedTag>}
                           </span>
+                          <ItemFormula formula={r.formula} className="text-caption" />
                           {r.sku && (
                             <span className="truncate text-caption text-neutral-500">{t("items:skuLine", { sku: r.sku })}</span>
                           )}

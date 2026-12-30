@@ -10,6 +10,7 @@ import { checkItemListEntry } from "../item-lists/item-lists";
 import { setItemPacks } from "./item-packings";
 import { checkServiceFields } from "./service-items";
 import { checkItemCodeFree } from "./item-codes";
+import { compositionFields } from "./formula";
 
 export interface CreateItemContext {
   businessId: string;
@@ -45,6 +46,7 @@ export async function createItem(db: DbClient, ctx: CreateItemContext, rawInput:
       minStockAlert: isService ? null : input.minStockAlert,
       isService,
       hasBatch: !isService && (input.hasBatch ?? false),
+      ...(await compositionFields(tx, ctx.businessId, input.composition)),
       hsnCode: input.hsnCode,
       taxTypeId: input.taxTypeId ?? null,
     });

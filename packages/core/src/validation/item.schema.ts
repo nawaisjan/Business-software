@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { batchInputSchema } from "./batch.schema";
+import { saltLineInputSchema } from "./formula.schema";
 
 /** FBR's form of an HS code (PCT code): 3401.1100. */
 export const HS_CODE_PATTERN = /^\d{4}\.\d{4}$/;
@@ -48,6 +49,8 @@ export const createItemSchema = z.object({
   isService: z.boolean().optional(),
   /** Stock kept by batch and expiry (while the shop tracks batches); left out = unchanged. */
   hasBatch: z.boolean().optional(),
+  /** A medicine's salts and strengths (checked by compositionSchema in core); left out = unchanged, [] = none. */
+  composition: z.array(saltLineInputSchema).nullable().optional(),
   salePrice: z.number().nonnegative("Sale price can't be negative"),
   purchasePrice: z.number().nonnegative().optional(),
   wholesalePrice: z.number().nonnegative().optional(),
@@ -81,6 +84,8 @@ export const updateItemSchema = z.object({
   isService: z.boolean().optional(),
   /** Stock kept by batch and expiry (while the shop tracks batches); left out = unchanged. */
   hasBatch: z.boolean().optional(),
+  /** A medicine's salts and strengths (checked by compositionSchema in core); left out = unchanged, [] = none. */
+  composition: z.array(saltLineInputSchema).nullable().optional(),
   salePrice: z.number().nonnegative("Sale price can't be negative"),
   purchasePrice: z.number().nonnegative().optional(),
   wholesalePrice: z.number().nonnegative().optional(),

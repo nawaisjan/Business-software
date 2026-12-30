@@ -581,7 +581,8 @@
   "features": {
     "intro": "Turn on what your shop needs. A switch works at once on every computer. Turning one off only hides it: nothing is deleted.",
     "groups": {
-      "stock": "Stock"
+      "stock": "Stock",
+      "items": "Items"
     },
     "goodForYou": "Good for your shop",
     "turnOff": "Turn off",
@@ -592,6 +593,14 @@
       "off": "Batch and expiry is off",
       "offTitle": "Turn off batch and expiry?",
       "offHint": "Batch and expiry fields will hide. Your stock, batches and old bills stay the same, and come back if you turn it on again."
+    },
+    "trackFormula": {
+      "name": "Medicine formula",
+      "hint": "For pharmacies. Save the salts in each medicine, like Paracetamol 500mg. Search by salt and see other brands with the same formula.",
+      "on": "Medicine formula is on",
+      "off": "Medicine formula is off",
+      "offTitle": "Turn off medicine formula?",
+      "offHint": "Formulas will hide. Nothing is deleted, and they come back if you turn it on again."
     }
   },
   "shopType": {
@@ -606,5 +615,19 @@
     "saved": "Shop type saved",
     "savedWithLists_one": "Shop type saved. {{count}} new name added to your lists.",
     "savedWithLists_other": "Shop type saved. {{count}} new names added to your lists."
+  },
+  "salts": {
+    "title": "Formula list",
+    "hint": "The salts your medicines use. Rename one to fix its spelling on every medicine.",
+    "empty": "No salts yet. Add a formula on a medicine.",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items",
+    "rename": "Rename",
+    "renameTitle": "Rename {{name}}",
+    "newName": "New name",
+    "renameHint_one": "This changes {{count}} item. If the new name is already in the list, the two become one.",
+    "renameHint_other": "This changes {{count}} items. If the new name is already in the list, the two become one.",
+    "renamed_one": "{{name}} saved on {{count}} item",
+    "renamed_other": "{{name}} saved on {{count}} items"
   }
 }

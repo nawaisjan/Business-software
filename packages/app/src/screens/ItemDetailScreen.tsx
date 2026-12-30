@@ -30,7 +30,7 @@ import {
   useToast,
 } from "@business-suite/ui";
 import { formatMoney } from "@business-suite/types";
-import { packBreakdown, stockStatus, updateItemSchema, type StockStatus } from "@business-suite/core/client";
+import { packBreakdown, readComposition, stockStatus, updateItemSchema, type StockStatus } from "@business-suite/core/client";
 import type { ItemLedgerRow, ItemWithStock } from "@business-suite/core";
 import { formatDateLabel, getThisMonthRange, type DateRange } from "../lib/date-range";
 import { usePageTitle, useReportBack } from "../lib/page-bar";
@@ -54,6 +54,7 @@ import { DeleteItemsDialog } from "../components/ItemBulkDialogs";
 import { ItemOverview, itemCost } from "./item-detail/ItemOverview";
 import { ItemBatches } from "./item-detail/ItemBatches";
 import { ItemBills, billTotals, useItemBills } from "./item-detail/ItemBills";
+import { ItemFormula } from "../components/ItemFormula";
 
 function ItemLedgerTable({ rows }: { rows: ItemLedgerRow[] }) {
   const { t } = useTranslation(["items", "common"]);
@@ -126,6 +127,8 @@ function EditItemModal({ open, item, onClose }: { open: boolean; item: ItemWithS
       hsnCode: item.hsnCode ?? "",
       isService: item.isService,
       hasBatch: item.hasBatch,
+      // Left out when it has none: saving then leaves the formula as it is.
+      composition: item.composition ? readComposition(item.composition) : undefined,
     },
   });
 
@@ -420,6 +423,7 @@ function ItemDetail({ item }: { item: ItemWithStock }) {
           </button>
           <div className="min-w-0">
             <h1 className="break-words text-headline text-neutral-900">{item.name}</h1>
+            <ItemFormula formula={item.formula} className="block text-body" />
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
               {item.isService ? <ServiceTag /> : <StockPill status={status} />}
               {item.sku && <span className={cn(pill, "font-mono")}>{item.sku}</span>}

@@ -96,6 +96,8 @@ export const CHANNEL_PERMISSIONS: Record<ChannelName, ChannelAccess> = {
   itemListsList: "authenticated",
   itemListsSave: "items.manage",
   itemListsArchive: "items.manage",
+  itemsSalts: "authenticated",
+  itemsRenameSalt: "items.manage",
 
   salesCreate: "sales.create", // replacing a sale also needs sales.void; a discount or lower price needs sales.discount (handler)
   salesGetDetail: "parties.view",

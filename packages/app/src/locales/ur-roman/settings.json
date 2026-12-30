@@ -581,7 +581,8 @@
   "features": {
     "intro": "Apni dukaan ki zaroorat ki cheezein on karein. Switch foran har computer par kaam karta hai. Band karne se sirf chhup jata hai, kuch delete nahi hota.",
     "groups": {
-      "stock": "Stock"
+      "stock": "Stock",
+      "items": "Items"
     },
     "goodForYou": "Aap ki dukaan ke liye acha",
     "turnOff": "Band karein",
@@ -592,6 +593,14 @@
       "off": "Batch aur expiry band hai",
       "offTitle": "Batch aur expiry band karein?",
       "offHint": "Batch aur expiry ke khaane chhup jayenge. Aap ka stock, batch aur purane bill waise hi rahenge, aur dobara on karne par wapas aa jayenge."
+    },
+    "trackFormula": {
+      "name": "Medicine formula",
+      "hint": "For pharmacies. Save the salts in each medicine, like Paracetamol 500mg. Search by salt and see other brands with the same formula.",
+      "on": "Medicine formula is on",
+      "off": "Medicine formula is off",
+      "offTitle": "Turn off medicine formula?",
+      "offHint": "Formulas will hide. Nothing is deleted, and they come back if you turn it on again."
     }
   },
   "shopType": {
@@ -606,5 +615,19 @@
     "saved": "Dukaan ki qisam save ho gayi",
     "savedWithLists_one": "Dukaan ki qisam save ho gayi. {{count}} naya naam shamil hua.",
     "savedWithLists_other": "Dukaan ki qisam save ho gayi. {{count}} naye naam shamil huay."
+  },
+  "salts": {
+    "title": "Formula list",
+    "hint": "The salts your medicines use. Rename one to fix its spelling on every medicine.",
+    "empty": "No salts yet. Add a formula on a medicine.",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items",
+    "rename": "Rename",
+    "renameTitle": "Rename {{name}}",
+    "newName": "New name",
+    "renameHint_one": "This changes {{count}} item. If the new name is already in the list, the two become one.",
+    "renameHint_other": "This changes {{count}} items. If the new name is already in the list, the two become one.",
+    "renamed_one": "{{name}} saved on {{count}} item",
+    "renamed_other": "{{name}} saved on {{count}} items"
   }
 }

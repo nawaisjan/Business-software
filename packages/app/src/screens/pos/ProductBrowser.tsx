@@ -15,6 +15,7 @@ import { usePosPrefs } from "./pos-prefs";
 import { ServiceTag } from "../../components/ServiceTag";
 import { ChoiceFilter } from "../../components/ListToolbar";
 import { useItemList } from "../../lib/item-lists";
+import { ItemFormula } from "../../components/ItemFormula";
 
 /** Cards rendered at first and added each time the end of the list comes into view. */
 const PAGE = 60;
@@ -400,6 +401,7 @@ export function ProductCard({ item, index, onAdd, canPin }: ProductProps) {
         </span>
         <span className="flex w-full flex-1 flex-col items-center px-2.5 pb-3 pt-2.5 text-center">
           <span className="line-clamp-2 max-w-full text-body font-medium leading-5 text-neutral-800">{item.name}</span>
+          <ItemFormula formula={item.formula} className="mt-0.5" />
           {item.sku && <span className="mt-1 max-w-full truncate text-micro tabular-nums text-neutral-500">{item.sku}</span>}
           {/* Pushed to the bottom, so prices line up across a row whatever the names' length. */}
           <span className="mt-auto w-full pt-2">
@@ -427,6 +429,7 @@ export function ProductRow({ item, index, onAdd, canPin }: ProductProps) {
         <ItemThumb item={item} className="h-10 w-10 rounded-md text-caption" />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-body font-medium text-neutral-900">{item.name}</span>
+          <ItemFormula formula={item.formula} />
           {item.sku && <span className="truncate font-mono text-micro text-neutral-500">{item.sku}</span>}
         </span>
         <StockBadge item={item} />

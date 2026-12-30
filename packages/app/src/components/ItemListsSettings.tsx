@@ -23,12 +23,13 @@ import { useItemList } from "../lib/item-lists";
 import { FbrListField } from "./FbrFields";
 import { useFbrOn } from "../lib/fbr";
 import { useErrorToast } from "../lib/use-error-toast";
+import { SaltListCard } from "./SaltListSettings";
 
 /** Any list's row; only categories have a parent. */
 type Entry = Pick<Category, "id" | "name" | "archivedAt"> & { parentId?: string | null; fbrUom?: string | null };
 const TOP_LEVEL = " top";
 
-/** Settings → Items (plans/research/items-and-stock.md): categories, brands and units. */
+/** Settings → Items (plans/research/items-and-stock.md): categories, brands and units, and the formula list while it is on. */
 export function ItemListsSection() {
   return (
     <>
@@ -36,6 +37,7 @@ export function ItemListsSection() {
       {ITEM_LIST_KINDS.map((kind) => (
         <ItemListCard key={kind} kind={kind} />
       ))}
+      <SaltListCard />
     </>
   );
 }

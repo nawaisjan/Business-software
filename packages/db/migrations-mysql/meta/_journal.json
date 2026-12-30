@@ -449,6 +449,20 @@
       "when": 1798587935141,
       "tag": "0063_sparkling_salo",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "5",
+      "when": 1798590774835,
+      "tag": "0064_colorful_whizzer",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "5",
+      "when": 1798590780309,
+      "tag": "0065_formula_search",
+      "breakpoints": true
     }
   ]
 }

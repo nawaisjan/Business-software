@@ -69,10 +69,16 @@ Last checked against the code: 2026-12-22 (main at `a4b7347`, plus the wrong-dat
   - **Old tills:** a till that doesn't know `item_batches` stops on it, so the switch turns on only when every till runs `BATCHES_APP_VERSION` or later (`apps/server/src/old-tills.ts`; a till asks the server at `/auth/old-tills`).
   - **If you write stock rows for a batch item:** stock going out goes through `recordStockOut` (it picks the batches and refuses expired stock on a sale); carry `batchId`, and copy it on every reversal (void, undo, delete).
 
+- **Medicine formula** (`../plans/research/shop-types.md`, 1b): on when the shop has `businesses.track_formula`.
+  - **Data:** `items.composition` (JSON `[{salt, strength}]`) and `items.formula` (words, e.g. "Paracetamol 500mg + Caffeine 65mg"). Write both only through `compositionFields` / `compositionColumns` (`inventory/formula.ts`): it tidies, keeps the shop's spelling of each salt and fills the words. No salt table: the Formula list (`listSalts`, `renameSalt`) is worked out from the items.
+  - **Search:** `formula` is in `items_fts` (SQLite) and `items_search_idx` (MariaDB). A new search column means rebuilding both (migrations `0076_formula_search.sql` / `0065_formula_search.sql`).
+  - **Code:** pure helpers in `inventory/formula-text.ts` (`parseFormula`, `formulaText`, `sameFormula` for "other brands"); screens `components/ItemFormulaField.tsx` (item form), `ItemFormula.tsx` (grey line under the name), `SaltListSettings.tsx` (Settings → Items), `screens/item-detail/SameFormulaCard.tsx`; POS offers another brand when one is out of stock (`PosScreen.tsx`). Excel import/export has a Formula column.
+
 ### Shop type and feature switches
 - **Code:** shop types in `BUSINESS_TYPES` / `ONBOARDING_BUSINESS_TYPES` (`packages/types/src/enums.ts`); each sign-up type has a preset in `packages/core/src/onboarding/business-presets.ts` (starting categories, units, sample lines and `features` it suggests). Changing the type later: `settings/update-shop-type.ts` (changes no switch; optionally adds only the missing preset categories and units). Screens: `components/ShopTypePicker.tsx` (sign-up and Settings → Profile), `components/FeaturesSettings.tsx` (Settings → Features, one `Switch` per feature).
 - **Rule:** sign-up only marks switches "Good for your shop"; it never turns one on. Pairing has no app-version check, so a switch on from day one could reach an older till.
-- **A new feature switch:** add it to `SHOP_FEATURES`, the presets that suggest it, `GROUPS` and `SAVE` in `FeaturesSettings.tsx`, and gate it on every till's app version if old tills can't handle it (see batches).
+- **Reading a switch on a screen:** `useFeature("trackBatches")` (`packages/app/src/lib/features.ts`).
+- **A new feature switch:** add it to `SHOP_FEATURES`, `updateStockSettingsSchema`, `updateStockSettings` and its audit names in the service, the presets that suggest it, `GROUPS` and `SAVE` in `FeaturesSettings.tsx`, and gate it on every till's app version if old tills can't handle it (see batches).
 
 ### Khata (parties, payments, cheques)
 - **Screens:** `PartiesScreen.tsx` + `screens/parties/`, `PartiesImportScreen.tsx`, `ChequesScreen.tsx`, `components/PartyCreditPanel.tsx`, `PaymentReminder.tsx`.
@@ -154,3 +160,5 @@ Last checked against the code: 2026-12-22 (main at `a4b7347`, plus the wrong-dat
 | Sign-in, tokens or shop standing | a stopped shop's desktop till still sells; `shop_stopped` vs `device_signed_out` |
 | Dates or "today" | use `now()` (`packages/types/src/clock.ts`), never `Date.now()`, for dates people see; keep `Date.now()` for technical stamps (`created_at` defaults, `updated_at`, `deviceTime`), which the server corrects itself |
 | The item list | every list screen loads all items; keep it fast with thousands of items (photos stay out) |
+| A button inside a form (item form, packs, formula rows) | the design-system `Button` has no default `type`, so it submits the form: helper buttons need `type="button"` |
+| Which columns item search reads | rebuild both `items_fts` (SQLite) and `items_search_idx` (MariaDB) in custom migrations, and test search on both |

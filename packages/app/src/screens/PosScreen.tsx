@@ -35,7 +35,13 @@ import {
   useToast,
 } from "@business-suite/ui";
 import { formatMoney, now, toPaisa, toRupees } from "@business-suite/types";
-import { billProfit, calculateInvoiceTotals, pricedPerPack, type CreateSaleInput } from "@business-suite/core/client";
+import {
+  billProfit,
+  calculateInvoiceTotals,
+  pricedPerPack,
+  sameFormula,
+  type CreateSaleInput,
+} from "@business-suite/core/client";
 import { useShowBillProfit } from "../components/BillTotals";
 import { useBillTax } from "../lib/tax";
 import type { ItemPack, ItemWithStock } from "@business-suite/core";
@@ -61,7 +67,8 @@ import { useBarcodeScanner } from "../lib/use-barcode-scanner";
 import { findSaleByNumber } from "../lib/bill-scan";
 import { CameraScanButton } from "../components/CameraScanner";
 import { useCan } from "../lib/use-can";
-import { ProductBrowser, type ProductBrowserHandle } from "./pos/ProductBrowser";
+import { ProductBrowser, useSellHereItems, type ProductBrowserHandle } from "./pos/ProductBrowser";
+import { useFeature } from "../lib/features";
 import { PosCart, baseQty, discountProblem, type BillDiscount, type PosLine } from "./pos/PosCart";
 import { PosPayment } from "./pos/PosPayment";
 import { usePosPrefs } from "./pos/pos-prefs";
@@ -84,6 +91,9 @@ export function PosScreen() {
   const { t } = useTranslation(["pos", "common"]);
   const queryClient = useQueryClient();
   const toast = useToast();
+  // Out of stock: another brand with the same formula, in stock here (plans/research/shop-types.md, 1b).
+  const trackFormula = useFeature("trackFormula");
+  const { data: hereItems } = useSellHereItems();
   const searchRef = React.useRef<HTMLInputElement>(null);
   const browserRef = React.useRef<ProductBrowserHandle>(null);
   const [search, setSearch] = React.useState("");
@@ -223,11 +233,17 @@ export function PosScreen() {
     },
     found?: ItemPack | null,
   ) {
+    const instead = inStockInstead(item.id);
+    const offer = instead && {
+      description: t("pos:sameFormula.description", { name: instead.name, price: formatMoney(instead.salePrice) }),
+      action: { label: t("pos:sameFormula.add"), onClick: () => addItem(instead) },
+    };
     // Only expired (or stopped) batches left: the sale would be refused, so say it now.
     if (item.cantSell && (item.currentStock ?? 0) - item.cantSell <= 0) {
-      toast.error(t("pos:expiredItem", { name: item.name }));
+      toast.error(t("pos:expiredItem", { name: item.name }), offer || undefined);
       return;
     }
+    if (offer) toast.info(t("pos:sameFormula.title", { name: item.name }), offer);
     const pack = found ? { packingId: found.id, name: found.unitName, factor: found.factor } : null;
     // Draft updaters run at once on the latest cart, so two quick scans never make two lines.
     // A scanned carton is its own line (Chai Cup · Carton ×12), apart from single pieces.
@@ -257,6 +273,13 @@ export function PosScreen() {
       return prev.map((l) => (l === existing ? { ...l, qty: l.qty + 1 } : l));
     });
     lineAdded(rowId);
+  }
+
+  /** A medicine with nothing sellable here: the first brand with the same formula that has some. */
+  function inStockInstead(itemId: string): ItemWithStock | undefined {
+    const full = trackFormula ? hereItems?.find((i) => i.id === itemId) : undefined;
+    if (!full?.formula || full.isService || full.currentStock - full.cantSell > 0) return undefined;
+    return sameFormula(full, hereItems!).same.find((i) => i.currentStock - i.cantSell > 0);
   }
 
   /** A custom line: always its own line, never merged with another. */

@@ -8,6 +8,7 @@ import { setItemPacks } from "./item-packings";
 import { checkNoStock, checkServiceFields } from "./service-items";
 import { checkItemCodeFree } from "./item-codes";
 import { updateItemSchema, type UpdateItemInput } from "../validation/item.schema";
+import { compositionFields } from "./formula";
 
 export interface UpdateItemContext {
   businessId: string;
@@ -50,6 +51,7 @@ export async function updateItem(db: DbClient, ctx: UpdateItemContext, itemId: s
         ...((input.hasBatch !== undefined || isService) && { hasBatch: !isService && !!input.hasBatch }),
         taxTypeId: input.taxTypeId,
         ...(input.hsnCode !== undefined && { hsnCode: input.hsnCode }),
+        ...(await compositionFields(tx, ctx.businessId, input.composition, itemId)),
       })
       .where(scope);
     const [item] = await tx.select().from(items).where(scope);

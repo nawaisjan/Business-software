@@ -403,5 +403,21 @@
     "pickRequired": "Choose the batch",
     "left": "{{qty}} left",
     "numberRequired": "Type the batch number"
+  },
+  "formula": {
+    "title": "Formula",
+    "hint": "The salts in this medicine and their strength, like Paracetamol 500mg.",
+    "salt": "Salt",
+    "saltPlaceholder": "e.g. Paracetamol",
+    "strength": "Strength",
+    "strengthPlaceholder": "e.g. 500mg",
+    "remove": "Remove salt",
+    "add": "Add formula",
+    "addSalt": "Add another salt",
+    "sameTitle": "Same formula",
+    "noSame": "No other medicine has this formula yet.",
+    "otherStrengths": "Other strengths",
+    "inStock": "{{count}} in stock",
+    "outOfStock": "Out of stock"
   }
 }

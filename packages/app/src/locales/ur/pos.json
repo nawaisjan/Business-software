@@ -189,5 +189,10 @@
     "pausedHint": "The till keeps the bill. Start again when you have more items.",
     "scanAgain": "Scan again"
   },
-  "expiredItem": "{{name}} has expired. It can't be sold."
+  "expiredItem": "{{name}} has expired. It can't be sold.",
+  "sameFormula": {
+    "title": "{{name}} is out of stock",
+    "description": "Same formula in stock: {{name}}, {{price}}",
+    "add": "Add it"
+  }
 }

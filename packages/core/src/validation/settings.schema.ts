@@ -48,7 +48,8 @@ export const updateStockSettingsSchema = z
   .object({
     stopSaleBelowZero: z.boolean().optional(),
     trackBatches: z.boolean().optional(),
+    trackFormula: z.boolean().optional(),
   })
-  .refine((v) => v.stopSaleBelowZero !== undefined || v.trackBatches !== undefined, "Nothing to change.");
+  .refine((v) => Object.values(v).some((on) => on !== undefined), "Nothing to change.");
 
 export type UpdateStockSettingsInput = z.infer<typeof updateStockSettingsSchema>;

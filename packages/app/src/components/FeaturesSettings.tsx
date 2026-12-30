@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { CalendarClock, type LucideIcon } from "lucide-react";
+import { CalendarClock, FlaskConical, type LucideIcon } from "lucide-react";
 import { Card, CardHeader, CardTitle, ConfirmDialog, SkeletonList, Switch, useToast } from "@business-suite/ui";
 import { BUSINESS_PRESETS, type ShopFeature, type UpdateStockSettingsInput } from "@business-suite/core/client";
 import { QueryView } from "./QueryStates";
@@ -12,13 +12,15 @@ import { useErrorToast } from "../lib/use-error-toast";
  * saves at once and every till follows at its next sync. Turning one off only hides it: its data
  * and old bills stay. A later step adds its feature here (and to SHOP_FEATURES in core).
  */
-const GROUPS: { id: "stock"; features: { id: ShopFeature; icon: LucideIcon }[] }[] = [
+const GROUPS: { id: "stock" | "items"; features: { id: ShopFeature; icon: LucideIcon }[] }[] = [
   { id: "stock", features: [{ id: "trackBatches", icon: CalendarClock }] },
+  { id: "items", features: [{ id: "trackFormula", icon: FlaskConical }] },
 ];
 
 /** How each switch is saved. */
 const SAVE: Record<ShopFeature, (on: boolean) => UpdateStockSettingsInput> = {
   trackBatches: (on) => ({ trackBatches: on }),
+  trackFormula: (on) => ({ trackFormula: on }),
 };
 
 export function FeaturesSection() {
@@ -29,12 +31,12 @@ export function FeaturesSection() {
   const query = useQuery({ queryKey: ["onboarding-status"], queryFn: () => window.api.getOnboardingStatus() });
   const [turningOff, setTurningOff] = React.useState<ShopFeature | null>(null);
   const save = useMutation({
-    mutationFn: (input: UpdateStockSettingsInput) => window.api.updateStockSettings(input),
-    onSuccess: (business) => {
+    mutationFn: ({ feature, on }: { feature: ShopFeature; on: boolean }) => window.api.updateStockSettings(SAVE[feature](on)),
+    onSuccess: (_, { feature, on }) => {
       void queryClient.invalidateQueries({ queryKey: ["onboarding-status"] });
-      // Which items need a batch changes (Stock in / out and the item form ask for it).
+      // What the item form, Stock in / out and the till ask for changes with the switch.
       void queryClient.invalidateQueries({ queryKey: ["items"] });
-      toast.success(t(business.trackBatches ? "settings:features.trackBatches.on" : "settings:features.trackBatches.off"));
+      toast.success(t(`settings:features.${feature}.${on ? "on" : "off"}`));
       setTurningOff(null);
     },
     onError: (e) => {
@@ -42,7 +44,7 @@ export function FeaturesSection() {
       showError(e);
     },
   });
-  const set = (feature: ShopFeature, on: boolean) => save.mutate(SAVE[feature](on));
+  const set = (feature: ShopFeature, on: boolean) => save.mutate({ feature, on });
 
   return (
     <QueryView query={query} loading={<SkeletonList rows={2} />}>

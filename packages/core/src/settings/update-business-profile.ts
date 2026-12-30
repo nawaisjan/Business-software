@@ -79,6 +79,7 @@ export async function updateStockSettings(
   const business = await updateRow(db, businesses, businessId, {
     ...(input.stopSaleBelowZero !== undefined && { stopSaleBelowZero: input.stopSaleBelowZero }),
     ...(input.trackBatches !== undefined && { trackBatches: input.trackBatches }),
+    ...(input.trackFormula !== undefined && { trackFormula: input.trackFormula }),
   });
   if (!business) throw new Error("Business not found");
   return toBusinessProfile(business);

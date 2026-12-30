@@ -12,6 +12,7 @@
     "openingStock": "Opening Stock",
     "reorderLevel": "Reorder Level",
     "taxType": "Tax ki qism",
-    "hsCode": "HS code"
+    "hsCode": "HS code",
+    "formula": "Formula"
   }
 }

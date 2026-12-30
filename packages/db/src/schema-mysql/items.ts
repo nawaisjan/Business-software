@@ -1,5 +1,5 @@
 // GENERATED from src/schema/items.ts by scripts/generate-mysql-schema.mjs — do not edit by hand.
-import { mysqlTable, varchar, bigint, boolean } from "drizzle-orm/mysql-core";
+import { mysqlTable, varchar, mediumtext, bigint, boolean } from "drizzle-orm/mysql-core";
 import { id, createdAt, foreignId, editStamps, longblob } from "./_helpers";
 import { businesses } from "./businesses";
 import { categories } from "./categories";
@@ -51,6 +51,14 @@ export const items = mysqlTable("items", {
   allBranches: boolean("all_branches").notNull().default(true),
   /** Stock kept by batch and expiry (medicines), while the shop tracks batches (plans/research/batches-and-expiry.md). */
   hasBatch: boolean("has_batch").notNull().default(false),
+  /**
+   * A medicine's formula (salts and strengths), while the shop tracks formulas (plans/research/shop-types.md, 1b):
+   * JSON `[{"salt":"Paracetamol","strength":"500mg"}]`, written only by core (inventory/formula.ts). NULL: none.
+   * Kept on the item, not in a table of its own: changing it is one field, and synced rows are never deleted.
+   */
+  composition: mediumtext("composition"),
+  /** The same formula as words ("Paracetamol 500mg + Caffeine 65mg"), for search and for showing under the name. */
+  formula: mediumtext("formula"),
   /**
    * Deleted by the owner (Items → Delete): hidden from lists, the till, scanning and pickers, kept for
    * old bills and history. Never a real delete (synced rows are never deleted); Restore clears it.

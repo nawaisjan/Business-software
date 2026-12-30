@@ -75,6 +75,8 @@ export const API_CHANNELS = {
   itemListsList: "item-lists:list",
   itemListsSave: "item-lists:save",
   itemListsArchive: "item-lists:archive",
+  itemsSalts: "items:salts",
+  itemsRenameSalt: "items:rename-salt",
   itemsSetImage: "items:set-image",
   itemsGetImage: "items:get-image",
   itemsSetFavourite: "items:set-favourite",

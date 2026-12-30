@@ -59,6 +59,7 @@ export function ItemPacksField({
             />
             <Input label={t("packs.barcode")} {...register(`packs.${i}.barcode`)} error={errors?.[i]?.barcode?.message} />
             <Button
+              type="button"
               variant="ghost"
               size="sm"
               className="mt-7"
@@ -72,7 +73,13 @@ export function ItemPacksField({
         );
       })}
       {fields.length < 10 && (
-        <Button variant="outline" size="sm" className="self-start" onClick={() => append({ unitId: "", factor: 12 })}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="self-start"
+          onClick={() => append({ unitId: "", factor: 12 })}
+        >
           <Plus className="h-4 w-4" aria-hidden="true" />
           {t("packs.add")}
         </Button>

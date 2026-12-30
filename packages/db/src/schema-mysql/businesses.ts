@@ -74,6 +74,8 @@ export const businesses = mysqlTable("businesses", {
   stopSaleBelowZero: boolean("stop_sale_below_zero").notNull().default(false),
   /** Items marked "Has batch" keep stock by batch and expiry (pharmacies; plans/research/batches-and-expiry.md). Off by default. */
   trackBatches: boolean("track_batches").notNull().default(false),
+  /** Medicines carry a formula (salts and strengths): search by salt, "same formula" brands (plans/research/shop-types.md). */
+  trackFormula: boolean("track_formula").notNull().default(false),
   // Sales tax (plans/research/sales-tax.md). Off: nothing about tax shows anywhere.
   salesTaxEnabled: boolean("sales_tax_enabled").notNull().default(false),
   /** On: shelf prices already include the tax (as printed on packs); off: tax is added on top. */

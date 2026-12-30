@@ -66,12 +66,13 @@ interface SearchTarget {
 const ITEMS: SearchTarget = {
   table: items,
   ftsTable: "items_fts",
-  columns: sql`${items.name}, ${items.sku}, ${items.category}`,
+  columns: sql`${items.name}, ${items.sku}, ${items.category}, ${items.formula}`,
   nameColumn: sql`${items.name}`,
   name: items.name,
   businessId: items.businessId,
   id: items.id,
-  fallback: (pattern) => or(likeEscaped(items.name, pattern), likeEscaped(items.sku, pattern)),
+  fallback: (pattern) =>
+    or(likeEscaped(items.name, pattern), likeEscaped(items.sku, pattern), likeEscaped(items.formula, pattern)),
 };
 
 const PARTIES: SearchTarget = {
@@ -108,13 +109,14 @@ async function search(db: DbClient, target: SearchTarget, businessId: string, te
       LIMIT ${limit}`);
     hits = rows as { id: string }[];
   } else {
-    // SQLite: the FTS5 table shares rowids with the source table; bm25 weights name > code/phone > category/address.
+    // SQLite: the FTS5 table shares rowids with the source table; bm25 weights name > code/phone > the rest
+    // (items: category, formula; parties: address). A weight past the table's last column is ignored.
     const fts = sql.raw(target.ftsTable);
     hits = db.all(sql`
       SELECT ${target.id} AS id FROM ${fts}
       JOIN ${target.table} ON ${target.table}.rowid = ${fts}.rowid
       WHERE ${fts} MATCH ${words.map((w) => `"${w}"*`).join(" ")} AND ${target.businessId} = ${businessId}
-      ORDER BY bm25(${fts}, 10.0, 5.0, 1.0), ${target.name}
+      ORDER BY bm25(${fts}, 10.0, 5.0, 1.0, 1.0), ${target.name}
       LIMIT ${limit}`);
   }
   if (hits.length) return hits.map((r) => r.id);
@@ -129,7 +131,7 @@ async function search(db: DbClient, target: SearchTarget, businessId: string, te
   return rows.map((r) => r.id);
 }
 
-/** Item ids matching `text`, best first (name counts most, then SKU, then category). */
+/** Item ids matching `text`, best first (name counts most, then SKU, then category and formula). */
 export async function searchItemIds(db: DbClient, businessId: string, text: string, limit = 50): Promise<string[]> {
   return search(db, ITEMS, businessId, text, limit, false);
 }

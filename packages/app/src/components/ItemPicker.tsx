@@ -13,6 +13,7 @@ import { CameraScanButton } from "./CameraScanner";
 import { PhoneScanButton } from "./PhoneScanner";
 import { ItemThumb } from "./ItemThumb";
 import { PickerNote, PickerRow, PickerSheet } from "./PickerSheet";
+import { ItemFormula } from "./ItemFormula";
 
 export interface PickedItem {
   id: string;
@@ -241,6 +242,7 @@ export function ItemPicker({
                 title={item.name}
                 sub={
                   <>
+                    <ItemFormula formula={item.formula} className="block" />
                     {amount != null && <span className="font-medium text-neutral-700">{formatMoney(amount)}</span>}
                     {amount != null && " · "}
                     {item.isService ? <ServiceTag /> : t("picker.stock", { count: item.currentStock })}
@@ -347,7 +349,10 @@ export function ItemPicker({
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => pick(item)}
             >
-              <span>{item.name}</span>
+              <span className="flex min-w-0 flex-col">
+                <span>{item.name}</span>
+                <ItemFormula formula={item.formula} />
+              </span>
               {item.isService ? (
                 <ServiceTag />
               ) : (

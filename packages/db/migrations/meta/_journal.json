@@ -526,6 +526,20 @@
       "when": 1798587934108,
       "tag": "0074_dashing_zuras",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "6",
+      "when": 1798590773815,
+      "tag": "0075_tricky_lady_deathstrike",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "6",
+      "when": 1798590779581,
+      "tag": "0076_formula_search",
+      "breakpoints": true
     }
   ]
 }

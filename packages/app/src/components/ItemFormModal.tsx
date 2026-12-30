@@ -10,6 +10,7 @@ import { CreatableSelect } from "./CreatableSelect";
 import { CameraScanButton } from "./CameraScanner";
 import { ToggleGroup } from "./ToggleGroup";
 import { ItemPacksField } from "./ItemPacksField";
+import { ItemFormulaField } from "./ItemFormulaField";
 import { BatchFields } from "./BatchFields";
 import { HsCodeField } from "./FbrFields";
 import { categoryPath, pickerOptions, useAddListEntry, useItemList } from "../lib/item-lists";
@@ -109,6 +110,8 @@ export function ItemFormModal({
   const defaultTaxType = taxTypes.find((tt) => tt.isDefault);
   // Batch and expiry (plans/research/batches-and-expiry.md): only in shops that track them.
   const trackBatches = status?.business.trackBatches ?? false;
+  // A medicine's formula (plans/research/shop-types.md, 1b): only in shops that track formulas.
+  const trackFormula = status?.business.trackFormula ?? false;
   const hasBatch = trackBatches && (watch("hasBatch") ?? false);
   const openingStock = watch("openingStock");
   const needsOpeningBatch = !!withOpeningStock && hasBatch && typeof openingStock === "number" && openingStock > 0;
@@ -252,6 +255,7 @@ export function ItemFormModal({
               promptLabel={t("items:form.unit")}
             />
           </div>
+          {trackFormula && !isService && <ItemFormulaField form={form} />}
         </div>
 
         {/* Right column on wide screens; on phones it follows the basics. */}

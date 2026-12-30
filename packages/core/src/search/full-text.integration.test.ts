@@ -54,6 +54,23 @@ describe("full-text search (integration)", () => {
     expect(await searchItemIds(db, businessId, "relief")).toEqual([panadol]);
   });
 
+  it("finds medicines by their formula, name matches first, and keeps up with formula changes", async () => {
+    const calpol = await item("Calpol Syrup", { formula: "Paracetamol 125mg/5ml" });
+    const panadol = await item("Panadol", { formula: "Paracetamol 500mg" });
+    const named = await item("Paracetamol 500mg Tablets");
+    await item("Brufen", { formula: "Ibuprofen 400mg" });
+    const hits = await searchItemIds(db, businessId, "paracetamol");
+    expect(new Set(hits)).toEqual(new Set([calpol, panadol, named]));
+    expect(hits[0]).toBe(named); // the name match ranks above formula matches
+    expect(await searchItemIds(db, businessId, "paracetamol 500")).toEqual(expect.arrayContaining([panadol, named]));
+    // Editing the formula moves the item in and out of the results.
+    await db.update(items).set({ formula: "Ibuprofen 200mg" }).where(eq(items.id, panadol));
+    expect(await searchItemIds(db, businessId, "paracetamol")).not.toContain(panadol);
+    expect(await searchItemIds(db, businessId, "ibuprofen 200")).toEqual([panadol]);
+    // "Contains" fallback looks at the formula too.
+    expect(await searchItemIds(db, businessId, "profen 200")).toEqual([panadol]);
+  });
+
   it("falls back to 'contains' when no word starts that way", async () => {
     const id = await item("Panadol");
     expect(await searchItemIds(db, businessId, "dol")).toEqual([id]);

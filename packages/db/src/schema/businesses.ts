@@ -73,6 +73,8 @@ export const businesses = sqliteTable("businesses", {
   stopSaleBelowZero: integer("stop_sale_below_zero", { mode: "boolean" }).notNull().default(false),
   /** Items marked "Has batch" keep stock by batch and expiry (pharmacies; plans/research/batches-and-expiry.md). Off by default. */
   trackBatches: integer("track_batches", { mode: "boolean" }).notNull().default(false),
+  /** Medicines carry a formula (salts and strengths): search by salt, "same formula" brands (plans/research/shop-types.md). */
+  trackFormula: integer("track_formula", { mode: "boolean" }).notNull().default(false),
   // Sales tax (plans/research/sales-tax.md). Off: nothing about tax shows anywhere.
   salesTaxEnabled: integer("sales_tax_enabled", { mode: "boolean" }).notNull().default(false),
   /** On: shelf prices already include the tax (as printed on packs); off: tax is added on top. */

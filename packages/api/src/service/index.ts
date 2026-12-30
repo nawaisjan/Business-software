@@ -8,6 +8,7 @@ import type {
   CreateExpenseInput,
   OpenShiftInput,
   CloseShiftInput,
+  RenameSaltInput,
   ShiftReport,
   DuplicateMode,
   ImportResult,
@@ -80,6 +81,8 @@ import {
   listItemList,
   saveItemListEntry,
   archiveItemListEntry,
+  listSalts,
+  renameSalt,
   ITEM_LIST_KINDS,
   type ItemListKind,
   type SaveItemListEntryInput,
@@ -1306,6 +1309,20 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>, 
       return entry;
     },
 
+    itemsSalts: async (s) => listSalts(db, requireContext(s).business.id),
+
+    itemsRenameSalt: async (s, input: RenameSaltInput) => {
+      const result = await renameSalt(db, requireContext(s).business.id, input);
+      await audit(s, {
+        action: "settings.update",
+        entityType: "salt",
+        entityId: result.name,
+        summary: `Renamed the salt ${input.from} to ${result.name} on ${result.items} item${result.items === 1 ? "" : "s"}`,
+        details: { from: input.from, to: result.name, items: result.items },
+      });
+      return result;
+    },
+
     itemsSetImage: async (s, itemId: string, imageBase64: string | null) => {
       await setItemImage(
         db,
@@ -2016,7 +2033,12 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>, 
 
     settingsUpdateStock: async (s, input: UpdateStockSettingsInput) => {
       const activeCtx = requireContext(s);
-      const before = { stopSaleBelowZero: activeCtx.business.stopSaleBelowZero, trackBatches: activeCtx.business.trackBatches };
+      const pick = (b: typeof activeCtx.business) => ({
+        stopSaleBelowZero: b.stopSaleBelowZero,
+        trackBatches: b.trackBatches,
+        trackFormula: b.trackFormula,
+      });
+      const before = pick(activeCtx.business);
       if (input.trackBatches && !before.trackBatches) {
         // An older till can't take batches from sync: every till must have the new app first.
         const old = (await options.oldTillsForBatches?.(activeCtx.business.id)) ?? [];
@@ -2024,16 +2046,20 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>, 
       }
       const business = await updateStockSettings(db, activeCtx.business.id, input);
       s.context = { ...activeCtx, business };
-      const after = { stopSaleBelowZero: business.stopSaleBelowZero, trackBatches: business.trackBatches };
-      const turned = (on: boolean, what: string) => `Turned ${on ? "on" : "off"}: ${what}`;
+      const after = pick(business);
+      const names = {
+        stopSaleBelowZero: "stop sale below zero stock",
+        trackBatches: "batch and expiry",
+        trackFormula: "medicine formula",
+      };
+      const changed = (Object.keys(names) as (keyof typeof names)[]).filter((k) => after[k] !== before[k]);
       await audit(s, {
         action: "settings.update",
         entityType: "business",
         entityId: business.id,
-        summary:
-          after.trackBatches !== before.trackBatches
-            ? turned(after.trackBatches, "batch and expiry")
-            : turned(after.stopSaleBelowZero, "stop sale below zero stock"),
+        summary: changed.length
+          ? changed.map((k) => `Turned ${after[k] ? "on" : "off"}: ${names[k]}`).join("; ")
+          : "Saved the stock settings (no change)",
         details: { before, after },
       });
       return business;

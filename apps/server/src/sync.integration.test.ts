@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { eq, sql } from "drizzle-orm";
 import { createTestDb } from "@business-suite/core/test-utils";
-import { auditLog, parties } from "@business-suite/db/schema-mysql";
+import { auditLog, items, parties } from "@business-suite/db/schema-mysql";
 import { syncDevices } from "@business-suite/db/server";
 import type { MysqlDbClient } from "@business-suite/db/mysql";
 import type { PullResponse, PushEntry, PushResponse, RowData } from "@business-suite/sync";
@@ -323,6 +323,21 @@ describe("sync (integration, MariaDB)", () => {
         phone: "0300 9999999",
       });
       expect(await conflicts()).toHaveLength(0);
+    });
+
+    it("an older till's edit of a medicine keeps the formula it doesn't know about", async () => {
+      const { o, till } = await shopWithTill();
+      const composition = [{ salt: "Paracetamol", strength: "500mg" }];
+      const item = await result("itemsCreate", [{ name: "Panadol", salePrice: 35, openingStock: 0, composition }], o);
+      const seen = await lastSeq(till.deviceToken);
+      // A till from before formulas sends only the columns it has, and only the ones it changed.
+      const oldEdit = { ...edit(item.id, 1, { name: "Panadol Tab", sale_price: 4000 }, Date.now(), seen), table: "items" };
+      expect((await pushed(till.deviceToken, [oldEdit])).rejected).toEqual([]);
+      expect((await db.select().from(items).where(eq(items.id, item.id)))[0]).toMatchObject({
+        name: "Panadol Tab",
+        salePrice: 4000,
+        formula: "Paracetamol 500mg",
+      });
     });
 
     it("lets an edit win, whatever the clocks say, when the till had already seen the other edit", async () => {

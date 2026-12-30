@@ -13,6 +13,7 @@ import { taxTypeLabel } from "../../lib/tax";
 import { useCan } from "../../lib/use-can";
 import { useBranchCount } from "../../lib/use-branch-count";
 import { useItemBills } from "./ItemBills";
+import { SameFormulaCard } from "./SameFormulaCard";
 
 /** All of time, for "last bought" (it may be older than the page's dates). */
 const ALL_TIME: DateRange = { start: 0, end: Number.MAX_SAFE_INTEGER };
@@ -62,6 +63,7 @@ export function ItemOverview({
       </div>
       <div className="flex min-w-0 flex-col gap-4">
         <PriceCard item={item} unit={unit} />
+        <SameFormulaCard item={item} />
         <InfoCard item={item} unit={unit} packs={packs} />
       </div>
     </div>

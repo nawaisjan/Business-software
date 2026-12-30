@@ -21,6 +21,8 @@ import { taxInsideAmounts } from "../tax/tax-types";
 import { postJournal } from "../books/post-journal";
 import { withTransaction, insertRow } from "../lib/db";
 import { markRemade } from "../deletions/deletions";
+import { assertQtyFitsUnits } from "../inventory/qty-rules";
+import { roundQty } from "../inventory/unit-decimals";
 
 export interface CreatePurchaseReturnContext {
   businessId: string;
@@ -110,9 +112,10 @@ export async function createPurchaseReturn(
       prepared.forEach((l, i) => (l.tax = taxes[i]!));
     }
 
+    await assertQtyFitsUnits(tx, ctx.businessId, prepared);
     // Only what's physically in that warehouse can go back to the supplier.
     const wanted = new Map<string, { name: string; qty: number }>();
-    for (const l of prepared) wanted.set(l.itemId, { name: l.itemName, qty: (wanted.get(l.itemId)?.qty ?? 0) + l.qty });
+    for (const l of prepared) wanted.set(l.itemId, { name: l.itemName, qty: roundQty((wanted.get(l.itemId)?.qty ?? 0) + l.qty) });
     const stock = await stockAt(tx, ctx.businessId, warehouseId, [...wanted.keys()]);
     for (const [itemId, { name, qty }] of wanted) {
       const onHand = stock.get(itemId) ?? 0;

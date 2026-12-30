@@ -17,7 +17,7 @@ import { LINE_DESCRIPTION_MAX } from "@business-suite/core/client";
 import { formatMoney, toPaisa } from "@business-suite/types";
 import type { BillDiscountValue } from "../lib/bill-discount";
 import { billSettingsOf } from "../lib/bill-settings";
-import { useItemList } from "../lib/item-lists";
+import { useItemList, useUnitDecimals } from "../lib/item-lists";
 import { LinePackSwitch, factorOf, type PackedLine } from "../lib/line-packs";
 import { useCan } from "../lib/use-can";
 import { useErrorToast } from "../lib/use-error-toast";
@@ -124,6 +124,7 @@ function LinesTable<L extends BillLine>({
   const details = useItemDetails(columns.code || columns.category);
   const canPickUnit = useCanPickUnit();
   const detailOf = (line: L) => (line.custom ? undefined : details.get(line.itemId));
+  const decimalsOf = useUnitDecimals();
   // Added up in thousandths: 0.1 + 0.2 kg must not show 0.30000000000000004.
   const totalQty = rows.reduce((n, r) => n + Math.round(r.line.displayQty * 1000), 0) / 1000;
   return (
@@ -236,7 +237,7 @@ function LinesTable<L extends BillLine>({
                   <td className={CELL}>
                     <QtyStepper
                       compact
-                      decimals
+                      decimals={decimalsOf(line.unitId)}
                       value={line.displayQty}
                       onChange={onQty}
                       labels={{
@@ -432,6 +433,7 @@ function LineCard<L extends BillLine>({
   const { t } = useTranslation(["pos", "common"]);
   const { name } = line;
   const canPickUnit = useCanPickUnit();
+  const decimalsOf = useUnitDecimals();
   const factor = factorOf(line);
   return (
     <div className="flex flex-col gap-2.5 rounded-xl border border-neutral-200 bg-white p-3">
@@ -447,7 +449,7 @@ function LineCard<L extends BillLine>({
       </div>
       <div className="flex items-center gap-2">
         <QtyStepper
-          decimals
+          decimals={decimalsOf(line.unitId)}
           value={line.displayQty}
           onChange={onQty}
           labels={{ qty: labels.qty, less: t("cart.less", { name }), more: t("cart.more", { name }) }}

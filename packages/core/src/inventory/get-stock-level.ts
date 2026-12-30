@@ -20,7 +20,7 @@ export async function getStockLevel(db: DbClient, input: GetStockLevelInput): Pr
   }
 
   const [row] = await db
-    .select({ total: sql<number>`COALESCE(SUM(${stockTotals.qty}), 0)` })
+    .select({ total: sql<number>`ROUND(COALESCE(SUM(${stockTotals.qty}), 0), 3)` })
     .from(stockTotals)
     .where(and(...conditions));
 

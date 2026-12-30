@@ -30,7 +30,7 @@ export async function getItemStockByWarehouse(
       warehouseName: warehouses.name,
       branchId: warehouses.branchId,
       branchName: branches.name,
-      stock: sql<number>`COALESCE(SUM(${stockTotals.qty}), 0)`,
+      stock: sql<number>`ROUND(COALESCE(SUM(${stockTotals.qty}), 0), 3)`,
     })
     .from(warehouses)
     .leftJoin(branches, eq(branches.id, warehouses.branchId))

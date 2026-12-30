@@ -15,6 +15,7 @@ import { serviceItemIds } from "../inventory/service-items";
 import { checkBillDate } from "../lib/bill-date";
 import { billShares } from "../returns/line-share";
 import { markRemade } from "../deletions/deletions";
+import { assertQtyFitsUnits } from "../inventory/qty-rules";
 
 export interface CreatePurchaseContext {
   businessId: string;
@@ -37,6 +38,7 @@ export async function createPurchase(db: DbClient, ctx: CreatePurchaseContext, r
   const input = createPurchaseSchema.parse(rawInput);
 
   return withTransaction(db, async (tx) => {
+    await assertQtyFitsUnits(tx, ctx.businessId, input.items);
     // Input tax per line (plans/research/sales-tax.md): the same calculation as a sale, with
     // the rules read from the database; the supplier's prices may include tax or not.
     const taxRules = await billTaxRules(

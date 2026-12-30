@@ -270,9 +270,11 @@ export function StockAdjustModal({
           <Input
             label={t("items:transfer.qty")}
             type="number"
-            min={1}
+            // Parts too (0.25 kg); the backend checks the item's unit (plans/research/selling-in-parts.md).
+            step="any"
+            min={0}
             required
-            {...register("qty", { ...numberField, required: true, min: 1 })}
+            {...register("qty", { ...numberField, required: true, validate: (v) => v > 0 })}
             error={errors.qty?.message}
           />
           <Controller

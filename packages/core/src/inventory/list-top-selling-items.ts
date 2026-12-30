@@ -6,7 +6,7 @@ import { saleItems, sales, type DbClient } from "@business-suite/db";
  * tab until the shop pins its own (plans/research/pos-ui.md). Voided sales don't count.
  */
 export async function listTopSellingItemIds(db: DbClient, input: { businessId: string; since: number; limit: number }): Promise<string[]> {
-  const sold = sql<number>`SUM(${saleItems.qty})`;
+  const sold = sql<number>`ROUND(SUM(${saleItems.qty}), 3)`;
   const rows = await db
     .select({ itemId: saleItems.itemId, sold })
     .from(saleItems)

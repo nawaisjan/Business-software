@@ -5,6 +5,7 @@ import { updateRow, withTransaction } from "../lib/db";
 import { BUSINESS_PRESETS } from "../onboarding/business-presets";
 import { toBusinessProfile, type BusinessProfile } from "../onboarding/get-onboarding-status";
 import { updateShopTypeSchema, type UpdateShopTypeInput } from "../validation/onboarding.schema";
+import { suggestUnitDecimals } from "../inventory/unit-decimals";
 
 export interface UpdateShopTypeResult {
   business: BusinessProfile;
@@ -47,7 +48,8 @@ export async function updateShopType(
       added.categories = missing(preset.categories, hadCategories);
       added.units = missing(preset.units, hadUnits);
       if (added.categories.length) await tx.insert(categories).values(added.categories.map((name) => ({ businessId, name })));
-      if (added.units.length) await tx.insert(units).values(added.units.map((name) => ({ businessId, name })));
+      if (added.units.length)
+        await tx.insert(units).values(added.units.map((name) => ({ businessId, name, decimals: suggestUnitDecimals(name) })));
     }
     return { business: toBusinessProfile(business), added };
   });

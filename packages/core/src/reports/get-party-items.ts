@@ -32,7 +32,7 @@ export async function getPurchasedItems(
     .select({
       itemId: purchaseItems.itemId,
       name: items.name,
-      units: sql<number>`SUM(${purchaseItems.qty})`,
+      units: sql<number>`ROUND(SUM(${purchaseItems.qty}), 3)`,
       // Lines from before per-line amounts keep only their total.
       amount: sql<number>`SUM(COALESCE(${purchaseItems.amount}, ${purchaseItems.lineTotal}))`,
     })
@@ -54,7 +54,7 @@ export async function getPurchasedItems(
     .select({
       itemId: purchaseReturnItems.itemId,
       name: items.name,
-      units: sql<number>`SUM(${purchaseReturnItems.qty})`,
+      units: sql<number>`ROUND(SUM(${purchaseReturnItems.qty}), 3)`,
       amount: sql<number>`SUM(${purchaseReturnItems.amount})`,
     })
     .from(purchaseReturnItems)

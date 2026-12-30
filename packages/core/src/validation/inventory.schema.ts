@@ -2,6 +2,7 @@ import { z } from "zod";
 import { deleteReasonSchema } from "./delete.schema";
 import { batchInputSchema } from "./batch.schema";
 import { STOCK_ADJUSTMENT_REASONS, STOCK_ADJUSTMENT_REASONS_BY_DIRECTION, type StockLedgerReason } from "@business-suite/types";
+import { lineQuantity, stockQuantity } from "./quantity";
 
 /** A stock transfer (inventory/stock-transfers.ts): one or more items from one place to another. */
 export const createTransferSchema = z
@@ -15,7 +16,7 @@ export const createTransferSchema = z
         z.object({
           itemId: z.string().min(1),
           /** Base units. */
-          qty: z.number().int().positive("Quantity must be greater than 0"),
+          qty: lineQuantity,
           /** The pack it was entered in (qty is still in base units). */
           packingId: z.string().min(1).optional(),
         }),
@@ -38,9 +39,7 @@ export const receiveTransferSchema = z
   .object({
     id: z.string().min(1),
     date: z.number().int().positive(),
-    lines: z
-      .array(z.object({ itemId: z.string().min(1), received: z.number().int().min(0), broken: z.number().int().min(0) }))
-      .min(1),
+    lines: z.array(z.object({ itemId: z.string().min(1), received: stockQuantity(), broken: stockQuantity() })).min(1),
   })
   .refine((input) => input.lines.some((l) => l.received + l.broken > 0), {
     message: "Enter what arrived",
@@ -86,7 +85,7 @@ export const adjustItemStockSchema = z
     itemId: z.string().min(1),
     warehouseId: z.string().min(1),
     direction: z.enum(["in", "out"]),
-    qty: z.number().int().positive("Quantity must be greater than 0"),
+    qty: lineQuantity,
     /** Why (decides the account in the books); must fit the direction. */
     reason: z.enum(STOCK_ADJUSTMENT_REASONS, { message: "Choose a reason" }),
     note: z.string().trim().max(200).optional(),

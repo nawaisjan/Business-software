@@ -32,7 +32,7 @@ export async function serviceItemIds(tx: Db, businessId: string, itemIds: string
 export async function stockAt(tx: Db, businessId: string, warehouseId: string, itemIds: string[]): Promise<Map<string, number>> {
   if (itemIds.length === 0) return new Map();
   const rows = await tx
-    .select({ itemId: stockTotals.itemId, qty: sql<number>`COALESCE(SUM(${stockTotals.qty}), 0)` })
+    .select({ itemId: stockTotals.itemId, qty: sql<number>`ROUND(COALESCE(SUM(${stockTotals.qty}), 0), 3)` })
     .from(stockTotals)
     .where(
       and(eq(stockTotals.businessId, businessId), eq(stockTotals.warehouseId, warehouseId), inArray(stockTotals.itemId, itemIds)),

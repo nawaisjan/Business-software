@@ -344,6 +344,7 @@ export function ItemFormModal({
                 <Input
                   label={t("items:form.minWholesaleQty")}
                   type="number"
+                  step="any"
                   {...register("minWholesaleQty", numberField)}
                   error={errors.minWholesaleQty?.message}
                 />
@@ -365,6 +366,7 @@ export function ItemFormModal({
                   <Input
                     label={t("items:form.openingStock")}
                     type="number"
+                    step="any"
                     {...register("openingStock", numberField)}
                     error={errors.openingStock?.message}
                   />
@@ -372,6 +374,7 @@ export function ItemFormModal({
                 <Input
                   label={t("items:form.minStockAlert")}
                   type="number"
+                  step="any"
                   {...register("minStockAlert", numberField)}
                   error={errors.minStockAlert?.message}
                   hint={t("items:form.minStockAlertHint")}

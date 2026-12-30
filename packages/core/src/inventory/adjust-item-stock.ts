@@ -6,6 +6,7 @@ import { markSoldAt } from "./item-branches";
 import { markRemade } from "../deletions/deletions";
 import { adjustItemStockSchema, type AdjustItemStockInput } from "../validation/inventory.schema";
 import type { DbClient } from "@business-suite/db";
+import { assertQtyFitsUnits } from "./qty-rules";
 
 export interface AdjustItemStockContext {
   businessId: string;
@@ -18,6 +19,7 @@ export interface AdjustItemStockContext {
  */
 export async function adjustItemStock(db: DbClient, ctx: AdjustItemStockContext, rawInput: AdjustItemStockInput) {
   const input = adjustItemStockSchema.parse(rawInput);
+  await assertQtyFitsUnits(db, ctx.businessId, [input]);
   const signedQty = input.direction === "in" ? input.qty : -input.qty;
   const id = crypto.randomUUID();
 

@@ -6,6 +6,7 @@ import { blankToNull, decodeImage } from "../lib/image";
 import { BUSINESS_PRESETS } from "./business-presets";
 import { toAppContext, type AppContext } from "./get-onboarding-status";
 import { withTransaction, insertRow } from "../lib/db";
+import { suggestUnitDecimals } from "../inventory/unit-decimals";
 
 export interface CompleteOnboardingResult {
   context: AppContext;
@@ -48,7 +49,7 @@ export async function completeOnboarding(db: DbClient, rawInput: CompleteOnboard
       await tx.insert(categories).values(preset.categories.map((name) => ({ businessId, name })));
     }
     if (preset.units.length > 0) {
-      await tx.insert(units).values(preset.units.map((name) => ({ businessId, name })));
+      await tx.insert(units).values(preset.units.map((name) => ({ businessId, name, decimals: suggestUnitDecimals(name) })));
     }
 
     const owner = await insertRow(tx, users, { businessId, name: input.owner.name, role: "owner", pinHash });

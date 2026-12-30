@@ -55,7 +55,7 @@ export async function getExpiryReport(
   const here = input.branchId
     ? sql`${stockLedger.warehouseId} IN (SELECT ${warehouses.id} FROM ${warehouses} WHERE ${warehouses.branchId} = ${input.branchId})`
     : undefined;
-  const qty = sql<number>`SUM(${stockLedger.changeQty})`.mapWith(Number);
+  const qty = sql<number>`ROUND(SUM(${stockLedger.changeQty}), 3)`.mapWith(Number);
   const held = await db
     .select({
       batchId: itemBatches.id,
@@ -88,14 +88,14 @@ export async function getExpiryReport(
       itemBatches.expiresOn,
       itemBatches.stoppedAt,
     )
-    .having(sql`SUM(${stockLedger.changeQty}) > 0`);
+    .having(sql`ROUND(SUM(${stockLedger.changeQty}), 3) > 0`);
   if (!held.length) return { rows: [], expired: { count: 0, value: 0 }, soon: { count: 0, value: 0 } };
 
   const itemIds = [...new Set(held.map((h) => h.itemId))];
   const totals = await db
     .select({
       itemId: stockTotals.itemId,
-      qty: sql<number>`SUM(${stockTotals.qty})`.mapWith(Number),
+      qty: sql<number>`ROUND(SUM(${stockTotals.qty}), 3)`.mapWith(Number),
       value: sql<number>`SUM(${stockTotals.value})`.mapWith(Number),
     })
     .from(stockTotals)

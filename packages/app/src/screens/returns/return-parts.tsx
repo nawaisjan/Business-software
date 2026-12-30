@@ -1,4 +1,5 @@
 import { Trash2 } from "lucide-react";
+import { roundQty } from "@business-suite/core/client";
 import { PageHeader } from "../../components/PageHeader";
 
 /** Title row of a return screen (with a step back when there is one) and its hint. */
@@ -21,7 +22,7 @@ export function ScreenHeader({
   );
 }
 
-/** Whole-number quantity between 0 and max. */
+/** A quantity between 0 and max: parts allowed (1.5 kg), the backend checks the item's unit. */
 export function QtyInput({
   value,
   max,
@@ -38,9 +39,10 @@ export function QtyInput({
       type="number"
       min={0}
       max={max}
-      step={1}
+      step="any"
+      inputMode="decimal"
       value={value}
-      onChange={(e) => onChange(Math.min(max, Math.max(0, Math.floor(Number(e.target.value) || 0))))}
+      onChange={(e) => onChange(Math.min(max, Math.max(0, roundQty(Number(e.target.value) || 0))))}
       aria-label={label}
       className="h-9 w-20 rounded border border-neutral-300 px-2 text-end tabular-nums"
     />

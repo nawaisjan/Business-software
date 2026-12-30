@@ -27,7 +27,7 @@ export async function deleteItems(db: DbClient, ctx: { businessId: string }, raw
   const ids = itemIdsSchema.parse(rawIds);
   return withTransaction(db, async (tx) => {
     const rows = await tx
-      .select({ id: items.id, name: items.name, qty: sql<number>`COALESCE(SUM(${stockTotals.qty}), 0)` })
+      .select({ id: items.id, name: items.name, qty: sql<number>`ROUND(COALESCE(SUM(${stockTotals.qty}), 0), 3)` })
       .from(items)
       .leftJoin(stockTotals, eq(stockTotals.itemId, items.id))
       .where(and(ownItems(ctx.businessId, ids), isNull(items.deletedAt)))

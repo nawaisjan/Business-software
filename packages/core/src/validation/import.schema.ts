@@ -2,6 +2,7 @@ import { z } from "zod";
 import { PARTY_TYPES, PROVINCES, type Province } from "@business-suite/types";
 import { strnSchema, taxIdSchema } from "./tax-id";
 import { hsCodeSchema } from "./item.schema";
+import { fitsDecimals, MAX_QTY_DECIMALS } from "../inventory/unit-decimals";
 
 /** A text cell: numbers become text, a missing cell stays missing (never the word "undefined"). */
 const text = (max: number) => z.preprocess((v) => (v == null ? undefined : String(v)), z.string().trim().max(max).optional());
@@ -31,13 +32,13 @@ export const importItemRowSchema = z.object({
     .optional(),
   openingStock: z.coerce
     .number({ invalid_type_error: "Opening stock must be a number" })
-    .int("Opening stock must be a whole number")
     .nonnegative("Opening stock can't be negative")
+    .refine((q) => fitsDecimals(q, MAX_QTY_DECIMALS), "Use at most 3 decimals in the opening stock")
     .default(0),
   minStockAlert: z.coerce
     .number({ invalid_type_error: "Reorder level must be a number" })
-    .int("Reorder level must be a whole number")
     .nonnegative()
+    .refine((q) => fitsDecimals(q, MAX_QTY_DECIMALS), "Use at most 3 decimals in the reorder level")
     .optional(),
   /** A tax type's name, as in Settings → Sales tax; blank = the shop's default. */
   taxType: text(60),

@@ -15,6 +15,7 @@ import { insertRow, updateRow, type Db } from "../lib/db";
 import { now } from "@business-suite/types";
 import { recordStockMovement, type MovementCost, type StockMovementInput } from "../costing/stock-cost";
 import { expiryState } from "./expiry";
+import { roundQty } from "./unit-decimals";
 
 /**
  * Batches and expiry (plans/research/batches-and-expiry.md): stock of an item marked "Has batch" is kept
@@ -108,7 +109,7 @@ export async function listItemBatches(
     ? sql`${stockLedger.warehouseId} IN (SELECT ${warehouses.id} FROM ${warehouses} WHERE ${warehouses.branchId} = ${input.branchId})`
     : sql`1 = 1`;
   const stock = await db
-    .select({ batchId: stockLedger.batchId, qty: sql<number>`COALESCE(SUM(${stockLedger.changeQty}), 0)` })
+    .select({ batchId: stockLedger.batchId, qty: sql<number>`ROUND(COALESCE(SUM(${stockLedger.changeQty}), 0), 3)` })
     .from(stockLedger)
     .where(and(eq(stockLedger.businessId, input.businessId), eq(stockLedger.itemId, input.itemId), here))
     .groupBy(stockLedger.batchId);
@@ -180,7 +181,6 @@ export interface BatchPart {
 }
 
 /** Quantities are kept to the gram: 0.1 + 0.2 must not leave 0.30000000000000004. */
-const round3 = (n: number) => Math.round(n * 1000) / 1000;
 
 /**
  * Where `qty` of an item leaves one place from (plans/research/batches-and-expiry.md, step 2): the batch
@@ -208,7 +208,7 @@ export async function batchPartsOut(
   const stock = await tx
     .select({
       batchId: stockLedger.batchId,
-      qty: sql<number>`COALESCE(SUM(${stockLedger.changeQty}), 0)`.mapWith(Number),
+      qty: sql<number>`ROUND(COALESCE(SUM(${stockLedger.changeQty}), 0), 3)`.mapWith(Number),
     })
     .from(stockLedger)
     .where(
@@ -239,19 +239,19 @@ export async function batchPartsOut(
     if (left <= 0) break;
     const take = Math.min(left, have.get(b.id)!);
     parts.push({ batchId: b.id, qty: take });
-    left = round3(left - take);
+    left = roundQty(left - take);
   }
   const noBatch = Math.max(0, have.get(null) ?? 0);
   if (left > 0 && noBatch > 0) {
     const take = Math.min(left, noBatch);
     parts.push({ batchId: null, qty: take });
-    left = round3(left - take);
+    left = roundQty(left - take);
   }
   if (left > 0) {
     const blocked = batches.filter((b) => (have.get(b.id) ?? 0) > 0 && !canSell(b));
     if (blocked.length) {
       const [item] = await tx.select({ name: items.name }).from(items).where(eq(items.id, itemId));
-      const good = round3(qty - left);
+      const good = roundQty(qty - left);
       throw new Error(
         good > 0
           ? `${item?.name}: only ${good} can be sold. The rest has expired or is not for sale.`
@@ -259,7 +259,7 @@ export async function batchPartsOut(
       );
     }
     const last = parts.find((p) => p.batchId === null);
-    if (last) last.qty = round3(last.qty + left);
+    if (last) last.qty = roundQty(last.qty + left);
     else parts.push({ batchId: null, qty: left });
   }
   return parts;
@@ -322,16 +322,16 @@ export async function recordStockBack(
     // so ordering by time left the choice to the database.
     .orderBy(itemBatches.expiresOn, itemBatches.batchNo);
   const open = new Map<string | null, number>();
-  for (const r of rows.filter((r) => r.refType === "sale")) open.set(r.batchId, round3((open.get(r.batchId) ?? 0) - r.qty));
+  for (const r of rows.filter((r) => r.refType === "sale")) open.set(r.batchId, roundQty((open.get(r.batchId) ?? 0) - r.qty));
   for (const r of rows.filter((r) => r.refType === "sale_return"))
-    open.set(r.batchId, round3((open.get(r.batchId) ?? 0) - r.qty));
+    open.set(r.batchId, roundQty((open.get(r.batchId) ?? 0) - r.qty));
   const parts: BatchPart[] = [];
   let left = row.changeQty;
   for (const [batchId, qty] of open) {
     if (left <= 0 || batchId === null || qty <= 0) continue;
     const take = Math.min(left, qty);
     parts.push({ batchId, qty: take });
-    left = round3(left - take);
+    left = roundQty(left - take);
   }
   if (left > 0) parts.push({ batchId: null, qty: left });
   return recordParts(tx, row, parts, 1);
@@ -386,7 +386,7 @@ export async function unsellableStock(
     ? sql`${stockLedger.warehouseId} IN (SELECT ${warehouses.id} FROM ${warehouses} WHERE ${warehouses.branchId} = ${input.branchId})`
     : undefined;
   const rows = await db
-    .select({ itemId: stockLedger.itemId, qty: sql<number>`SUM(${stockLedger.changeQty})`.mapWith(Number) })
+    .select({ itemId: stockLedger.itemId, qty: sql<number>`ROUND(SUM(${stockLedger.changeQty}), 3)`.mapWith(Number) })
     .from(stockLedger)
     .innerJoin(itemBatches, eq(itemBatches.id, stockLedger.batchId))
     .where(
@@ -397,7 +397,7 @@ export async function unsellableStock(
       ),
     )
     .groupBy(stockLedger.itemId, itemBatches.id)
-    .having(sql`SUM(${stockLedger.changeQty}) > 0`);
+    .having(sql`ROUND(SUM(${stockLedger.changeQty}), 3) > 0`);
   const out = new Map<string, number>();
   for (const r of rows) out.set(r.itemId, (out.get(r.itemId) ?? 0) + r.qty);
   return out;

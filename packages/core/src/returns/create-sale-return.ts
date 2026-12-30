@@ -20,6 +20,7 @@ import { postJournal } from "../books/post-journal";
 import { withTransaction, insertRow } from "../lib/db";
 import { markRemade } from "../deletions/deletions";
 import { serviceItemIds } from "../inventory/service-items";
+import { assertQtyFitsUnits } from "../inventory/qty-rules";
 
 export interface CreateSaleReturnContext {
   businessId: string;
@@ -155,6 +156,7 @@ export async function createSaleReturn(
       prepared.forEach((l, i) => (l.tax = taxes[i]!));
     }
 
+    await assertQtyFitsUnits(tx, ctx.businessId, prepared);
     const total = prepared.reduce((sum, l) => sum + l.refund, 0) + advanceTax;
     if (input.refundMethod === "khata" && !partyId) {
       throw new Error("Choose a customer to give the refund on their khata, or refund in cash.");

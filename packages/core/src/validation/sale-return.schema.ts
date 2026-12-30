@@ -1,11 +1,12 @@
 import { z } from "zod";
 import { REFUND_METHODS } from "@business-suite/types";
+import { lineQuantity } from "./quantity";
 
 const returnLineSchema = z.object({
   /** Against a bill: the sale line. Without a bill: omit and give itemId + unitRefund. */
   saleItemId: z.string().min(1).optional(),
   itemId: z.string().min(1).optional(),
-  qty: z.number().int().positive("Quantity must be at least 1"),
+  qty: lineQuantity,
   /** Rupees per unit — only for returns without a bill (with a bill it comes from the sale). */
   unitRefund: z.number().nonnegative().optional(),
   /** false = damaged / not resellable: the stock doesn't come back. */

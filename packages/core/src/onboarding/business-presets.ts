@@ -46,7 +46,7 @@ export const BUSINESS_PRESETS: Record<BusinessType, BusinessPreset> = {
   },
   garments: {
     categories: ["Men", "Women", "Kids", "Unstitched fabric", "Accessories"],
-    units: ["Piece", "Suit", "Meter", "Yard"],
+    units: ["Piece", "Suit", "Meter", "Gaz", "Yard"],
     sampleLines: [
       { name: "Lawn suit 3-piece", unit: "Suit", price: 4500 },
       { name: "Cotton shirt", unit: "Piece", price: 1800 },
@@ -118,7 +118,7 @@ export const BUSINESS_PRESETS: Record<BusinessType, BusinessPreset> = {
   },
   agri: {
     categories: ["Seeds", "Fertilizer", "Sprays (pesticides)", "Animal feed", "Tools"],
-    units: ["Bag", "Kg", "Bottle", "Litre", "Packet", "Piece"],
+    units: ["Bag", "Kg", "Maund", "Bottle", "Litre", "Packet", "Piece"],
     sampleLines: [
       { name: "Urea 50kg", unit: "Bag", price: 4500 },
       { name: "Wheat seed 50kg", unit: "Bag", price: 9500 },
@@ -145,7 +145,7 @@ export const BUSINESS_PRESETS: Record<BusinessType, BusinessPreset> = {
   },
   wholesale: {
     categories: ["General goods"],
-    units: ["Carton", "Box", "Bag", "Dozen", "Piece", "Kg"],
+    units: ["Carton", "Box", "Bag", "Dozen", "Piece", "Kg", "Maund"],
     sampleLines: [
       { name: "Cooking oil 5L", unit: "Carton", price: 9800 },
       { name: "Rice 25kg", unit: "Bag", price: 7200 },

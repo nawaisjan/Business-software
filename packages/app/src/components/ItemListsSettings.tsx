@@ -16,7 +16,12 @@ import {
   cn,
   useToast,
 } from "@business-suite/ui";
-import { ITEM_LIST_KINDS, type ItemListKind, type UpdateStockSettingsInput } from "@business-suite/core/client";
+import {
+  ITEM_LIST_KINDS,
+  suggestUnitDecimals,
+  type ItemListKind,
+  type UpdateStockSettingsInput,
+} from "@business-suite/core/client";
 import type { Category } from "@business-suite/db";
 import { QueryView } from "./QueryStates";
 import { useItemList } from "../lib/item-lists";
@@ -26,7 +31,11 @@ import { useErrorToast } from "../lib/use-error-toast";
 import { SaltListCard } from "./SaltListSettings";
 
 /** Any list's row; only categories have a parent. */
-type Entry = Pick<Category, "id" | "name" | "archivedAt"> & { parentId?: string | null; fbrUom?: string | null };
+type Entry = Pick<Category, "id" | "name" | "archivedAt"> & {
+  parentId?: string | null;
+  fbrUom?: string | null;
+  decimals?: number;
+};
 const TOP_LEVEL = " top";
 
 /** Settings → Items (plans/research/items-and-stock.md): categories, brands and units, and the formula list while it is on. */
@@ -132,6 +141,11 @@ function ItemListCard({ kind }: { kind: ItemListKind }) {
                         <span className={cn("text-body", archived ? "text-neutral-400" : "text-neutral-900")}>
                           {row.parentId && <span className="text-neutral-300">└ </span>}
                           {row.name}
+                          {!!row.decimals && (
+                            <span className="ms-2 rounded-full bg-accent-50 px-2 py-0.5 text-caption text-accent-700">
+                              {t("settings:items.sellsInParts")}
+                            </span>
+                          )}
                           {archived && (
                             <span className="ms-2 rounded-full bg-neutral-100 px-2 py-0.5 text-caption text-neutral-500">
                               {t("settings:items.archived")}
@@ -193,6 +207,9 @@ function EntryModal({
   const [name, setName] = React.useState("");
   const [parentId, setParentId] = React.useState(TOP_LEVEL);
   const [fbrUom, setFbrUom] = React.useState("");
+  // Units: decimals a quantity may have; null = still following the name ("Kg" → 3) until picked.
+  const [decimals, setDecimals] = React.useState<number | null>(null);
+  const shownDecimals = decimals ?? suggestUnitDecimals(name);
   const fbrOn = useFbrOn();
 
   React.useEffect(() => {
@@ -200,6 +217,7 @@ function EntryModal({
       setName(existing?.name ?? "");
       setParentId(existing?.parentId ?? TOP_LEVEL);
       setFbrUom(existing?.fbrUom ?? "");
+      setDecimals(existing?.decimals ?? null);
     }
   }, [entry, existing]);
 
@@ -211,6 +229,7 @@ function EntryModal({
         name,
         ...(kind === "categories" ? { parentId: parentId === TOP_LEVEL ? null : parentId } : {}),
         ...(kind === "units" && fbrOn ? { fbrUom } : {}),
+        ...(kind === "units" ? { decimals: shownDecimals } : {}),
       }),
     onSuccess: (saved) => {
       void queryClient.invalidateQueries({ queryKey: [kind] });
@@ -264,6 +283,15 @@ function EntryModal({
               { value: TOP_LEVEL, label: t("settings:items.parentNone") },
               ...parents.map((p) => ({ value: p.id, label: p.name })),
             ]}
+          />
+        )}
+        {kind === "units" && (
+          <Select
+            label={t("settings:items.decimals")}
+            hint={t("settings:items.decimalsHint")}
+            value={String(shownDecimals)}
+            onValueChange={(v) => setDecimals(Number(v))}
+            options={[0, 1, 2, 3].map((d) => ({ value: String(d), label: t(`settings:items.decimalsOptions.${d}`) }))}
           />
         )}
         {kind === "units" && fbrOn && (

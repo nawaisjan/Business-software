@@ -60,7 +60,7 @@ export async function getReorderList(db: DbClient, businessId: string, asOf = no
   const sold = new Map(
     (
       await db
-        .select({ itemId: saleItems.itemId, qty: sql<number>`SUM(${saleItems.qty})` })
+        .select({ itemId: saleItems.itemId, qty: sql<number>`ROUND(SUM(${saleItems.qty}), 3)` })
         .from(saleItems)
         .innerJoin(sales, eq(sales.id, saleItems.saleId))
         .where(
@@ -72,7 +72,7 @@ export async function getReorderList(db: DbClient, businessId: string, asOf = no
   const returned = new Map(
     (
       await db
-        .select({ itemId: saleReturnItems.itemId, qty: sql<number>`SUM(${saleReturnItems.qty})` })
+        .select({ itemId: saleReturnItems.itemId, qty: sql<number>`ROUND(SUM(${saleReturnItems.qty}), 3)` })
         .from(saleReturnItems)
         .innerJoin(saleReturns, eq(saleReturns.id, saleReturnItems.returnId))
         .where(

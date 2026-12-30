@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { batchInputSchema } from "./batch.schema";
 import { saltLineInputSchema } from "./formula.schema";
+import { lineQuantity, stockQuantity } from "./quantity";
 
 /** FBR's form of an HS code (PCT code): 3401.1100. */
 export const HS_CODE_PATTERN = /^\d{4}\.\d{4}$/;
@@ -54,11 +55,11 @@ export const createItemSchema = z.object({
   salePrice: z.number().nonnegative("Sale price can't be negative"),
   purchasePrice: z.number().nonnegative().optional(),
   wholesalePrice: z.number().nonnegative().optional(),
-  minWholesaleQty: z.number().int().positive().optional(),
-  openingStock: z.number().int().nonnegative().default(0),
+  minWholesaleQty: lineQuantity.optional(),
+  openingStock: stockQuantity("Opening stock can't be negative").default(0),
   /** The opening stock's batch, for an item with a batch. */
   openingBatch: batchInputSchema.nullable().optional(),
-  minStockAlert: z.number().int().nonnegative().optional(),
+  minStockAlert: stockQuantity().optional(),
   hsnCode: hsCodeSchema.optional(),
   /** Sales tax type; null = the shop's default type. */
   taxTypeId: z.string().min(1).nullable().optional(),
@@ -89,8 +90,8 @@ export const updateItemSchema = z.object({
   salePrice: z.number().nonnegative("Sale price can't be negative"),
   purchasePrice: z.number().nonnegative().optional(),
   wholesalePrice: z.number().nonnegative().optional(),
-  minWholesaleQty: z.number().int().positive().optional(),
-  minStockAlert: z.number().int().nonnegative().optional(),
+  minWholesaleQty: lineQuantity.optional(),
+  minStockAlert: stockQuantity().optional(),
   /** FBR's HS code; left out = unchanged, blank = none. */
   hsnCode: hsCodeSchema.optional(),
   /** Sales tax type; null = the shop's default type. */

@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { items, stockLedger, stockTotals, warehouses, type NewStockLedgerEntry, type StockLedgerEntry } from "@business-suite/db";
 import { insertRow, type Db } from "../lib/db";
+import { roundQty } from "../inventory/unit-decimals";
 
 /**
  * Weighted average (moving average) costing — see plans/research/costing.md.
@@ -32,7 +33,7 @@ export async function getCostPosition(db: Db, businessId: string, itemId: string
   const row = (
     await db
       .select({
-        qty: sql<number>`COALESCE(SUM(${stockTotals.qty}), 0)`,
+        qty: sql<number>`ROUND(COALESCE(SUM(${stockTotals.qty}), 0), 3)`,
         value: sql<number>`COALESCE(SUM(${stockTotals.value}), 0)`,
       })
       .from(stockTotals)
@@ -49,9 +50,9 @@ export async function branchStockValue(db: Db, businessId: string, branchId: str
   const here = sql`${stockTotals.warehouseId} IN (SELECT ${warehouses.id} FROM ${warehouses} WHERE ${warehouses.branchId} = ${branchId})`;
   const rows = await db
     .select({
-      qty: sql<number>`COALESCE(SUM(${stockTotals.qty}), 0)`,
+      qty: sql<number>`ROUND(COALESCE(SUM(${stockTotals.qty}), 0), 3)`,
       value: sql<number>`COALESCE(SUM(${stockTotals.value}), 0)`,
-      here: sql<number>`COALESCE(SUM(CASE WHEN ${here} THEN ${stockTotals.qty} ELSE 0 END), 0)`,
+      here: sql<number>`ROUND(COALESCE(SUM(CASE WHEN ${here} THEN ${stockTotals.qty} ELSE 0 END), 0), 3)`,
     })
     .from(stockTotals)
     .where(eq(stockTotals.businessId, businessId))
@@ -141,7 +142,7 @@ export async function costMovement(
 
   // No valid average before this movement: restart it at the incoming cost, so the stock
   // on hand afterwards is worth (new qty × that cost) whatever the value was before.
-  const newQty = position.qty + qty;
+  const newQty = roundQty(position.qty + qty);
   return { valueDelta: Math.round(newQty * incomingUnit) - position.value, unitCost: null, costTotal: null };
 }
 

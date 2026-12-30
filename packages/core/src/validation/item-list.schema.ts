@@ -23,6 +23,8 @@ export const saveItemListEntrySchema = z.object({
     .transform((s) => s || null)
     .nullable()
     .optional(),
+  /** Units only: decimals a quantity may have (0 = whole numbers); left out = guessed from the name when new, unchanged on edit. */
+  decimals: z.number().int().min(0).max(3).optional(),
 });
 export type SaveItemListEntryInput = z.input<typeof saveItemListEntrySchema>;
 

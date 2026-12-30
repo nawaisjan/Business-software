@@ -10,6 +10,11 @@ export const units = sqliteTable("units", {
   name: text("name").notNull(),
   /** FBR's name for this unit ("Numbers, pieces, units", "KG"); null = FBR's "Numbers, pieces, units". */
   fbrUom: text("fbr_uom"),
+  /**
+   * How many decimals a quantity in this unit may have: 0 = whole numbers only (Piece), up to 3 (1.250 Kg).
+   * plans/research/selling-in-parts.md.
+   */
+  decimals: integer("decimals").notNull().default(0),
   archivedAt: integer("archived_at"),
   createdAt: createdAt(),
   ...editStamps(),

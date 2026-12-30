@@ -470,6 +470,13 @@
       "when": 1798643826774,
       "tag": "0066_complex_darkhawk",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "5",
+      "when": 1798648338626,
+      "tag": "0067_sour_ego",
+      "breakpoints": true
     }
   ]
 }

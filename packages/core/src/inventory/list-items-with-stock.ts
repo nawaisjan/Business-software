@@ -77,8 +77,8 @@ export async function listItemsWithStock(db: DbClient, input: ListItemsWithStock
     .select({
       item: itemColumnsWithoutImage,
       hasImage: sql<number>`MAX(CASE WHEN ${items.image} IS NULL THEN 0 ELSE 1 END)`,
-      currentStock: sql<number>`COALESCE(SUM(CASE WHEN ${here} THEN ${stockTotals.qty} ELSE 0 END), 0)`,
-      totalStock: sql<number>`COALESCE(SUM(${stockTotals.qty}), 0)`,
+      currentStock: sql<number>`ROUND(COALESCE(SUM(CASE WHEN ${here} THEN ${stockTotals.qty} ELSE 0 END), 0), 3)`,
+      totalStock: sql<number>`ROUND(COALESCE(SUM(${stockTotals.qty}), 0), 3)`,
       stockValueRaw: sql<number>`COALESCE(SUM(${stockTotals.value}), 0)`,
       branchPrice: sql<number | null>`MAX(${itemBranches.salePrice})`,
       varies,
@@ -101,7 +101,7 @@ export async function listItemsWithStock(db: DbClient, input: ListItemsWithStock
 
   const elsewhere = new Map<string, { branchName: string; qty: number }[]>();
   if (differ) {
-    const qty = sql<number>`SUM(${stockTotals.qty})`;
+    const qty = sql<number>`ROUND(SUM(${stockTotals.qty}), 3)`;
     const held = await db
       .select({ itemId: stockTotals.itemId, branchName: branches.name, qty })
       .from(stockTotals)

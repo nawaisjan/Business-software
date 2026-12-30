@@ -358,7 +358,16 @@
       "batchesMoved": "Batch and expiry is now in"
     },
     "fbrUnit": "FBR unit",
-    "fbrUnitHint": "The unit name FBR uses, like KG. Leave blank for pieces (Numbers, pieces, units)."
+    "fbrUnitHint": "The unit name FBR uses, like KG. Leave blank for pieces (Numbers, pieces, units).",
+    "decimals": "Sell in parts",
+    "decimalsHint": "For things you weigh or measure, like 1.5 kg or 2.25 meter.",
+    "decimalsOptions": {
+      "0": "No, whole numbers only (1, 2, 3)",
+      "1": "Yes, up to 1 decimal (1.5)",
+      "2": "Yes, up to 2 decimals (2.25)",
+      "3": "Yes, up to 3 decimals (1.250)"
+    },
+    "sellsInParts": "Sells in parts"
   },
   "branches": {
     "addTill": {

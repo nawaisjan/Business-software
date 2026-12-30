@@ -1,5 +1,5 @@
 import { sqliteTable, text, integer, blob } from "drizzle-orm/sqlite-core";
-import { id, createdAt, foreignId, editStamps } from "./_helpers";
+import { id, createdAt, foreignId, editStamps, quantity } from "./_helpers";
 import { businesses } from "./businesses";
 import { categories } from "./categories";
 import { units } from "./units";
@@ -35,9 +35,9 @@ export const items = sqliteTable("items", {
   salePrice: integer("sale_price").notNull(),
   purchasePrice: integer("purchase_price"),
   wholesalePrice: integer("wholesale_price"),
-  minWholesaleQty: integer("min_wholesale_qty"),
-  openingStock: integer("opening_stock").notNull().default(0),
-  minStockAlert: integer("min_stock_alert"),
+  minWholesaleQty: quantity("min_wholesale_qty"),
+  openingStock: quantity("opening_stock").notNull().default(0),
+  minStockAlert: quantity("min_stock_alert"),
   /** A service (repair, stitching, delivery charge): sold on bills but never has stock (plans/research/items-and-stock.md). */
   isService: integer("is_service", { mode: "boolean" }).notNull().default(false),
   hsnCode: text("hsn_code"),

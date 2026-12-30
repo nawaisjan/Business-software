@@ -6,6 +6,7 @@ import { createSale } from "./create-sale";
 import { createPurchase } from "./create-purchase";
 import { getStockLevel } from "../inventory/get-stock-level";
 import { insertRow } from "../lib/db";
+import { saveItemListEntry } from "../item-lists/item-lists";
 
 // Selling in parts (1.5 kg): plans/research/selling-in-parts.md. The online database once rounded 1.5 to 2.
 describe("part quantities on bills", () => {
@@ -22,7 +23,8 @@ describe("part quantities on bills", () => {
     warehouseId = (await insertRow(db, warehouses, { businessId, name: "Main" }))!.id;
     cashId = (await insertRow(db, accounts, { businessId, name: "Cash", type: "cash" }))!.id;
     supplierId = (await insertRow(db, parties, { businessId, name: "Wholesaler", type: "supplier" }))!.id;
-    sugarId = (await insertRow(db, items, { businessId, name: "Sugar", salePrice: 28000 }))!.id;
+    const kg = await saveItemListEntry(db, businessId, { kind: "units", name: "Kg" });
+    sugarId = (await insertRow(db, items, { businessId, name: "Sugar", salePrice: 28000, unitId: kg.id }))!.id;
   });
 
   const ctx = () => ({ businessId, warehouseId });

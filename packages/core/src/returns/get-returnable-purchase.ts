@@ -9,6 +9,7 @@ import {
   accountLedger,
 } from "@business-suite/db";
 import { type Db } from "../lib/db";
+import { roundQty } from "../inventory/unit-decimals";
 
 export interface ReturnablePurchaseLine {
   purchaseItemId: string;
@@ -83,7 +84,7 @@ export async function getReturnablePurchase(db: Db, businessId: string, purchase
     ? await db
         .select({
           purchaseItemId: purchaseReturnItems.purchaseItemId,
-          qty: sql<number>`SUM(${purchaseReturnItems.qty})`,
+          qty: sql<number>`ROUND(SUM(${purchaseReturnItems.qty}), 3)`,
           amount: sql<number>`SUM(${purchaseReturnItems.amount})`,
           tax: sql<number>`SUM(${purchaseReturnItems.tax})`,
         })
@@ -146,7 +147,7 @@ export async function getReturnablePurchase(db: Db, businessId: string, purchase
         unitFactor: line.unitFactor,
         boughtQty: line.qty,
         returnedQty,
-        remainingQty: line.qty - returnedQty,
+        remainingQty: roundQty(line.qty - returnedQty),
         // Lines saved before sales tax have no amount: their total is qty × rate.
         lineTotal: line.amount ?? line.lineTotal,
         returnedAmount: r?.amount ?? 0,

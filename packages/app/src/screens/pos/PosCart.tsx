@@ -6,9 +6,9 @@ import { LinePriceInput } from "../../components/LinePriceInput";
 import { QtyStepper } from "../../components/QtyStepper";
 import { Button, EmptyState, Kbd, cn } from "@business-suite/ui";
 import { formatMoney, toPaisa } from "@business-suite/types";
-import { useItemList } from "../../lib/item-lists";
+import { useItemList, useUnitDecimals } from "../../lib/item-lists";
 import { LinePackSwitch, linePacksOf, useItemPacks, type LinePack } from "../../lib/line-packs";
-import { pricedPerPack, type BillProfit } from "@business-suite/core/client";
+import { pricedPerPack, roundQty, type BillProfit } from "@business-suite/core/client";
 import { BillProfitRow } from "../../components/BillTotals";
 import { LineCostTip, useCostTip } from "../../components/LineCostTip";
 import { useSellHereItems } from "./ProductBrowser";
@@ -113,7 +113,7 @@ export function PosCart({
 }) {
   const { t } = useTranslation(["pos", "common"]);
   const listRef = React.useRef<HTMLUListElement>(null);
-  const itemCount = lines.reduce((n, l) => n + l.qty, 0);
+  const itemCount = roundQty(lines.reduce((n, l) => n + l.qty, 0));
   const problem = discountProblem(discount, totals.subtotal);
   // Warn-only: what this bill takes of each item vs what this branch has (services have no stock).
   const { data: items } = useSellHereItems();
@@ -127,7 +127,7 @@ export function PosCart({
   // What can be sold: expired or stopped batches left out.
   const stockOf = new Map(items?.filter((i) => !i.isService).map((i) => [i.id, i.currentStock - i.cantSell]));
   const taking = new Map<string, number>();
-  for (const l of lines) taking.set(l.itemId, (taking.get(l.itemId) ?? 0) + baseQty(l));
+  for (const l of lines) taking.set(l.itemId, roundQty((taking.get(l.itemId) ?? 0) + baseQty(l)));
 
   // Keep the line just scanned in view.
   React.useEffect(() => {
@@ -285,6 +285,7 @@ function CartLine({
   const belowCost = line.cost != null && toPaisa(line.unitPrice) < line.cost;
   const factor = line.pack?.factor ?? 1;
   const showCostTip = useCostTip("pos");
+  const decimalsOf = useUnitDecimals();
   const lineCost = { cost: line.cost, factor, baseQty: baseQty(line), amount: lineAmount(line) };
 
   return (
@@ -364,6 +365,7 @@ function CartLine({
       </span>
       <QtyStepper
         compact
+        decimals={decimalsOf(line.unitId)}
         className={cn(QTY_COL, PHONE_LINE_2, "relative justify-between")}
         id={`qty-${line.rowId}`}
         value={line.qty}

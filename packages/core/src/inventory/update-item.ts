@@ -9,6 +9,7 @@ import { checkNoStock, checkServiceFields } from "./service-items";
 import { checkItemCodeFree } from "./item-codes";
 import { updateItemSchema, type UpdateItemInput } from "../validation/item.schema";
 import { compositionFields } from "./formula";
+import { assertItemFitsUnit } from "./qty-rules";
 
 export interface UpdateItemContext {
   businessId: string;
@@ -23,12 +24,18 @@ export async function updateItem(db: DbClient, ctx: UpdateItemContext, itemId: s
     await checkItemListEntry(tx, ctx.businessId, "categories", input.categoryId);
     await checkItemListEntry(tx, ctx.businessId, "brands", input.brandId);
     const scope = and(eq(items.id, itemId), eq(items.businessId, ctx.businessId));
-    const [current] = await tx.select({ name: items.name, isService: items.isService, sku: items.sku }).from(items).where(scope);
+    const [current] = await tx
+      .select({ name: items.name, isService: items.isService, sku: items.sku, unitId: items.unitId })
+      .from(items)
+      .where(scope);
     if (!current) throw new Error("Item not found");
     const isService = input.isService ?? current.isService;
     if (isService) {
       checkServiceFields(input);
       if (!current.isService) await checkNoStock(tx, ctx.businessId, itemId, current.name);
+    }
+    if (input.unitId !== undefined && input.unitId !== current.unitId) {
+      await assertItemFitsUnit(tx, ctx.businessId, { id: itemId, name: current.name }, input.unitId);
     }
     // Only a changed code is checked: two old items sharing a code can still be edited.
     const sku = input.sku === undefined ? undefined : input.sku || null;

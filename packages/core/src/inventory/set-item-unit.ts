@@ -3,6 +3,7 @@ import { itemPackings, items, units, type DbClient } from "@business-suite/db";
 import { withTransaction } from "../lib/db";
 import { setItemUnitSchema, type SetItemUnitInput } from "../validation/item.schema";
 import { customItemId } from "./custom-item";
+import { assertItemFitsUnit } from "./qty-rules";
 
 export interface ItemUnitResult {
   itemName: string;
@@ -54,6 +55,7 @@ export async function setItemUnit(
         ),
       );
     if (pack) throw new Error("A pack needs a different unit from the item's own unit.");
+    await assertItemFitsUnit(tx, ctx.businessId, { id: input.itemId, name: item.name }, input.unitId);
 
     await tx.update(items).set({ unitId: input.unitId }).where(scope);
     return { itemName: item.name, unitId: input.unitId, unitName: unit.name, changed: true };

@@ -29,7 +29,7 @@ export async function deleteEffects(tx: Db, businessId: string, doc: DocumentRef
       warehouseId: stockLedger.warehouseId,
       itemId: stockLedger.itemId,
       name: items.name,
-      qty: sql<number>`SUM(${stockLedger.changeQty})`,
+      qty: sql<number>`ROUND(SUM(${stockLedger.changeQty}), 3)`,
     })
     .from(stockLedger)
     .innerJoin(items, eq(items.id, stockLedger.itemId))

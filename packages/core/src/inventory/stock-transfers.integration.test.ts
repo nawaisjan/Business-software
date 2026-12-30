@@ -156,6 +156,27 @@ describe("stock transfers (integration)", () => {
     expect(await countIncomingTransfers(db, biz(), karachi.branchId)).toBe(0);
   });
 
+  it("moves parts of a Kg item, and counts what is on the way exactly (plans/research/selling-in-parts.md)", async () => {
+    const kg = await insertRow(db, units, { businessId: biz(), name: "Kg", decimals: 3 });
+    const sugar = await insertRow(db, items, {
+      businessId: biz(),
+      name: "Sugar",
+      salePrice: 300,
+      purchasePrice: 250,
+      unitId: kg.id,
+    }).then((i) => i.id);
+    await stockIn(lahore.warehouseId, sugar, 2.5);
+    const t = await toKarachi([{ itemId: sugar, qty: 0.75 }]);
+    await receiveTransfer(db, owner(), { id: t.id, date, lines: [{ itemId: sugar, received: 0.1, broken: 0.2 }] });
+    await expect(
+      receiveTransfer(db, owner(), { id: t.id, date, lines: [{ itemId: sugar, received: 0.5, broken: 0 }] }),
+    ).rejects.toThrow("Sugar: only 0.45 still on the way, you entered 0.5.");
+    const done = await receiveTransfer(db, owner(), { id: t.id, date, lines: [{ itemId: sugar, received: 0.45, broken: 0 }] });
+    expect(done).toMatchObject({ status: "received" });
+    expect(await stock(sugar)).toEqual({ lahore: 1.75, karachi: 0.55, total: 2.3 });
+    await expect(toKarachi([{ itemId: cup, qty: 0.5 }])).rejects.toThrow("sells in whole numbers");
+  });
+
   it("what never arrives is sent back, or written off as lost (cancelled when nothing arrived)", async () => {
     const partly = await toKarachi([{ itemId: plate, qty: 10 }]);
     await receiveTransfer(db, owner(), { id: partly.id, date, lines: [{ itemId: plate, received: 4, broken: 0 }] });

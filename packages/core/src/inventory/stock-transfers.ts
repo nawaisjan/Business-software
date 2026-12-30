@@ -32,6 +32,8 @@ import {
   type ListTransfersInput,
   type ReceiveTransferInput,
 } from "../validation/inventory.schema";
+import { assertQtyFitsUnits } from "./qty-rules";
+import { roundQty } from "./unit-decimals";
 
 /**
  * Stock transfers (plans/research/branches.md, B3): a document (TR-A-000001) moving items from one
@@ -227,12 +229,12 @@ async function transferLines(tx: Db, t: StockTransfer): Promise<TransferLine[]> 
     const view = { ...line, received: 0, broken: 0, returned: line.sent, lost: 0, onTheWay: 0 };
     for (const m of moves.filter((m) => m.itemId === line.itemId)) {
       if (m.reason === "manual_adjustment") {
-        if (m.adjustmentReason === "lost") view.lost -= m.changeQty;
-        else view.broken -= m.changeQty;
-        view.onTheWay += m.changeQty;
-      } else if (m.warehouseId === t.toWarehouseId) view.received += m.changeQty;
-      else if (m.warehouseId !== t.fromWarehouseId) view.onTheWay += m.changeQty;
-      else view.returned += m.changeQty;
+        if (m.adjustmentReason === "lost") view.lost = roundQty(view.lost - m.changeQty);
+        else view.broken = roundQty(view.broken - m.changeQty);
+        view.onTheWay = roundQty(view.onTheWay + m.changeQty);
+      } else if (m.warehouseId === t.toWarehouseId) view.received = roundQty(view.received + m.changeQty);
+      else if (m.warehouseId !== t.fromWarehouseId) view.onTheWay = roundQty(view.onTheWay + m.changeQty);
+      else view.returned = roundQty(view.returned + m.changeQty);
     }
     return view;
   });
@@ -266,6 +268,7 @@ export async function getTransfer(db: DbClient, businessId: string, id: string):
 export async function createTransfer(db: DbClient, ctx: TransferContext, rawInput: CreateTransferInput): Promise<StockTransfer> {
   const input = createTransferSchema.parse(rawInput);
   return withTransaction(db, async (tx) => {
+    await assertQtyFitsUnits(tx, ctx.businessId, input.lines);
     const from = await openPlace(tx, ctx.businessId, input.fromWarehouseId);
     const to = await openPlace(tx, ctx.businessId, input.toWarehouseId);
     checkBranch(ctx, from.branchId);
@@ -323,6 +326,14 @@ export async function createTransfer(db: DbClient, ctx: TransferContext, rawInpu
 export async function receiveTransfer(db: DbClient, ctx: TransferContext, rawInput: ReceiveTransferInput): Promise<TransferView> {
   const input = receiveTransferSchema.parse(rawInput);
   await withTransaction(db, async (tx) => {
+    await assertQtyFitsUnits(
+      tx,
+      ctx.businessId,
+      input.lines.flatMap((l) => [
+        { itemId: l.itemId, qty: l.received },
+        { itemId: l.itemId, qty: l.broken },
+      ]),
+    );
     const t = await findTransfer(tx, ctx.businessId, input.id);
     checkBranch(ctx, t.toBranchId);
     if (t.status !== "in_transit") throw new Error(`${t.number} isn't on its way any more: nothing left to receive.`);
@@ -331,8 +342,10 @@ export async function receiveTransfer(db: DbClient, ctx: TransferContext, rawInp
     for (const got of input.lines) {
       const line = lines.find((l) => l.itemId === got.itemId);
       if (!line) throw new Error(`That item isn't on ${t.number}.`);
-      if (got.received + got.broken > line.onTheWay) {
-        throw new Error(`${line.name}: only ${line.onTheWay} still on the way, you entered ${got.received + got.broken}.`);
+      if (roundQty(got.received + got.broken) > line.onTheWay) {
+        throw new Error(
+          `${line.name}: only ${line.onTheWay} still on the way, you entered ${roundQty(got.received + got.broken)}.`,
+        );
       }
     }
     const transit = await transitPlace(tx, ctx.businessId);
@@ -451,7 +464,7 @@ async function undoWriteOff(
   const written = await tx
     .select({
       batchId: stockLedger.batchId,
-      qty: sql<number>`COALESCE(SUM(${stockLedger.changeQty}), 0)`.mapWith(Number),
+      qty: sql<number>`ROUND(COALESCE(SUM(${stockLedger.changeQty}), 0), 3)`.mapWith(Number),
       value: sql<number>`COALESCE(SUM(${stockLedger.valueDelta}), 0)`.mapWith(Number),
     })
     .from(stockLedger)
@@ -472,7 +485,7 @@ async function undoWriteOff(
     const last = i === written.length - 1;
     const take = last ? left : Math.min(left, Math.max(0, -w.qty));
     if (take <= 0) continue;
-    left -= take;
+    left = roundQty(left - take);
     const entry = await insertRow(tx, stockLedger, {
       businessId: t.businessId,
       warehouseId: place,
@@ -550,7 +563,7 @@ export async function listTransfers(
             .select({
               id: stockTransferItems.transferId,
               items: sql<number>`COUNT(*)`,
-              qty: sql<number>`COALESCE(SUM(${stockTransferItems.qty}), 0)`,
+              qty: sql<number>`ROUND(COALESCE(SUM(${stockTransferItems.qty}), 0), 3)`,
             })
             .from(stockTransferItems)
             .where(inArray(stockTransferItems.transferId, ids))

@@ -4,6 +4,7 @@ import { recordStockMovement } from "../costing/stock-cost";
 import { toPaisa } from "@business-suite/types";
 import { postStockAdjustment } from "../books/stock-adjustment";
 import { withTransaction } from "../lib/db";
+import { assertQtyFitsUnits } from "./qty-rules";
 import { hsCodeSchema } from "../validation/item.schema";
 
 export interface BulkItemUpdate {
@@ -25,6 +26,11 @@ export async function bulkUpdateItems(db: DbClient, ctx: BulkUpdateItemsContext,
   let updatedCount = 0;
 
   await withTransaction(db, async (tx) => {
+    await assertQtyFitsUnits(
+      tx,
+      ctx.businessId,
+      updates.filter((u) => u.stockAdjustment).map((u) => ({ itemId: u.itemId, qty: Math.abs(u.stockAdjustment!) })),
+    );
     for (const update of updates) {
       if (update.salePrice != null || update.purchasePrice != null || update.hsnCode !== undefined) {
         const patch: { salePrice?: number; purchasePrice?: number; hsnCode?: string | null } = {};

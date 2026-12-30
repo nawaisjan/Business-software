@@ -15,6 +15,7 @@ import { checkStockFor, serviceItemIds } from "../inventory/service-items";
 import { checkSoldAtBranch } from "../inventory/item-branches";
 import { billDueDate, checkBillDate } from "../lib/bill-date";
 import { ensureCustomItem } from "../inventory/custom-item";
+import { assertQtyFitsUnits } from "../inventory/qty-rules";
 
 export interface CreateSaleContext {
   businessId: string;
@@ -43,6 +44,7 @@ export interface CreateSaleContext {
 export async function createSaleInTx(tx: Db, ctx: CreateSaleContext, rawInput: CreateSaleInput) {
   const parsed = createSaleSchema.parse(rawInput);
   checkBillDate(parsed.date);
+  await assertQtyFitsUnits(tx, ctx.businessId, parsed.items);
   // Custom lines are sold as the shop's "Other item", keeping their own name on the line.
   const lines = [];
   for (const line of parsed.items)

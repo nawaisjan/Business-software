@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { sales, saleItems, saleReturns, saleReturnItems, parties, items, accountLedger } from "@business-suite/db";
 import { billShares } from "./line-share";
 import { type Db } from "../lib/db";
+import { roundQty } from "../inventory/unit-decimals";
 
 export interface ReturnableLine {
   saleItemId: string;
@@ -98,7 +99,7 @@ export async function getReturnableSale(db: Db, businessId: string, saleId: stri
     ? await db
         .select({
           saleItemId: saleReturnItems.saleItemId,
-          qty: sql<number>`SUM(${saleReturnItems.qty})`,
+          qty: sql<number>`ROUND(SUM(${saleReturnItems.qty}), 3)`,
           refund: sql<number>`SUM(${saleReturnItems.refund})`,
           tax: sql<number>`SUM(${saleReturnItems.tax})`,
           furtherTax: sql<number>`SUM(${saleReturnItems.furtherTax})`,
@@ -178,7 +179,7 @@ export async function getReturnableSale(db: Db, businessId: string, saleId: stri
         unitFactor: line.unitFactor,
         soldQty: line.qty,
         returnedQty,
-        remainingQty: line.qty - returnedQty,
+        remainingQty: roundQty(line.qty - returnedQty),
         billAmount: shares[i]!,
         refundedAmount: r?.refund ?? 0,
         lineTax: line.tax,

@@ -16,6 +16,15 @@ export function useItemList<K extends ItemListKind>(kind: K, enabled = true) {
   return useQuery<Rows[K]>({ queryKey: [kind], queryFn: LOADERS[kind], enabled });
 }
 
+/**
+ * How many decimals a quantity in a unit may have (plans/research/selling-in-parts.md): 0 = whole numbers,
+ * also for an item without a unit. The backend checks it too.
+ */
+export function useUnitDecimals(): (unitId: string | null | undefined) => number {
+  const { data: units = [] } = useItemList("units");
+  return (unitId) => units.find((u) => u.id === unitId)?.decimals ?? 0;
+}
+
 /** "Grocery › Tea" for a category inside another; just the name otherwise. */
 export function categoryPath(category: Pick<Category, "name" | "parentId">, all: Pick<Category, "id" | "name">[]): string {
   const parent = category.parentId ? all.find((c) => c.id === category.parentId) : undefined;

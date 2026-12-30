@@ -11,6 +11,7 @@ import { setItemPacks } from "./item-packings";
 import { checkServiceFields } from "./service-items";
 import { checkItemCodeFree } from "./item-codes";
 import { compositionFields } from "./formula";
+import { assertQtyFitsUnits } from "./qty-rules";
 
 export interface CreateItemContext {
   businessId: string;
@@ -55,6 +56,7 @@ export async function createItem(db: DbClient, ctx: CreateItemContext, rawInput:
       throw new Error("Failed to create item");
     }
     if (input.packs?.length) await setItemPacks(tx, ctx.businessId, item, input.packs);
+    await assertQtyFitsUnits(tx, ctx.businessId, [{ itemId: item.id, qty: input.openingStock }]);
 
     if (input.openingStock !== 0) {
       // Valued at the purchase price entered on the form (cost unknown if none).

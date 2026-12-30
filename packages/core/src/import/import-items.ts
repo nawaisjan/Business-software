@@ -12,6 +12,8 @@ import { listItemList, saveItemListEntry } from "../item-lists/item-lists";
 import { codeOwner } from "../inventory/item-codes";
 import { compositionColumns, saltSpellings } from "../inventory/formula";
 import { parseFormula } from "../inventory/formula-text";
+import { hasFinerStock, qtyTooFineMessage } from "../inventory/qty-rules";
+import { fitsDecimals } from "../inventory/unit-decimals";
 
 export interface ImportItemsContext {
   businessId: string;
@@ -107,6 +109,19 @@ export async function importItems(
       const listError = unit.error ?? category.error;
       if (listError) {
         result.errors.push({ row: index + 1, message: listError });
+        continue;
+      }
+      // Quantities follow the unit (plans/research/selling-in-parts.md): Kg takes parts, Piece doesn't.
+      const unitRow = lists.units.find((u) => u.id === unit.id);
+      const decimals = unitRow?.decimals ?? 0;
+      const tooFine =
+        !matchId && !fitsDecimals(row.openingStock, decimals)
+          ? qtyTooFineMessage({ name: row.name, unitName: unitRow?.name ?? null, decimals })
+          : matchId && unitRow && (await hasFinerStock(tx, ctx.businessId, { itemId: matchId }, decimals))
+            ? `“${row.name}” has parts in its stock (like 1.5), so its unit must take parts too.`
+            : null;
+      if (tooFine) {
+        result.errors.push({ row: index + 1, message: tooFine });
         continue;
       }
       let formula: ReturnType<typeof compositionColumns> | undefined;

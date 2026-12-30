@@ -513,7 +513,16 @@ describe("sync end to end: two tills and the web", () => {
   });
 
   it("keeps a part quantity (1.5 kg) exact online and on the other till (plans/research/selling-in-parts.md)", async () => {
-    const sugar = await newItem("Sugar");
+    const kg = await web<{ id: string }>("itemListsSave", { kind: "units", name: "Kg" });
+    const sugar = (
+      await web<{ id: string }>("itemsCreate", {
+        name: "Sugar",
+        salePrice: 10,
+        purchasePrice: 5,
+        openingStock: 100,
+        unitId: kg.id,
+      })
+    ).id;
     await b.sync();
     await b.call("salesCreate", {
       partyId: null,

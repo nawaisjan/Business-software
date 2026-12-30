@@ -1,6 +1,8 @@
 import { and, asc, eq } from "drizzle-orm";
 import { brands, categories, units, type Brand, type Category, type DbClient, type Unit } from "@business-suite/db";
 import { insertRow, updateRow, withTransaction } from "../lib/db";
+import { hasFinerStock } from "../inventory/qty-rules";
+import { suggestUnitDecimals } from "../inventory/unit-decimals";
 import {
   archiveItemListEntrySchema,
   saveItemListEntrySchema,
@@ -14,7 +16,7 @@ const NOUN: Record<ItemListKind, string> = { categories: "category", brands: "br
 
 export type ItemListRow<K extends ItemListKind> = K extends "categories" ? Category : K extends "brands" ? Brand : Unit;
 /** Any entry; parentId is only ever set on categories. */
-type AnyEntry = Brand & { parentId?: string | null };
+type AnyEntry = Brand & { parentId?: string | null; fbrUom?: string | null; decimals?: number };
 
 const sameName = (a: string, b: string) => a.toLocaleLowerCase() === b.toLocaleLowerCase();
 
@@ -45,8 +47,21 @@ export async function saveItemListEntry(db: DbClient, businessId: string, raw: S
       );
     }
 
-    const fields: { name: string; parentId?: string | null; fbrUom?: string | null } = { name: input.name };
+    const fields: { name: string; parentId?: string | null; fbrUom?: string | null; decimals?: number } = { name: input.name };
     if (input.kind === "units" && input.fbrUom !== undefined) fields.fbrUom = input.fbrUom;
+    if (input.kind === "units") {
+      const unit = current as Unit | undefined;
+      const decimals = input.decimals ?? (unit ? undefined : suggestUnitDecimals(input.name));
+      if (
+        unit &&
+        decimals !== undefined &&
+        decimals < unit.decimals &&
+        (await hasFinerStock(tx, businessId, { unitId: unit.id }, decimals))
+      ) {
+        throw new Error(`Items in “${unit.name}” already have parts in their stock (like 1.5), so it can't take fewer decimals.`);
+      }
+      if (decimals !== undefined) fields.decimals = decimals;
+    }
     if (input.kind === "categories" && input.parentId !== undefined) {
       const parent = input.parentId ? rows.find((r) => r.id === input.parentId) : null;
       if (input.parentId) {

@@ -1,6 +1,6 @@
 // GENERATED from src/schema/items.ts by scripts/generate-mysql-schema.mjs — do not edit by hand.
 import { mysqlTable, varchar, mediumtext, bigint, boolean } from "drizzle-orm/mysql-core";
-import { id, createdAt, foreignId, editStamps, longblob } from "./_helpers";
+import { id, createdAt, foreignId, editStamps, quantity, longblob } from "./_helpers";
 import { businesses } from "./businesses";
 import { categories } from "./categories";
 import { units } from "./units";
@@ -36,9 +36,9 @@ export const items = mysqlTable("items", {
   salePrice: bigint("sale_price", { mode: "number" }).notNull(),
   purchasePrice: bigint("purchase_price", { mode: "number" }),
   wholesalePrice: bigint("wholesale_price", { mode: "number" }),
-  minWholesaleQty: bigint("min_wholesale_qty", { mode: "number" }),
-  openingStock: bigint("opening_stock", { mode: "number" }).notNull().default(0),
-  minStockAlert: bigint("min_stock_alert", { mode: "number" }),
+  minWholesaleQty: quantity("min_wholesale_qty"),
+  openingStock: quantity("opening_stock").notNull().default(0),
+  minStockAlert: quantity("min_stock_alert"),
   /** A service (repair, stitching, delivery charge): sold on bills but never has stock (plans/research/items-and-stock.md). */
   isService: boolean("is_service").notNull().default(false),
   hsnCode: varchar("hsn_code", { length: 255 }),

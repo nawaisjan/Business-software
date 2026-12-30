@@ -1,10 +1,11 @@
 import { z } from "zod";
+import { lineQuantity } from "./quantity";
 
 const purchaseReturnLineSchema = z.object({
   /** Against a purchase: its line. Without one: omit and give itemId + unitCost. */
   purchaseItemId: z.string().min(1).optional(),
   itemId: z.string().min(1).optional(),
-  qty: z.number().int().positive("Quantity must be at least 1"),
+  qty: lineQuantity,
   /** Rupees per unit — only without a purchase (with one it's the purchase rate). */
   unitCost: z.number().nonnegative().optional(),
 });

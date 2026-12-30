@@ -1,8 +1,10 @@
 import { Minus, Plus } from "lucide-react";
 import { cn } from "@business-suite/ui";
+import { roundQty } from "@business-suite/core/client";
 
 /**
- * − quantity +, from 1 (the register's cart, a bill's line on a phone). `decimals`: part quantities too (1.5 kg).
+ * − quantity +, from 1 (the register's cart, a bill's line on a phone). `decimals`: how many decimals the
+ * item's unit takes (0 = whole numbers; 3 = 1.250 kg).
  * `compact`: smaller on big screens (many lines in view), full touch size on phones.
  */
 export function QtyStepper({
@@ -18,7 +20,7 @@ export function QtyStepper({
   onChange: (qty: number) => void;
   labels: { qty: string; less: string; more: string };
   id?: string;
-  decimals?: boolean;
+  decimals?: number;
   compact?: boolean;
   className?: string;
 }) {
@@ -27,7 +29,7 @@ export function QtyStepper({
     <div className={cn("flex items-center rounded-lg border border-neutral-300 bg-white", className)}>
       <button
         type="button"
-        onClick={() => onChange(value - 1)}
+        onClick={() => onChange(roundQty(value - 1))}
         disabled={value <= 1}
         aria-label={labels.less}
         className={cn("flex items-center justify-center text-neutral-600 hover:text-neutral-900 disabled:opacity-40", square)}
@@ -43,7 +45,7 @@ export function QtyStepper({
         value={value}
         onChange={(e) => {
           const typed = Number(e.target.value);
-          onChange((decimals ? typed : Math.floor(typed)) || 1);
+          onChange((decimals ? roundQty(typed) : Math.floor(typed)) || 1);
         }}
         // A mouse wheel over the box must never change the quantity.
         onWheel={(e) => e.currentTarget.blur()}
@@ -56,7 +58,7 @@ export function QtyStepper({
       />
       <button
         type="button"
-        onClick={() => onChange(value + 1)}
+        onClick={() => onChange(roundQty(value + 1))}
         aria-label={labels.more}
         className={cn("flex items-center justify-center text-neutral-600 hover:text-neutral-900", square)}
       >

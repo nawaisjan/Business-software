@@ -44,7 +44,7 @@ async function totals(db: DbClient, businessId: string, start: number, end: numb
   )[0];
   const qty = (
     await db
-      .select({ qty: sql<number>`COALESCE(SUM(${saleItems.qty}), 0)` })
+      .select({ qty: sql<number>`ROUND(COALESCE(SUM(${saleItems.qty}), 0), 3)` })
       .from(saleItems)
       .innerJoin(sales, eq(sales.id, saleItems.saleId))
       .where(inRange)
@@ -78,7 +78,7 @@ export async function topSellingItems(db: DbClient, inRange: SQL, limit: number)
     .select({
       itemId: saleItems.itemId,
       name: items.name,
-      qty: sql<number>`SUM(${saleItems.qty})`,
+      qty: sql<number>`ROUND(SUM(${saleItems.qty}), 3)`,
       sales: sql<number>`SUM(${saleItems.lineTotal})`,
     })
     .from(saleItems)

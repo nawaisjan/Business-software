@@ -165,6 +165,7 @@ import {
   updateBusinessProfile,
   updateBillSettings,
   updateStockSettings,
+  updateShopType,
   updateTaxSettings,
   listTaxTypes,
   saveTaxType,
@@ -265,6 +266,7 @@ import {
   type UpdateBusinessProfileInput,
   type UpdateBillSettingsInput,
   type UpdateStockSettingsInput,
+  type UpdateShopTypeInput,
   type UpdateTaxSettingsInput,
   type UpdateBooksSettingsInput,
   type AlertKind,
@@ -1991,6 +1993,25 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>, 
         details: { before: pick(before), after: pick(business), reason: input.reason },
       });
       return business;
+    },
+
+    settingsUpdateShopType: async (s, input: UpdateShopTypeInput) => {
+      const activeCtx = requireContext(s);
+      const before = { businessType: activeCtx.business.businessType, businessTypeOther: activeCtx.business.businessTypeOther };
+      const result = await updateShopType(db, activeCtx.business.id, input);
+      s.context = { ...activeCtx, business: result.business };
+      await audit(s, {
+        action: "settings.update",
+        entityType: "business",
+        entityId: result.business.id,
+        summary: `Changed the shop type: ${before.businessType} → ${result.business.businessType}`,
+        details: {
+          before,
+          after: { businessType: result.business.businessType, businessTypeOther: result.business.businessTypeOther },
+          added: result.added,
+        },
+      });
+      return result;
     },
 
     settingsUpdateStock: async (s, input: UpdateStockSettingsInput) => {

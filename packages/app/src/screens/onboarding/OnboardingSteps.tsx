@@ -3,7 +3,8 @@ import { useTranslation } from "react-i18next";
 import { Globe, type LucideIcon } from "lucide-react";
 import { Button, Input, cn } from "@business-suite/ui";
 import type { Language } from "@business-suite/types";
-import { LANGUAGE_OPTIONS, BUSINESS_TYPE_OPTIONS, type OnboardingBusinessType } from "../../lib/options";
+import { LANGUAGE_OPTIONS } from "../../lib/options";
+import { ShopTypePicker } from "../../components/ShopTypePicker";
 import { NewPinField, useNewPin } from "../../components/NewPinField";
 import type { OnboardingAnswers } from "./onboarding-state";
 
@@ -151,27 +152,13 @@ export function ShopStep({
         placeholder={t("businessNamePlaceholder")}
         error={nameError}
       />
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1.5 text-body font-medium text-neutral-800">{t("businessTypeLabel")}</legend>
-        <div className="grid grid-cols-2 gap-3">
-          {BUSINESS_TYPE_OPTIONS.map((opt) => (
-            <ChoiceCard
-              key={opt.value}
-              name="businessType"
-              checked={answers.businessType === opt.value}
-              onSelect={() => update({ businessType: opt.value as OnboardingBusinessType })}
-              icon={opt.icon}
-              label={t(`businessType.${opt.value}`)}
-              hint={t(`businessTypeHint.${opt.value}`)}
-            />
-          ))}
-        </div>
-        {typeError && (
-          <p role="alert" className="text-caption text-danger-600">
-            {typeError}
-          </p>
-        )}
-      </fieldset>
+      <ShopTypePicker
+        value={answers.businessType}
+        onChange={(businessType) => update({ businessType })}
+        other={answers.businessTypeOther ?? ""}
+        onOtherChange={(businessTypeOther) => update({ businessTypeOther })}
+        error={typeError}
+      />
       <Input
         label={t("owner.name")}
         required

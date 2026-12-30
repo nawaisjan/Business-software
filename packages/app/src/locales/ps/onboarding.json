@@ -22,22 +22,40 @@
   "businessTypeLabel": "Kind of shop",
   "businessTypeRequired": "Choose the kind of shop",
   "businessType": {
-    "general_store": "General store",
+    "general_store": "Kiryana / general store",
     "pharmacy": "Pharmacy",
-    "garments": "Garments",
-    "electronics": "Mobile & electronics",
-    "wholesale": "پیرودونکی پلورنځی",
-    "other": "نور",
+    "mobile_shop": "Mobile shop",
+    "electronics": "Electronics",
+    "hardware": "Hardware & paint",
+    "building_materials": "Building materials",
+    "auto_parts": "Auto & bike parts",
+    "garments": "Clothes",
+    "shoes": "Shoes & bags",
+    "cosmetics": "Cosmetics",
+    "agri": "Seeds & fertilizer",
+    "bakery": "Bakery & sweets",
+    "stationery": "Stationery & books",
+    "wholesale": "Wholesale",
+    "other": "Other shop",
     "retail": "پرچون پلورنځی",
     "service": "خدمت"
   },
   "businessTypeHint": {
-    "general_store": "Kiryana, grocery, departmental",
+    "general_store": "Kiryana, grocery, departmental store",
     "pharmacy": "Medical store, chemist",
+    "mobile_shop": "Phones, accessories, repairs",
+    "electronics": "TV, fridge, AC, fans, home appliances",
+    "hardware": "Hardware, sanitary, paint, electrical",
+    "building_materials": "Cement, steel, bricks, sand, tiles",
+    "auto_parts": "Car and bike parts, oils, tyres",
     "garments": "Clothes, fabric, boutique",
-    "electronics": "Phones, accessories, repairs",
+    "shoes": "Shoes, chappals, bags",
+    "cosmetics": "Makeup, skin care, general items",
+    "agri": "Seeds, fertilizer, sprays, animal feed",
+    "bakery": "Bread, cakes, mithai, snacks",
+    "stationery": "Books, copies, school and office items",
     "wholesale": "Distribution, bulk trading",
-    "other": "Any other kind of business"
+    "other": "Tell us what you sell"
   },
   "details": {
     "phone": "Phone",
@@ -99,5 +117,7 @@
     "newCode": "Show a new QR code",
     "haveOnline": "Already have a shop online?"
   },
-  "language": "Language"
+  "language": "Language",
+  "businessTypeOtherLabel": "What do you sell?",
+  "businessTypeOtherPlaceholder": "For example, solar panels"
 }

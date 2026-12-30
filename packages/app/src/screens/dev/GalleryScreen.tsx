@@ -4,6 +4,7 @@ import {
   Button,
   Card,
   Checkbox,
+  Switch,
   DeltaBadge,
   EmptyState,
   ErrorState,
@@ -219,6 +220,7 @@ function Fields() {
           <Checkbox label="Don't send payment reminders" hint="They stay off the reminders list." defaultChecked />
           <Checkbox label="Paid supplier now" />
           <GalleryToggle />
+          <GallerySwitch />
         </div>
       </div>
     </Section>
@@ -297,6 +299,18 @@ function PinPieces() {
   );
 }
 
+function GallerySwitch() {
+  const [on, setOn] = React.useState(true);
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <span id="gallery-switch" className="text-body text-neutral-700">
+        Batch and expiry
+      </span>
+      <Switch checked={on} onChange={setOn} aria-labelledby="gallery-switch" />
+    </div>
+  );
+}
+
 function GalleryToggle() {
   const [value, setValue] = React.useState<"account" | "cheque">("account");
   return (
@@ -366,6 +380,7 @@ function sample(item: Partial<ItemWithStock> & Pick<ItemWithStock, "id" | "name"
     stockValue: 0,
     variesByBranch: false,
     stockElsewhere: [],
+    cantSell: 0,
     ...item,
   } as ItemWithStock;
 }

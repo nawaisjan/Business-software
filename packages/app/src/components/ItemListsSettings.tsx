@@ -1,6 +1,7 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 import { Pencil, Plus } from "lucide-react";
 import {
   Button,
@@ -39,7 +40,7 @@ export function ItemListsSection() {
   );
 }
 
-/** How selling treats stock: switches saved as soon as they change (every till follows them). */
+/** How selling treats stock, saved as soon as it changes (every till follows it). Batch and expiry is on Settings → Features. */
 function StockSettingsCard() {
   const { t } = useTranslation(["settings", "common"]);
   const queryClient = useQueryClient();
@@ -48,13 +49,9 @@ function StockSettingsCard() {
   const { data: status } = useQuery({ queryKey: ["onboarding-status"], queryFn: () => window.api.getOnboardingStatus() });
   const save = useMutation({
     mutationFn: (input: UpdateStockSettingsInput) => window.api.updateStockSettings(input),
-    onSuccess: (business, input) => {
+    onSuccess: (business) => {
       void queryClient.invalidateQueries({ queryKey: ["onboarding-status"] });
-      if (input.trackBatches !== undefined) {
-        // Which items need a batch now changes (Stock in / out ask for it).
-        void queryClient.invalidateQueries({ queryKey: ["items"] });
-        toast.success(t(business.trackBatches ? "settings:items.stock.batchesOn" : "settings:items.stock.batchesOff"));
-      } else toast.success(t(business.stopSaleBelowZero ? "settings:items.stock.on" : "settings:items.stock.off"));
+      toast.success(t(business.stopSaleBelowZero ? "settings:items.stock.on" : "settings:items.stock.off"));
     },
     onError: (e) => showError(e),
   });
@@ -71,13 +68,12 @@ function StockSettingsCard() {
         disabled={!business || save.isPending}
         onChange={(e) => save.mutate({ stopSaleBelowZero: e.target.checked })}
       />
-      <Checkbox
-        label={t("settings:items.stock.trackBatches")}
-        hint={t("settings:items.stock.trackBatchesHint")}
-        checked={business?.trackBatches ?? false}
-        disabled={!business || save.isPending}
-        onChange={(e) => save.mutate({ trackBatches: e.target.checked })}
-      />
+      <p className="text-caption text-neutral-500">
+        {t("settings:items.stock.batchesMoved")}{" "}
+        <Link to="/settings/features" className="font-medium text-accent-700 hover:underline">
+          {t("settings:nav.features")}
+        </Link>
+      </p>
     </Card>
   );
 }

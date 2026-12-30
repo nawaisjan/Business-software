@@ -43,6 +43,7 @@ export function OnboardingWizard() {
         language,
         businessName: answers.businessName.trim(),
         businessType: answers.businessType!,
+        businessTypeOther: answers.businessTypeOther,
         owner: { name: answers.ownerName.trim(), pin },
       });
       // The main process only trusts a session started by a real PIN check.

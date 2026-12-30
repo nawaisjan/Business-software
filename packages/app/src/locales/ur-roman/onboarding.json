@@ -22,22 +22,40 @@
   "businessTypeLabel": "Kind of shop",
   "businessTypeRequired": "Choose the kind of shop",
   "businessType": {
-    "general_store": "General store",
-    "pharmacy": "Pharmacy",
-    "garments": "Garments",
-    "electronics": "Mobile & electronics",
-    "wholesale": "Thok Farokht",
-    "other": "Deegar",
-    "retail": "Khurda Farokht",
+    "general_store": "Kiryana / general store",
+    "pharmacy": "Medical store",
+    "mobile_shop": "Mobile shop",
+    "electronics": "Electronics",
+    "hardware": "Hardware aur paint",
+    "building_materials": "Building material",
+    "auto_parts": "Auto aur bike parts",
+    "garments": "Kapray",
+    "shoes": "Jootay aur bag",
+    "cosmetics": "Cosmetics",
+    "agri": "Beej aur khaad",
+    "bakery": "Bakery aur mithai",
+    "stationery": "Stationery aur kitaabein",
+    "wholesale": "Thok farosh",
+    "other": "Koi aur dukaan",
+    "retail": "Retail",
     "service": "Service"
   },
   "businessTypeHint": {
-    "general_store": "Kiryana, grocery, departmental",
+    "general_store": "Kiryana, grocery, departmental store",
     "pharmacy": "Medical store, chemist",
+    "mobile_shop": "Phones, accessories, repairs",
+    "electronics": "TV, fridge, AC, fans, home appliances",
+    "hardware": "Hardware, sanitary, paint, electrical",
+    "building_materials": "Cement, steel, bricks, sand, tiles",
+    "auto_parts": "Car and bike parts, oils, tyres",
     "garments": "Clothes, fabric, boutique",
-    "electronics": "Phones, accessories, repairs",
+    "shoes": "Shoes, chappals, bags",
+    "cosmetics": "Makeup, skin care, general items",
+    "agri": "Seeds, fertilizer, sprays, animal feed",
+    "bakery": "Bread, cakes, mithai, snacks",
+    "stationery": "Books, copies, school and office items",
     "wholesale": "Distribution, bulk trading",
-    "other": "Any other kind of business"
+    "other": "Tell us what you sell"
   },
   "details": {
     "phone": "Phone",
@@ -99,5 +117,7 @@
     "newCode": "Show a new QR code",
     "haveOnline": "Already have a shop online?"
   },
-  "language": "Language"
+  "language": "Language",
+  "businessTypeOtherLabel": "Aap kya bechte hain?",
+  "businessTypeOtherPlaceholder": "Maslan solar panel"
 }

@@ -69,6 +69,7 @@ export * from "./alerts/alerts";
 export * from "./onboarding/get-onboarding-status";
 export * from "./onboarding/complete-onboarding";
 export * from "./settings/update-business-profile";
+export * from "./settings/update-shop-type";
 export * from "./tax/tax-types";
 export * from "./reports/get-sale-report";
 export * from "./reports/get-day-book";

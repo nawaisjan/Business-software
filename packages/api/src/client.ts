@@ -129,6 +129,8 @@ import type {
   UpdateBusinessProfileInput,
   UpdateBillSettingsInput,
   UpdateStockSettingsInput,
+  UpdateShopTypeInput,
+  UpdateShopTypeResult,
   UpdateTaxSettingsInput,
   SaveTaxTypeInput,
   SaleReportResult,
@@ -469,6 +471,7 @@ export function createApi(invoke: Invoke) {
     updateAlertSettings: (input: AlertSettingsInput): Promise<BusinessProfile> => call("settingsUpdateAlerts", input),
     /** Settings → Items: stop a sale that would take stock below zero. */
     updateStockSettings: (input: UpdateStockSettingsInput): Promise<BusinessProfile> => call("settingsUpdateStock", input),
+    updateShopType: (input: UpdateShopTypeInput): Promise<UpdateShopTypeResult> => call("settingsUpdateShopType", input),
     getStartingBalances: (): Promise<StartingBalances> => call("startingBalancesGet"),
     saveStartingBalances: (input: SaveStartingBalancesInput): Promise<{ changed: number }> => call("startingBalancesSave", input),
     listIncomeCategories: (): Promise<string[]> => call("accountsIncomeCategories"),

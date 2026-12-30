@@ -1,4 +1,21 @@
-import { Store, Pill, Shirt, Smartphone, Warehouse, MoreHorizontal, type LucideIcon } from "lucide-react";
+import {
+  BookOpen,
+  BrickWall,
+  CakeSlice,
+  Car,
+  Footprints,
+  MoreHorizontal,
+  Pill,
+  Shirt,
+  Smartphone,
+  Sparkles,
+  Sprout,
+  Store,
+  Tv,
+  Warehouse,
+  Wrench,
+  type LucideIcon,
+} from "lucide-react";
 import {
   BILL_LANGUAGES,
   type BillLanguage,
@@ -26,8 +43,17 @@ export type OnboardingBusinessType = (typeof ONBOARDING_BUSINESS_TYPES)[number];
 export const BUSINESS_TYPE_OPTIONS: { value: OnboardingBusinessType; icon: LucideIcon }[] = [
   { value: "general_store", icon: Store },
   { value: "pharmacy", icon: Pill },
+  { value: "mobile_shop", icon: Smartphone },
+  { value: "electronics", icon: Tv },
+  { value: "hardware", icon: Wrench },
+  { value: "building_materials", icon: BrickWall },
+  { value: "auto_parts", icon: Car },
   { value: "garments", icon: Shirt },
-  { value: "electronics", icon: Smartphone },
+  { value: "shoes", icon: Footprints },
+  { value: "cosmetics", icon: Sparkles },
+  { value: "agri", icon: Sprout },
+  { value: "bakery", icon: CakeSlice },
+  { value: "stationery", icon: BookOpen },
   { value: "wholesale", icon: Warehouse },
   { value: "other", icon: MoreHorizontal },
 ];

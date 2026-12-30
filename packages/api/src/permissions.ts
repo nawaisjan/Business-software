@@ -181,6 +181,7 @@ export const CHANNEL_PERMISSIONS: Record<ChannelName, ChannelAccess> = {
   settingsUpdateBooks: "accounting.manage",
   settingsUpdateAlerts: "settings.manage",
   settingsUpdateStock: "settings.manage",
+  settingsUpdateShopType: "settings.manage",
   startingBalancesSave: "accounting.manage",
   accountsIncomeCategories: "accounts.manage",
   accountsTransfer: "accounts.manage",

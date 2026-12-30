@@ -6,6 +6,7 @@ export * from "./components/Button";
 export * from "./components/Input";
 export * from "./components/SuggestInput";
 export * from "./components/Checkbox";
+export * from "./components/Switch";
 export * from "./components/Select";
 export * from "./components/Card";
 export * from "./components/Modal";

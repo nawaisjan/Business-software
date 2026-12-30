@@ -12,6 +12,8 @@ export interface OnboardingAnswers {
   language: Language | null;
   businessName: string;
   businessType: OnboardingBusinessType | null;
+  /** Shop type "Other": what the shop sells. */
+  businessTypeOther?: string;
   ownerName: string;
   /** Web sign-up: the mobile number or email typed before setup (never the password). */
   signUpLogin?: string;

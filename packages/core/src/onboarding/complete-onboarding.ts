@@ -30,6 +30,7 @@ export async function completeOnboarding(db: DbClient, rawInput: CompleteOnboard
     const business = await insertRow(tx, businesses, {
       name: input.businessName,
       businessType: input.businessType,
+      businessTypeOther: input.businessType === "other" ? blankToNull(input.businessTypeOther) : null,
       language: input.language,
       currency: "PKR",
       phone: blankToNull(input.phone),

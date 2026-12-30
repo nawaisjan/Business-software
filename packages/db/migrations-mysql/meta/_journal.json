@@ -442,6 +442,13 @@
       "when": 1798540562052,
       "tag": "0062_talented_ego",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "5",
+      "when": 1798587935141,
+      "tag": "0063_sparkling_salo",
+      "breakpoints": true
     }
   ]
 }

@@ -21,6 +21,8 @@ export const businesses = mysqlTable("businesses", {
   id: id(),
   name: varchar("name", { length: 255 }).notNull(),
   businessType: varchar("business_type", { length: 32, enum: BUSINESS_TYPES }).notNull(),
+  /** What a shop of type "other" said it sells (sign-up's "Other shop" box); tells us which types to add next. */
+  businessTypeOther: varchar("business_type_other", { length: 255 }),
   language: varchar("language", { length: 32, enum: LANGUAGES }).notNull().default("en"),
   currency: varchar("currency", { length: 255 }).notNull().default("PKR"),
   viewMode: varchar("view_mode", { length: 32, enum: VIEW_MODES }).notNull().default("simple"),

@@ -15,8 +15,34 @@ export const BUSINESS_TYPES = [
   "other",
   "retail",
   "service",
+  "mobile_shop",
+  "hardware",
+  "building_materials",
+  "auto_parts",
+  "shoes",
+  "cosmetics",
+  "agri",
+  "bakery",
+  "stationery",
 ] as const;
-export const ONBOARDING_BUSINESS_TYPES = ["general_store", "pharmacy", "garments", "electronics", "wholesale", "other"] as const;
+/** In the order the sign-up tiles show them ("other" last); plans/research/shop-types.md. */
+export const ONBOARDING_BUSINESS_TYPES = [
+  "general_store",
+  "pharmacy",
+  "mobile_shop",
+  "electronics",
+  "hardware",
+  "building_materials",
+  "auto_parts",
+  "garments",
+  "shoes",
+  "cosmetics",
+  "agri",
+  "bakery",
+  "stationery",
+  "wholesale",
+  "other",
+] as const;
 export type BusinessType = (typeof BUSINESS_TYPES)[number];
 
 export const LANGUAGES = ["ur", "ur-roman", "en", "ps"] as const;

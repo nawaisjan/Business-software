@@ -307,7 +307,8 @@
       "stay": "Stay"
     },
     "items": "Items",
-    "fbr": "FBR"
+    "fbr": "FBR",
+    "features": "Features"
   },
   "items": {
     "titles": {
@@ -354,10 +355,7 @@
       "stopSaleBelowZeroHint": "A bill can't sell more than the warehouse has. Services are never stopped. Off: selling into minus is allowed.",
       "on": "Sales can no longer go below zero stock",
       "off": "Sales may go below zero stock again",
-      "trackBatches": "Track batch and expiry",
-      "trackBatchesHint": "For medicines and food. Mark an item as \"Has batch\", then type its batch and expiry date when you buy it.",
-      "batchesOn": "Batch and expiry is on",
-      "batchesOff": "Batch and expiry is off"
+      "batchesMoved": "Batch and expiry is now in"
     },
     "fbrUnit": "FBR unit",
     "fbrUnitHint": "The unit name FBR uses, like KG. Leave blank for pieces (Numbers, pieces, units)."
@@ -579,5 +577,34 @@
       "taxTypes_one": "This tax type needs SRO details: {{names}}.",
       "taxTypes_other": "These tax types need SRO details: {{names}}."
     }
+  },
+  "features": {
+    "intro": "Turn on what your shop needs. A switch works at once on every computer. Turning one off only hides it: nothing is deleted.",
+    "groups": {
+      "stock": "Stock"
+    },
+    "goodForYou": "Good for your shop",
+    "turnOff": "Turn off",
+    "trackBatches": {
+      "name": "Batch and expiry",
+      "hint": "For medicines and food. Keep stock by batch and expiry date, and sell the oldest first.",
+      "on": "Batch and expiry is on",
+      "off": "Batch and expiry is off",
+      "offTitle": "Turn off batch and expiry?",
+      "offHint": "Batch and expiry fields will hide. Your stock, batches and old bills stay the same, and come back if you turn it on again."
+    }
+  },
+  "shopType": {
+    "title": "Shop type",
+    "change": "Change",
+    "hint": "Changing it never changes your items, sales or settings.",
+    "modalTitle": "Change shop type",
+    "modalHint": "Pick what your shop mostly sells.",
+    "save": "Save shop type",
+    "addUsualLists": "Also add the usual categories and units",
+    "addUsualListsHint": "Only names you don't have yet are added. Nothing is removed.",
+    "saved": "Shop type saved",
+    "savedWithLists_one": "Shop type saved. {{count}} new name added to your lists.",
+    "savedWithLists_other": "Shop type saved. {{count}} new names added to your lists."
   }
 }

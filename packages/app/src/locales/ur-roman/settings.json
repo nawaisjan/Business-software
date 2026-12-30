@@ -307,7 +307,8 @@
       "stay": "Stay"
     },
     "items": "Items",
-    "fbr": "FBR"
+    "fbr": "FBR",
+    "features": "Features"
   },
   "items": {
     "titles": {
@@ -354,10 +355,7 @@
       "stopSaleBelowZeroHint": "A bill can't sell more than the warehouse has. Services are never stopped. Off: selling into minus is allowed.",
       "on": "Sales can no longer go below zero stock",
       "off": "Sales may go below zero stock again",
-      "trackBatches": "Track batch and expiry",
-      "trackBatchesHint": "For medicines and food. Mark an item as \"Has batch\", then type its batch and expiry date when you buy it.",
-      "batchesOn": "Batch and expiry is on",
-      "batchesOff": "Batch and expiry is off"
+      "batchesMoved": "Batch aur expiry ab yahan hai:"
     },
     "fbrUnit": "FBR unit",
     "fbrUnitHint": "The unit name FBR uses, like KG. Leave blank for pieces (Numbers, pieces, units)."
@@ -579,5 +577,34 @@
       "taxTypes_one": "This tax type needs SRO details: {{names}}.",
       "taxTypes_other": "These tax types need SRO details: {{names}}."
     }
+  },
+  "features": {
+    "intro": "Apni dukaan ki zaroorat ki cheezein on karein. Switch foran har computer par kaam karta hai. Band karne se sirf chhup jata hai, kuch delete nahi hota.",
+    "groups": {
+      "stock": "Stock"
+    },
+    "goodForYou": "Aap ki dukaan ke liye acha",
+    "turnOff": "Band karein",
+    "trackBatches": {
+      "name": "Batch aur expiry",
+      "hint": "Dawaiyon aur khane ke liye. Stock batch aur expiry ke hisaab se rakhein, aur purana pehle bechein.",
+      "on": "Batch aur expiry on hai",
+      "off": "Batch aur expiry band hai",
+      "offTitle": "Batch aur expiry band karein?",
+      "offHint": "Batch aur expiry ke khaane chhup jayenge. Aap ka stock, batch aur purane bill waise hi rahenge, aur dobara on karne par wapas aa jayenge."
+    }
+  },
+  "shopType": {
+    "title": "Dukaan ki qisam",
+    "change": "Tabdeel karein",
+    "hint": "Isay badalne se aap ki items, sale ya settings nahi badaltin.",
+    "modalTitle": "Dukaan ki qisam badlein",
+    "modalHint": "Woh chunein jo aap ki dukaan zyada bechti hai.",
+    "save": "Dukaan ki qisam save karein",
+    "addUsualLists": "Aam categories aur units bhi shamil karein",
+    "addUsualListsHint": "Sirf woh naam shamil honge jo aap ke paas nahi. Kuch hataya nahi jayega.",
+    "saved": "Dukaan ki qisam save ho gayi",
+    "savedWithLists_one": "Dukaan ki qisam save ho gayi. {{count}} naya naam shamil hua.",
+    "savedWithLists_other": "Dukaan ki qisam save ho gayi. {{count}} naye naam shamil huay."
   }
 }

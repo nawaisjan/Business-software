@@ -161,6 +161,7 @@ export const API_CHANNELS = {
   settingsUpdateProfile: "settings:update-profile",
   settingsUpdateBills: "settings:update-bills",
   settingsUpdateStock: "settings:update-stock",
+  settingsUpdateShopType: "settings:update-shop-type",
   settingsUpdateTax: "settings:update-tax",
   taxTypesList: "tax-types:list",
   taxTypesSave: "tax-types:save",

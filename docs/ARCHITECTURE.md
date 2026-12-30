@@ -69,6 +69,11 @@ Last checked against the code: 2026-12-22 (main at `a4b7347`, plus the wrong-dat
   - **Old tills:** a till that doesn't know `item_batches` stops on it, so the switch turns on only when every till runs `BATCHES_APP_VERSION` or later (`apps/server/src/old-tills.ts`; a till asks the server at `/auth/old-tills`).
   - **If you write stock rows for a batch item:** stock going out goes through `recordStockOut` (it picks the batches and refuses expired stock on a sale); carry `batchId`, and copy it on every reversal (void, undo, delete).
 
+### Shop type and feature switches
+- **Code:** shop types in `BUSINESS_TYPES` / `ONBOARDING_BUSINESS_TYPES` (`packages/types/src/enums.ts`); each sign-up type has a preset in `packages/core/src/onboarding/business-presets.ts` (starting categories, units, sample lines and `features` it suggests). Changing the type later: `settings/update-shop-type.ts` (changes no switch; optionally adds only the missing preset categories and units). Screens: `components/ShopTypePicker.tsx` (sign-up and Settings → Profile), `components/FeaturesSettings.tsx` (Settings → Features, one `Switch` per feature).
+- **Rule:** sign-up only marks switches "Good for your shop"; it never turns one on. Pairing has no app-version check, so a switch on from day one could reach an older till.
+- **A new feature switch:** add it to `SHOP_FEATURES`, the presets that suggest it, `GROUPS` and `SAVE` in `FeaturesSettings.tsx`, and gate it on every till's app version if old tills can't handle it (see batches).
+
 ### Khata (parties, payments, cheques)
 - **Screens:** `PartiesScreen.tsx` + `screens/parties/`, `PartiesImportScreen.tsx`, `ChequesScreen.tsx`, `components/PartyCreditPanel.tsx`, `PaymentReminder.tsx`.
 - **Core:** `packages/core/src/ledger/`: `record-party-payment.ts` (also edit and `keepOnePaymentEdit`), `bill-matching.ts` (which bills a payment settles), `cheques.ts` (clear, bounce, charges, `keepOneClearing`), `credit-limit.ts`, `get-party-balance.ts`, `list-parties-with-balance.ts`. Statements: `reports/get-party-statement.ts`, `books/statements.ts`.

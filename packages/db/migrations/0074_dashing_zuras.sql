@@ -1,0 +1,1 @@
+ALTER TABLE `businesses` ADD `business_type_other` text;

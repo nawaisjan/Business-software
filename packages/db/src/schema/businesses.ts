@@ -20,6 +20,8 @@ export const businesses = sqliteTable("businesses", {
   id: id(),
   name: text("name").notNull(),
   businessType: text("business_type", { enum: BUSINESS_TYPES }).notNull(),
+  /** What a shop of type "other" said it sells (sign-up's "Other shop" box); tells us which types to add next. */
+  businessTypeOther: text("business_type_other"),
   language: text("language", { enum: LANGUAGES }).notNull().default("en"),
   currency: text("currency").notNull().default("PKR"),
   viewMode: text("view_mode", { enum: VIEW_MODES }).notNull().default("simple"),

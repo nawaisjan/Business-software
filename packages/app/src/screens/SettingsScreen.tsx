@@ -17,6 +17,7 @@ import {
   History,
   Monitor,
   Package,
+  ToggleRight,
   Landmark,
   Percent,
   Receipt,
@@ -48,6 +49,8 @@ import {
 import { LANGUAGE_OPTIONS, PRINTER_OPTIONS } from "../lib/options";
 import { ActivityLogCard } from "../components/ActivityLogCard";
 import { ItemListsSection } from "../components/ItemListsSettings";
+import { FeaturesSection } from "../components/FeaturesSettings";
+import { ShopTypeCard } from "../components/ShopTypeSettings";
 import { BranchesSection } from "../components/BranchesSettings";
 import { StaffSection } from "../components/StaffSettings";
 import { useCan } from "../lib/use-can";
@@ -304,6 +307,7 @@ type SectionId =
   | "staff"
   | "branches"
   | "items"
+  | "features"
   | "bills"
   | "tax"
   | "fbr"
@@ -327,6 +331,7 @@ const SECTIONS: Section[] = [
   { id: "staff", group: "shop", icon: Users },
   { id: "branches", group: "shop", icon: Building2 },
   { id: "items", group: "shop", icon: Package, permission: "items.manage" },
+  { id: "features", group: "shop", icon: ToggleRight, permission: "settings.manage" },
   { id: "bills", group: "money", icon: Receipt },
   { id: "tax", group: "money", icon: Percent },
   { id: "fbr", group: "money", icon: Landmark, permission: "fbr.manage" },
@@ -377,10 +382,16 @@ export function SettingsScreen() {
     </QueryView>
   );
   const content: Record<SectionId, () => React.ReactNode> = {
-    profile: () => <ProfileSection />,
+    profile: () => (
+      <>
+        <ProfileSection />
+        <ShopTypeCard />
+      </>
+    ),
     staff: () => <StaffSection />,
     branches: () => <BranchesSection />,
     items: () => <ItemListsSection />,
+    features: () => <FeaturesSection />,
     bills: () => withBusiness((b) => <BillSettingsCard business={b} />),
     tax: () => withBusiness((b) => <TaxSettingsCard business={b} />),
     fbr: () => withBusiness((b) => <FbrSettingsCard business={b} />),

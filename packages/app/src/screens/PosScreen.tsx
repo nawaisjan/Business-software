@@ -259,14 +259,19 @@ export function PosScreen() {
     putLine(item, found, 1);
   }
 
-  /** Puts `qty` of an item on the bill: a new line, or more on its line. */
-  function putLine(item: SellableItem, found: ItemPack | null | undefined, qty: number) {
+  /**
+   * Puts `qty` of an item on the bill: a new line, or more on its line. `soldFor` (rupees per unit): sold by
+   * rupees ("Rs 100 ki cheeni"), always its own line at that price, so it stays the amount asked for.
+   */
+  function putLine(item: SellableItem, found: ItemPack | null | undefined, qty: number, soldFor?: number) {
     const pack = found ? { packingId: found.id, name: found.unitName, factor: found.factor } : null;
     // Draft updaters run at once on the latest cart, so two quick scans never make two lines.
     // A scanned carton is its own line (Chai Cup · Carton ×12), apart from single pieces.
     let rowId: string = crypto.randomUUID();
     setLines((prev) => {
-      const existing = prev.find((l) => l.itemId === item.id && (l.pack?.packingId ?? null) === (pack?.packingId ?? null));
+      const existing =
+        soldFor == null &&
+        prev.find((l) => l.itemId === item.id && !l.byAmount && (l.pack?.packingId ?? null) === (pack?.packingId ?? null));
       if (!existing) {
         const price = toRupees(item.salePrice);
         return [
@@ -277,12 +282,13 @@ export function PosScreen() {
             sku: item.sku,
             name: item.name,
             qty,
-            unitPrice: price,
+            unitPrice: soldFor ?? price,
             listPrice: price,
             cost: item.averageCost ?? item.purchasePrice,
             taxTypeId: item.taxTypeId,
             unitId: item.unitId,
             pack,
+            ...(soldFor != null && { byAmount: true }),
           },
         ];
       }
@@ -794,7 +800,7 @@ export function PosScreen() {
           }
         }
         onOpenChange={(open) => !open && setLoose(null)}
-        onAdd={(qty) => loose && putLine(loose.item, null, qty)}
+        onAdd={(line) => loose && putLine(loose.item, null, line.qty, line.unitPrice)}
       />
       <RecentSales open={recentOpen} onOpenChange={setRecentOpen} onOpenBill={openBill} onReturn={startReturn} />
       <PartyFormModal

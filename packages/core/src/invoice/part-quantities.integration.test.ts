@@ -7,6 +7,8 @@ import { createPurchase } from "./create-purchase";
 import { getStockLevel } from "../inventory/get-stock-level";
 import { insertRow } from "../lib/db";
 import { saveItemListEntry } from "../item-lists/item-lists";
+import { qtyForAmount } from "../inventory/unit-decimals";
+import { saleSetsPrices } from "./sale-discount";
 
 // Selling in parts (1.5 kg): plans/research/selling-in-parts.md. The online database once rounded 1.5 to 2.
 describe("part quantities on bills", () => {
@@ -49,6 +51,20 @@ describe("part quantities on bills", () => {
     expect(line!.qty).toBe(1.5);
     expect(line!.lineTotal).toBe(42000);
     expect(await getStockLevel(db, { businessId, itemId: sugarId, warehouseId })).toBe(-1.5);
+  });
+
+  it("sold by rupees (Rs 100 of sugar): the bill line is exactly Rs 100, and a cashier may do it", async () => {
+    const r = qtyForAmount(10000, 28000, 3)!;
+    const items = [{ itemId: sugarId, qty: r.qty, unitPrice: r.unitPrice / 100 }];
+    expect(await saleSetsPrices(db, businessId, { items })).toBe(false);
+    await createSale(
+      db,
+      { ...ctx(), invoiceNumber: "INV-100" },
+      { partyId: null, date: Date.now(), items, channel: "invoice", payments: [{ accountId: cashId, amount: 100 }] },
+    );
+    const [line] = await db.select().from(saleItems).where(eq(saleItems.itemId, sugarId));
+    expect(line!.qty).toBe(0.357);
+    expect(line!.lineTotal).toBe(10000);
   });
 
   it("a purchase of 2.25 kg keeps 2.25 on the bill and in stock", async () => {

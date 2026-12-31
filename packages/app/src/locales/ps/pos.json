@@ -204,6 +204,14 @@
     "add": "Add to bill",
     "missing": "Enter how much",
     "tooFine_one": "Use at most 1 decimal",
-    "tooFine_other": "Use at most {{count}} decimals"
+    "tooFine_other": "Use at most {{count}} decimals",
+    "sellBy": "Sell by",
+    "byQty": "By {{unit}}",
+    "byRupees": "By rupees",
+    "howMuchRupees": "Or type rupees",
+    "weigh": "Give {{qty}} {{unit}} = {{total}}",
+    "hintRupees": "Tap an amount, or type the rupees the customer wants.",
+    "missingRupees": "Enter the rupees",
+    "tooLittle": "Too little to weigh. Enter more rupees."
   }
 }

@@ -34,6 +34,8 @@ export interface PosLine {
   pack?: { packingId: string; name: string; factor: number } | null;
   /** A custom line: something not in the item list, at a typed price (itemId is empty; saved as the shop's "Other item"). */
   custom?: boolean;
+  /** Sold by rupees ("Rs 100 ki cheeni"): its price makes it that amount, so more of the item never joins it. */
+  byAmount?: boolean;
 }
 
 /** The line's quantity in the item's base unit (what leaves the shelf). */

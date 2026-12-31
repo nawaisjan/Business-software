@@ -70,7 +70,7 @@ export const purchaseReturnItems = mysqlTable(
     qty: quantity("qty").notNull(),
     /** The pack the line was entered in (plans/research/items-and-stock.md); qty stays in base units. NULL = the base unit. */
     unitName: varchar("unit_name", { length: 255 }),
-    unitFactor: bigint("unit_factor", { mode: "number" }).notNull().default(1),
+    unitFactor: quantity("unit_factor").notNull().default(1),
     /** Paisa coming back for this line, tax included. Stock value that leaves: amount − tax. */
     amount: bigint("amount", { mode: "number" }).notNull(),
     /** Paisa of input tax inside amount (its share of the purchase line's tax). */

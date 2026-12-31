@@ -1,6 +1,6 @@
 // GENERATED from src/schema/item-packings.ts by scripts/generate-mysql-schema.mjs — do not edit by hand.
 import { mysqlTable, varchar, bigint, index } from "drizzle-orm/mysql-core";
-import { id, createdAt, foreignId, editStamps } from "./_helpers";
+import { id, createdAt, foreignId, editStamps, quantity } from "./_helpers";
 import { businesses } from "./businesses";
 import { items } from "./items";
 import { units } from "./units";
@@ -25,7 +25,7 @@ export const itemPackings = mysqlTable(
       .notNull()
       .references(() => units.id),
     /** How many base units are in one pack; at least 2. */
-    factor: bigint("factor", { mode: "number" }).notNull(),
+    factor: quantity("factor").notNull(),
     barcode: varchar("barcode", { length: 255 }),
     /** Paisa per pack; NULL = factor × the item's sale price. */
     salePrice: bigint("sale_price", { mode: "number" }),

@@ -3,6 +3,8 @@ import { itemPackings, items, units, type DbClient } from "@business-suite/db";
 import { insertRow, updateRow } from "../lib/db";
 import type { ItemPackInput } from "../validation/item.schema";
 import { codeOwner } from "./item-codes";
+import { fitsDecimals } from "./unit-decimals";
+import { packTooFineMessage } from "./qty-rules";
 
 /** A pack an item is bought or sold in: "Carton = 12" of its base unit. */
 export interface ItemPack {
@@ -44,7 +46,11 @@ export async function setItemPacks(
 ): Promise<void> {
   const seenUnits = new Set<string>();
   const seenCodes = new Set<string>();
+  const [base] = item.unitId
+    ? await tx.select({ name: units.name, decimals: units.decimals }).from(units).where(eq(units.id, item.unitId))
+    : [];
   for (const pack of packs) {
+    if (!fitsDecimals(pack.factor, base?.decimals ?? 0)) throw new Error(packTooFineMessage(base ?? null));
     if (pack.unitId === item.unitId) throw new Error("A pack needs a different unit from the item's own unit.");
     if (seenUnits.has(pack.unitId)) throw new Error("Each pack needs its own unit.");
     seenUnits.add(pack.unitId);

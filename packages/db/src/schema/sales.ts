@@ -88,7 +88,7 @@ export const saleItems = sqliteTable(
     qty: quantity("qty").notNull(),
     /** The pack the line was entered in (plans/research/items-and-stock.md); qty stays in base units. Factor 1 = the item's own unit (NULL: it had none, or an older bill). */
     unitName: text("unit_name"),
-    unitFactor: integer("unit_factor").notNull().default(1),
+    unitFactor: quantity("unit_factor").notNull().default(1),
     unitPrice: integer("unit_price").notNull(),
     /** qty × price, less the line's own discount. */
     lineTotal: integer("line_total").notNull(),

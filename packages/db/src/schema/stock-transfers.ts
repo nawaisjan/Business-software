@@ -62,7 +62,7 @@ export const stockTransferItems = sqliteTable(
     qty: quantity("qty").notNull(),
     /** The pack it was entered in ("Carton") and its size, or null and 1. */
     unitName: text("unit_name"),
-    unitFactor: integer("unit_factor").notNull().default(1),
+    unitFactor: quantity("unit_factor").notNull().default(1),
   },
   (t) => ({
     transferIdx: index("stock_transfer_items_transfer_idx").on(t.transferId),

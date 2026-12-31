@@ -13,10 +13,12 @@ export function packBreakdown(
   const biggest = packs
     .filter((p) => p.itemId === itemId)
     .reduce<(typeof packs)[number] | null>((b, p) => (!b || p.factor > b.factor ? p : b), null);
-  const size = Math.abs(qty);
-  if (!biggest || size < biggest.factor) return null;
-  const whole = Math.floor(size / biggest.factor);
-  const rest = size - whole * biggest.factor;
+  // In thousandths, so a pack with parts (22.5 Gaz, 1.1 Kg) splits exactly.
+  const size = Math.round(Math.abs(qty) * 1000);
+  const factor = Math.round((biggest?.factor ?? 0) * 1000);
+  if (!biggest || size < factor) return null;
+  const whole = Math.floor(size / factor);
+  const rest = (size - whole * factor) / 1000;
   const text = `${whole} ${biggest.unitName}${rest ? ` ${rest}${unitName ? ` ${unitName}` : ""}` : ""}`;
   return qty < 0 ? `−${text}` : text;
 }

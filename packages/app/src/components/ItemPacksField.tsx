@@ -52,8 +52,8 @@ export function ItemPacksField({
             <Input
               label={t("packs.factor", { unit: baseName })}
               type="number"
-              min={2}
-              step={1}
+              min={1}
+              step="any"
               {...register(`packs.${i}.factor`, numberField)}
               error={errors?.[i]?.factor?.message ?? errors?.[i]?.unitId?.message}
             />

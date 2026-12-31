@@ -90,6 +90,40 @@ describe("item packs (integration)", () => {
     expect(await db.select().from(items)).toHaveLength(0);
   });
 
+  it("a cloth pack can hold parts (1 Thaan = 22.5 Gaz): saved, sold and kept on the bill exactly", async () => {
+    const gaz = (await insertRow(db, units, { businessId, name: "Gaz", decimals: 2 })).id;
+    const thaan = (await insertRow(db, units, { businessId, name: "Thaan" })).id;
+    const cloth = await createItem(
+      db,
+      { businessId, warehouseId },
+      { name: "Lawn", salePrice: 300, unitId: gaz, openingStock: 0, packs: [{ unitId: thaan, factor: 22.5 }] },
+    );
+    const [pack] = (await listItemPacks(db, businessId)).filter((p) => p.itemId === cloth.id);
+    expect(pack!.factor).toBe(22.5);
+    const sale = await createSale(
+      db,
+      { businessId, warehouseId, invoiceNumber: "INV-T" },
+      {
+        partyId: customerId,
+        date: Date.now(),
+        channel: "invoice",
+        items: [{ itemId: cloth.id, qty: 45, unitPrice: 300, packingId: pack!.id }],
+      },
+    );
+    expect(await getStockLevel(db, { businessId, itemId: cloth.id, warehouseId })).toBe(-45);
+    const detail = await getSaleDetail(db, { businessId, saleId: sale.id });
+    expect(detail!.lines[0]).toMatchObject({ qty: 45, unitName: "Thaan", unitFactor: 22.5, lineTotal: 1350000 });
+    // A pack can't have finer parts than its item's unit (Gaz takes 2 decimals).
+    await expect(
+      updateItem(db, { businessId }, cloth.id, {
+        name: "Lawn",
+        salePrice: 300,
+        unitId: gaz,
+        packs: [{ id: pack!.id, unitId: thaan, factor: 22.555 }],
+      }),
+    ).rejects.toThrow("at most 2 decimals of Gaz");
+  });
+
   it("refuses another shop's unit and a barcode that belongs to another item or pack", async () => {
     const other = await insertRow(db, businesses, { name: "Other", businessType: "retail" });
     const theirs = await insertRow(db, units, { businessId: other.id, name: "Crate" });

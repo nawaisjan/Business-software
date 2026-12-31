@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { billProfit, billTaxSummary, calculateInvoiceTotals, lineTaxRule, type TaxRule } from "./calculate-totals";
+import { billProfit, billTaxSummary, calculateInvoiceTotals, lineTaxRule, pricedPerPack, type TaxRule } from "./calculate-totals";
 
 describe("calculateInvoiceTotals", () => {
   it("sums line items with no discount or tax", async () => {
@@ -238,5 +238,15 @@ describe("extra charges", () => {
       charges: 0,
       total: 10000,
     });
+  });
+});
+
+describe("pricedPerPack with packs that hold parts", () => {
+  it("prices whole thaans per thaan (45 Gaz = 2 Thaan of 22.5) and anything else per gaz", () => {
+    expect(pricedPerPack(45, 300, 22.5)).toEqual({ qty: 2, unitPrice: 675000 });
+    expect(pricedPerPack(10, 300, 22.5)).toEqual({ qty: 10, unitPrice: 30000 });
+  });
+  it("counts whole packs exactly despite float maths (3.3 Kg = 3 bags of 1.1)", () => {
+    expect(pricedPerPack(3.3, 100, 1.1)).toEqual({ qty: 3, unitPrice: 11000 });
   });
 });

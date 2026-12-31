@@ -1,5 +1,5 @@
 import { integer, sqliteTable, text, index } from "drizzle-orm/sqlite-core";
-import { id, createdAt, foreignId, editStamps } from "./_helpers";
+import { id, createdAt, foreignId, editStamps, quantity } from "./_helpers";
 import { businesses } from "./businesses";
 import { items } from "./items";
 import { units } from "./units";
@@ -24,7 +24,7 @@ export const itemPackings = sqliteTable(
       .notNull()
       .references(() => units.id),
     /** How many base units are in one pack; at least 2. */
-    factor: integer("factor").notNull(),
+    factor: quantity("factor").notNull(),
     barcode: text("barcode"),
     /** Paisa per pack; NULL = factor × the item's sale price. */
     salePrice: integer("sale_price"),

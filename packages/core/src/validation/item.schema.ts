@@ -2,6 +2,7 @@ import { z } from "zod";
 import { batchInputSchema } from "./batch.schema";
 import { saltLineInputSchema } from "./formula.schema";
 import { lineQuantity, stockQuantity } from "./quantity";
+import { MAX_QTY_DECIMALS, fitsDecimals } from "../inventory/unit-decimals";
 
 /** FBR's form of an HS code (PCT code): 3401.1100. */
 export const HS_CODE_PATTERN = /^\d{4}\.\d{4}$/;
@@ -23,7 +24,11 @@ export const hsCodeSchema = z
 export const itemPackSchema = z.object({
   id: z.string().min(1).optional(),
   unitId: z.string().min(1, "Pick a unit for the pack"),
-  factor: z.number().int("A pack holds a whole number of units").min(2, "A pack holds at least 2 units"),
+  /** Base units in one pack; parts allowed when the item's unit takes them (1 Thaan = 22.5 Gaz, checked in core). */
+  factor: z
+    .number()
+    .gt(1, "A pack holds more than 1 unit")
+    .refine((n) => fitsDecimals(n, MAX_QTY_DECIMALS), "Use at most 3 decimals in the pack size"),
   barcode: z
     .string()
     .trim()

@@ -140,7 +140,7 @@ describe("unit decimals", () => {
       await saveItemListEntry(db, businessId, { kind: "units", id: kgId, name: "Kg", decimals: 3 });
       await sell(sugar.id, 1.5);
       await expect(saveItemListEntry(db, businessId, { kind: "units", id: kgId, name: "Kg", decimals: 0 })).rejects.toThrow(
-        "Items in “Kg” already have parts in their stock (like 1.5), so it can't take fewer decimals.",
+        "Items in “Kg” already have parts in their stock or packs (like 1.5), so it can't take fewer decimals.",
       );
       await expect(
         saveItemListEntry(db, businessId, { kind: "units", id: kgId, name: "Kgs", decimals: 1 }),
@@ -158,9 +158,41 @@ describe("unit decimals", () => {
       await updateItem(db, { businessId }, sugar.id, { name: "Sugar", salePrice: 100, unitId: kgId });
       await sell(sugar.id, 0.5);
       await expect(updateItem(db, { businessId }, sugar.id, { name: "Sugar", salePrice: 100, unitId: bag.id })).rejects.toThrow(
-        "“Sugar” has parts in its stock (like 1.5), so its unit must take parts too.",
+        "“Sugar” has parts in its stock or packs (like 1.5), so its unit must take parts too.",
       );
       expect((await db.select().from(items)).find((i) => i.id === sugar.id)!.unitId).toBe(kgId);
+    });
+
+    it("a pack with parts (1 Thaan = 22.5 Gaz) keeps its unit taking parts, unless the same save replaces the pack", async () => {
+      const gaz = await unit("Gaz");
+      const thaan = await unit("Thaan");
+      const piece = await unit("Piece");
+      const lawn = await createItem(
+        db,
+        { businessId, warehouseId },
+        { name: "Lawn", salePrice: 300, unitId: gaz.id, openingStock: 0, packs: [{ unitId: thaan.id, factor: 22.5 }] },
+      );
+      await expect(saveItemListEntry(db, businessId, { kind: "units", id: gaz.id, name: "Gaz", decimals: 0 })).rejects.toThrow(
+        "stock or packs",
+      );
+      await expect(updateItem(db, { businessId }, lawn.id, { name: "Lawn", salePrice: 300, unitId: piece.id })).rejects.toThrow(
+        "stock or packs",
+      );
+      // Moving to Piece with a whole pack in the same save is fine; a pack of 22.5 Piece is not.
+      await expect(
+        updateItem(db, { businessId }, lawn.id, {
+          name: "Lawn",
+          salePrice: 300,
+          unitId: piece.id,
+          packs: [{ unitId: thaan.id, factor: 22.5 }],
+        }),
+      ).rejects.toThrow("A pack must hold a whole number of Piece.");
+      await updateItem(db, { businessId }, lawn.id, {
+        name: "Lawn",
+        salePrice: 300,
+        unitId: piece.id,
+        packs: [{ unitId: thaan.id, factor: 20 }],
+      });
     });
   });
 });

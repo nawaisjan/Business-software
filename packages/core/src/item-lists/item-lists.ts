@@ -58,7 +58,9 @@ export async function saveItemListEntry(db: DbClient, businessId: string, raw: S
         decimals < unit.decimals &&
         (await hasFinerStock(tx, businessId, { unitId: unit.id }, decimals))
       ) {
-        throw new Error(`Items in “${unit.name}” already have parts in their stock (like 1.5), so it can't take fewer decimals.`);
+        throw new Error(
+          `Items in “${unit.name}” already have parts in their stock or packs (like 1.5), so it can't take fewer decimals.`,
+        );
       }
       if (decimals !== undefined) fields.decimals = decimals;
     }

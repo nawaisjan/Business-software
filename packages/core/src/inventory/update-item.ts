@@ -35,7 +35,7 @@ export async function updateItem(db: DbClient, ctx: UpdateItemContext, itemId: s
       if (!current.isService) await checkNoStock(tx, ctx.businessId, itemId, current.name);
     }
     if (input.unitId !== undefined && input.unitId !== current.unitId) {
-      await assertItemFitsUnit(tx, ctx.businessId, { id: itemId, name: current.name }, input.unitId);
+      await assertItemFitsUnit(tx, ctx.businessId, { id: itemId, name: current.name }, input.unitId, { packs: !input.packs });
     }
     // Only a changed code is checked: two old items sharing a code can still be edited.
     const sku = input.sku === undefined ? undefined : input.sku || null;

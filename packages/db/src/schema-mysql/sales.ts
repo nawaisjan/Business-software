@@ -89,7 +89,7 @@ export const saleItems = mysqlTable(
     qty: quantity("qty").notNull(),
     /** The pack the line was entered in (plans/research/items-and-stock.md); qty stays in base units. Factor 1 = the item's own unit (NULL: it had none, or an older bill). */
     unitName: varchar("unit_name", { length: 255 }),
-    unitFactor: bigint("unit_factor", { mode: "number" }).notNull().default(1),
+    unitFactor: quantity("unit_factor").notNull().default(1),
     unitPrice: bigint("unit_price", { mode: "number" }).notNull(),
     /** qty × price, less the line's own discount. */
     lineTotal: bigint("line_total", { mode: "number" }).notNull(),

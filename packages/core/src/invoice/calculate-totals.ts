@@ -251,5 +251,7 @@ export function billTaxSummary(lines: TaxedLine[]): TaxSummaryRow[] {
  * Rs 2,000, not 24 × Rs 83.33. Anything else per base unit.
  */
 export function pricedPerPack(qty: number, price: number, factor: number) {
-  return qty % factor === 0 ? { qty: qty / factor, unitPrice: toPaisa(price * factor) } : { qty, unitPrice: toPaisa(price) };
+  // In thousandths, so a pack with parts counts exactly (3.3 Kg is 3 bags of 1.1, not 2.9999999999999996).
+  const [q, f] = [Math.round(qty * 1000), Math.round(factor * 1000)];
+  return q % f === 0 ? { qty: q / f, unitPrice: toPaisa(price * factor) } : { qty, unitPrice: toPaisa(price) };
 }

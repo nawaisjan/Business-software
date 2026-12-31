@@ -63,7 +63,7 @@ export const stockTransferItems = mysqlTable(
     qty: quantity("qty").notNull(),
     /** The pack it was entered in ("Carton") and its size, or null and 1. */
     unitName: varchar("unit_name", { length: 255 }),
-    unitFactor: bigint("unit_factor", { mode: "number" }).notNull().default(1),
+    unitFactor: quantity("unit_factor").notNull().default(1),
   },
   (t) => ({
     transferIdx: index("stock_transfer_items_transfer_idx").on(t.transferId),

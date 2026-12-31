@@ -1,5 +1,5 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
-import { items, stockLedger, units, type DbClient } from "@business-suite/db";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { itemPackings, items, stockLedger, units, type DbClient } from "@business-suite/db";
 import { fitsDecimals } from "./unit-decimals";
 
 /**
@@ -49,40 +49,65 @@ export async function assertQtyFitsUnits(
 }
 
 /**
- * True when some stock movement of these items is finer than `decimals` (so the unit can't take fewer
- * decimals, and the items can't move to a unit that does).
+ * True when some stock movement of these items, or one of their packs (1 Thaan = 22.5 Gaz), is finer than
+ * `decimals` (so the unit can't take fewer decimals, and the items can't move to a unit that does).
+ * `packs: false` leaves the packs out, for a save that replaces them (setItemPacks checks the new ones).
  */
 export async function hasFinerStock(
   db: DbClient,
   businessId: string,
   where: { unitId: string } | { itemId: string },
   decimals: number,
+  { packs = true } = {},
 ): Promise<boolean> {
-  const finer = sql`ROUND(${stockLedger.changeQty}, ${sql.raw(String(decimals))}) <> ${stockLedger.changeQty}`;
+  const ofItems = "unitId" in where ? eq(items.unitId, where.unitId) : eq(items.id, where.itemId);
+  const places = sql.raw(String(decimals));
+  if (packs) {
+    const [pack] = await db
+      .select({ id: itemPackings.id })
+      .from(itemPackings)
+      .innerJoin(items, eq(items.id, itemPackings.itemId))
+      .where(
+        and(
+          eq(itemPackings.businessId, businessId),
+          isNull(itemPackings.archivedAt),
+          ofItems,
+          sql`ROUND(${itemPackings.factor}, ${places}) <> ${itemPackings.factor}`,
+        ),
+      )
+      .limit(1);
+    if (pack) return true;
+  }
+  const finer = sql`ROUND(${stockLedger.changeQty}, ${places}) <> ${stockLedger.changeQty}`;
   const [row] = await db
     .select({ id: stockLedger.id })
     .from(stockLedger)
     .innerJoin(items, eq(items.id, stockLedger.itemId))
-    .where(
-      and(
-        eq(stockLedger.businessId, businessId),
-        "unitId" in where ? eq(items.unitId, where.unitId) : eq(items.id, where.itemId),
-        finer,
-      ),
-    )
+    .where(and(eq(stockLedger.businessId, businessId), ofItems, finer))
     .limit(1);
   return !!row;
 }
 
-/** An item moving to another unit (or to none): refused when its stock has parts the new unit can't take. */
+/**
+ * An item moving to another unit (or to none): refused when its stock or packs have parts the new unit can't
+ * take. `packs: false` when the same save replaces the packs.
+ */
 export async function assertItemFitsUnit(
   db: DbClient,
   businessId: string,
   item: { id: string; name: string },
   unitId: string | null,
+  options?: { packs?: boolean },
 ): Promise<void> {
   const [unit] = unitId ? await db.select({ decimals: units.decimals }).from(units).where(eq(units.id, unitId)) : [];
-  if (await hasFinerStock(db, businessId, { itemId: item.id }, unit?.decimals ?? 0)) {
-    throw new Error(`“${item.name}” has parts in its stock (like 1.5), so its unit must take parts too.`);
+  if (await hasFinerStock(db, businessId, { itemId: item.id }, unit?.decimals ?? 0, options)) {
+    throw new Error(`“${item.name}” has parts in its stock or packs (like 1.5), so its unit must take parts too.`);
   }
+}
+
+/** What to say when a pack is finer than its item's unit takes (a pack of 22.5 Piece). */
+export function packTooFineMessage(unit: { name: string; decimals: number } | null): string {
+  return unit && unit.decimals > 0
+    ? `A pack can hold at most ${unit.decimals} decimals of ${unit.name}.`
+    : `A pack must hold a whole number of ${unit?.name ?? "units"}. To use parts, turn them on for the item's unit in Settings → Items.`;
 }

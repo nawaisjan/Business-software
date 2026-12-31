@@ -76,7 +76,7 @@ export const saleReturnItems = mysqlTable(
     qty: quantity("qty").notNull(),
     /** The pack the line was entered in (plans/research/items-and-stock.md); qty stays in base units. NULL = the base unit. */
     unitName: varchar("unit_name", { length: 255 }),
-    unitFactor: bigint("unit_factor", { mode: "number" }).notNull().default(1),
+    unitFactor: quantity("unit_factor").notNull().default(1),
     /** Paisa refunded for this line (its share of the bill, or the agreed price without a bill). */
     refund: bigint("refund", { mode: "number" }).notNull(),
     /** Paisa of sales tax inside this refund (its share of the sale line's tax). */

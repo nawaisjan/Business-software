@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { ChevronDown } from "lucide-react";
 import { cn } from "@business-suite/ui";
 import type { ItemPack } from "@business-suite/core";
 
@@ -81,19 +82,29 @@ export function LinePackSwitch({
   if (packs.length < 2) return null;
   const label = (pack: LinePack) => `${pack.name ?? t("packs.each")}${pack.factor > 1 ? ` ×${pack.factor}` : ""}`;
   if (compact) {
+    // The closed box shows only the pack's name ("Thaan"): with its size too ("Thaan ×22.5") it was cut to "Thaan ×1…",
+    // which reads as the wrong size. The open list, and the line's price, still show the size.
+    const current = packs.find((pack) => (pack.packingId ?? "") === (line.packingId ?? "")) ?? packs[0]!;
     return (
-      <select
-        value={line.packingId ?? ""}
-        onChange={(e) => onChange(e.target.value || null)}
-        aria-label={t("packs.switchFor", { name: itemName })}
-        className="h-8 w-full min-w-0 rounded-md border border-neutral-300 bg-white px-1.5 text-caption text-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-500 max-md:h-10"
+      <span
+        title={label(current)}
+        className="relative flex h-8 w-full min-w-0 items-center rounded-md border border-neutral-300 bg-white ps-1.5 pe-1 text-caption text-neutral-800 focus-within:ring-2 focus-within:ring-accent-500 max-md:h-10"
       >
-        {packs.map((pack) => (
-          <option key={pack.packingId ?? "base"} value={pack.packingId ?? ""}>
-            {label(pack)}
-          </option>
-        ))}
-      </select>
+        <span className="min-w-0 flex-1 truncate">{current.name ?? t("packs.each")}</span>
+        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-neutral-500" aria-hidden="true" />
+        <select
+          value={line.packingId ?? ""}
+          onChange={(e) => onChange(e.target.value || null)}
+          aria-label={t("packs.switchFor", { name: itemName })}
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+        >
+          {packs.map((pack) => (
+            <option key={pack.packingId ?? "base"} value={pack.packingId ?? ""}>
+              {label(pack)}
+            </option>
+          ))}
+        </select>
+      </span>
     );
   }
   return (

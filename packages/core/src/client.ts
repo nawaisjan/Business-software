@@ -52,6 +52,7 @@ export * from "./lib/validation-messages";
 export * from "./inventory/stock-status";
 export * from "./inventory/pack-breakdown";
 export * from "./inventory/unit-decimals";
+export * from "./inventory/move-price";
 export * from "./invoice/quick-cash";
 export * from "./import/match-key";
 export * from "./validation/device-settings.schema";

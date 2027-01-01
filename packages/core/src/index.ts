@@ -49,6 +49,7 @@ export * from "./ledger/party-areas";
 export * from "./ledger/mark-party-reminded";
 export * from "./branches/branches";
 export * from "./inventory/item-branches";
+export * from "./inventory/change-rates";
 export * from "./warehouses/list-warehouses";
 export * from "./item-lists/item-lists";
 export * from "./inventory/set-item-image";

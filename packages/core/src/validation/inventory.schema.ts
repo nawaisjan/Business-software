@@ -126,3 +126,22 @@ export const listStockMovesSchema = z.object({
   limit: z.number().int().min(1).max(500).default(100),
 });
 export type ListStockMovesInput = z.input<typeof listStockMovesSchema>;
+
+/** Today's rates (plans/research/kiryana.md K1): many items' sale prices saved at once, in rupees. */
+export const MAX_RATE_CHANGES = 5000;
+export const changeRatesSchema = z.object({
+  changes: z
+    .array(
+      z.object({
+        itemId: z.string().min(1),
+        salePrice: z.number().nonnegative("A price can't be negative").max(100_000_000, "That price is too big"),
+        /** The price the screen showed: a row whose price changed since is skipped, not overwritten. */
+        expected: z.number().nonnegative().optional(),
+      }),
+    )
+    .min(1, "Change at least one price")
+    .max(MAX_RATE_CHANGES, `Change at most ${MAX_RATE_CHANGES} prices at once`),
+  /** Putting back the prices of a change just made (only worded differently in the activity log). */
+  undo: z.boolean().optional(),
+});
+export type ChangeRatesInput = z.input<typeof changeRatesSchema>;

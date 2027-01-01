@@ -74,5 +74,8 @@
   "fbrMark": "FBR Digital Invoicing",
   "fbrInvoiceNo": "FBR Invoice No.",
   "batchLine": "Batch {{batch}} · Exp {{expiry}}",
-  "batchLineNoExpiry": "Batch {{batch}}"
+  "batchLineNoExpiry": "Batch {{batch}}",
+  "rateList": {
+    "title": "Today's rates"
+  }
 }

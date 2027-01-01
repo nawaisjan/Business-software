@@ -14,6 +14,7 @@ import {
   Trash2,
   RotateCcw,
   ChevronDown,
+  TrendingUp,
 } from "lucide-react";
 import {
   Button,
@@ -411,6 +412,7 @@ export function ItemsScreen() {
             <MoreMenu
               items={[
                 canManageItems && { label: t("items:bulkImport"), icon: FileSpreadsheet, to: "/items/bulk-import" },
+                canManageItems && { label: t("items:rates.title"), icon: TrendingUp, to: "/items/rates" },
                 canManageItems && { label: t("items:bulkEdit"), icon: Pencil, to: "/items/bulk-edit" },
                 canManageItems && { label: t("items:barcodeLabels"), icon: Barcode, to: "/items/barcode" },
               ]}

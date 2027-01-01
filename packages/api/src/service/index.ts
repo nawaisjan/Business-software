@@ -301,6 +301,8 @@ import {
   type ResetPinInput,
   type RecoverPinInput,
   type BulkItemUpdate,
+  changeRates,
+  type ChangeRatesInput,
   type SetItemsCategoryInput,
   type SetItemUnitInput,
   type SetPartiesDetailsInput,
@@ -1030,6 +1032,19 @@ export function createService<Extra>(db: Db, platform: PlatformHandlers<Extra>, 
         details: { before, changes: updates },
       });
       return changed;
+    },
+
+    itemsChangeRates: async (s, input: ChangeRatesInput) => {
+      const result = await changeRates(db, branchCtx(s), input);
+      if (result.changed.length) {
+        const n = result.changed.length;
+        await audit(s, {
+          action: "items.rates",
+          summary: `${input.undo ? "Put back" : "Changed"} the price of ${n} ${n === 1 ? "item" : "items"} (Today's rates)`,
+          details: { changed: result.changed, skipped: result.skipped },
+        });
+      }
+      return result;
     },
 
     itemsDelete: async (s, itemIds: string[]) => {

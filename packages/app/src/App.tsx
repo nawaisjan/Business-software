@@ -69,6 +69,7 @@ import { BarcodeGeneratorScreen } from "./screens/BarcodeGeneratorScreen";
 import { BulkImportScreen } from "./screens/BulkImportScreen";
 import { PartiesImportScreen } from "./screens/PartiesImportScreen";
 import { BulkEditScreen } from "./screens/BulkEditScreen";
+import { RatesScreen } from "./screens/RatesScreen";
 import { ReturnsScreen } from "./screens/returns/ReturnsScreen";
 import { PurchaseReturnsScreen } from "./screens/returns/PurchaseReturnsScreen";
 import { ConnectComputerScreen } from "./screens/ConnectComputerScreen";
@@ -273,6 +274,14 @@ export function App({ devTools = false }: { devTools?: boolean }) {
             element={
               <RequirePermission permission="items.manage">
                 <BulkImportScreen />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="/items/rates"
+            element={
+              <RequirePermission permission="items.manage">
+                <RatesScreen />
               </RequirePermission>
             }
           />

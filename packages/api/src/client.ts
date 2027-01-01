@@ -154,6 +154,8 @@ import type {
   DeviceSettingsInput,
   ImportResult,
   BulkItemUpdate,
+  ChangeRatesInput,
+  ChangeRatesResult,
   DeleteItemsResult,
   DeletePartiesResult,
   SetPartiesDetailsInput,
@@ -296,6 +298,8 @@ export function createApi(invoke: Invoke) {
     nextItemCode: (): Promise<string> => call("itemsNextCode"),
     importItems: (rows: unknown[], duplicates: DuplicateMode): Promise<ImportResult> => call("itemsImport", rows, duplicates),
     bulkUpdateItems: (updates: BulkItemUpdate[]): Promise<number> => call("itemsBulkUpdate", updates),
+    /** Today's rates: many sale prices at once, at this till's branch price (rupees in). */
+    changeRates: (input: ChangeRatesInput): Promise<ChangeRatesResult> => call("itemsChangeRates", input),
     deleteItems: (itemIds: string[]): Promise<DeleteItemsResult> => call("itemsDelete", itemIds),
     restoreItems: (itemIds: string[]): Promise<number> => call("itemsRestore", itemIds),
     setItemsCategory: (input: SetItemsCategoryInput): Promise<number> => call("itemsSetCategory", input),

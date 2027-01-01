@@ -54,6 +54,7 @@ export const CHANNEL_PERMISSIONS: Record<ChannelName, ChannelAccess> = {
   itemsUpdate: "items.manage",
   itemsImport: "items.manage",
   itemsBulkUpdate: "items.manage",
+  itemsChangeRates: "items.manage",
   itemsDelete: "items.manage",
   itemsRestore: "items.manage",
   itemsSetCategory: "items.manage",
